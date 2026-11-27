@@ -58,3 +58,6 @@ As categorias, os nomes e os modelos disponíveis são definidos no [catálogo](
 - [CHANGELOG.md](CHANGELOG.md) registra alterações entregues.
 - [Catálogo de expansão procedural](docs/props/README.md) reúne 138 famílias planejadas de natureza, props, infraestrutura, mobiliário, veículos e ambientes, com prioridades, instruções, diagramas e referências. A lista de acompanhamento está no roadmap; não representa categorias já disponíveis no editor.
 
+## Laboratório de natureza (experimental)
+
+Na branch `feat/p0-procedural-props`, abra **Laboratório de natureza** na aba Modelos ou acrescente `?props=trees` à URL do editor. O protótipo independente permite gerar carvalho, salgueiro, bordo e bétula com seed, estação, idade, saúde, parâmetros de forma e LOD0–2. Possui vistas fixas, órbita, métricas, exportação OBJ com UV/normais e importação/exportação de receitas JSON v1. O catálogo de edifícios e receitas anteriores permanecem separados. A categoria geral de props continua planejada até validação visual e de exportação; consulte [entrega experimental](docs/props/ENTREGA_ARVORES.md).

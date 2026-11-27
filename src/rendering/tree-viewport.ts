@@ -1,0 +1,59 @@
+import * as Three from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { generateDeciduousTree } from '../generators/vegetation/deciduous-tree';
+
+type TreeAsset=ReturnType<typeof generateDeciduousTree>;
+export type TreeView='front'|'side'|'back'|'top'|'quarter';
+
+export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number)=>void){
+  const renderer=new Three.WebGLRenderer({canvas,antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.outputEncoding=Three.sRGBEncoding;
+  renderer.toneMapping=Three.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=Three.PCFSoftShadowMap;
+  const scene=new Three.Scene(); scene.background=new Three.Color('#e5eae3');
+  const camera=new Three.PerspectiveCamera(40,1,0.05,150);
+  const controls=new OrbitControls(camera,canvas);
+  controls.enableDamping=false; controls.maxPolarAngle=Math.PI*0.98;
+  scene.add(new Three.HemisphereLight(0xf0f8ff,0x8b8065,0.82));
+  const light=new Three.DirectionalLight(0xffefd8,1.38);
+  light.castShadow=true;light.shadow.mapSize.set(2048,2048);
+  light.shadow.bias=-0.0003;light.shadow.normalBias=0.025;
+  scene.add(light,light.target);
+  const ground=new Three.Mesh(new Three.PlaneGeometry(100,100),new Three.ShadowMaterial({opacity:0.18}));
+  ground.rotation.x=-Math.PI/2;ground.position.y=-0.015;ground.receiveShadow=true;scene.add(ground);
+  let asset:TreeAsset|undefined;
+  let radius=5;
+  function draw(){renderer.render(scene,camera);onDraw(renderer.info.render.calls);}
+  function view(direction:TreeView){
+    const vectors:Record<TreeView,Three.Vector3>={
+      front:new Three.Vector3(0,0.12,1),side:new Three.Vector3(1,0.12,0),back:new Three.Vector3(0,0.12,-1),
+      top:new Three.Vector3(0,1,0.001),quarter:new Three.Vector3(1,0.62,1)
+    };
+    const fov=Three.MathUtils.degToRad(camera.fov);
+    const distance=radius/Math.sin(fov/2)*Math.max(1,1/camera.aspect)*1.13;
+    camera.position.copy(controls.target).addScaledVector(vectors[direction].normalize(),distance);
+    controls.update();draw();
+  }
+  function resize(){
+    const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
+    renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();draw();
+  }
+  function setAsset(next:TreeAsset){
+    if(asset){scene.remove(asset.group);asset.dispose();}
+    asset=next;scene.add(next.group);
+    const box=new Three.Box3().setFromObject(next.group),sphere=box.getBoundingSphere(new Three.Sphere());
+    radius=Math.max(0.5,sphere.radius);controls.target.copy(sphere.center);
+    controls.minDistance=radius*0.4;controls.maxDistance=radius*12;
+    light.target.position.copy(sphere.center);
+    light.position.copy(sphere.center).add(new Three.Vector3(radius*2,radius*3,radius*2));
+    Object.assign(light.shadow.camera,{left:-radius*2,right:radius*2,top:radius*2,bottom:-radius*2,near:0.1,far:radius*10});
+    light.shadow.camera.updateProjectionMatrix();
+    view('quarter');
+  }
+  controls.addEventListener('change',draw);
+  const observer=new ResizeObserver(resize);observer.observe(canvas);
+  resize();
+  return {setAsset,view,dispose(){observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
+}

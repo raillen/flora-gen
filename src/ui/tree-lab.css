@@ -1,0 +1,26 @@
+.tree-lab{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto minmax(0,1fr);background:#f6f7f4;color:#26382d;font-family:Inter,sans-serif}
+.tree-lab header{grid-column:1/-1;display:flex;gap:16px;align-items:center;justify-content:space-between;padding:13px 20px;background:#fff;border-bottom:1px solid #dce3dc;font-size:14px}
+.tree-lab a{color:#35664a;font-weight:600;text-decoration:underline}
+.tree-lab header small{color:#66786c}
+.tree-stage{position:relative;min-height:0;min-width:0}
+#tree-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.tree-views,.tree-metrics{position:absolute;left:12px;background:#fff;padding:8px;border-radius:9px;border:1px solid #dce3dc;font-size:12px}
+.tree-views{top:12px;display:flex;flex-wrap:wrap;gap:4px;right:auto}
+.tree-metrics{bottom:12px;max-width:calc(100% - 24px)}
+.tree-lab aside{overflow:auto;padding:20px;background:white;border-left:1px solid #dce3dc;user-select:text}
+.tree-lab h1{font-size:22px;font-weight:700;margin:0 0 8px}
+.tree-lab p{font-size:13px;line-height:1.5;color:#52665a;margin:0 0 15px}
+.tree-lab form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tree-lab label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:12px;min-width:0}
+.tree-lab label:nth-child(2){grid-column:1/-1}
+.tree-lab input,.tree-lab select,.tree-lab button{border:1px solid #bfcfc2;border-radius:7px;padding:7px 8px;background:#fff;color:#26382d;font:inherit;font-size:13px;min-width:0}
+.tree-lab button{cursor:pointer;font-weight:600}
+.tree-lab button:hover{background:#eef4ee}
+.tree-lab .tree-primary{background:#35664a;color:white;border-color:#35664a}
+.tree-lab .tree-primary:hover{background:#294e38}
+.tree-lab :focus-visible{outline:3px solid #547db5;outline-offset:2px}
+.tree-export{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 8px}
+.tree-import{grid-column:1/-1}
+.tree-lab .tree-note{font-size:11px}
+#tree-status{color:#26382d;overflow-wrap:anywhere}
+@media(max-width:720px){.tree-lab{grid-template-columns:1fr;grid-template-rows:auto 46dvh minmax(0,1fr)}.tree-lab header{padding:8px;gap:6px}.tree-lab header span{display:none}.tree-lab aside{padding:14px;border-left:0;border-top:1px solid #dce3dc}.tree-views{max-width:calc(100% - 24px)}}

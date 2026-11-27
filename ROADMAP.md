@@ -23,7 +23,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 ### Fundação mínima (pré-requisito)
 
-- [ ] Contrato de asset, PRNG determinístico e receitas versionadas.
+- [ ] Contrato de asset, PRNG determinístico e receitas versionadas (implementação inicial para árvores na branch experimental; validação pendente).
 - [ ] Motores geométricos necessários à primeira família, materiais compartilhados, conectores e superfícies de suporte.
 - [ ] Baseline visual, testes de geometria, LOD, desempenho e exportação.
 
@@ -31,7 +31,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas
+- [ ] Árvores frondosas (protótipo na branch `feat/p0-procedural-props`; aguardando validação e revisão artística)
 - [ ] Coníferas
 - [ ] Arbustos
 - [ ] Flores

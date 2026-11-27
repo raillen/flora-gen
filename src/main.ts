@@ -133,10 +133,17 @@ function exportWithFeedback(showToast: ShowToast, success: string, failure: stri
   }
 }
 
-const showToast = createToast();
-try {
-  startStudio(showToast);
-} catch (error) {
-  console.error('Erro na inicialização:', error);
-  showToast('Erro ao inicializar o motor 3D', true);
+if (new URLSearchParams(window.location.search).get('props') === 'trees') {
+  void import('./ui/tree-lab').then(({ startTreeLab }) => startTreeLab()).catch(error => {
+    console.error('Erro no laboratório:', error);
+    document.body.textContent = 'Não foi possível iniciar a visualização de árvores. Recarregue ou volte ao editor de edifícios.';
+  });
+} else {
+  const showToast = createToast();
+  try {
+    startStudio(showToast);
+  } catch (error) {
+    console.error('Erro na inicialização:', error);
+    showToast('Erro ao inicializar o motor 3D', true);
+  }
 }
