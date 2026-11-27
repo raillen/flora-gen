@@ -7,10 +7,10 @@ import { createTreeViewport } from '../rendering/tree-viewport';
 import type { TreeView } from '../rendering/tree-viewport';
 import './tree-lab.css';
 
-const fields:readonly [keyof Pick<TreeParameters,'height'|'trunkRadius'|'curvature'|'crownWidth'|'density'|'rootExposure'>,string,number,number,number][]=[
-  ['height','Altura nominal (m)',1.5,12,0.1],['trunkRadius','Raio do tronco (m)',0.06,0.9,0.01],
-  ['curvature','Curvatura',0,1,0.05],['crownWidth','Largura da copa',0.45,1.5,0.05],
-  ['density','Densidade dos galhos',0.2,1,0.05],['rootExposure','Raízes expostas',0,1,0.05]
+const fields:readonly [keyof Pick<TreeParameters,'height'|'trunkRadius'|'curvature'|'crownWidth'|'density'|'rootExposure'>,string,number,number][]=[
+  ['height','Altura nominal (m)',1.5,12],['trunkRadius','Raio do tronco (m)',0.06,0.9],
+  ['curvature','Curvatura',0,1],['crownWidth','Largura da copa',0.45,1.5],
+  ['density','Densidade dos galhos',0.2,1],['rootExposure','Raízes expostas',0,1,0.05]
 ];
 
 function element<Type extends HTMLElement>(id:string):Type{
@@ -35,7 +35,7 @@ function markup(){
         <label>Idade<select id="tree-age"><option value="young">Jovem</option><option value="adult">Adulta</option><option value="old">Antiga</option></select></label>
         <label>Saúde<select id="tree-health"><option value="healthy">Saudável</option><option value="dry">Seca</option><option value="dead">Morta</option></select></label>
         <label>Detalhe<select id="tree-lod"><option value="0">LOD0 — próximo</option><option value="1">LOD1 — médio</option><option value="2">LOD2 — distante</option></select></label>
-        ${fields.map(([key,label,min,max,step])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="${step}" required></label>`).join('')}
+        ${fields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="any" required></label>`).join('')}
         <button type="submit" class="tree-primary">Gerar árvore</button>
         <button type="button" id="tree-random">Nova seed</button>
       </form>

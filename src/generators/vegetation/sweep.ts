@@ -4,6 +4,7 @@ import * as Three from 'three';
 export function createTaperedSweep(points: Three.Vector3[], startRadius: number, endRadius: number, segments: number, sides: number) {
   const curve = new Three.CatmullRomCurve3(points);
   const frames = curve.computeFrenetFrames(segments, false);
+  const length = curve.getLength();
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
   for (let ring = 0; ring <= segments; ring++) {
     const fraction = ring / segments;
@@ -15,7 +16,7 @@ export function createTaperedSweep(points: Three.Vector3[], startRadius: number,
       const radial = normal.clone().multiplyScalar(Math.cos(angle)).addScaledVector(binormal, Math.sin(angle));
       positions.push(...center.clone().addScaledVector(radial, radius).toArray());
       normals.push(...radial.toArray());
-      uvs.push(side / sides, fraction * curve.getLength());
+      uvs.push(side / sides, fraction * length);
     }
   }
   for (let ring = 0; ring < segments; ring++) {

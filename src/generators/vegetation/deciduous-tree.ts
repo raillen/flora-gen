@@ -63,6 +63,7 @@ function createCrownGeometry(anchor:CrownAnchor, detail:number){
 function appendBatch(group:Three.Group,batch:GeometryBatch,name:string,color:string,flatShading:boolean){
   const geometry=batch.build(); if(!geometry) return;
   const material=new Three.MeshStandardMaterial({color,roughness:0.94,metalness:0,flatShading});
+  material.name=name;
   const mesh=new Three.Mesh(geometry,material); mesh.name=name; mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh);
 }
 function tuple(vector:Three.Vector3):VectorTuple{return [vector.x,vector.y,vector.z];}
@@ -80,7 +81,7 @@ export function generateDeciduousTree(input:TreeRecipe){
   }
   const hasLeaves=p.season!=='winter'&&p.health!=='dead';
   if(hasLeaves){
-    const selected=recipe.lod===2?shape.crowns.filter((_,index)=>index%6===0):shape.crowns;
+    const selected=recipe.lod===2?shape.crowns.filter((_,index)=>index%6===0||index===shape.crowns.length-1):shape.crowns;
     for(const [index,anchor] of selected.entries()){
       if(p.health==='dry'&&index%3===0) continue;
       const detail=recipe.lod===0?1:0;
