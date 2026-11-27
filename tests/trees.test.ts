@@ -124,3 +124,15 @@ test('V3 botanical geometry, shrub, LOD and wind invariants',()=>{
     const winter=generateVegetationV3({...recipe,parameters:{...recipe.parameters,season:'winter'}});assert.deepEqual(winter.map(m=>m.name),['bark']);
   }
 });
+
+
+test('V3 foliage cards have atlas coordinates, anchored bases and flutter tips',()=>{
+  const recipe=createTreeRecipe('oak','PC-ATLAS');
+  const foliage=generateVegetationV3(recipe).find(mesh=>mesh.name==='foliage');
+  assert.ok(foliage);assert.equal(foliage.positions.length/3%9,0);
+  assert.ok(foliage.uvs.every(value=>value>=0&&value<=1));
+  for(let index=0;index<foliage.weights.length;index+=9){
+    assert.deepEqual(foliage.weights.slice(index,index+3),[0,0,0]);
+    assert.deepEqual(foliage.weights.slice(index+6,index+9),[1,1,1]);
+  }
+});

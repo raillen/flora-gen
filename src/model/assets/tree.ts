@@ -78,7 +78,7 @@ export function parseTreeRecipe(value: unknown): TreeRecipe {
   if (p.form !== undefined && (value.generatorVersion !== 3 || (p.form !== 'tree' && p.form !== 'shrub'))) throw new Error('Forma vegetal incompatível com a receita.');
   if (!isOption(p.species, treeSpecies) || !isOption(p.season, treeSeasons) || !isOption(p.age, treeAges) ||
       !isOption(p.health, ['healthy','dry','dead'] as const) ||
-      !isBounded(p.height, p.form === 'shrub' ? 0.35 : 1.5, 12) || !isBounded(p.trunkRadius, 0.06, 0.9) ||
+      !isBounded(p.height, p.form === 'shrub' ? 0.5 : 1.5, 12) || !isBounded(p.trunkRadius, 0.06, 0.9) ||
       p.trunkRadius > p.height * 0.12 || !isBounded(p.curvature, 0, 1) ||
       !isBounded(p.crownWidth, 0.45, 1.5) || !isBounded(p.density, 0.2, 1) ||
       !isBounded(p.rootExposure, 0, 1)) {

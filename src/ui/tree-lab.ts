@@ -1,3 +1,4 @@
+import * as Three from 'three';
 import { generateDeciduousTree } from '../generators/vegetation/deciduous-tree';
 import { createTreeRecipe, parseTreeRecipe, treePresets } from '../model/assets/tree';
 import type { TreeRecipe, TreeSpecies, TreeParameters } from '../model/assets/tree';
@@ -73,7 +74,7 @@ export function startTreeLab(){
     element<HTMLSelectElement>('tree-version').value=String(value.generatorVersion);
     element<HTMLSelectElement>('tree-form-kind').value=p.form??'tree';
     element<HTMLSelectElement>('tree-form-kind').disabled=value.generatorVersion!==3;
-    element<HTMLInputElement>('tree-height').min=p.form==='shrub'?'0.35':'1.5';
+    element<HTMLInputElement>('tree-height').min=p.form==='shrub'?'0.5':'1.5';
     element<HTMLSelectElement>('tree-species').value=p.species;
     element<HTMLInputElement>('tree-seed').value=value.seed;
     element<HTMLSelectElement>('tree-season').value=p.season;
@@ -89,7 +90,12 @@ export function startTreeLab(){
         age:element<HTMLSelectElement>('tree-age').value,health:element<HTMLSelectElement>('tree-health').value}});
   }
   function render(next:TreeRecipe){
-    const generated=generateDeciduousTree(next);
+    const generated=generateDeciduousTree(next,kind=>{
+      const texture=new Three.CanvasTexture(kind==='foliage'?createFoliageAtlas(next.parameters):createBarkTexture(next.parameters));
+      texture.encoding=Three.sRGBEncoding;texture.anisotropy=4;
+      texture.wrapS=texture.wrapT=kind==='foliage'?Three.ClampToEdgeWrapping:Three.RepeatWrapping;
+      return texture;
+    });
     viewport.setAsset(generated);asset=generated;recipe=next;setControls(recipe);updateMetrics();updateWind();
     status.textContent='Árvore V'+recipe.generatorVersion+' gerada com seed '+recipe.seed+'.';
   }

@@ -6,7 +6,6 @@ import { createTaperedSweep } from './sweep';
 import { buildTreeShape } from './tree-shape';
 import { generateTreeMeshV2 } from './tree-mesh-v2';
 import { generateVegetationV3, deformVegetation } from './vegetation-v3';
-import { createBarkTexture, createFoliageAtlas } from '../../rendering/botanical-textures';
 import type { CrownAnchor } from './tree-shape';
 
 const palettes = {
@@ -115,7 +114,9 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
 
 interface WindMesh { geometry:Three.BufferGeometry; rest:Float32Array; live:Float32Array; weights:Float32Array; }
 
-function populateTreeV3(group:Three.Group,recipe:TreeRecipe):WindMesh[]{
+export type VegetationTextureFactory = (kind:'bark'|'foliage')=>Three.Texture;
+
+function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:VegetationTextureFactory):WindMesh[]{
   const windMeshes:WindMesh[]=[];
   for(const data of generateVegetationV3(recipe)){
     const geometry=new Three.BufferGeometry();
@@ -126,9 +127,8 @@ function populateTreeV3(group:Three.Group,recipe:TreeRecipe):WindMesh[]{
     geometry.setAttribute('color',new Three.Float32BufferAttribute(data.colors,3));
     geometry.setIndex(data.indices);geometry.computeBoundingBox();geometry.computeBoundingSphere();
     const foliage=data.name==='foliage';
-    // Canvas allocation is deliberately confined to the browser adapter.
-    const map=typeof document==='undefined'?undefined:new Three.CanvasTexture(foliage?createFoliageAtlas(recipe.parameters):createBarkTexture(recipe.parameters));
-    if(map){map.encoding=Three.sRGBEncoding;map.anisotropy=4;map.wrapS=map.wrapT=foliage?Three.ClampToEdgeWrapping:Three.RepeatWrapping;}
+    // The browser owns texture creation; Node tests can generate geometry without Canvas.
+    const map=createTexture?.(data.name);
     const material=new Three.MeshStandardMaterial({map,vertexColors:true,color:map?'#ffffff':foliage?'#729a54':'#79583c',
       roughness:0.92,metalness:0,side:foliage?Three.DoubleSide:Three.FrontSide,alphaTest:foliage&&map?0.4:0,transparent:false});
     if(!foliage&&map){material.bumpMap=map;material.bumpScale=0.07;}
@@ -142,12 +142,12 @@ function populateTreeV3(group:Three.Group,recipe:TreeRecipe):WindMesh[]{
   return windMeshes;
 }
 
-export function generateDeciduousTree(input:TreeRecipe){
+export function generateDeciduousTree(input:TreeRecipe,createTexture?:VegetationTextureFactory){
   const recipe=parseTreeRecipe(input),p=recipe.parameters;
   const group=new Three.Group();group.name='Deciduous_'+p.species;
   if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
   else if(recipe.generatorVersion===2)populateTreeV2(group,recipe);
-  const windMeshes=recipe.generatorVersion===3?populateTreeV3(group,recipe):[];
+  const windMeshes=recipe.generatorVersion===3?populateTreeV3(group,recipe,createTexture):[];
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds=new Three.Box3().setFromObject(group);
   for(const child of group.children) child.position.y-=originalBounds.min.y;
