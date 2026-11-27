@@ -24,3 +24,9 @@ O objetivo é validar o carvalho como referência antes de avançar para outras 
 ## Evidência e limites
 
 A implementação e os testes foram adicionados na branch. A execução local não foi possível devido à ausência de acesso de rede para clonar o repositório/instalar dependências. Não há capturas reais nem aprovação artística ainda. Os orçamentos de LOD e critérios geométricos estão cobertos por testes propostos; seus resultados precisam ser executados e registrados.
+
+## Iteração V2
+
+Novas receitas usam generatorVersion 2; as receitas V1 continuam no caminho original. A V2 centraliza geometria em `tree-mesh-v2.ts` sem dependência de DOM ou Three.js. A integração transforma arrays de posição/UV/índices em BufferGeometry. Troncos usam curvas cúbicas, taper e alargamento basal; copas usam superfícies lobadas e o salgueiro possui volumes afunilados pendentes. Folhas dobradas são integradas às malhas por material no LOD0. Os LODs preservam os galhos primários e reduzem anéis, ramos secundários e folhas. O seletor Gerador alterna V1/V2 para comparar uma mesma seed.
+
+O núcleo foi compilado localmente com TypeScript estrito. Uma matriz de 720 combinações (4 espécies × 4 estações × 3 condições × 3 LODs × 5 seeds) foi exercitada isoladamente, e um HTML de prévia independente foi renderizado em Chromium. Esse HTML usa o mesmo núcleo, não o renderer Three.js; as capturas são referências geométricas, não validação do aplicativo completo. O ambiente continua sem acesso ao registro npm; npm test, npm run build, reimportação OBJ e testes WebGL do editor estão pendentes. Não considerar a família concluída. Faltam, entre outros, maior refinamento botânico, texturas de casca, vento e GLB.

@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- Árvores V2: núcleo geométrico independente, curvas Bézier com afunilamento e alargamento basal, copas lobadas, folhas dobradas, perfis por espécie, LODs reorganizados e seletor V1/V2. Mantida a reprodução das receitas V1. Núcleo compilado isoladamente e prévia externa testada em navegador; build e testes completos ainda pendentes.
+
 - Na branch experimental, adicionado o gerador de árvores frondosas (quatro espécies), PRNG versionado, perfis afunilados, copa deformada, LOD0–2, laboratório isolado e exportação OBJ/receitas JSON. Revisão visual e execução dos testes pendentes; categoria geral de props permanece planejada.
 
 - Documentado o plano de expansão procedural com 138 famílias e composições P0–P4, fichas de implementação, motores compartilhados, ranking, orçamentos LOD e diagramas originais. Integrado ao README e ao roadmap; nenhum gerador novo foi implementado nesta entrega.

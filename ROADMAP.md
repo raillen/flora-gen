@@ -31,7 +31,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas (protótipo na branch `feat/p0-procedural-props`; aguardando validação e revisão artística)
+- [ ] Árvores frondosas (protótipo V2 na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
 - [ ] Coníferas
 - [ ] Arbustos
 - [ ] Flores

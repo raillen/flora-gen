@@ -4,6 +4,7 @@ import { parseTreeRecipe } from '../../model/assets/tree';
 import type { AssetMetadata, TreeRecipe, VectorTuple } from '../../model/assets/tree';
 import { createTaperedSweep } from './sweep';
 import { buildTreeShape } from './tree-shape';
+import { generateTreeMeshV2 } from './tree-mesh-v2';
 import type { CrownAnchor } from './tree-shape';
 
 const palettes = {
@@ -68,9 +69,8 @@ function appendBatch(group:Three.Group,batch:GeometryBatch,name:string,color:str
 }
 function tuple(vector:Three.Vector3):VectorTuple{return [vector.x,vector.y,vector.z];}
 
-export function generateDeciduousTree(input:TreeRecipe){
-  const recipe=parseTreeRecipe(input), p=recipe.parameters, shape=buildTreeShape(recipe);
-  const group=new Three.Group(); group.name='Deciduous_'+p.species;
+function populateLegacyTree(group:Three.Group,recipe:TreeRecipe){
+  const p=recipe.parameters, shape=buildTreeShape(recipe);
   const bark=new GeometryBatch(), leaves=[new GeometryBatch(),new GeometryBatch(),new GeometryBatch()];
   for(const [index,branch] of shape.branches.entries()){
     if(recipe.lod===2&&(branch.level>=2||(branch.level===1&&index%2===0))) continue;
@@ -92,6 +92,30 @@ export function generateDeciduousTree(input:TreeRecipe){
   appendBatch(group,bark,'bark',p.species==='birch'?'#d6c9ae':p.species==='willow'?'#786046':'#73513c',false);
   const palette=p.health==='dry'?dryPalette:palettes[p.season];
   leaves.forEach((batch,index)=>appendBatch(group,batch,'foliage-'+index,palette[index]!,true));
+}
+
+function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
+  for(const data of generateTreeMeshV2(recipe)){
+    const geometry=new Three.BufferGeometry();
+    geometry.setAttribute('position',new Three.Float32BufferAttribute(data.positions,3));
+    geometry.setAttribute('uv',new Three.Float32BufferAttribute(data.uvs,2));
+    geometry.setIndex(data.indices);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    const material=new Three.MeshStandardMaterial({color:data.color,roughness:0.94,metalness:0,flatShading:true,
+      side:data.name==='bark'?Three.FrontSide:Three.DoubleSide});
+    material.name=data.name;
+    const mesh=new Three.Mesh(geometry,material);
+    mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+  }
+}
+
+export function generateDeciduousTree(input:TreeRecipe){
+  const recipe=parseTreeRecipe(input),p=recipe.parameters;
+  const group=new Three.Group();group.name='Deciduous_'+p.species;
+  if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
+  else populateTreeV2(group,recipe);
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds=new Three.Box3().setFromObject(group);
   for(const child of group.children) child.position.y-=originalBounds.min.y;

@@ -21,7 +21,7 @@ export interface TreeParameters {
 }
 export interface TreeRecipe {
   generatorId: 'deciduous-tree';
-  generatorVersion: 1;
+  generatorVersion: 1 | 2;
   category: 'vegetation';
   style: 'faceted';
   seed: string;
@@ -54,7 +54,7 @@ export const treePresets: Readonly<Record<TreeSpecies, TreeParameters>> = {
   birch: {species:'birch',season:'summer',age:'adult',height:6.1,trunkRadius:0.17,curvature:0.15,crownWidth:0.63,density:0.65,rootExposure:0.25,health:'healthy'}
 };
 export function createTreeRecipe(species: TreeSpecies = 'oak', seed = 'PC-OAK-001'): TreeRecipe {
-  return {generatorId:'deciduous-tree', generatorVersion:1, category:'vegetation', style:'faceted', seed, lod:0, parameters:{...treePresets[species]}};
+  return {generatorId:'deciduous-tree', generatorVersion:2, category:'vegetation', style:'faceted', seed, lod:0, parameters:{...treePresets[species]}};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -67,7 +67,7 @@ function isBounded(value: unknown, minimum: number, maximum: number): value is n
   return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum;
 }
 export function parseTreeRecipe(value: unknown): TreeRecipe {
-  if (!isRecord(value) || value.generatorId !== 'deciduous-tree' || value.generatorVersion !== 1 ||
+  if (!isRecord(value) || value.generatorId !== 'deciduous-tree' || (value.generatorVersion !== 1 && value.generatorVersion !== 2) ||
       value.category !== 'vegetation' || value.style !== 'faceted' ||
       typeof value.seed !== 'string' || !value.seed.trim() || value.seed.length > 128 ||
       (value.lod !== 0 && value.lod !== 1 && value.lod !== 2) || !isRecord(value.parameters)) {
@@ -82,7 +82,7 @@ export function parseTreeRecipe(value: unknown): TreeRecipe {
       !isBounded(p.rootExposure, 0, 1)) {
     throw new Error('Parâmetros de árvore fora dos limites.');
   }
-  return {generatorId:'deciduous-tree', generatorVersion:1, category:'vegetation', style:'faceted',
+  return {generatorId:'deciduous-tree', generatorVersion:value.generatorVersion, category:'vegetation', style:'faceted',
     seed:value.seed, lod:value.lod, parameters:{species:p.species, season:p.season, age:p.age, health:p.health,
       height:p.height,trunkRadius:p.trunkRadius,curvature:p.curvature,crownWidth:p.crownWidth,density:p.density,rootExposure:p.rootExposure}};
 }

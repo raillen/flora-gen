@@ -29,6 +29,7 @@ function markup(){
       <div class="tree-metrics" id="tree-metrics" aria-live="polite"></div></main>
     <aside><h1>Árvores frondosas</h1><p>Geometria procedural, materiais e sementes reproduzíveis. Protótipo para revisão artística.</p>
       <form id="tree-form">
+        <label>Gerador<select id="tree-version"><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
         <label>Espécie<select id="tree-species"><option value="oak">Carvalho</option><option value="willow">Salgueiro</option><option value="maple">Bordo</option><option value="birch">Bétula</option></select></label>
         <label>Seed<input id="tree-seed" maxlength="128" required autocomplete="off"></label>
         <label>Estação<select id="tree-season"><option value="spring">Primavera</option><option value="summer">Verão</option><option value="autumn">Outono</option><option value="winter">Inverno</option></select></label>
@@ -59,6 +60,7 @@ export function startTreeLab(){
   const viewport=createTreeViewport(element<HTMLCanvasElement>('tree-canvas'),value=>{calls=value;updateMetrics();});
   function setControls(value:TreeRecipe){
     const p=value.parameters;
+    element<HTMLSelectElement>('tree-version').value=String(value.generatorVersion);
     element<HTMLSelectElement>('tree-species').value=p.species;
     element<HTMLInputElement>('tree-seed').value=value.seed;
     element<HTMLSelectElement>('tree-season').value=p.season;
@@ -69,14 +71,14 @@ export function startTreeLab(){
   }
   function readControls(){
     const parameters=Object.fromEntries(fields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber]));
-    return parseTreeRecipe({...recipe,seed:element<HTMLInputElement>('tree-seed').value,lod:Number(element<HTMLSelectElement>('tree-lod').value),
+    return parseTreeRecipe({...recipe,generatorVersion:Number(element<HTMLSelectElement>('tree-version').value),seed:element<HTMLInputElement>('tree-seed').value,lod:Number(element<HTMLSelectElement>('tree-lod').value),
       parameters:{...parameters,species:element<HTMLSelectElement>('tree-species').value,season:element<HTMLSelectElement>('tree-season').value,
         age:element<HTMLSelectElement>('tree-age').value,health:element<HTMLSelectElement>('tree-health').value}});
   }
   function render(next:TreeRecipe){
     const generated=generateDeciduousTree(next);
     viewport.setAsset(generated);asset=generated;recipe=next;setControls(recipe);updateMetrics();
-    status.textContent='Árvore gerada com seed '+recipe.seed+'.';
+    status.textContent='Árvore V'+recipe.generatorVersion+' gerada com seed '+recipe.seed+'.';
   }
   function submit(){
     try{render(readControls());}catch(error){status.textContent=error instanceof Error?error.message:'Não foi possível gerar a árvore.';}

@@ -4,6 +4,7 @@ import * as Three from 'three';
 import { createAssetRandom } from '../src/model/assets/seed';
 import { createTreeRecipe, parseTreeRecipe, treeSpecies } from '../src/model/assets/tree';
 import type { AssetLod, TreeRecipe } from '../src/model/assets/tree';
+import { generateTreeMeshV2 } from '../src/generators/vegetation/tree-mesh-v2';
 import { generateDeciduousTree } from '../src/generators/vegetation/deciduous-tree';
 import { serializeAssetObject, serializeTreeRecipe } from '../src/export/asset-obj';
 
@@ -44,7 +45,7 @@ test('seed is deterministic and differs by seed',()=>{
 test('recipe round-trip and runtime validation',()=>{
   const recipe=createTreeRecipe();
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
-  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:2}));
+  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:3}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,height:NaN}}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,trunkRadius:-1}}));
 });
@@ -71,6 +72,32 @@ test('five fixed seeds and parameter extremes stay valid',()=>{
     for(const lod of [0,1,2] as readonly AssetLod[]){
       inspect({...recipe,lod,parameters:{...recipe.parameters,age:'young',height:1.5,trunkRadius:0.06,curvature:1,density:0.2,rootExposure:1}});
       inspect({...recipe,lod,parameters:{...recipe.parameters,age:'old',height:12,trunkRadius:0.9,crownWidth:1.5,density:1}});
+    }
+  }
+});
+
+
+test('V1 remains reproducible and V2 is selected for new recipes',()=>{
+  const current=createTreeRecipe();
+  assert.equal(current.generatorVersion,2);
+  const legacy:TreeRecipe={...current,generatorVersion:1};
+  assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(legacy)) as unknown),legacy);
+  assert.equal(inspect(legacy).obj,inspect(legacy).obj);
+  assert.notEqual(inspect(legacy).obj,inspect(current).obj);
+});
+
+test('V2 pure geometry stays within budgets across species, seasons, health and five seeds',()=>{
+  for(const species of treeSpecies)for(const season of ['spring','summer','autumn','winter'] as const)
+  for(const health of ['healthy','dry','dead'] as const)for(const lod of [0,1,2] as const)
+  for(const seed of ['PC-OAK-001','PC-OAK-002','PC-OAK-003','PC-OAK-004','PC-OAK-005']){
+    const base=createTreeRecipe(species,seed);
+    const meshes=generateTreeMeshV2({...base,lod,parameters:{...base.parameters,season,health}});
+    assert.ok(meshes.reduce((total,mesh)=>total+mesh.indices.length/3,0)<=[8000,2000,300][lod]!);
+    for(const mesh of meshes){
+      assert.ok(mesh.positions.every(Number.isFinite));
+      assert.ok(mesh.uvs.every(Number.isFinite));
+      assert.equal(mesh.positions.length/3,mesh.uvs.length/2);
+      assert.ok(mesh.indices.every(index=>Number.isInteger(index)&&index>=0&&index<mesh.positions.length/3));
     }
   }
 });
