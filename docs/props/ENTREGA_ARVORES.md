@@ -29,4 +29,17 @@ A implementação e os testes foram adicionados na branch. A execução local n�
 
 Novas receitas usam generatorVersion 2; as receitas V1 continuam no caminho original. A V2 centraliza geometria em `tree-mesh-v2.ts` sem dependência de DOM ou Three.js. A integração transforma arrays de posição/UV/índices em BufferGeometry. Troncos usam curvas cúbicas, taper e alargamento basal; copas usam superfícies lobadas e o salgueiro possui volumes afunilados pendentes. Folhas dobradas são integradas às malhas por material no LOD0. Os LODs preservam os galhos primários e reduzem anéis, ramos secundários e folhas. O seletor Gerador alterna V1/V2 para comparar uma mesma seed.
 
-O núcleo foi compilado localmente com TypeScript estrito. Uma matriz de 720 combinações (4 espécies × 4 estações × 3 condições × 3 LODs × 5 seeds) foi exercitada isoladamente, e um HTML de prévia independente foi renderizado em Chromium. Esse HTML usa o mesmo núcleo, não o renderer Three.js; as capturas são referências geométricas, não validação do aplicativo completo. O ambiente continua sem acesso ao registro npm; npm test, npm run build, reimportação OBJ e testes WebGL do editor estão pendentes. Não considerar a família concluída. Faltam, entre outros, maior refinamento botânico, texturas de casca, vento e GLB.
+O núcleo foi compilado localmente com TypeScript estrito. Foram verificadas 852 gerações isoladas da V2: 720 combinações (4 espécies × 4 estações × 3 condições × 3 LODs × 5 seeds), 120 casos adicionais de parâmetros extremos e 12 contagens de referência. Verificações: limites de triângulos, índices, posições e UVs finitos, áreas não degeneradas e determinismo por seed. Um HTML de prévia independente foi renderizado em Chromium; foram exercitados os seletores das quatro espécies, estação e LOD sem erros JavaScript. O blob do núcleo utilizado no HTML é idêntico ao do repositório (`1c7fdc9794df3609d3c882e1c3ad9312816ad347`). Esse HTML usa o mesmo núcleo, não o renderer Three.js; as capturas são referências geométricas, não validação do aplicativo completo. O ambiente continua sem acesso ao registro npm; npm test, npm run build, reimportação OBJ e testes WebGL do editor estão pendentes. Não considerar a família concluída. Faltam, entre outros, maior refinamento botânico, texturas de casca, vento e GLB.
+
+### Métricas medidas no núcleo V2
+
+Seed PC-OAK-001; parâmetros padrão de cada espécie, adulta e saudável; verão (bordo no outono).
+
+| Espécie | LOD0 | LOD1 | LOD2 |
+|---|---:|---:|---:|
+| Carvalho | 4.136 | 1.422 | 214 |
+| Salgueiro | 4.136 | 1.422 | 214 |
+| Bordo | 4.614 | 1.582 | 236 |
+| Bétula | 4.136 | 1.422 | 214 |
+
+Valores em triângulos. Não são medições de frame time ou draw calls do Three.js. Até quatro malhas de material. O HTML foi entregue separadamente ao mantenedor; nenhum serviço de hospedagem foi configurado.

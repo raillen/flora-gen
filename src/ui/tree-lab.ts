@@ -84,6 +84,7 @@ export function startTreeLab(){
     try{render(readControls());}catch(error){status.textContent=error instanceof Error?error.message:'Não foi possível gerar a árvore.';}
   }
   element<HTMLFormElement>('tree-form').addEventListener('submit',event=>{event.preventDefault();submit();});
+  element<HTMLSelectElement>('tree-version').addEventListener('change',submit);
   element<HTMLSelectElement>('tree-species').addEventListener('change',()=>{
     const species=element<HTMLSelectElement>('tree-species').value as TreeSpecies;
     const preset=treePresets[species];if(!preset)return;
