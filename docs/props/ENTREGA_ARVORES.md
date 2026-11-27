@@ -43,3 +43,7 @@ Seed PC-OAK-001; parâmetros padrão de cada espécie, adulta e saudável; verã
 | Bétula | 4.136 | 1.422 | 214 |
 
 Valores em triângulos. Não são medições de frame time ou draw calls do Three.js. Até quatro malhas de material. O HTML foi entregue separadamente ao mantenedor; nenhum serviço de hospedagem foi configurado.
+
+## Iteração V3: mudança de direção artística
+
+A V2 não foi aprovada visualmente. A V3 usa `vegetation-v3.ts` com malhas de madeira e cards curvos ancorados nos ramos, UVs de atlas, normais de copa e cor por vértice. `botanical-textures.ts` cria RGBA 1024×1024 (quatro sprays) e casca 512×512 com sulcos ou marcas de bétula, sem imagens externas. O laboratório oferece forma árvore/arbusto, vento de intensidade, velocidade e direção ajustáveis, pausa e PNGs. A deformação CPU usa campo espacial coerente entre madeira e folhas, com flutter crescente a partir da base de cada card; não é simulação física nem vento exportável. As normais ficam em repouso durante o vento. As receitas V1/V2 continuam disponíveis e a V3 é padrão para novos assets. O OBJ exporta a pose estática; PNGs são baixados separadamente. GLB, integração plena ao catálogo, textura normal dedicada, folhas mais refinadas, medição de overdraw e aprovação artística ainda pendentes. O build e a suíte completa exigem instalação de dependências.

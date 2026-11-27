@@ -5,6 +5,8 @@ import type { AssetMetadata, TreeRecipe, VectorTuple } from '../../model/assets/
 import { createTaperedSweep } from './sweep';
 import { buildTreeShape } from './tree-shape';
 import { generateTreeMeshV2 } from './tree-mesh-v2';
+import { generateVegetationV3, deformVegetation } from './vegetation-v3';
+import { createBarkTexture, createFoliageAtlas } from '../../rendering/botanical-textures';
 import type { CrownAnchor } from './tree-shape';
 
 const palettes = {
@@ -111,11 +113,41 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
   }
 }
 
+interface WindMesh { geometry:Three.BufferGeometry; rest:Float32Array; weights:Float32Array; }
+
+function populateTreeV3(group:Three.Group,recipe:TreeRecipe):WindMesh[]{
+  const windMeshes:WindMesh[]=[];
+  for(const data of generateVegetationV3(recipe)){
+    const geometry=new Three.BufferGeometry();
+    const rest=new Float32Array(data.positions), live=rest.slice();
+    geometry.setAttribute('position',new Three.BufferAttribute(live,3).setUsage(Three.DynamicDrawUsage));
+    geometry.setAttribute('normal',new Three.Float32BufferAttribute(data.normals,3));
+    geometry.setAttribute('uv',new Three.Float32BufferAttribute(data.uvs,2));
+    geometry.setAttribute('color',new Three.Float32BufferAttribute(data.colors,3));
+    geometry.setIndex(data.indices);geometry.computeBoundingBox();geometry.computeBoundingSphere();
+    const foliage=data.name==='foliage';
+    // Canvas allocation is deliberately confined to the browser adapter.
+    const map=typeof document==='undefined'?undefined:new Three.CanvasTexture(foliage?createFoliageAtlas(recipe.parameters):createBarkTexture(recipe.parameters));
+    if(map){map.encoding=Three.sRGBEncoding;map.anisotropy=4;map.wrapS=map.wrapT=foliage?Three.ClampToEdgeWrapping:Three.RepeatWrapping;}
+    const material=new Three.MeshStandardMaterial({map,vertexColors:true,color:map?'#ffffff':foliage?'#729a54':'#79583c',
+      roughness:0.92,metalness:0,side:foliage?Three.DoubleSide:Three.FrontSide,alphaTest:foliage&&map?0.4:0,transparent:false});
+    if(!foliage&&map){material.bumpMap=map;material.bumpScale=0.07;}
+    if(foliage){material.emissive.set('#496634');material.emissiveIntensity=0.13;}
+    material.name=data.name;
+    const mesh=new Three.Mesh(geometry,material);mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;
+    // The static bounding sphere does not include the largest wind displacement.
+    mesh.frustumCulled=false;
+    group.add(mesh);windMeshes.push({geometry,rest,weights:new Float32Array(data.weights)});
+  }
+  return windMeshes;
+}
+
 export function generateDeciduousTree(input:TreeRecipe){
   const recipe=parseTreeRecipe(input),p=recipe.parameters;
   const group=new Three.Group();group.name='Deciduous_'+p.species;
   if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
-  else populateTreeV2(group,recipe);
+  else if(recipe.generatorVersion===2)populateTreeV2(group,recipe);
+  const windMeshes=recipe.generatorVersion===3?populateTreeV3(group,recipe):[];
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds=new Three.Box3().setFromObject(group);
   for(const child of group.children) child.position.y-=originalBounds.min.y;
@@ -130,7 +162,9 @@ export function generateDeciduousTree(input:TreeRecipe){
   };
   let triangles=0;
   group.traverse(object=>{if(object instanceof Three.Mesh)triangles+=(object.geometry.index?.count??object.geometry.getAttribute('position').count)/3;});
-  return {group,metadata,triangles,recipe,dispose(){
-    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()) material.dispose();}});
+  return {group,metadata,triangles,recipe,setWind(time:number,strength:number,direction:number){
+    for(const mesh of windMeshes){const position=mesh.geometry.getAttribute('position');deformVegetation(mesh.rest,mesh.weights,position.array as Float32Array,dimensions.y,time,strength,direction);position.needsUpdate=true;}
+  },dispose(){
+    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){if(material instanceof Three.MeshStandardMaterial)material.map?.dispose();material.dispose();}}});
   }};
 }

@@ -4,6 +4,7 @@ import * as Three from 'three';
 import { createAssetRandom } from '../src/model/assets/seed';
 import { createTreeRecipe, parseTreeRecipe, treeSpecies } from '../src/model/assets/tree';
 import type { AssetLod, TreeRecipe } from '../src/model/assets/tree';
+import { generateVegetationV3, deformVegetation } from '../src/generators/vegetation/vegetation-v3';
 import { generateTreeMeshV2 } from '../src/generators/vegetation/tree-mesh-v2';
 import { generateDeciduousTree } from '../src/generators/vegetation/deciduous-tree';
 import { serializeAssetObject, serializeTreeRecipe } from '../src/export/asset-obj';
@@ -43,15 +44,15 @@ test('seed is deterministic and differs by seed',()=>{
   assert.notEqual(createAssetRandom('PC-1')(),c());
 });
 test('recipe round-trip and runtime validation',()=>{
-  const recipe=createTreeRecipe();
+  const recipe:TreeRecipe={...createTreeRecipe(),generatorVersion:2};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
-  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:3}));
+  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:4}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,height:NaN}}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,trunkRadius:-1}}));
 });
 for(const species of treeSpecies){
   test(species+' has valid deterministic geometry and LODs',()=>{
-    const recipe=createTreeRecipe(species);
+    const recipe:TreeRecipe={...createTreeRecipe(species),generatorVersion:2};
     const results=([0,1,2] as const).map(lod=>inspect({...recipe,lod}));
     assert.ok(results[0]!.triangles>results[1]!.triangles&&results[1]!.triangles>results[2]!.triangles);
     assert.ok(results[0]!.triangles<=8000&&results[1]!.triangles<=2000&&results[2]!.triangles<=300);
@@ -68,7 +69,7 @@ test('winter and dead trees retain woody skeleton but no foliage',()=>{
 });
 test('five fixed seeds and parameter extremes stay valid',()=>{
   for(const seed of ['PC-OAK-001','PC-OAK-002','PC-OAK-003','PC-OAK-004','PC-OAK-005']){
-    const recipe=createTreeRecipe('oak',seed);
+    const recipe:TreeRecipe={...createTreeRecipe('oak',seed),generatorVersion:2};
     for(const lod of [0,1,2] as readonly AssetLod[]){
       inspect({...recipe,lod,parameters:{...recipe.parameters,age:'young',height:1.5,trunkRadius:0.06,curvature:1,density:0.2,rootExposure:1}});
       inspect({...recipe,lod,parameters:{...recipe.parameters,age:'old',height:12,trunkRadius:0.9,crownWidth:1.5,density:1}});
@@ -77,9 +78,9 @@ test('five fixed seeds and parameter extremes stay valid',()=>{
 });
 
 
-test('V1 remains reproducible and V2 is selected for new recipes',()=>{
+test('V1 remains reproducible and V3 is selected for new recipes',()=>{
   const current=createTreeRecipe();
-  assert.equal(current.generatorVersion,2);
+  assert.equal(current.generatorVersion,3);
   const legacy:TreeRecipe={...current,generatorVersion:1};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(legacy)) as unknown),legacy);
   assert.equal(inspect(legacy).obj,inspect(legacy).obj);
@@ -99,5 +100,27 @@ test('V2 pure geometry stays within budgets across species, seasons, health and 
       assert.equal(mesh.positions.length/3,mesh.uvs.length/2);
       assert.ok(mesh.indices.every(index=>Number.isInteger(index)&&index>=0&&index<mesh.positions.length/3));
     }
+  }
+});
+
+
+test('V3 botanical geometry, shrub, LOD and wind invariants',()=>{
+  for(const species of treeSpecies)for(const form of ['tree','shrub'] as const){
+    const base=createTreeRecipe(species),recipe:TreeRecipe={...base,parameters:{...base.parameters,form,...(form==='shrub'?{height:1.45,trunkRadius:0.075}:{})}};
+    assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
+    const results=([0,1,2] as const).map(lod=>generateVegetationV3({...recipe,lod}));
+    const totals=results.map(meshes=>meshes.reduce((total,m)=>total+m.indices.length/3,0));
+    assert.ok(totals[0]!>totals[1]!&&totals[1]!>totals[2]!);
+    assert.deepEqual(results[0],generateVegetationV3(recipe));
+    for(const meshes of results)for(const m of meshes){
+      assert.ok(m.positions.every(Number.isFinite)&&m.normals.every(Number.isFinite)&&m.uvs.every(Number.isFinite));
+      assert.equal(m.weights.length,m.positions.length/3);assert.equal(m.colors.length,m.positions.length);
+      assert.ok(m.indices.every(index=>Number.isInteger(index)&&index>=0&&index<m.positions.length/3));
+      const rest=new Float32Array(m.positions),target=new Float32Array(rest.length);
+      deformVegetation(rest,m.weights,target,recipe.parameters.height,1,0,0.5);assert.deepEqual(target,rest);
+      deformVegetation(rest,m.weights,target,recipe.parameters.height,1,1,0.5);assert.ok(target.every(Number.isFinite));assert.notDeepEqual(target,rest);
+      for(let i=0;i<rest.length;i+=3)if(rest[i+1]===0&&m.weights[i/3]===0)assert.deepEqual(target.slice(i,i+3),rest.slice(i,i+3));
+    }
+    const winter=generateVegetationV3({...recipe,parameters:{...recipe.parameters,season:'winter'}});assert.deepEqual(winter.map(m=>m.name),['bark']);
   }
 });

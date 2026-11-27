@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- V3 experimental de vegetação: substitui copas sólidas por sprays de folhas RGBA em cards curvos, atlas botânico original de quatro variantes, casca procedural, normais de copa, arbustos multihastes e vento parametrizado compartilhado. Mantém receitas V1/V2; permite baixar PNGs. OBJ exporta a pose de repouso, sem MTL/GLB. Validação integral ainda pendente.
+
 - Árvores V2: núcleo geométrico independente, curvas Bézier com afunilamento e alargamento basal, copas lobadas, folhas dobradas, perfis por espécie, LODs reorganizados e seletor V1/V2. Mantida a reprodução das receitas V1. Núcleo compilado isoladamente e prévia externa testada em navegador; build e testes completos ainda pendentes.
 
 - Na branch experimental, adicionado o gerador de árvores frondosas (quatro espécies), PRNG versionado, perfis afunilados, copa deformada, LOD0–2, laboratório isolado e exportação OBJ/receitas JSON. Revisão visual e execução dos testes pendentes; categoria geral de props permanece planejada.

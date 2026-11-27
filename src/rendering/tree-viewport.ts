@@ -25,6 +25,18 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
   ground.rotation.x=-Math.PI/2;ground.position.y=-0.015;ground.receiveShadow=true;scene.add(ground);
   let asset:TreeAsset|undefined;
   let radius=5;
+  let frame=0, strength=0, speed=1, direction=0.5, elapsed=0, previous=0;
+  function animate(now:number){
+    if(!strength||!asset||asset.recipe.generatorVersion!==3){frame=0;return;}
+    elapsed+=Math.min(0.05,(now-previous)/1000)*speed;previous=now;
+    asset.setWind(elapsed,strength,direction);draw();frame=requestAnimationFrame(animate);
+  }
+  function setWind(nextStrength:number,nextSpeed:number,nextDirection:number){
+    strength=Math.max(0,Math.min(1,nextStrength));speed=Math.max(0,Math.min(3,nextSpeed));direction=nextDirection;
+    if(frame)cancelAnimationFrame(frame);frame=0;
+    if(strength&&speed&&asset?.recipe.generatorVersion===3){previous=performance.now();frame=requestAnimationFrame(animate);}
+    else{asset?.setWind(0,0,direction);draw();}
+  }
   function draw(){renderer.render(scene,camera);onDraw(renderer.info.render.calls);}
   function view(direction:TreeView){
     const vectors:Record<TreeView,Three.Vector3>={
@@ -51,9 +63,10 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
     Object.assign(light.shadow.camera,{left:-radius*2,right:radius*2,top:radius*2,bottom:-radius*2,near:0.1,far:radius*10});
     light.shadow.camera.updateProjectionMatrix();
     view('quarter');
+    setWind(strength,speed,direction);
   }
   controls.addEventListener('change',draw);
   const observer=new ResizeObserver(resize);observer.observe(canvas);
   resize();
-  return {setAsset,view,dispose(){observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
+  return {setAsset,view,setWind,dispose(){if(frame)cancelAnimationFrame(frame);observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
 }

@@ -2,6 +2,7 @@ import { generateDeciduousTree } from '../generators/vegetation/deciduous-tree';
 import { createTreeRecipe, parseTreeRecipe, treePresets } from '../model/assets/tree';
 import type { TreeRecipe, TreeSpecies, TreeParameters } from '../model/assets/tree';
 import { serializeAssetObject, serializeTreeRecipe } from '../export/asset-obj';
+import { createBarkTexture, createFoliageAtlas } from '../rendering/botanical-textures';
 import { downloadFile } from '../export/download';
 import { createTreeViewport } from '../rendering/tree-viewport';
 import type { TreeView } from '../rendering/tree-viewport';
@@ -27,9 +28,10 @@ function markup(){
         <button data-view="front">Frente</button><button data-view="side">Lado</button><button data-view="back">Costas</button><button data-view="top">Topo</button><button data-view="quarter">¾</button>
       </nav>
       <div class="tree-metrics" id="tree-metrics" aria-live="polite"></div></main>
-    <aside><h1>Árvores frondosas</h1><p>Geometria procedural, materiais e sementes reproduzíveis. Protótipo para revisão artística.</p>
+    <aside><h1>Vegetação procedural</h1><p>V3: folhagem recortada, casca texturizada e vento. Compare V1/V2 e teste árvores ou arbustos.</p>
       <form id="tree-form">
-        <label>Gerador<select id="tree-version"><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
+        <label>Gerador<select id="tree-version"><option value="3">V3 — folhas e vento</option><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
+        <label>Forma<select id="tree-form-kind"><option value="tree">Árvore</option><option value="shrub">Arbusto</option></select></label>
         <label>Espécie<select id="tree-species"><option value="oak">Carvalho</option><option value="willow">Salgueiro</option><option value="maple">Bordo</option><option value="birch">Bétula</option></select></label>
         <label>Seed<input id="tree-seed" maxlength="128" required autocomplete="off"></label>
         <label>Estação<select id="tree-season"><option value="spring">Primavera</option><option value="summer">Verão</option><option value="autumn">Outono</option><option value="winter">Inverno</option></select></label>
@@ -40,8 +42,9 @@ function markup(){
         <button type="submit" class="tree-primary">Gerar árvore</button>
         <button type="button" id="tree-random">Nova seed</button>
       </form>
-      <div class="tree-export"><button id="tree-obj">Exportar OBJ</button><button id="tree-json">Receita JSON</button><label class="tree-import">Importar receita<input id="tree-import" type="file" accept=".json,application/json"></label></div>
-      <p class="tree-note">OBJ inclui geometria, UVs e normais; materiais PBR e GLB ainda não estão disponíveis nesta entrega.</p>
+      <fieldset class="tree-wind"><legend>Vento · V3</legend><label><span>Intensidade <output id="wind-value">35%</output></span><input id="tree-wind" type="range" min="0" max="100" value="35"></label><label>Velocidade<input id="tree-wind-speed" type="range" min="0.25" max="3" step="0.05" value="1"></label><label>Direção (°)<input id="tree-wind-direction" type="range" min="0" max="360" value="30"></label><button id="tree-wind-toggle" type="button">Pausar vento</button></fieldset>
+      <div class="tree-export"><button id="tree-foliage-png">Atlas PNG</button><button id="tree-bark-png">Casca PNG</button><button id="tree-obj">Exportar OBJ</button><button id="tree-json">Receita JSON</button><label class="tree-import">Importar receita<input id="tree-import" type="file" accept=".json,application/json"></label></div>
+      <p class="tree-note">OBJ estático inclui geometria, UVs e normais. Baixe os PNGs separadamente; MTL/GLB e vento exportável continuam pendentes.</p>
       <p id="tree-status" role="status" aria-live="polite"></p>
     </aside></div>`;
 }
@@ -52,6 +55,13 @@ export function startTreeLab(){
   let recipe=createTreeRecipe();
   let asset:ReturnType<typeof generateDeciduousTree>|undefined;
   let calls=0;
+  let windPaused=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function updateWind(){
+    const intensity=Number(element<HTMLInputElement>('tree-wind').value);
+    element('wind-value').textContent=intensity+'%';
+    element('tree-wind-toggle').textContent=windPaused?'Ativar vento':'Pausar vento';
+    viewport.setWind(windPaused?0:intensity/100,Number(element<HTMLInputElement>('tree-wind-speed').value),Number(element<HTMLInputElement>('tree-wind-direction').value)*Math.PI/180);
+  }
   const status=element<HTMLParagraphElement>('tree-status');
   function updateMetrics(){
     if(!asset)return;
@@ -61,6 +71,9 @@ export function startTreeLab(){
   function setControls(value:TreeRecipe){
     const p=value.parameters;
     element<HTMLSelectElement>('tree-version').value=String(value.generatorVersion);
+    element<HTMLSelectElement>('tree-form-kind').value=p.form??'tree';
+    element<HTMLSelectElement>('tree-form-kind').disabled=value.generatorVersion!==3;
+    element<HTMLInputElement>('tree-height').min=p.form==='shrub'?'0.35':'1.5';
     element<HTMLSelectElement>('tree-species').value=p.species;
     element<HTMLInputElement>('tree-seed').value=value.seed;
     element<HTMLSelectElement>('tree-season').value=p.season;
@@ -72,23 +85,44 @@ export function startTreeLab(){
   function readControls(){
     const parameters=Object.fromEntries(fields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber]));
     return parseTreeRecipe({...recipe,generatorVersion:Number(element<HTMLSelectElement>('tree-version').value),seed:element<HTMLInputElement>('tree-seed').value,lod:Number(element<HTMLSelectElement>('tree-lod').value),
-      parameters:{...parameters,species:element<HTMLSelectElement>('tree-species').value,season:element<HTMLSelectElement>('tree-season').value,
+      parameters:{...parameters,...(Number(element<HTMLSelectElement>('tree-version').value)===3&&element<HTMLSelectElement>('tree-form-kind').value==='shrub'?{form:'shrub'}:{}),species:element<HTMLSelectElement>('tree-species').value,season:element<HTMLSelectElement>('tree-season').value,
         age:element<HTMLSelectElement>('tree-age').value,health:element<HTMLSelectElement>('tree-health').value}});
   }
   function render(next:TreeRecipe){
     const generated=generateDeciduousTree(next);
-    viewport.setAsset(generated);asset=generated;recipe=next;setControls(recipe);updateMetrics();
+    viewport.setAsset(generated);asset=generated;recipe=next;setControls(recipe);updateMetrics();updateWind();
     status.textContent='Árvore V'+recipe.generatorVersion+' gerada com seed '+recipe.seed+'.';
   }
   function submit(){
     try{render(readControls());}catch(error){status.textContent=error instanceof Error?error.message:'Não foi possível gerar a árvore.';}
   }
   element<HTMLFormElement>('tree-form').addEventListener('submit',event=>{event.preventDefault();submit();});
-  element<HTMLSelectElement>('tree-version').addEventListener('change',submit);
+  element<HTMLSelectElement>('tree-version').addEventListener('change',()=>{
+    const version=Number(element<HTMLSelectElement>('tree-version').value);
+    if(version!==3&&recipe.parameters.form==='shrub'){
+      const species=recipe.parameters.species;
+      setControls({...recipe,generatorVersion:version as 1|2,parameters:{...treePresets[species]}});
+    }
+    submit();
+  });
+  element<HTMLSelectElement>('tree-form-kind').addEventListener('change',()=>{
+    const isShrub=element<HTMLSelectElement>('tree-form-kind').value==='shrub';
+    if(isShrub){setControls({...recipe,generatorVersion:3,parameters:{...treePresets[recipe.parameters.species],form:'shrub',height:1.45,trunkRadius:0.075,crownWidth:1.1,density:0.94,rootExposure:0}});}
+    else{setControls({...recipe,generatorVersion:3,parameters:{...treePresets[recipe.parameters.species]}});}
+    submit();
+  });
+  for(const id of ['tree-wind','tree-wind-speed','tree-wind-direction'])element(id).addEventListener('input',updateWind);
+  element('tree-wind-toggle').addEventListener('click',()=>{windPaused=!windPaused;updateWind();});
+  function downloadTexture(kind:'foliage'|'bark'){
+    const image=kind==='foliage'?createFoliageAtlas(recipe.parameters):createBarkTexture(recipe.parameters);
+    image.toBlob(blob=>{if(!blob){status.textContent='Falha ao gerar PNG.';return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='polycraft-'+recipe.parameters.species+'-'+kind+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+  }
+  element('tree-foliage-png').addEventListener('click',()=>downloadTexture('foliage'));
+  element('tree-bark-png').addEventListener('click',()=>downloadTexture('bark'));
   element<HTMLSelectElement>('tree-species').addEventListener('change',()=>{
     const species=element<HTMLSelectElement>('tree-species').value as TreeSpecies;
     const preset=treePresets[species];if(!preset)return;
-    setControls({...recipe,seed:element<HTMLInputElement>('tree-seed').value,parameters:{...preset}});submit();
+    setControls({...recipe,seed:element<HTMLInputElement>('tree-seed').value,parameters:recipe.parameters.form==='shrub'?{...preset,form:'shrub',height:1.45,trunkRadius:0.075,crownWidth:1.1,density:0.94,rootExposure:0}:{...preset}});submit();
   });
   element('tree-random').addEventListener('click',()=>{
     const values=crypto.getRandomValues(new Uint32Array(2));
@@ -96,7 +130,7 @@ export function startTreeLab(){
     submit();
   });
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button=>button.addEventListener('click',()=>viewport.view(button.dataset.view as TreeView)));
-  element('tree-obj').addEventListener('click',()=>{if(asset)downloadFile(serializeAssetObject(asset.group),'text/plain','polycraft-tree.obj');});
+  element('tree-obj').addEventListener('click',()=>{if(asset){asset.setWind(0,0,0);downloadFile(serializeAssetObject(asset.group),'text/plain','polycraft-tree.obj');}});
   element('tree-json').addEventListener('click',()=>downloadFile(serializeTreeRecipe(recipe),'application/json','polycraft-tree.json'));
   element<HTMLInputElement>('tree-import').addEventListener('change',async event=>{
     const input=event.currentTarget as HTMLInputElement;
