@@ -94,10 +94,11 @@ export function generateVegetationV3(recipe:TreeRecipe):VegetationMesh[]{
     if(p.health==='dry'&&rng()<0.31)return;
     const n=lod===0?3:lod===1?2:1;
     const hanging=p.species==='willow'&&!shrub;
-    const length=radius*(0.85+rng()*0.32)*(hanging?1.6:1);
+    const rawLength=radius*(0.85+rng()*0.32)*(hanging?1.6:1);
+    const length=hanging?Math.min(rawLength,Math.max(0.12,base[1]*0.84)):rawLength;
     for(let j=0;j<n;j++){
       const a=angle+(j-(n-1)/2)*1.02+(rng()-0.5)*0.48;
-      const tilt=hanging?-0.77-rng()*0.48:0.17+rng()*0.65;
+      const tilt=hanging?(inner?-0.32-rng()*0.45:-0.77-rng()*0.48):shrub?0.03+rng()*0.48:0.17+rng()*0.65;
       const direction=polar(a,1,tilt);
       const tint=Math.min(1,(inner?0.66:0.79)+rng()*0.21);
       card(foliage,base,direction,length*(hanging?0.69:1.02),length,(j%2===0?0.36:-0.56)+rng()*0.78,Math.floor(rng()*4),canopyCenter,tint);
@@ -106,13 +107,13 @@ export function generateVegetationV3(recipe:TreeRecipe):VegetationMesh[]{
   for(let i=0;i<count;i++){
     const rng=random('v3-limb-'+i),t=q.start+(q.end-q.start)*(i/(count-1)),a=phase+i*GOLDEN+(rng()-0.5)*0.65;
     const start=shrub?polar(a,r*0.21,r*0.11):sample(trunk,t);
-    const extent=h*(shrub?0.48:q.spread)*p.crownWidth*(shrub?0.76+rng()*0.3:1.25-0.57*t)*(0.84+rng()*0.33);
-    const rise=h*(shrub?0.62:q.rise)*(0.75+rng()*0.42),drop=shrub?0:q.drop*h;
+    const extent=h*(shrub?0.52:q.spread)*p.crownWidth*(shrub?1.07-0.43*i/(count-1)+rng()*0.22:1.25-0.57*t)*(0.84+rng()*0.33);
+    const rise=h*(shrub?0.24+0.52*i/(count-1):q.rise)*(0.75+rng()*0.42),drop=shrub?0:q.drop*h;
     const end=add(start,polar(a,extent,rise-drop*0.25));
     const limb:Curve=[start,add(start,polar(a-0.17,extent*0.19,rise*0.64)),add(start,polar(a+0.11,extent*0.67,rise+drop*0.12)),end];
     const br=r*(shrub?0.63:0.47-0.25*t);
     tube(bark,limb,br,br*0.09,lod===0?11:lod===1?6:3,lod===0?10:lod===1?7:5,0.19,a);
-    const leafSize=h*(shrub?0.49:0.25)*q.leaf*p.crownWidth*(lod===2?1.2:1);
+    const leafSize=h*(shrub?0.44:0.25)*q.leaf*p.crownWidth*(lod===2?1.2:1);
     spray(end,a,leafSize,'end-'+i);
     const secondary=lod===0?4:lod===1?3:2;
     for(let j=0;j<secondary;j++){
@@ -130,7 +131,7 @@ export function generateVegetationV3(recipe:TreeRecipe):VegetationMesh[]{
       }
     }
   }
-  if(!shrub)for(let i=0;i<6;i++)spray(sample(trunk,0.82+i*0.034),phase+i*GOLDEN,h*0.25*p.crownWidth,'top-'+i);
+  if(!shrub)for(let i=0;i<6;i++)spray(sample(trunk,0.82+i*0.034),phase+i*GOLDEN,h*0.25*p.crownWidth,'top-'+i,true);
   const result=[bark,foliage].filter(m=>m.indices.length);
   let low=Infinity;for(const m of result)for(let i=1;i<m.positions.length;i+=3)low=Math.min(low,m.positions[i]!);
   for(const m of result)for(let i=1;i<m.positions.length;i+=3)m.positions[i]=m.positions[i]!-low;

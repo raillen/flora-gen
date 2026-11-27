@@ -18,7 +18,8 @@ function drawLeaf(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,le
     for(let i=13;i>=0;i--){const t=i/14;ctx.lineTo(Math.sin(Math.PI*t)*(i%2?0.85:0.69),-t);}
   }else{ctx.bezierCurveTo(-0.83,-0.27,-0.68,-0.75,0,-1);ctx.bezierCurveTo(0.51,-0.74,0.65,-0.31,0,0);}
   ctx.closePath();
-  const gradient=ctx.createLinearGradient(-0.8,0,0.7,-1);gradient.addColorStop(0,colors[2]!);gradient.addColorStop(0.40,colors[0]!);gradient.addColorStop(0.72,colors[1]!);gradient.addColorStop(1,colors[0]!);
+  const variation=random();
+  const gradient=ctx.createLinearGradient(-0.8,0,0.7,-1);gradient.addColorStop(0,colors[2]!);gradient.addColorStop(0.40,colors[variation<0.28?2:0]!);gradient.addColorStop(0.72,colors[variation>0.52?1:0]!);gradient.addColorStop(1,colors[variation>0.86?1:0]!);
   ctx.fillStyle=gradient;ctx.fill();
   ctx.save();ctx.clip();ctx.strokeStyle='rgba(221,235,164,.36)';ctx.lineWidth=0.035;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-0.06,-0.46,0,-0.95);ctx.stroke();
   ctx.strokeStyle='rgba(209,228,149,.22)';ctx.lineWidth=0.018;
@@ -33,48 +34,60 @@ export function createFoliageAtlas(parameters:TreeParameters){
   for(let tile=0;tile<4;tile++){
     const rng=createAssetRandom('polycraft-botany-v3/'+parameters.species+'/'+tile);
     ctx.save();ctx.translate(tile%2*size,Math.floor(tile/2)*size);ctx.beginPath();ctx.rect(9,9,494,494);ctx.clip();
-    const hanging=parameters.species==='willow',leafWidth=hanging?5.5:parameters.species==='maple'?17:13;
+    const hanging=parameters.species==='willow',leafWidth=hanging?10.0:parameters.species==='maple'?26:parameters.species==='birch'?20:23;
     const stemX=256+(rng()-0.5)*38,stemY=493;
     ctx.strokeStyle='#766449';ctx.lineCap='round';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(stemX,stemY);ctx.quadraticCurveTo(256,250,256,34);ctx.stroke();
-    const sprays=10;
+    const sprays=8;
     for(let i=0;i<sprays;i++){
       const fraction=(i+1)/(sprays+1),baseY=stemY-420*fraction,side=i%2===0?-1:1;
       const reach=(130+64*Math.sin(fraction*Math.PI))*(0.81+rng()*0.21);
       const tipX=256+side*reach,tipY=baseY-70-rng()*24;
       ctx.strokeStyle=i%3===0?'#817550':'#756943';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(256,baseY);ctx.quadraticCurveTo(256+side*reach*0.42,baseY-53,tipX,tipY);ctx.stroke();
-      for(let j=0;j<10;j++){
-        const f=(j+0.7)/10,xx=256+side*reach*f,yy=baseY-(baseY-tipY)*f;
+      for(let j=0;j<7;j++){
+        const f=(j+0.7)/7,xx=256+side*reach*f,yy=baseY-(baseY-tipY)*f;
         const a=side*(0.8+(j%2?0.65:-0.63))+(rng()-0.5)*0.75;
-        const length=(hanging?65:45)*(0.74+rng()*0.55)*(1-0.17*f);
+        const length=(hanging?86:67)*(0.74+rng()*0.55)*(1-0.17*f);
         drawLeaf(ctx,xx,yy,a,length,leafWidth*(0.76+rng()*0.5),parameters.species,colors,rng);
       }
     }
-    for(let i=0;i<20;i++){
-      const f=(i+0.7)/20;
-      drawLeaf(ctx,256+(rng()-0.5)*32,stemY-430*f,(i%2===0?1:-1)*(0.35+rng()*0.65),35+rng()*22,leafWidth,parameters.species,colors,rng);
+    for(let i=0;i<14;i++){
+      const f=(i+0.7)/14;
+      drawLeaf(ctx,256+(rng()-0.5)*32,stemY-430*f,(i%2===0?1:-1)*(0.35+rng()*0.65),47+rng()*26,leafWidth,parameters.species,colors,rng);
     }
     ctx.restore();
   }
   return atlas;
 }
-/** Tileable procedural bark with correlated vertical strata, ridges and birch lenticels. */
+/** Periodic value noise gives bark variation without seams at the texture boundary. */
+function periodicNoise(u:number,v:number,columns:number,rows:number,seed:number){
+  const px=u*columns,py=v*rows,x=Math.floor(px),y=Math.floor(py);
+  const smooth=(t:number)=>t*t*(3-2*t),fx=smooth(px-x),fy=smooth(py-y);
+  function lattice(ix:number,iy:number){
+    const cx=((ix%columns)+columns)%columns,cy=((iy%rows)+rows)%rows;
+    let h=Math.imul(cx+seed,374761393)^Math.imul(cy+seed,668265263);h=Math.imul(h^(h>>>13),1274126177);
+    return ((h^(h>>>16))>>>0)/4294967295;
+  }
+  const a=lattice(x,y)*(1-fx)+lattice(x+1,y)*fx,b=lattice(x,y+1)*(1-fx)+lattice(x+1,y+1)*fx;
+  return a*(1-fy)+b*fy;
+}
+/** Tileable bark relief: elongated plates, irregular fissures, fine grain and birch lenticels. */
 export function createBarkTexture(parameters:TreeParameters){
   const {canvas:texture,ctx}=canvas(512),size=texture.width,random=createAssetRandom('polycraft-bark-v3/'+parameters.species);
-  const birch=parameters.species==='birch',base=birch?[184,180,155]:parameters.species==='willow'?[108,87,62]:[112,80,54];
-  const image=ctx.createImageData(size,size),phases=Array.from({length:6},()=>random()*Math.PI*2);
+  const birch=parameters.species==='birch',base=birch?[189,184,163]:parameters.species==='willow'?[110,89,63]:[113,81,55];
+  const image=ctx.createImageData(size,size),seed=Math.floor(random()*100000),relief=new Float32Array(size*size),tones=new Float32Array(size*size);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const u=x/size*Math.PI*2,v=y/size*Math.PI*2;
-    const warp=0.15*Math.sin(v*2+phases[0]!)+0.055*Math.sin(v*7+phases[1]!);
-    const line=Math.sin((u+warp)*17+phases[2]!)+0.34*Math.sin((u+warp)*31+phases[3]!);
-    const grain=Math.sin(u*73+v*2+phases[4]!)*Math.cos(v*11+phases[5]!);
-    const groove=Math.pow(Math.max(0,line),7)*16;
-    const mottling=7*Math.sin(u*3+v*2)+5*Math.sin(u*9-v*3);
-    const value=birch?mottling+grain*4-groove*0.25:mottling+grain*7+line*9-groove;
-    const at=(y*size+x)*4;
-    for(let k=0;k<3;k++)image.data[at+k]=Math.max(0,Math.min(255,base[k]!+value));
-    image.data[at+3]=255;
+    const u=x/size,v=y/size,warp=(periodicNoise(u,v,5,7,seed)-0.5)*0.075;
+    const plates=periodicNoise(u+warp,v,19,4,seed+11),grain=periodicNoise(u+warp,v,58,13,seed+37),fine=periodicNoise(u,v,145,90,seed+53);
+    const cracks=Math.pow(Math.max(0,1-Math.abs(plates-0.38)*10),5),patch=periodicNoise(u,v,9,11,seed+71);
+    const at=y*size+x;relief[at]=birch?0.22*plates+0.09*grain+0.05*fine:0.49*plates+0.2*grain+0.09*fine-0.3*cracks;
+    tones[at]=birch?(patch-0.5)*20+(fine-0.5)*10:(patch-0.5)*27+(grain-0.5)*20-cracks*25;
+  }
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const at=y*size+x,dx=relief[y*size+(x+1)%size]!-relief[y*size+(x+size-1)%size]!,dy=relief[((y+1)%size)*size+x]!-relief[((y+size-1)%size)*size+x]!;
+    const shade=Math.max(-32,Math.min(32,-dx*110-dy*35)),value=tones[at]!+shade;
+    for(let k=0;k<3;k++)image.data[at*4+k]=Math.max(0,Math.min(255,base[k]!+value));image.data[at*4+3]=255;
   }
   ctx.putImageData(image,0,0);
-  if(birch){for(let i=0;i<105;i++){const x=random()*size,y=random()*size,w=4+random()*47,h=1+random()*5;ctx.fillStyle=i%5===0?'#746e60':'#4d483d';for(const offset of [-size,0,size])ctx.fillRect(x+offset,y,w,h);}}
+  if(birch){for(let i=0;i<118;i++){const x=random()*size,y=random()*size,w=4+random()*46,h=1+random()*5;ctx.fillStyle=i%5===0?'#817767':'#544b40';for(const offset of [-size,0,size]){ctx.beginPath();ctx.ellipse(x+offset,y,w/2,h/2,(random()-0.5)*0.10,0,Math.PI*2);ctx.fill();}}}
   return texture;
 }
