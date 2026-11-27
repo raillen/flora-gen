@@ -1,4 +1,11 @@
 import * as Three from 'three';
+import { cantileverDepths, getArchitectureOptions } from '../model/architecture';
+import type { ArchitectureOptions } from '../model/architecture';
+import { buildFloorEnvelope } from './advanced-openings';
+import { createPlacedGroup, placeBox } from './architectural-parts';
+import { buildAnnex, getAnnexDimensions } from './annex';
+import { buildExternalStair, buildPergola, buildPorch } from './exterior-structures';
+import { getFloorOpenings } from './wall-layout';
 import type { BuildingParameters } from '../model/parameters';
 import { buildBalcony, buildGroundDeck, buildPenthouseRailing } from './balconies';
 import { buildDoor } from './doors';
@@ -37,32 +44,69 @@ export function generateBuilding(
 
 function assembleBuilding(context: BuildingContext) {
   const { parameters } = context;
-  const { width, depth, doorWidth, doorPosition, foundationHeight, floorHeight } = parameters;
+  const architecture = getArchitectureOptions(parameters.architecture);
+  const { width, doorWidth, doorPosition, floorHeight } = parameters;
   const doorCenterX = getDoorCenterX(width, doorWidth, doorPosition);
 
-  if (parameters.showBase) buildTerrain(context);
+  if (parameters.showBase) buildTerrain(context, architecture);
   buildFoundation(context);
 
-  let topFloor = { width, depth, baseY: foundationHeight - floorHeight };
+  let topFloor = getFloorPlacement(parameters, 0, architecture);
   for (let index = 0; index < parameters.floors; index++) {
-    const floor = getFloorPlacement(parameters, index);
-    buildFloor(context, floor, doorCenterX);
+    const floor = getFloorPlacement(parameters, index, architecture);
+    buildFloor(context, floor, doorCenterX, architecture);
     topFloor = floor;
   }
-  const topY = topFloor.baseY + floorHeight;
-  buildRoof(context, topFloor.width, topFloor.depth, topY);
+  const topY = topFloor.baseY + (parameters.floors > 0 ? floorHeight : 0);
+  const roofWall = getFloorWall(context, topFloor.index);
+  const roofContext = placeRoofContext({ ...context, materials: { ...context.materials, wall: roofWall } }, topFloor.offsetZ);
+  buildRoof(roofContext, topFloor.width, topFloor.depth, topY, architecture);
   if (parameters.hasArchitecturalDetails) buildDownspouts(context, topY);
+  buildExteriorOptions(context, architecture);
 }
 
-function getFloorPlacement(parameters: BuildingParameters, index: number): FloorPlacement {
+function getFloorPlacement(parameters: BuildingParameters, index: number, architecture: ArchitectureOptions): FloorPlacement {
   const isSetback = parameters.topSetback && parameters.floors > 1 && index === parameters.floors - 1;
+  const baseDepth = isSetback ? parameters.depth * 0.78 : parameters.depth;
+  const projection = index === 1 ? cantileverDepths[architecture.cantilever] : 0;
+  const extension = projection > 0 ? projection + (parameters.depth - baseDepth) / 2 : 0;
   return {
     index,
     width: isSetback ? parameters.width * 0.78 : parameters.width,
-    depth: isSetback ? parameters.depth * 0.78 : parameters.depth,
+    depth: baseDepth + extension,
     baseY: parameters.foundationHeight + index * parameters.floorHeight,
     isSetback,
+    offsetZ: extension / 2,
   };
+}
+
+function placeRoofContext(context: BuildingContext, offsetZ: number) {
+  if (!offsetZ) return context;
+  const roof = createPlacedGroup(context, [0, 0, offsetZ]);
+  const smokeGroup = new Three.Group();
+  smokeGroup.position.z = offsetZ;
+  context.smokeGroup.add(smokeGroup);
+  return { ...roof, smokeGroup };
+}
+
+function buildExteriorOptions(context: BuildingContext, architecture: ArchitectureOptions) {
+  const { parameters } = context;
+  if (architecture.annexSide !== 'none') {
+    buildAnnex(context, architecture);
+    if (architecture.pergola === 'terrace' && architecture.hasAnnexTerrace) {
+      const annex = getAnnexDimensions(parameters, architecture);
+      const terrace = createPlacedGroup(context, [annex.centerX, annex.height + 0.04, annex.frontZ - annex.depth / 2]);
+      buildPergola(terrace, annex.width * 0.74, Math.min(2.45, annex.depth * 0.71));
+    }
+  }
+  if (architecture.hasPorch) buildPorch(context, architecture.hasCommercialGroundFloor);
+  if (architecture.hasExternalStair && parameters.floors > 1) {
+    buildExternalStair(context, getFloorPlacement(parameters, 1, architecture), architecture);
+  }
+  if (architecture.pergola === 'yard') {
+    const yard = createPlacedGroup(context, [0, 0, -parameters.depth / 2 - 1.66]);
+    buildPergola(yard, Math.min(3.35, parameters.width * 0.7), 2.28);
+  }
 }
 
 function buildFoundation(context: BuildingContext) {
@@ -75,24 +119,52 @@ function buildFoundation(context: BuildingContext) {
   );
 }
 
-function buildFloor(context: BuildingContext, floor: FloorPlacement, doorCenterX: number) {
-  const { addPart, buildingGroup, materials, parameters } = context;
-  const { index, width, depth, baseY, isSetback } = floor;
-  const floorHeight = parameters.floorHeight;
-  const body = createBeveledBox(width, floorHeight, depth, 0.035);
-  addPart(buildingGroup, body, materials.wall, [0, baseY + floorHeight / 2, 0], [0, 0, 0], `Floor_${index + 1}_Body`, true, 0.48);
+function buildFloor(root: BuildingContext, floor: FloorPlacement, doorCenterX: number, architecture: ArchitectureOptions) {
+  const { parameters } = root;
+  const { index, depth, baseY, isSetback, offsetZ } = floor;
+  const context = offsetZ ? createPlacedGroup(root, [0, 0, offsetZ]) : root;
+  const wallMaterial = getFloorWall(context, index);
+  const openings = getFloorOpenings(parameters, floor, architecture, doorCenterX);
+  const isCommercial = openings.front.some(opening => opening.kind === 'shop');
+  const hasCornerGlazing = openings.front.some(opening => opening.kind === 'corner');
 
+  buildFloorEnvelope(context, floor, wallMaterial, openings, architecture);
+  if (offsetZ) buildCantileverSoffit(context, floor, cantileverDepths[architecture.cantilever]);
   if (parameters.hasFloorTrim) buildFloorTrim(context, floor);
-  if (parameters.hasCornerPillars) buildCornerPillars(context, floor);
-  if (parameters.hasLouvers && !isSetback) buildFacadeLouvers(context, floor, doorCenterX);
-  if (isSetback) buildPenthouseDeck(context, baseY);
-  if (index === 0) buildDoor(context, doorCenterX, baseY, depth / 2);
-
-  if (parameters.balconyType !== 'none') {
-    if (index >= 1 && !isSetback) buildBalcony(context, floor);
-    else if (parameters.floors === 1 && index === 0) buildGroundDeck(context);
+  if (parameters.hasCornerPillars) buildCornerPillars(context, floor, isCommercial, hasCornerGlazing);
+  const hasLouvers = parameters.hasLouvers && !isSetback && !openings.front.some(opening => opening.kind !== 'entrance');
+  if (hasLouvers) buildFacadeLouvers(context, floor, doorCenterX);
+  if (isSetback) buildPenthouseDeck(root, baseY);
+  if (index === 0 && !isCommercial) {
+    const entrance = architecture.hasPorch
+      ? { ...context, parameters: { ...parameters, hasAwning: false, hasSteps: false } }
+      : context;
+    buildDoor(entrance, doorCenterX, baseY, depth / 2);
   }
-  buildFloorWindows(context, floor, doorCenterX);
+  if (parameters.balconyType !== 'none') {
+    if (index >= 1 && (!isSetback || offsetZ > 0)) {
+      const connectsToStair = architecture.hasExternalStair && index === 1 && architecture.annexSide !== 'right';
+      buildBalcony(context, floor, connectsToStair);
+    }
+    else if (parameters.floors === 1 && index === 0 && !architecture.hasPorch && !isCommercial) buildGroundDeck(context);
+  }
+  buildFloorWindows(context, floor, doorCenterX, openings, hasLouvers);
+}
+
+function getFloorWall({ materials }: BuildingContext, index: number) {
+  const zone = index === 0 ? materials.groundFloorWall : materials.upperFloorWall;
+  return materials.floorWalls.get(index + 1) ?? zone ?? materials.wall;
+}
+
+function buildCantileverSoffit(context: BuildingContext, floor: FloorPlacement, projection: number) {
+  const { accent, warmBulb } = context.materials;
+  const centerZ = floor.depth / 2 - projection / 2;
+  placeBox(context, 'CantileverSoffit', accent, [floor.width, 0.12, projection],
+    [0, floor.baseY - 0.035, centerZ]);
+  for (const position of [-0.27, 0, 0.27]) {
+    placeBox(context, 'CantileverDownlight', warmBulb, [0.17, 0.04, 0.17],
+      [floor.width * position, floor.baseY - 0.112, centerZ]);
+  }
 }
 
 function buildFloorTrim(context: BuildingContext, floor: FloorPlacement) {
@@ -105,7 +177,7 @@ function buildFloorTrim(context: BuildingContext, floor: FloorPlacement) {
     materials.frame, [0, baseY + floorHeight - trimHeight - 0.02, 0], [0, 0, 0], `Floor_${index + 1}_ShadowLine`, false);
 }
 
-function buildCornerPillars(context: BuildingContext, floor: FloorPlacement) {
+function buildCornerPillars(context: BuildingContext, floor: FloorPlacement, hasShopFront: boolean, hasCornerGlazing: boolean) {
   const { addPart, buildingGroup, materials, parameters: { floorHeight } } = context;
   const pillarSize = 0.26;
   const cornerX = floor.width / 2 - pillarSize / 2 + 0.05;
@@ -114,6 +186,7 @@ function buildCornerPillars(context: BuildingContext, floor: FloorPlacement) {
   const pillar = createBeveledBox(pillarSize, floorHeight, pillarSize, 0.02);
   const corners = [[-cornerX, -cornerZ], [cornerX, -cornerZ], [-cornerX, cornerZ], [cornerX, cornerZ]] as const;
   corners.forEach(([positionX, positionZ], index) => {
+    if (positionZ > 0 && (hasShopFront || (hasCornerGlazing && positionX > 0))) return;
     addPart(buildingGroup, pillar, materials.accent, [positionX, centerY, positionZ], [0, 0, 0], `Pillar_${floor.index}_${index}`);
   });
 }

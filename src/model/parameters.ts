@@ -1,3 +1,5 @@
+import type { ArchitectureOptions } from './architecture';
+
 export const optionValues = {
   roofType: ['flat', 'gable', 'hip', 'shed'],
   windowType: ['modern', 'panoramic', 'grid', 'arch', 'round'],
@@ -50,4 +52,5 @@ export interface BuildingParameters {
   textureStrength: number;
   glassOpacity: number;
   colors: AssetColors;
+  architecture?: Partial<ArchitectureOptions>;
 }

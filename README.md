@@ -18,9 +18,22 @@ Abra o endereço exibido pelo Vite. Use o botão esquerdo para orbitar, Shift ou
 ## Ajustar um modelo
 
 - Em **Modelos**, abra o menu **Categoria** e escolha um modelo pelas miniaturas. As categorias planejadas aparecem como indisponíveis.
-- Em **Geometria**, ajuste estrutura, telhado, janelas e sacadas. Em **Aparência**, ajuste materiais, cores e terreno.
+- Em **Geometria**, ajuste estrutura, telhado, janelas e sacadas. Em **Arquitetura**, adicione volumes, acessos e detalhes de fachada e cobertura. Em **Aparência**, ajuste materiais, cores e terreno.
 - Arraste o controle deslizante ou digite um valor no campo ao lado. Pressione **Enter** para aplicar ou **Esc** para voltar ao último valor aplicado.
 - Use **Restaurar** para recuperar os parâmetros do modelo em uso. Salve os parâmetros em **Receita JSON** ou use **Exportar .OBJ** para baixar a malha.
+
+## Opções de arquitetura
+
+| Seção | Opções |
+| --- | --- |
+| Volumes e acessos | Anexo lateral como garagem, edícula ou volume secundário. A garagem aceita portão ripado, basculante ou vão aberto. Inclui terraço, balanço do segundo andar, alpendre e escada metálica. |
+| Fachada e materiais | Térreo comercial com vitrines, toldo listrado e letreiro. Escolha materiais para o térreo, os andares superiores ou um andar específico. |
+| Aberturas avançadas | Janelas salientes e de canto, venezianas externas abertas ou fechadas e portas de correr para sacadas. |
+| Cobertura e terraço | Águas-furtadas em telhados de duas ou quatro águas. Pergolado no quintal, em cobertura plana ou sobre o anexo. Caixa d’água, torre de elevador, antenas e letreiro de neon. |
+
+O material de um andar específico tem prioridade sobre o material do grupo. As aberturas se ajustam ao espaço disponível na fachada. O botão de reenquadrar a câmera considera os novos volumes.
+
+A receita JSON registra as opções de arquitetura configuradas, incluindo os revestimentos por andar. O OBJ exporta a geometria das novas peças e dos vãos.
 
 ## Onde alterar
 

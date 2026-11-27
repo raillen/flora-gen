@@ -7,6 +7,7 @@
 - Documentar a estrutura e as normas de implementação. Incluir no projeto as skills instaladas que se aplicam à manutenção.
 - Acompanhar a compatibilidade dos quatro presets com regressões de geometria e receita.
 - Organizar a edição em abas e reunir os modelos em um catálogo com seletor de categorias.
+- Adicionar a aba Arquitetura com anexos, balanços, comércio, revestimentos por andar, aberturas, coberturas e acessos externos.
 
 ## Próximos pontos de manutenção
 

@@ -9,6 +9,7 @@ import '@phosphor-icons/web/bold/style.css';
 import './styles.css';
 import './ui/inspector.css';
 
+import { Box3 } from 'three';
 import { getBuildingStatistics } from './building/generate';
 import { downloadFile } from './export/download';
 import { serializeRecipe, serializeWavefrontObject } from './export/serialize';
@@ -50,8 +51,13 @@ function startStudio(showToast: ShowToast) {
   function loadPreset(presetName: PresetName, preserveAngle: boolean) {
     const parameters = copyPreset(presetName);
     if (!applyBuildingState({ ...state, activePreset: presetName, parameters })) return false;
-    viewport.cameraControls.frameBuilding(parameters, preserveAngle);
+    frameCurrentBuilding(preserveAngle);
     return true;
+  }
+
+  function frameCurrentBuilding(preserveAngle = false) {
+    const bounds = state.parameters.architecture ? new Box3().setFromObject(building) : undefined;
+    viewport.cameraControls.frameBuilding(state.parameters, preserveAngle, bounds);
   }
 
   function setParameters(parameters: BuildingParameters) {
@@ -86,7 +92,7 @@ function startStudio(showToast: ShowToast) {
     toggleViewport,
     zoomIn: viewport.cameraControls.zoomIn,
     zoomOut: viewport.cameraControls.zoomOut,
-    resetCamera: () => viewport.cameraControls.frameBuilding(state.parameters),
+    resetCamera: () => frameCurrentBuilding(),
     resetParameters: () => {
       if (!loadPreset(state.activePreset, false)) return;
       refreshInspector();
@@ -96,7 +102,7 @@ function startStudio(showToast: ShowToast) {
       const parameters = randomizeBuilding(state.parameters);
       if (!setParameters(parameters)) return;
       refreshInspector();
-      viewport.cameraControls.frameBuilding(parameters, true);
+      frameCurrentBuilding(true);
       showToast('Nova variação procedural gerada!');
     },
     exportModel: () => {
@@ -113,7 +119,7 @@ function startStudio(showToast: ShowToast) {
     },
   });
 
-  viewport.cameraControls.frameBuilding(state.parameters);
+  frameCurrentBuilding();
   viewport.renderFrame();
 }
 

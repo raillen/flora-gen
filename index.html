@@ -184,6 +184,9 @@
         <button id="inspector-tab-geometry" type="button" role="tab" aria-selected="false" aria-controls="inspector-geometry" tabindex="-1">
           <i class="ph-bold ph-ruler" aria-hidden="true"></i> Geometria
         </button>
+        <button id="inspector-tab-architecture" type="button" role="tab" aria-selected="false" aria-controls="inspector-architecture" tabindex="-1">
+          <i class="ph-bold ph-buildings" aria-hidden="true"></i> Arquitetura
+        </button>
         <button id="inspector-tab-appearance" type="button" role="tab" aria-selected="false" aria-controls="inspector-appearance" tabindex="-1">
           <i class="ph-bold ph-palette" aria-hidden="true"></i> Aparência
         </button>
@@ -462,6 +465,76 @@
               <input type="range" id="range-balconyDepth" data-param="balconyDepth" min="0.6" max="2.0" step="0.1" class="inspector-range" />
               <p id="error-balconyDepth" class="parameter-error" role="status"></p>
             </div>
+          </div>
+        </details>
+      </section>
+
+      <section id="inspector-architecture" class="inspector-page" role="tabpanel" aria-labelledby="inspector-tab-architecture" tabindex="0" hidden>
+        <details class="inspector-section" open>
+          <summary>
+            <span class="section-icon"><i class="ph-bold ph-buildings" aria-hidden="true"></i></span>
+            <span class="section-heading">
+              <span class="section-title">Volumes e acessos</span>
+              <span class="section-description">Anexo, balanço, alpendre e escada</span>
+            </span>
+            <i class="ph-bold ph-caret-down section-caret" aria-hidden="true"></i>
+          </summary>
+          <div class="section-fields architecture-fields">
+            <div class="architecture-inputs" id="architecture-volumes"></div>
+            <p class="architecture-note">O balanço e a escada precisam de pelo menos dois andares.</p>
+          </div>
+        </details>
+        <details class="inspector-section">
+          <summary>
+            <span class="section-icon"><i class="ph-bold ph-storefront" aria-hidden="true"></i></span>
+            <span class="section-heading">
+              <span class="section-title">Fachada e materiais</span>
+              <span class="section-description">Comércio no térreo e revestimentos por nível</span>
+            </span>
+            <i class="ph-bold ph-caret-down section-caret" aria-hidden="true"></i>
+          </summary>
+          <div class="section-fields architecture-fields">
+            <div class="architecture-inputs" id="architecture-facade"></div>
+            <fieldset class="architecture-inputs floor-textures">
+              <legend>Material de um andar específico</legend>
+              <label class="architecture-choice" for="architecture-material-floor">
+                <span>Andar</span>
+                <select class="architecture-select" id="architecture-material-floor"></select>
+              </label>
+              <label class="architecture-choice" for="architecture-material-override">
+                <span>Acabamento do andar</span>
+                <select class="architecture-select" id="architecture-material-override"></select>
+              </label>
+              <p class="architecture-note">O acabamento individual tem prioridade sobre o material do grupo.</p>
+            </fieldset>
+          </div>
+        </details>
+        <details class="inspector-section">
+          <summary>
+            <span class="section-icon"><i class="ph-bold ph-grid-four" aria-hidden="true"></i></span>
+            <span class="section-heading">
+              <span class="section-title">Aberturas avançadas</span>
+              <span class="section-description">Janelas salientes, de canto e portas de correr</span>
+            </span>
+            <i class="ph-bold ph-caret-down section-caret" aria-hidden="true"></i>
+          </summary>
+          <div class="section-fields architecture-fields">
+            <div class="architecture-inputs" id="architecture-openings"></div>
+            <p class="architecture-note">As portas de correr precisam de uma sacada nos andares superiores.</p>
+          </div>
+        </details>
+        <details class="inspector-section">
+          <summary>
+            <span class="section-icon"><i class="ph-bold ph-caret-double-up" aria-hidden="true"></i></span>
+            <span class="section-heading">
+              <span class="section-title">Cobertura e terraço</span>
+              <span class="section-description">Águas-furtadas, pergolado e equipamentos</span>
+            </span>
+            <i class="ph-bold ph-caret-down section-caret" aria-hidden="true"></i>
+          </summary>
+          <div class="section-fields architecture-fields">
+            <div class="architecture-inputs" id="architecture-roof"></div>
+            <p class="architecture-note">Águas-furtadas pedem telhado de duas ou quatro águas. Em telhados inclinados, os equipamentos ganham suportes.</p>
           </div>
         </details>
       </section>

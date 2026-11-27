@@ -9,6 +9,7 @@ export function createCameraControls(camera: Three.PerspectiveCamera, canvas: HT
   const desiredTarget = target.clone();
   const orbit = { ...initialOrbit };
   const desiredOrbit = { ...initialOrbit };
+  let maximumRadius = 55;
   let dragMode: 'orbit' | 'pan' | 'pinch' | null = null;
   let previousPoint: Point = { x: 0, y: 0 };
   let previousPinchDistance = 0;
@@ -65,7 +66,7 @@ export function createCameraControls(camera: Three.PerspectiveCamera, canvas: HT
       const pinch = getPinch(event.touches);
       if (!pinch) return;
       const zoomOffset = (previousPinchDistance - pinch.distance) * 0.05;
-      desiredOrbit.radius = Three.MathUtils.clamp(desiredOrbit.radius + zoomOffset, 5, 55);
+      desiredOrbit.radius = Three.MathUtils.clamp(desiredOrbit.radius + zoomOffset, 5, maximumRadius);
       panBy(pinch.center.x - previousPoint.x, pinch.center.y - previousPoint.y);
       previousPoint = pinch.center;
       previousPinchDistance = pinch.distance;
@@ -83,7 +84,7 @@ export function createCameraControls(camera: Three.PerspectiveCamera, canvas: HT
     canvas.addEventListener('wheel', event => {
       event.preventDefault();
       const zoomSpeed = desiredOrbit.radius * 0.0012;
-      desiredOrbit.radius = Three.MathUtils.clamp(desiredOrbit.radius + event.deltaY * zoomSpeed, 5, 55);
+      desiredOrbit.radius = Three.MathUtils.clamp(desiredOrbit.radius + event.deltaY * zoomSpeed, 5, maximumRadius);
     }, { passive: false });
     canvas.addEventListener('touchstart', startTouch);
     canvas.addEventListener('touchmove', moveTouch, { passive: false });
@@ -91,11 +92,17 @@ export function createCameraControls(camera: Three.PerspectiveCamera, canvas: HT
     canvas.addEventListener('touchcancel', () => { dragMode = null; });
   }
 
-  function frameBuilding(parameters: BuildingParameters, preserveAngle = false) {
+  function frameBuilding(parameters: BuildingParameters, preserveAngle = false, bounds?: Three.Box3) {
     const totalHeight = parameters.foundationHeight + parameters.floors * parameters.floorHeight + parameters.roofHeight;
-    const maximumDimension = Math.max(parameters.width, parameters.depth, totalHeight);
-    desiredTarget.set(0, totalHeight * 0.44, 0);
+    const dimensions = bounds?.getSize(new Three.Vector3());
+    const center = bounds?.getCenter(new Three.Vector3());
+    const maximumDimension = dimensions
+      ? Math.max(dimensions.x, dimensions.y, dimensions.z)
+      : Math.max(parameters.width, parameters.depth, totalHeight);
+    if (center) desiredTarget.copy(center);
+    else desiredTarget.set(0, totalHeight * 0.44, 0);
     desiredOrbit.radius = Math.max(12, maximumDimension * 1.9);
+    maximumRadius = Math.max(55, desiredOrbit.radius * 1.6);
     if (!preserveAngle) {
       desiredOrbit.theta = initialOrbit.theta;
       desiredOrbit.phi = initialOrbit.phi;
@@ -124,7 +131,7 @@ export function createCameraControls(camera: Three.PerspectiveCamera, canvas: HT
     frameBuilding,
     update,
     zoomIn: () => { desiredOrbit.radius = Math.max(5.5, desiredOrbit.radius * 0.82); },
-    zoomOut: () => { desiredOrbit.radius = Math.min(55, desiredOrbit.radius * 1.22); },
+    zoomOut: () => { desiredOrbit.radius = Math.min(maximumRadius, desiredOrbit.radius * 1.22); },
   };
 }
 

@@ -1,25 +1,36 @@
 import * as Three from 'three';
+import { buildShutters } from './advanced-openings';
+import { getArchitectureOptions } from '../model/architecture';
+import type { ArchitectureOptions } from '../model/architecture';
+import type { WallSide, WallOpening, WallOpenings } from './wall-layout';
 import { createBeveledBox, createArchShapeGeometry } from './geometry';
 import type { BuildingContext } from './parts';
 import type { FloorPlacement } from './parts';
 import { getLouverPlacement } from './placement';
 
-export function buildFloorWindows(context: BuildingContext, floor: FloorPlacement, doorCenterX: number) {
+export function buildFloorWindows(context: BuildingContext, floor: FloorPlacement, doorCenterX: number, openings: WallOpenings, hasLouvers: boolean) {
   const { parameters } = context;
   const { width, depth } = floor;
   const sideColumns = Math.max(1, Math.round(parameters.windowColumns * (depth / width)));
   const frontColumns = floor.isSetback ? Math.max(1, parameters.windowColumns - 1) : parameters.windowColumns;
 
-  const walls = [
-    { length: width, columns: frontColumns, isFront: true, rotationY: 0, centerX: 0, centerZ: depth / 2 },
-    { length: width, columns: frontColumns, isFront: false, rotationY: Math.PI, centerX: 0, centerZ: -depth / 2 },
-    { length: depth, columns: sideColumns, isFront: false, rotationY: Math.PI / 2, centerX: width / 2, centerZ: 0 },
-    { length: depth, columns: sideColumns, isFront: false, rotationY: -Math.PI / 2, centerX: -width / 2, centerZ: 0 },
+  const walls: WallPlacement[] = [
+    { side: 'front', length: width, columns: frontColumns, isFront: true, rotationY: 0, centerX: 0, centerZ: depth / 2 },
+    { side: 'back', length: width, columns: frontColumns, isFront: false, rotationY: Math.PI, centerX: 0, centerZ: -depth / 2 },
+    { side: 'right', length: depth, columns: sideColumns, isFront: false, rotationY: Math.PI / 2, centerX: width / 2, centerZ: 0 },
+    { side: 'left', length: depth, columns: sideColumns, isFront: false, rotationY: -Math.PI / 2, centerX: -width / 2, centerZ: 0 },
   ];
-  for (const wall of walls) buildWallWindows(context, floor, doorCenterX, wall);
+  const architecture = getArchitectureOptions(parameters.architecture);
+  for (const wall of walls) {
+    const reserved = openings[wall.side];
+    if (!reserved.some(opening => opening.kind === 'shop')) {
+      buildWallWindows(context, floor, doorCenterX, wall, reserved, architecture.shutters, hasLouvers);
+    }
+  }
 }
 
 interface WallPlacement {
+  side: WallSide;
   length: number;
   columns: number;
   isFront: boolean;
@@ -28,7 +39,7 @@ interface WallPlacement {
   centerZ: number;
 }
 
-function buildWallWindows(context: BuildingContext, floor: FloorPlacement, doorCenterX: number, wall: WallPlacement) {
+function buildWallWindows(context: BuildingContext, floor: FloorPlacement, doorCenterX: number, wall: WallPlacement, openings: readonly WallOpening[], shutters: ArchitectureOptions['shutters'], hasLouvers: boolean) {
   const { parameters } = context;
   const { length, columns, isFront } = wall;
   const isGroundEntrance = floor.index === 0 && isFront;
@@ -36,7 +47,7 @@ function buildWallWindows(context: BuildingContext, floor: FloorPlacement, doorC
   const centerY = floor.baseY + parameters.floorHeight * 0.54;
   if (columns <= 0) return;
 
-  if (parameters.windowType === 'panoramic' && !isGroundEntrance) {
+  if (parameters.windowType === 'panoramic' && !isGroundEntrance && !openings.length && shutters === 'none') {
     const stripWidth = Math.min(length - 0.75, Math.max(parameters.windowWidth * columns * 0.72, length * 0.72));
     if (stripWidth > 0.85) {
       const wallGroup = createWallGroup(context.buildingGroup, wall, centerY);
@@ -47,17 +58,19 @@ function buildWallWindows(context: BuildingContext, floor: FloorPlacement, doorC
 
   const usableWidth = length - 0.8;
   const slotWidth = usableWidth / columns;
-  const width = Math.min(parameters.windowWidth, slotWidth - 0.26);
+  const width = Math.min(parameters.windowWidth, (slotWidth - 0.26) / (shutters === 'open' ? 1.5 : 1));
   if (width < 0.35) return;
 
-  const louvers = parameters.hasLouvers && !floor.isSetback && isFront ? getLouverPlacement(floor.width, doorCenterX) : null;
+  const louvers = hasLouvers && isFront ? getLouverPlacement(floor.width, doorCenterX) : null;
   for (let columnIndex = 0; columnIndex < columns; columnIndex++) {
     const centerX = -usableWidth / 2 + slotWidth * (columnIndex + 0.5);
     // A abertura só cabe quando o vão inteiro fica fora da porta e do painel.
     if (isGroundEntrance && Math.abs(centerX - doorCenterX) < parameters.doorWidth / 2 + 0.42 + width / 2) continue;
     if (louvers && Math.abs(centerX - louvers.centerX) < louvers.panelWidth / 2 + width / 2 + 0.08) continue;
+    const halfWidth = width * (shutters === 'open' ? 0.94 : 0.5);
+    if (openings.some(opening => centerX + halfWidth + 0.11 > opening.left && centerX - halfWidth - 0.11 < opening.right)) continue;
     const wallGroup = createWallGroup(context.buildingGroup, wall, centerY);
-    buildSingleWindow(context, wallGroup, { centerX, width, height, subdivisions: 1, allowFlowerBox: isFront });
+    buildSingleWindow(context, wallGroup, { centerX, width, height, subdivisions: 1, allowFlowerBox: isFront }, shutters);
   }
 }
 
@@ -77,7 +90,7 @@ interface WindowPlacement {
   allowFlowerBox: boolean;
 }
 
-function buildSingleWindow(context: BuildingContext, parent: Three.Group, window: WindowPlacement) {
+function buildSingleWindow(context: BuildingContext, parent: Three.Group, window: WindowPlacement, shutters: ArchitectureOptions['shutters'] = 'none') {
   const windowGroup = new Three.Group();
   windowGroup.position.set(window.centerX, 0, 0);
   parent.add(windowGroup);
@@ -85,6 +98,8 @@ function buildSingleWindow(context: BuildingContext, parent: Three.Group, window
   const { parameters } = context;
   const { width, height, subdivisions, allowFlowerBox } = window;
   const frameThickness = parameters.windowFrame;
+  if (shutters !== 'none') buildShutters({ ...context, buildingGroup: windowGroup }, width, height, shutters);
+
   if (parameters.windowType === 'round') {
     buildRoundWindow(context, windowGroup, width, height, frameThickness);
     return;

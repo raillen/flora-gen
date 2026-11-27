@@ -10,6 +10,7 @@ export interface FloorPlacement {
   depth: number;
   baseY: number;
   isSetback: boolean;
+  offsetZ: number;
 }
 
 export interface SmokePuff {

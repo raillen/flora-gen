@@ -1,4 +1,5 @@
 import type { Color, Material, Side } from 'three';
+import { getArchitectureOptions } from '../model/architecture';
 import type { BuildingParameters } from '../model/parameters';
 
 export interface MaterialOptions {
@@ -18,8 +19,31 @@ export type CreateMaterial = (color: Color | string | number, options?: Material
 export function createBuildingMaterials(parameters: BuildingParameters, isNight: boolean, createMaterial: CreateMaterial) {
   const colors = parameters.colors;
   const isLitInside = parameters.windowGlow || isNight;
+  const architecture = getArchitectureOptions(parameters.architecture);
+  const groundTexture = architecture.groundWallTexture === 'inherit' && architecture.hasCommercialGroundFloor
+    ? 'concrete'
+    : architecture.groundWallTexture;
+  const wallOptions = { bumpScale: 0.045, roughness: 0.84 };
+  const wallMaterials = new Map<BuildingParameters['wallTexture'], Material>();
+  function createWall(texture: BuildingParameters['wallTexture']) {
+    const existing = wallMaterials.get(texture);
+    if (existing) return existing;
+    const material = createMaterial(colors.wall, { ...wallOptions, textureKey: texture });
+    wallMaterials.set(texture, material);
+    return material;
+  }
+  const floorWalls = new Map<number, Material>();
+  for (const [name, texture] of Object.entries(architecture.floorWallTextures)) {
+    const floor = Number(name);
+    if (texture && Number.isInteger(floor) && floor > 0 && floor <= parameters.floors) floorWalls.set(floor, createWall(texture));
+  }
   return {
-    wall: createMaterial(colors.wall, { textureKey: parameters.wallTexture, bumpScale: 0.045, roughness: 0.84 }),
+    wall: createWall(parameters.wallTexture),
+    groundFloorWall: groundTexture === 'inherit' ? undefined : createWall(groundTexture),
+    upperFloorWall: architecture.upperWallTexture === 'inherit' ? undefined : createWall(architecture.upperWallTexture),
+    floorWalls,
+    awningStripe: architecture.hasCommercialGroundFloor ? createMaterial('#ac3447', { roughness: 0.85 }) : undefined,
+    signLetter: architecture.hasNeonSign ? createMaterial('#ff58a8', { emissive: 1.15, roughness: 0.36 }) : undefined,
     accent: createMaterial(colors.accent, { textureKey: 'concrete', bumpScale: 0.03, roughness: 0.78 }),
     foundation: createMaterial(colors.accent, { textureKey: 'brick', bumpScale: 0.06, roughness: 0.88 }),
     roof: createMaterial(colors.roof, { textureKey: parameters.roofType === 'flat' ? 'concrete' : 'roof', bumpScale: 0.065, roughness: 0.75 }),

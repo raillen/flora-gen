@@ -4,8 +4,9 @@ import type { BuildingContext } from './parts';
 import type { BuildingParameters } from '../model/parameters';
 import type { Coordinates } from './geometry';
 import type { FloorPlacement } from './parts';
+import { getExternalStairLanding } from './wall-layout';
 
-function buildRailingSegment(
+export function buildRailingSegment(
   context: BuildingContext,
   parent: Three.Group,
   length: number,
@@ -49,7 +50,7 @@ function buildRailingSegment(
   }
 }
 
-export function buildBalcony(context: BuildingContext, floor: FloorPlacement) {
+export function buildBalcony(context: BuildingContext, floor: FloorPlacement, connectsToStair = false) {
   const { parameters, materials, addPart, buildingGroup } = context;
   const { index: floorIndex, width, depth, baseY } = floor;
   const balconyDepth = parameters.balconyDepth;
@@ -65,7 +66,20 @@ export function buildBalcony(context: BuildingContext, floor: FloorPlacement) {
     addPart(wingGroup, createBeveledBox(wingWidth, slabHeight, wingDepth, 0.02), materials.accent, [0, slabHeight / 2, wingDepth / 2], [0, 0, 0], `BalconySlab_${floorIndex}`);
     addPart(wingGroup, new Three.BoxGeometry(wingWidth - 0.14, 0.03, wingDepth - 0.14), materials.woodAccent, [0, slabHeight + 0.012, wingDepth / 2], [0, 0, 0], `BalconyDeck_${floorIndex}`, false, 1.1);
 
-    buildRailingSegment(context, wingGroup, wingWidth, railingHeight, parameters.railingType, [0, slabHeight, wingDepth - 0.06], 0);
+    if (connectsToStair && rotationY === Math.PI / 2) {
+      const landingCenter = getExternalStairLanding(floor, parameters.floorHeight, 'right') + position[2];
+      const halfWidth = wingWidth / 2;
+      const openingStart = Three.MathUtils.clamp(landingCenter - 0.59, -halfWidth, halfWidth);
+      const openingEnd = Three.MathUtils.clamp(landingCenter + 0.59, -halfWidth, halfWidth);
+      const segments = [[-halfWidth, openingStart], [openingEnd, halfWidth]] as const;
+      for (const [start, end] of segments) {
+        if (end - start <= 0.17) continue;
+        buildRailingSegment(context, wingGroup, end - start, railingHeight, parameters.railingType,
+          [(start + end) / 2, slabHeight, wingDepth - 0.06], 0);
+      }
+    } else {
+      buildRailingSegment(context, wingGroup, wingWidth, railingHeight, parameters.railingType, [0, slabHeight, wingDepth - 0.06], 0);
+    }
     if (sideFlags.left) {
       buildRailingSegment(context, wingGroup, wingDepth, railingHeight, parameters.railingType, [-wingWidth / 2 + 0.06, slabHeight, wingDepth / 2], Math.PI / 2);
     }

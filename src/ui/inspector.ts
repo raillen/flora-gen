@@ -5,6 +5,7 @@ import { presetCatalog } from '../model/catalog';
 import type { PresetName } from '../model/presets';
 import type { StudioState } from '../model/studio';
 import { bindCatalog } from './catalog';
+import { bindArchitectureOptions } from './architecture-options';
 import { elementById } from './elements';
 import { bindInspectorTabs } from './inspector-tabs';
 import { bindNumericParameter } from './numeric-parameter';
@@ -18,11 +19,11 @@ interface InspectorActions {
 }
 
 type NumericParameter = {
-  [Key in keyof BuildingParameters]: BuildingParameters[Key] extends number ? Key : never;
+  [Key in keyof BuildingParameters]-?: BuildingParameters[Key] extends number ? Key : never;
 }[keyof BuildingParameters];
 
 type CheckboxParameter = {
-  [Key in keyof BuildingParameters]: BuildingParameters[Key] extends boolean ? Key : never;
+  [Key in keyof BuildingParameters]-?: BuildingParameters[Key] extends boolean ? Key : never;
 }[keyof BuildingParameters];
 
 type OptionParameter = keyof typeof optionValues;
@@ -36,8 +37,20 @@ export function bindInspector(actions: InspectorActions) {
     actions.showToast(`Modelo "${presetCatalog[preset].name}" carregado`);
   });
 
+  const refreshArchitecture = bindArchitectureOptions({
+    getParameters: () => actions.getState().parameters,
+    setParameters: actions.setParameters,
+  });
+  const parameterActions: InspectorActions = {
+    ...actions,
+    setParameters(parameters) {
+      const changed = actions.setParameters(parameters);
+      refreshArchitecture();
+      return changed;
+    },
+  };
   const controls = [...inspector.querySelectorAll<HTMLInputElement>('input[data-param]')]
-    .map(input => bindParameter(input, actions));
+    .map(input => bindParameter(input, parameterActions));
   const options = inspector.querySelectorAll<HTMLElement>('[data-pill-group]');
   const colors = inspector.querySelectorAll<HTMLInputElement>('input[data-color]');
   const refreshPalettes = bindPalettes(actions, refresh);
@@ -45,13 +58,14 @@ export function bindInspector(actions: InspectorActions) {
   function refresh() {
     const state = actions.getState();
     refreshCatalog(state.activePreset);
+    refreshArchitecture();
     for (const refreshControl of controls) refreshControl?.();
     syncOptions(options, state.parameters);
     syncColors(colors, state.parameters.colors);
     refreshPalettes(state.parameters.colors);
   }
 
-  for (const group of options) bindOptionGroup(group, actions);
+  for (const group of options) bindOptionGroup(group, parameterActions);
   for (const picker of colors) bindColor(picker, actions, refreshPalettes);
   refresh();
   return refresh;

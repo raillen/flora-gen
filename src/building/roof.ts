@@ -1,8 +1,11 @@
 import * as Three from 'three';
+import type { ArchitectureOptions } from '../model/architecture';
+import { buildRoofDetails } from './roof-details';
+import type { RoofDimensions } from './roof-details';
 import { createBeveledBox, createHipRoofGeometry } from './geometry';
 import type { BuildingContext } from './parts';
 
-export function buildRoof(context: BuildingContext, width: number, depth: number, roofBaseY: number) {
+export function buildRoof(context: BuildingContext, width: number, depth: number, roofBaseY: number, architecture: ArchitectureOptions) {
   const { parameters } = context;
   const roof = { width, depth, roofBaseY, height: parameters.roofHeight, overhang: parameters.roofOverhang };
   const accessoryBaseY = roofBuilders[parameters.roofType](context, roof);
@@ -11,14 +14,7 @@ export function buildRoof(context: BuildingContext, width: number, depth: number
   if (parameters.hasAirConditioningUnits && parameters.roofType === 'flat') buildAirConditioning(context, roof, accessoryBaseY);
   if (parameters.hasSolarPanels) buildSolarPanels(context, roof, accessoryBaseY);
   if (parameters.hasRoofGarden && parameters.roofType === 'flat') buildRoofGarden(context, roof, accessoryBaseY);
-}
-
-interface RoofDimensions {
-  width: number;
-  depth: number;
-  roofBaseY: number;
-  height: number;
-  overhang: number;
+  buildRoofDetails(context, roof, accessoryBaseY, architecture);
 }
 
 const roofBuilders = {
