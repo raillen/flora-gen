@@ -56,3 +56,5 @@ As categorias, os nomes e os modelos disponíveis são definidos no [catálogo](
 - [AGENTS.md](AGENTS.md) contém as normas de implementação e o catálogo de skills locais.
 - [ROADMAP.md](ROADMAP.md) registra o estado da refatoração e os próximos pontos de manutenção.
 - [CHANGELOG.md](CHANGELOG.md) registra alterações entregues.
+- [Catálogo de expansão procedural](docs/props/README.md) reúne 138 famílias planejadas de natureza, props, infraestrutura, mobiliário, veículos e ambientes, com prioridades, instruções, diagramas e referências. A lista de acompanhamento está no roadmap; não representa categorias já disponíveis no editor.
+
