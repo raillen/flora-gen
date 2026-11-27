@@ -27,7 +27,7 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
   let radius=5;
   let frame=0, strength=0, speed=1, direction=0.5, elapsed=0, previous=0;
   function animate(now:number){
-    if(!strength||!asset||asset.recipe.generatorVersion!==3){frame=0;return;}
+    if(!strength||!speed||!asset||asset.recipe.generatorVersion!==3){frame=0;return;}
     elapsed+=Math.min(0.05,(now-previous)/1000)*speed;previous=now;
     asset.setWind(elapsed,strength,direction);draw();frame=requestAnimationFrame(animate);
   }

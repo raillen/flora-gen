@@ -1,5 +1,5 @@
-import { createAssetRandom } from '../../model/assets/seed';
-import type { TreeParameters } from '../../model/assets/tree';
+import { createAssetRandom } from '../model/assets/seed';
+import type { TreeParameters } from '../model/assets/tree';
 
 function canvas(size:number){const result=document.createElement('canvas');result.width=result.height=size;const ctx=result.getContext('2d');if(!ctx)throw new Error('Canvas indisponível');return {canvas:result,ctx};}
 const leafColors={spring:['#659b42','#b5cf67','#4b7735'],summer:['#376d37','#92b658','#244e30'],autumn:['#ad592c','#e8b34c','#783c26'],winter:['#847343','#b2a066','#64513a']} as const;

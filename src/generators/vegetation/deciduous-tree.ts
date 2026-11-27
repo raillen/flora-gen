@@ -113,7 +113,7 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
   }
 }
 
-interface WindMesh { geometry:Three.BufferGeometry; rest:Float32Array; weights:Float32Array; }
+interface WindMesh { geometry:Three.BufferGeometry; rest:Float32Array; live:Float32Array; weights:Float32Array; }
 
 function populateTreeV3(group:Three.Group,recipe:TreeRecipe):WindMesh[]{
   const windMeshes:WindMesh[]=[];
@@ -137,7 +137,7 @@ function populateTreeV3(group:Three.Group,recipe:TreeRecipe):WindMesh[]{
     const mesh=new Three.Mesh(geometry,material);mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;
     // The static bounding sphere does not include the largest wind displacement.
     mesh.frustumCulled=false;
-    group.add(mesh);windMeshes.push({geometry,rest,weights:new Float32Array(data.weights)});
+    group.add(mesh);windMeshes.push({geometry,rest,live,weights:new Float32Array(data.weights)});
   }
   return windMeshes;
 }
@@ -163,7 +163,7 @@ export function generateDeciduousTree(input:TreeRecipe){
   let triangles=0;
   group.traverse(object=>{if(object instanceof Three.Mesh)triangles+=(object.geometry.index?.count??object.geometry.getAttribute('position').count)/3;});
   return {group,metadata,triangles,recipe,setWind(time:number,strength:number,direction:number){
-    for(const mesh of windMeshes){const position=mesh.geometry.getAttribute('position');deformVegetation(mesh.rest,mesh.weights,position.array as Float32Array,dimensions.y,time,strength,direction);position.needsUpdate=true;}
+    for(const mesh of windMeshes){const position=mesh.geometry.getAttribute('position');deformVegetation(mesh.rest,mesh.weights,mesh.live,dimensions.y,time,strength,direction);position.needsUpdate=true;}
   },dispose(){
     group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){if(material instanceof Three.MeshStandardMaterial)material.map?.dispose();material.dispose();}}});
   }};
