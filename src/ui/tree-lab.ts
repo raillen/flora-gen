@@ -10,7 +10,7 @@ import './tree-lab.css';
 const fields:readonly [keyof Pick<TreeParameters,'height'|'trunkRadius'|'curvature'|'crownWidth'|'density'|'rootExposure'>,string,number,number][]=[
   ['height','Altura nominal (m)',1.5,12],['trunkRadius','Raio do tronco (m)',0.06,0.9],
   ['curvature','Curvatura',0,1],['crownWidth','Largura da copa',0.45,1.5],
-  ['density','Densidade dos galhos',0.2,1],['rootExposure','Raízes expostas',0,1,0.05]
+  ['density','Densidade dos galhos',0.2,1],['rootExposure','Raízes expostas',0,1]
 ];
 
 function element<Type extends HTMLElement>(id:string):Type{
