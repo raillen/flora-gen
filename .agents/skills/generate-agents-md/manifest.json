@@ -1,0 +1,61 @@
+{
+  "id": "generate-agents-md",
+  "name": "Generate AGENTS.md",
+  "version": 1,
+  "schema_version": 2,
+  "purpose": "Author, audit, refactor, and generate robust, production-grade AGENTS.md files for any software project, embedding anti-sycophancy, host guardrails, progressive disclosure, layered testing, and structured handoffs.",
+  "risk_level": "low",
+  "modes": [
+    "planning",
+    "implementation",
+    "review"
+  ],
+  "inputs": [
+    "Repository structure and codebase analysis",
+    "Target technology stack and compilation constraints",
+    "Project governance and documentation links",
+    "Existing instructions or legacy guidelines"
+  ],
+  "outputs": [
+    "Production-ready canonical AGENTS.md",
+    "Domain-specific progressive disclosure routing table",
+    "Host resource budget configurations (CPU/RAM/Disk)",
+    "Structured handoff protocol"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "capabilities": [
+    "filesystem.read",
+    "filesystem.write",
+    "process.spawn"
+  ],
+  "references": [
+    "templates/stack-profiles.md"
+  ],
+  "templates": [
+    "templates/AGENTS.md.template"
+  ],
+  "checks": [
+    "checks/invariants-check.md"
+  ],
+  "scripts": [],
+  "examples": [],
+  "required_evidence": [
+    "file"
+  ],
+  "stop_conditions": [
+    "AGENTS.md generated and validated against checks/invariants-check.md",
+    "User explicitly confirmed output"
+  ],
+  "provenance": {
+    "origin": "user-custom",
+    "license": "MIT",
+    "source": "antigravity-custom",
+    "version": "1.0.0",
+    "checksum": "",
+    "modified": "2026-10-19"
+  },
+  "core": true,
+  "requires_any": [],
+  "tools": []
+}
