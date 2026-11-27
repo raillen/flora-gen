@@ -1,0 +1,111 @@
+import * as Three from 'three';
+import { createAssetRandom } from '../../model/assets/seed';
+import { parseTreeRecipe } from '../../model/assets/tree';
+import type { AssetMetadata, TreeRecipe, VectorTuple } from '../../model/assets/tree';
+import { createTaperedSweep } from './sweep';
+import { buildTreeShape } from './tree-shape';
+import type { CrownAnchor } from './tree-shape';
+
+const palettes = {
+  spring:['#6b9f45','#93bd55','#b3cb67'],
+  summer:['#39704d','#528b54','#7aa45c'],
+  autumn:['#a54d35','#d78938','#e2b64b'],
+  winter:['#77736a','#8b8678','#9d9581']
+} as const;
+const dryPalette = ['#817044','#aa925d','#bdad79'] as const;
+
+class GeometryBatch {
+  private readonly positions:number[]=[];
+  private readonly normals:number[]=[];
+  private readonly uvs:number[]=[];
+  private readonly indices:number[]=[];
+  add(geometry:Three.BufferGeometry) {
+    const offset=this.positions.length/3;
+    const positions=geometry.getAttribute('position'), normals=geometry.getAttribute('normal'), uvs=geometry.getAttribute('uv');
+    for(let index=0;index<positions.count;index++){
+      this.positions.push(positions.getX(index),positions.getY(index),positions.getZ(index));
+      this.normals.push(normals.getX(index),normals.getY(index),normals.getZ(index));
+      this.uvs.push(uvs?.getX(index)??0,uvs?.getY(index)??0);
+    }
+    const indices=geometry.index;
+    for(let index=0;index<(indices?.count??positions.count);index++) this.indices.push(offset+(indices?.getX(index)??index));
+    geometry.dispose();
+  }
+  build() {
+    if(this.indices.length===0) return null;
+    const geometry=new Three.BufferGeometry();
+    geometry.setAttribute('position',new Three.Float32BufferAttribute(this.positions,3));
+    geometry.setAttribute('normal',new Three.Float32BufferAttribute(this.normals,3));
+    geometry.setAttribute('uv',new Three.Float32BufferAttribute(this.uvs,2));
+    geometry.setIndex(this.indices);
+    geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+    return geometry;
+  }
+}
+
+function createCrownGeometry(anchor:CrownAnchor, detail:number){
+  const random=createAssetRandom(anchor.seed);
+  const geometry=new Three.IcosahedronGeometry(1,detail);
+  const phase=random()*Math.PI*2;
+  const positions=geometry.getAttribute('position');
+  for(let index=0;index<positions.count;index++){
+    const x=positions.getX(index),y=positions.getY(index),z=positions.getZ(index);
+    // A continuous field gives coincident vertices identical displacement.
+    const deformation=1+0.11*Math.sin(x*4.1+y*2.7+phase)*Math.cos(z*3.4-phase)+0.06*Math.sin(y*5.2-z*3.1);
+    positions.setXYZ(index,x*deformation,y*deformation,z*deformation);
+  }
+  geometry.scale(anchor.scale.x,anchor.scale.y,anchor.scale.z);
+  geometry.rotateY(phase);
+  geometry.translate(anchor.position.x,anchor.position.y,anchor.position.z);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+function appendBatch(group:Three.Group,batch:GeometryBatch,name:string,color:string,flatShading:boolean){
+  const geometry=batch.build(); if(!geometry) return;
+  const material=new Three.MeshStandardMaterial({color,roughness:0.94,metalness:0,flatShading});
+  const mesh=new Three.Mesh(geometry,material); mesh.name=name; mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh);
+}
+function tuple(vector:Three.Vector3):VectorTuple{return [vector.x,vector.y,vector.z];}
+
+export function generateDeciduousTree(input:TreeRecipe){
+  const recipe=parseTreeRecipe(input), p=recipe.parameters, shape=buildTreeShape(recipe);
+  const group=new Three.Group(); group.name='Deciduous_'+p.species;
+  const bark=new GeometryBatch(), leaves=[new GeometryBatch(),new GeometryBatch(),new GeometryBatch()];
+  for(const [index,branch] of shape.branches.entries()){
+    if(recipe.lod===2&&(branch.level>=2||(branch.level===1&&index%2===0))) continue;
+    if(recipe.lod===1&&branch.level===3) continue;
+    const sides=recipe.lod===0?(branch.level===0?10:7):recipe.lod===1?6:5;
+    const segments=recipe.lod===0?(branch.level===0?12:5):recipe.lod===1?3:branch.level===0?4:2;
+    bark.add(createTaperedSweep(branch.points,branch.startRadius,branch.endRadius,segments,sides));
+  }
+  const hasLeaves=p.season!=='winter'&&p.health!=='dead';
+  if(hasLeaves){
+    const selected=recipe.lod===2?shape.crowns.filter((_,index)=>index%6===0):shape.crowns;
+    for(const [index,anchor] of selected.entries()){
+      if(p.health==='dry'&&index%3===0) continue;
+      const detail=recipe.lod===0?1:0;
+      const scale=recipe.lod===2?anchor.scale.clone().multiplyScalar(1.24):anchor.scale;
+      leaves[anchor.tone]!.add(createCrownGeometry({...anchor,scale},detail));
+    }
+  }
+  appendBatch(group,bark,'bark',p.species==='birch'?'#d6c9ae':p.species==='willow'?'#786046':'#73513c',false);
+  const palette=p.health==='dry'?dryPalette:palettes[p.season];
+  leaves.forEach((batch,index)=>appendBatch(group,batch,'foliage-'+index,palette[index]!,true));
+  // Position the lowest point of the root/trunk at the asset ground plane.
+  const originalBounds=new Three.Box3().setFromObject(group);
+  for(const child of group.children) child.position.y-=originalBounds.min.y;
+  const bounds=new Three.Box3().setFromObject(group);
+  const dimensions=bounds.getSize(new Three.Vector3());
+  const metadata:AssetMetadata={
+    dimensions:tuple(dimensions),pivot:[0,0,0],bounds:{min:tuple(bounds.min),max:tuple(bounds.max)},
+    connectors:[{id:'ground',type:'surface',position:[0,0,0],rotation:[0,0,0],compatibleTags:['terrain','soil','planter']}],
+    supportSurfaces:[],collisionBounds:[{min:[-p.trunkRadius,0,-p.trunkRadius],max:[p.trunkRadius,dimensions.y*0.45,p.trunkRadius]}],
+    materialSlots:group.children.map(child=>child.name),lodLevels:[0,1,2],styleTags:['nature','deciduous',p.species,'faceted'],
+    exportSettings:{unitScale:1}
+  };
+  let triangles=0;
+  group.traverse(object=>{if(object instanceof Three.Mesh)triangles+=(object.geometry.index?.count??object.geometry.getAttribute('position').count)/3;});
+  return {group,metadata,triangles,recipe,dispose(){
+    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()) material.dispose();}});
+  }};
+}
