@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- Nature Studio: navegação separada Árvores/Arbustos, inspetor tabulado com catálogo de modelos e controles agrupados, visual alinhado à paleta do PolyCraft. Receita de arbustos V1 independente com seis presets e dois estilos; árvores V10 ganham estilo cartoon com volumes lobados, folhas e flores geométricas. Validação de build e visual pendente.
+
 - V8–V10 experimentais: campo de distância com união suave e surface nets para tronco/raízes/ramos principais; novos controles de envelope de copa, preenchimento e espaçamento; casca fibrosa e intemperismo, iluminação traseira vegetal aproximada. Onze parâmetros versionados e testes adicionados. Raízes alongadas, filtragem de ilhas e UV cilíndrica no tronco baixo refinadas após inspeção. V1–V7 preservadas no código; LOD2 usa sweeps. Verificação isolada documentada; validação integral pendente.
 
 - V7 experimental: sweep orgânico com raízes radiais contínuas e normais sem costura, raios condicionados ao galho pai e copa irregular, casca celular multiescala com albedo/normal/roughness/height e controles de contraforte, torção, escala, fissuras e líquens. V1–V6 preservadas; bifurcações ainda intersectantes. Corrigida ocultação indevida dos controles florais V6 e resposta das fissuras na bétula; foco em tronco/raízes. Evidência isolada e limitações registradas.

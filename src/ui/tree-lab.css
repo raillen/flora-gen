@@ -1,30 +1,25 @@
-.tree-lab{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto minmax(0,1fr);background:#f6f7f4;color:#26382d;font-family:Inter,sans-serif}
-.tree-lab header{grid-column:1/-1;display:flex;gap:16px;align-items:center;justify-content:space-between;padding:13px 20px;background:#fff;border-bottom:1px solid #dce3dc;font-size:14px}
-.tree-lab a{color:#35664a;font-weight:600;text-decoration:underline}
-.tree-lab header small{color:#66786c}
-.tree-stage{position:relative;min-height:0;min-width:0}
+.tree-lab{--line:#dce0eb;--ink:#172036;--muted:#505c73;--accent:#4338ca;--surface:#fff;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:58px minmax(0,1fr);background:#f5f6fa;color:var(--ink);font:13px Inter,sans-serif}
+.tree-lab header{grid-column:1/-1;display:flex;gap:16px;align-items:center;justify-content:space-between;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.nature-brand strong{font-size:16px;letter-spacing:-.035em}.nature-brand span,.tree-lab header small{color:var(--muted)}
+.tree-lab header nav{display:flex;gap:4px;align-items:center}.tree-lab a{padding:8px 10px;border-radius:6px;text-decoration:none;color:var(--muted);font-weight:600}.tree-lab a[aria-current=page],.tree-lab a:hover{background:#eeedff;color:var(--accent)}
+.tree-stage{position:relative;min-height:0;min-width:0;background:#e5eae3}
 #tree-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
-.tree-views,.tree-metrics{position:absolute;left:12px;background:#fff;padding:8px;border-radius:9px;border:1px solid #dce3dc;font-size:12px}
-.tree-views{top:12px;display:flex;flex-wrap:wrap;gap:4px;right:auto}
-.tree-metrics{bottom:12px;max-width:calc(100% - 24px)}
-.tree-lab aside{overflow:auto;padding:20px;background:white;border-left:1px solid #dce3dc;user-select:text}
-.tree-lab h1{font-size:22px;font-weight:700;margin:0 0 8px}
-.tree-lab p{font-size:13px;line-height:1.5;color:#52665a;margin:0 0 15px}
-.tree-lab form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tree-views,.tree-metrics{position:absolute;left:14px;background:#fff;padding:7px;border-radius:8px;border:1px solid var(--line);font-size:12px}
+.tree-views{top:14px;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100% - 28px)}.tree-metrics{bottom:14px;max-width:calc(100% - 28px);font-variant-numeric:tabular-nums}
+.tree-lab aside{overflow:auto;min-height:0;background:#f5f6fa;border-left:1px solid var(--line);user-select:text}
+.nature-heading{padding:18px 16px 12px;background:#fff}.nature-heading span{font-size:10px;letter-spacing:.10em;font-weight:700;color:var(--accent)}.tree-lab h1{font-size:18px;font-weight:700;margin:5px 0;letter-spacing:-.03em}.tree-lab p{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 8px}
+.nature-tabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:4px 10px 0;background:#fff;border-bottom:1px solid var(--line)}
+.tree-lab .nature-tabs button{border:0;border-radius:0;background:transparent;padding:12px 2px;color:var(--muted);font-size:11px;min-height:44px;white-space:normal;border-bottom:2px solid transparent}.tree-lab .nature-tabs button[aria-selected=true]{border-color:var(--accent);color:var(--accent);font-weight:700}
+.tree-lab form{display:flex;flex-direction:column;min-height:0}.nature-panel{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px}.nature-panel>fieldset,.nature-catalog,.nature-panel>.tree-export{grid-column:1/-1}
 .tree-lab label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:12px;min-width:0}
-.tree-lab label:nth-child(2){grid-column:1/-1}
-.tree-lab input,.tree-lab select,.tree-lab button{border:1px solid #bfcfc2;border-radius:7px;padding:7px 8px;background:#fff;color:#26382d;font:inherit;font-size:13px;min-width:0}
-.tree-lab button{cursor:pointer;font-weight:600}
-.tree-lab button:hover{background:#eef4ee}
-.tree-lab .tree-primary{background:#35664a;color:white;border-color:#35664a}
-.tree-lab .tree-primary:hover{background:#294e38}
-.tree-lab :focus-visible{outline:3px solid #547db5;outline-offset:2px}
-.tree-export{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 8px}
-.tree-import{grid-column:1/-1}
-.tree-lab .tree-note{font-size:11px}
-#tree-status{color:#26382d;overflow-wrap:anywhere}
-@media(max-width:720px){.tree-lab{grid-template-columns:1fr;grid-template-rows:auto 46dvh minmax(0,1fr)}.tree-lab header{padding:8px;gap:6px}.tree-lab header span{display:none}.tree-lab aside{padding:14px;border-left:0;border-top:1px solid #dce3dc}.tree-views{max-width:calc(100% - 24px)}}
-
-.tree-wind{margin:16px 0 8px;padding:12px;border:1px solid #dce3dc;border-radius:10px;display:grid;gap:9px}.tree-wind legend{font-size:12px;font-weight:700;padding:0 5px}.tree-wind input[type=range]{width:100%;accent-color:#35664a;padding:0}.tree-wind output{float:right;font-weight:400}.tree-wind button{width:100%}
-
-.tree-lab [hidden]{display:none!important}
+.tree-lab input,.tree-lab select,.tree-lab button{border:1px solid #b4bdce;border-radius:6px;padding:8px;background:#fff;color:var(--ink);font:inherit;min-width:0;min-height:34px}
+.tree-lab button{cursor:pointer;font-weight:600}.tree-lab button:hover{background:#eeedff}.tree-lab button:disabled{opacity:.5;cursor:default}
+.tree-lab .tree-primary{background:var(--accent);color:white;border-color:var(--accent)}.tree-lab .tree-primary:hover{background:#3730a3}
+.tree-lab :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.nature-submit{position:sticky;bottom:0;z-index:1;display:grid;grid-template-columns:2fr 1fr;gap:8px;padding:12px 16px;background:#fff;border-top:1px solid var(--line)}
+.nature-catalog{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tree-lab .nature-preset{display:flex;flex-direction:column;align-items:center;gap:5px;padding:5px 5px 9px;font-size:12px;overflow:hidden}.nature-preset[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.nature-preset-art{position:relative;display:block;width:100%;height:66px;border-radius:4px;background:#edf1e9;overflow:hidden}.nature-preset-art i{position:absolute;left:48%;top:38px;width:9px;height:22px;border-radius:2px;background:#a87a51}.nature-preset-art:after{content:'';position:absolute;width:47px;height:43px;border-radius:48% 45% 40% 42%;left:calc(50% - 23px);top:7px;background:#699c55;box-shadow:-13px 5px 0 -4px #83ae61,12px 7px 0 -4px #4d8849}.nature-preset-art.willow:after{width:66px;left:calc(50% - 33px);height:47px;border-radius:45% 45% 28% 28%}.nature-preset-art.birch:after,.nature-preset-art.upright:after{width:30px;left:calc(50% - 15px);height:48px}.nature-preset-art.maple:after{background:#d59a48;box-shadow:-13px 5px 0 -4px #e2b162,12px 7px 0 -4px #bd783a}.nature-preset-art.ipe-yellow:after{background:#e6bc42;box-shadow:-13px 5px 0 -4px #f0cf64,12px 7px 0 -4px #cb9c30}.nature-preset-art.ipe-pink:after,.nature-preset-art.azalea:after{background:#db86ad;box-shadow:-13px 5px 0 -4px #eab4cb,12px 7px 0 -4px #be6794}.nature-preset-art.ipe-purple:after,.nature-preset-art.hydrangea:after{background:#a181c6;box-shadow:-13px 5px 0 -4px #b6a4dc,12px 7px 0 -4px #8762ad}.nature-preset-art.ipe-white:after{background:#fcf1d9;box-shadow:-13px 5px 0 -4px #fffaf0,12px 7px 0 -4px #ded4bb}
+.tree-wind{margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-width:0}.tree-wind legend{font-size:12px;font-weight:700;padding:0 5px}.tree-wind input[type=range]{width:100%;accent-color:var(--accent);padding:0}.tree-wind button{grid-column:1/-1}.tree-wind output{float:right;font-weight:400}
+.tree-export{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tree-import{grid-column:1/-1}.tree-lab .tree-note,#tree-status{padding:0 16px;overflow-wrap:anywhere}.tree-lab [hidden]{display:none!important}
+@media(max-width:800px){.tree-lab{grid-template-columns:1fr;grid-template-rows:auto 43dvh minmax(0,1fr)}.tree-lab header{padding:8px;gap:4px;flex-wrap:wrap}.tree-lab header small,.nature-brand span{display:none}.tree-lab header nav{flex-wrap:wrap}.tree-lab aside{border-left:0;border-top:1px solid var(--line)}}

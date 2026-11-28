@@ -205,3 +205,10 @@ A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 
 - [ ] P2: impostores multivista, florestas e pomar futuro (escopo separado, sem frutificação nesta etapa).
 
 - [ ] Validar V8 (núcleo isolado verificado): superfície implícita, transições para ramos finos, UVs e orçamento de resolução. V9: envelope e espaçamento de cachos, coerência entre LODs. V10: casca fibrosa, mapas e shader de transmissão aproximada em WebGL. Não marcar como concluído antes de build, render e exportação verificados.
+
+### Nature Studio: direção de produto
+
+- [ ] Validar inspetor com abas e catálogo em desktop/mobile/teclado; integrar categorias ao editor principal sem duplicar recursos.
+- [ ] Validar os seis presets de arbusto independentes e estilos Cartoon Cozy/Stylized denso.
+- [ ] Refinar árvores cartoon (carvalho, salgueiro, bordo, bétula e ipês) com silhuetas e folhas esculpidas; revisar florada e proporções.
+- [ ] GLB com cores de vértice e materiais; teste real WebGL e aprovação artística antes de expansão.

@@ -143,7 +143,7 @@ export function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture
     }
     if(recipe.generatorVersion>=6&&data.name==='flowers'&&map){material.normalMap=createTexture?.('flowerNormal')??null;material.normalScale.set(0.8,0.8);material.roughness=0.83;}
     if(corolla){material.emissive.set('#7b5741');material.emissiveIntensity=0.035;}
-    if(foliage){material.emissive.set(data.name==='flowers'?'#b59a87':'#496634');material.emissiveIntensity=data.name==='flowers'?0.07:0.13;}
+    if(foliage&&!solid){material.emissive.set(data.name==='flowers'?'#b59a87':'#496634');material.emissiveIntensity=data.name==='flowers'?0.07:0.13;}
     if(!solid&&recipe.generatorVersion>=10&&(foliage||corolla)){
       const amount=data.name==='foliage'?(recipe.parameters.leafTransmission??0.30):(recipe.parameters.flowerTransmission??0.45);
       // Art-directed thin-surface backlighting. Not a physical subsurface or shadow transmission model.

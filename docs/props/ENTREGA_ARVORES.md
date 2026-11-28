@@ -145,3 +145,7 @@ Comparação geométrica isolada, ipê-amarelo PC-OAK-001, altura 6,2 m, raio 0,
 | V10 | 29.578 | 10.354 | 1.916 | 2.384 |
 
 O preset da prévia tem exposição 0,30, por isso registra 29.194 triângulos e 2.384 flores. Não é benchmark de velocidade. V10 muda aparência, não geometria. Próximo passo: aprovação artística e build/WebGL antes de novos geradores, testar união adaptativa, UVs de junção, detalhe de casca e LOD1 menos pesado. Pomares não implementados.
+
+## Nature Studio: UI, arbustos e cartoon
+
+A UI foi reorganizada no stack TypeScript/CSS existente, com abas acessíveis reaproveitando o binding do inspetor principal. A separação de arbustos é por contrato, rota e geometria; o adaptador de buffers e o viewport são compartilhados. Receitas legadas de arbusto não são migradas automaticamente. Cartoon Cozy de árvores V10 utiliza volumes lobados e folhas/pétalas geométricas com cores de vértice, não troca de shader da V10 original. Os modelos são protótipos originais, não cópias de jogos. Os controles técnicos de casca, fusão e atlas não se aplicam ao novo estilo. OBJ estático não garante cores/materiais. Não há aprovação visual, build integral ou hospedagem nesta entrega.

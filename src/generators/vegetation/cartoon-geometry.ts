@@ -26,7 +26,7 @@ export function crownVolume(mesh:PlantMesh,center:Vec,radii:Vec,color:Vec,phase:
     const n=unit(cross(add(pa,scale(ma,-1)),add(pt,scale(mt,-1))));
     vertex(mesh,p,n,j/segments,1-i/rings,scale(color,0.72+0.42*(1+Math.cos(theta))/2),0.28);
   }
-  for(let j=0;j<segments;j++)mesh.indices.push(top,start+1+j,start+1+j+1);
+  for(let j=0;j<segments;j++)mesh.indices.push(top,start+1+j+1,start+1+j);
   for(let i=0;i<rings-2;i++)for(let j=0;j<segments;j++){const a=start+1+i*(segments+1)+j,b=a+segments+1;mesh.indices.push(a,a+1,b,a+1,b+1,b);}
   const bottom=vertex(mesh,surface(Math.PI,0),[0,-1,0],0.5,0,scale(color,0.72),0.28),last=start+1+(rings-2)*(segments+1);
   for(let j=0;j<segments;j++)mesh.indices.push(last+j,last+j+1,bottom);
