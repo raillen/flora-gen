@@ -76,16 +76,15 @@ function appendBoxLeaf(mesh:PlantMesh,anchor:ShrubLeafAnchor,color:Vec,curl:numb
     }
   }
   const tip=mesh.positions.length/3;vertex(mesh,surface(1,0),up,.5,1,color,.8);
-  mesh.indices.push(base,base+1,base+2,base,base+2,base+3);
-  for(let i=0;i<detail-1;i++)for(let j=0;j<2;j++){const a=base+1+i*3+j,b=a+3;mesh.indices.push(a,b,a+1,a+1,b,b+1);}
-  const last=tip-3;mesh.indices.push(last,tip,last+1,last+1,tip,last+2);
+  mesh.indices.push(base,base+2,base+1,base,base+3,base+2);
+  for(let i=0;i<detail-1;i++)for(let j=0;j<2;j++){const a=base+1+i*3+j,b=a+3;mesh.indices.push(a,a+1,b,a+1,b+1,b);}
+  const last=tip-3;mesh.indices.push(last,last+1,tip,last+1,last+2,tip);
 }
 export function generateBoxwoodV2(recipe:ShrubRecipe){
   const graph=buildBoxwoodSkeleton(recipe),p=recipe.parameters,o=recipe.boxwood??boxwoodDefaults,bark=plantMesh('bark'),foliage=plantMesh('foliage');
   const woodColor=linearColor('#8b7350'),leafColor=linearColor(p.leafColor);
   for(const branch of graph.branches){
-    if(recipe.lod===2&&branch.level===o.branchLevels)continue;
-    appendOrganicWood(bark,branch.curve,branch.radius,branch.tipRadius,branch.level===0?5:2,branch.level===0?6:4,{phase:branch.level,twist:.08,barkScale:5,flare:0,rootExposure:0,rootCount:0});
+    appendOrganicWood(bark,branch.curve,branch.radius,branch.tipRadius,branch.level===0?(recipe.lod===2?3:5):(recipe.lod===0?2:1),branch.level===0?(recipe.lod===2?4:6):4,{phase:branch.level,twist:.08,barkScale:5,flare:0,rootExposure:0,rootCount:0});
   }
   for(let i=0;i<bark.colors.length;i++)bark.colors[i]=bark.colors[i]!*woodColor[i%3]!;
   if(p.stage!=='bare')for(const [i,leaf] of graph.leaves.entries()){

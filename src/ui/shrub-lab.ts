@@ -28,9 +28,10 @@ export function startShrubLab(){
   function controls(){
     const v2=recipe.generatorVersion===2;field<HTMLSelectElement>('shrub-version').value=String(recipe.generatorVersion);
     field('shrub-boxwood').setAttribute('aria-pressed',String(v2));
+    for(const option of field<HTMLSelectElement>('shrub-style').options)option.textContent=styleNames[option.value as ShrubArtStyle]+(v2&&option.value!=='stylized'?' (V1)':'');
     field<HTMLFieldSetElement>('shrub-boxwood-fields').hidden=!v2;field<HTMLFieldSetElement>('shrub-boxwood-fields').disabled=!v2;
     for(const [key] of boxwoodFields)field<HTMLInputElement>('shrub-'+key).value=String(recipe.boxwood?.[key]??boxwoodDefaults[key]);
-    field<HTMLInputElement>('shrub-density').min=v2?'0':'0.2';
+    field<HTMLInputElement>('shrub-density').min=v2?'0':'0.2';field<HTMLInputElement>('shrub-leafSize').min=v2?'0.012':'0.04';
     for(const key of ['flowerColor','flowerSize','flowerDensity'])labelFor('shrub-'+key).hidden=v2;
     field<HTMLSelectElement>('shrub-stage').querySelector<HTMLOptionElement>('option[value=bloom]')!.disabled=v2;
     styleControls.show(recipe.style,recipe.styleOptions??(recipe.style==='cartoon'?{detail:12}:undefined));labelFor('shrub-leafSize').hidden=recipe.style==='voxel'||recipe.style==='low-poly';
