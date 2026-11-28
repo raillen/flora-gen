@@ -103,3 +103,7 @@ O guia [Cartoon e arbustos](docs/props/CARTOON_E_ARBUSTOS.md) registra as refer�
 Na edição de vegetação, use os sliders ou os campos numéricos. Não há botão Aplicar obrigatório. A prévia independente verificada não é o build do editor; as evidências estão no [guia de entrega](docs/props/ENTREGA_ARVORES.md).
 
 **Estado atual:** protótipo experimental. Consulte as [limitações de cada estilo](docs/props/CARTOON_E_ARBUSTOS.md#limitações-atuais-28112026) e a [fila de consolidação](ROADMAP.md#consolidação-do-nature-studio) antes de ampliar o catálogo. A edição automática não garante atualização contínua ou taxa de quadros; o build real ainda precisa de validação.
+
+### Biblioteca de pesquisa
+
+Abra [docs/pesquisa/index.html](docs/pesquisa/index.html) no navegador após baixar o arquivo ou clonar o projeto. Reúne os guias Markdown, diagramas, fontes e backlog em modo claro. [Pesquisa de arbustos V2](docs/props/PESQUISA_ARBUSTOS.md): grafo multicaules, folhas e flores ancoradas, políticas por estilo. A biblioteca é uma fotografia documental; os Markdown continuam fontes canônicas. Fotografias externas requerem internet. Não houve alteração do motor.

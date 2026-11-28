@@ -163,3 +163,7 @@ Os sete estilos por categoria estão no editor da branch. A prévia HTML indepen
 ### Estado de consolidação em 28/11/2026
 
 Esta atualização é documental, não uma nova execução dos testes. A avaliação isolada e a prévia descritas acima continuam sendo a evidência disponível. A matriz de limitações dos estilos foi consolidada em [CARTOON_E_ARBUSTOS.md](CARTOON_E_ARBUSTOS.md#limitações-atuais-28112026); a fila de aceite NAT-01 a NAT-26 está no [roadmap](../../ROADMAP.md#consolidação-do-nature-studio). Não marcar os geradores como aprovados com base nas capturas Canvas ou contagens de triângulos.
+
+### Pesquisa de arbustos V2
+
+Diagnóstico estático do código e proposta de solução em [PESQUISA_ARBUSTOS.md](PESQUISA_ARBUSTOS.md). Biblioteca de pesquisa [HTML](../pesquisa/index.html). Nenhum novo teste de execução ou aprovação artística; a alteração é documental.

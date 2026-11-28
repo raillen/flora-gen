@@ -87,3 +87,5 @@ Criar uma árvore frondosa com qualidade de referência, preservando o gerador a
 
 - [Nature Studio: cartoon e arbustos](CARTOON_E_ARBUSTOS.md): referências de jogos, interface, contratos e limitações dos sete estilos.
 - [Consolidação do Nature Studio](../../ROADMAP.md#consolidação-do-nature-studio): pendências priorizadas antes de retomar a expansão.
+- [Pesquisa de arbustos V2](PESQUISA_ARBUSTOS.md): estrutura, perfis botânicos, sete estilos, parâmetros e plano de implementação.
+- [Biblioteca HTML](../pesquisa/index.html): leitura integrada dos guias e gráficos.

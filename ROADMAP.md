@@ -261,3 +261,7 @@ Estado em 28/11/2026: sete estilos por categoria e edição automática presente
 | NAT-26 | Composição de ambientes | Após biblioteca e exportação estáveis, espalhamento, biomas, jardins e florestas, depois demais famílias P2–P4. |
 
 **Ordem recomendada:** NAT-01 a NAT-03 primeiro; depois refinar os sete estilos e arbustos em pequenos lotes, sem criar nova versão apenas para acumular recursos. NAT-13 a NAT-19 podem avançar quando necessários para atingir os critérios P0. Os IDs não representam prazos nem funcionalidades entregues. Todas as linhas continuam abertas; a priorização é proposta técnica.
+
+#### Pesquisa de arbustos V2 (detalhamento de NAT-12)
+
+A revisão do código confirmou que todos os estilos partem de volumes opacos de copa e que Stylized denso é adaptado ao material Cartoon. Priorizar [SHR-01 a SHR-08](docs/props/PESQUISA_ARBUSTOS.md#plano-de-implementação-e-aceitação): esqueleto multicaules, folhas reais/sprays, perfis de azaleia e hortênsia, representações e materiais específicos por estilo, LOD e vento. O buxinho Stylized deve ser aprovado sem massas opacas de copa. Preservar V1, não introduzir pomar. Nenhum item novo implementado. Consulte a [biblioteca HTML](docs/pesquisa/index.html).

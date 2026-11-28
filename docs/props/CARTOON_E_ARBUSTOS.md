@@ -63,3 +63,7 @@ A prévia unificada inclui V2–V10 Stylized e os seis estilos adicionais, com c
 - **Escopo:** pomar com crescimento, flor e frutos permanece planejado. Novas famílias só entram após os critérios de qualidade da vegetação essencial; não remover estilos ou receitas antigas durante refinamentos.
 
 As evidências e métricas históricas ficam em [ENTREGA_ARVORES.md](ENTREGA_ARVORES.md). A fila de trabalho e critérios de aceite ficam no [Roadmap](../../ROADMAP.md#consolidação-do-nature-studio).
+
+## Revisão dos arbustos
+
+A inspeção do código confirmou a incoerência de massas opacas e do adaptador Stylized denso → Cartoon. A proposta [Arbustos V2](PESQUISA_ARBUSTOS.md) detalha o novo grafo e as políticas de renderização por estilo; não está implementada.

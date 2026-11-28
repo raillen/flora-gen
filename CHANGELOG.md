@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- Pesquisa: diagnóstico do gerador de arbustos, proposta V2 com esqueleto multicaules e políticas de representação por estilo, referências técnicas/botânicas e oito etapas de aceite. Biblioteca HTML em modo claro gerada dos guias, sem mudança de código do aplicativo.
+
 - Documentação: limitações dos sete estilos e da edição automática consolidadas; fila NAT-01 a NAT-26 com prioridades e critérios de aceite no roadmap. Corrigido status dos arbustos e referências ao antigo botão Aplicar. Sem alterações no código ou nova validação de execução.
 
 - Nature Studio: sete estilos por categoria, incluindo Low Poly Faceted, Hand Painted, Toon Fantasy, Voxel e Retro PS1. Opções de design validadas e persistidas separadamente. Edição automática, agrupamento de eventos de geometria, atualização de materiais e preservação da câmera. Versão técnica recolhida, estilos antigos preservados. Sliders com entrada numérica e prévia unificada verificada. Implementação experimental, build e WebGL pendentes.
