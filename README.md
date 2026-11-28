@@ -70,3 +70,7 @@ As espécies, presets e parâmetros dos laboratórios são definidos em [src/mod
 - [Catálogo de expansão procedural](docs/props/README.md) — 138 famílias planejadas de natureza, props, infraestrutura, mobiliário, veículos e ambientes.
 - [Biblioteca de pesquisa](docs/pesquisa/index.html) — compilação navegável dos guias técnicos e diagramas.
 - [Plano mestre de evolução procedural](docs/pesquisa/relatorio.md) — 92 melhorias `FG-*`, arquitetura botânica, UI, materiais, LOD, exportação e benchmarks; [versão HTML](docs/pesquisa/relatorio.html).
+
+## Prévia experimental no Pages
+
+A versão estável é publicada na raiz. O [ambiente de teste de aquáticas](https://raillen.github.io/flora-gen/preview/aquatic-preview.html) recebe apenas o HTML autônomo da última validação bem-sucedida da branch `feat/aquatic-plants`. O workflow de Pages é executado pela `main` após a validação experimental; não faz merge da branch. Se o artefato expirar, a página informa a indisponibilidade sem impedir a publicação estável.

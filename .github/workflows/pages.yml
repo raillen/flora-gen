@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Aquatic branch validation]
+    branches: [feat/aquatic-plants]
+    types: [completed]
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -16,10 +21,14 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -31,6 +40,32 @@ jobs:
         run: npm test
       - name: Typecheck and build
         run: npm run build
+      - name: Include last validated aquatic preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # Only copy an approved static artifact. Never execute feature branch code here.
+          runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" -f branch=feat/aquatic-plants -f status=success -F per_page=30)
+          found=false
+          while read -r run_id; do
+            [ -n "$run_id" ] || continue
+            preview_dir=$(mktemp -d)
+            if gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name flora-gen-aquatic-preview --dir "$preview_dir" && [ -f "$preview_dir/aquatic-preview.html" ] && [ ! -L "$preview_dir/aquatic-preview.html" ]; then
+              mkdir -p dist/preview
+              cp "$preview_dir/aquatic-preview.html" dist/preview/aquatic-preview.html
+              echo "Aquatic preview from successful run $run_id"
+              found=true
+              rm -rf "$preview_dir"
+              break
+            fi
+            rm -rf "$preview_dir"
+          done < <(jq -r --arg repo "$GITHUB_REPOSITORY" '.workflow_runs[] | select(.name == "Aquatic branch validation" and .head_repository.full_name == $repo) | .id' <<< "$runs")
+          if [ "$found" != true ]; then
+            echo "::warning::No retained successful aquatic preview artifact. Production will still be deployed."
+            mkdir -p dist/preview
+            printf '%s\n' '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Prévia indisponível</title><h1>Prévia aquática indisponível</h1><p>Execute novamente a validação da branch aquática.</p><a href="../">Voltar ao Flora Gen</a></html>' > dist/preview/aquatic-preview.html
+          fi
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
