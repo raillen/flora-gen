@@ -170,7 +170,7 @@ export function generateDeciduousTree(input:TreeRecipe,createTexture?:Vegetation
   };
   let triangles=0;
   group.traverse(object=>{if(object instanceof Three.Mesh)triangles+=(object.geometry.index?.count??object.geometry.getAttribute('position').count)/3;});
-  return {group,metadata,triangles,recipe,flowerStats:v5?.flowerStats,setWind(time:number,strength:number,direction:number){
+  return {group,metadata,triangles,recipe,flowerStats:v5?.flowerStats,flowerFocus:v5?.flowerFocus,setWind(time:number,strength:number,direction:number){
     for(const mesh of windMeshes){const position=mesh.geometry.getAttribute('position');deformVegetation(mesh.rest,mesh.weights,mesh.live,dimensions.y,time,strength,direction);position.needsUpdate=true;}
   },dispose(){
     group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){if(material instanceof Three.MeshStandardMaterial){for(const texture of new Set([material.map,material.bumpMap,material.normalMap,material.roughnessMap]))texture?.dispose();}material.dispose();}}});

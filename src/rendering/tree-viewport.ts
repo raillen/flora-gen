@@ -39,6 +39,7 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
   }
   function draw(){renderer.render(scene,camera);onDraw(renderer.info.render.calls);}
   function view(direction:TreeView){
+    if(asset){const box=new Three.Box3().setFromObject(asset.group);controls.target.copy(box.getCenter(new Three.Vector3()));controls.minDistance=radius*0.4;}
     const vectors:Record<TreeView,Three.Vector3>={
       front:new Three.Vector3(0,0.12,1),side:new Three.Vector3(1,0.12,0),back:new Three.Vector3(0,0.12,-1),
       top:new Three.Vector3(0,1,0.001),quarter:new Three.Vector3(1,0.62,1)
@@ -47,6 +48,15 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
     const distance=radius/Math.sin(fov/2)*Math.max(1,1/camera.aspect)*1.13;
     camera.position.copy(controls.target).addScaledVector(vectors[direction].normalize(),distance);
     controls.update();draw();
+  }
+  function focusFlowers(){
+    if(!asset?.flowerFocus)return false;
+    const target=new Three.Vector3(...asset.flowerFocus);
+    target.add(asset.group.position);
+    controls.target.copy(target);
+    const outward=new Three.Vector3(target.x,0.25,target.z).normalize();
+    camera.position.copy(target).addScaledVector(outward,Math.max(0.85,(asset.recipe.parameters.clusterSpread??0.28)*5));
+    controls.minDistance=0.15;controls.update();draw();return true;
   }
   function resize(){
     const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
@@ -68,5 +78,5 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
   controls.addEventListener('change',draw);
   const observer=new ResizeObserver(resize);observer.observe(canvas);
   resize();
-  return {setAsset,view,setWind,dispose(){if(frame)cancelAnimationFrame(frame);observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
+  return {setAsset,view,focusFlowers,setWind,dispose(){if(frame)cancelAnimationFrame(frame);observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
 }

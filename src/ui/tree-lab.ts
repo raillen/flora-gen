@@ -42,7 +42,7 @@ function markup(){
     <header><a href="./">← Casas e prédios</a><div><strong>PolyCraft Studio</strong><span> / Laboratório de natureza</span></div><small>P0 · experimental</small></header>
     <main class="tree-stage"><canvas id="tree-canvas" aria-label="Visualização tridimensional da árvore; use os botões de vista ou arraste para orbitar"></canvas>
       <nav class="tree-views" aria-label="Vistas da árvore">
-        <button data-view="front">Frente</button><button data-view="side">Lado</button><button data-view="back">Costas</button><button data-view="top">Topo</button><button data-view="quarter">¾</button>
+        <button data-view="front">Frente</button><button data-view="side">Lado</button><button data-view="back">Costas</button><button data-view="top">Topo</button><button data-view="quarter">¾</button><button id="tree-focus-flowers" type="button">Cacho próximo</button>
       </nav>
       <div class="tree-metrics" id="tree-metrics" aria-live="polite"></div></main>
     <aside><h1>Vegetação procedural</h1><p>V5: flores individuais, corolas volumétricas e modo híbrido. Compare a mesma seed com V4.</p>
@@ -100,8 +100,8 @@ export function startTreeLab(){
     element<HTMLSelectElement>('tree-form-kind').value=p.form??'tree';
     element<HTMLSelectElement>('tree-form-kind').disabled=value.generatorVersion<3||!!p.ornamental;
     element<HTMLFieldSetElement>('tree-v4-fields').disabled=value.generatorVersion<4;
-    element('tree-v4-fields').hidden=value.generatorVersion!==4;
-    for(const option of element<HTMLSelectElement>('tree-species').options){if(option.value.startsWith('ipe-'))option.disabled=value.generatorVersion!==4;}
+    element('tree-v4-fields').hidden=value.generatorVersion<4;
+    for(const option of element<HTMLSelectElement>('tree-species').options){if(option.value.startsWith('ipe-'))option.disabled=value.generatorVersion<4;}
     element<HTMLSelectElement>('tree-crown-shape').value=p.crownShape??vegetationDefaults.crownShape;
     element<HTMLSelectElement>('tree-bloom-stage').value=p.bloomStage??(p.ornamental?'bloom':'foliage');
     for(const [key] of advancedFields)element<HTMLInputElement>('tree-'+key).value=String(p[key]??vegetationDefaults[key]);
@@ -158,6 +158,7 @@ export function startTreeLab(){
     }
     submit();
   });
+  element<HTMLSelectElement>('tree-flower-model').addEventListener('change',submit);
   element<HTMLSelectElement>('tree-form-kind').addEventListener('change',()=>{
     const isShrub=element<HTMLSelectElement>('tree-form-kind').value==='shrub';
     if(isShrub){setControls({...recipe,generatorVersion:recipe.generatorVersion>=4?recipe.generatorVersion:3,parameters:{...treePresets[recipe.parameters.species],form:'shrub',height:1.45,trunkRadius:0.075,crownWidth:1.1,density:0.94,rootExposure:0}});}
@@ -168,7 +169,7 @@ export function startTreeLab(){
   element('tree-wind-toggle').addEventListener('click',()=>{windPaused=!windPaused;updateWind();});
   function downloadTexture(kind:'foliage'|'bark'|'flowers'|'normal'|'roughness'){
     const p=recipe.parameters;
-    if((kind==='normal'||kind==='roughness'||kind==='flowers')&&recipe.generatorVersion<4){status.textContent='Selecione V4 para este mapa.';return;}
+    if((kind==='normal'||kind==='roughness'||kind==='flowers')&&recipe.generatorVersion<4){status.textContent='Selecione V4 ou V5 para este mapa.';return;}
     const maps=recipe.generatorVersion>=4&&(kind==='bark'||kind==='normal'||kind==='roughness')?createBarkMapsV4(p):undefined;
     const image=kind==='foliage'?(recipe.generatorVersion>=4?createFoliageAtlasV4(p):createFoliageAtlas(p)):kind==='flowers'?(recipe.generatorVersion===5?createSingleFlowerAtlasV5(p):createFlowerAtlasV4(p)):kind==='normal'?maps!.normal:kind==='roughness'?maps!.roughness:maps?.albedo??createBarkTexture(p);
     image.toBlob(blob=>{if(!blob){status.textContent='Falha ao gerar PNG.';return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='polycraft-'+(recipe.parameters.ornamental??recipe.parameters.species)+'-'+kind+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
@@ -192,6 +193,7 @@ export function startTreeLab(){
     element<HTMLInputElement>('tree-seed').value='PC-'+values[0]!.toString(36).toUpperCase()+'-'+values[1]!.toString(36).toUpperCase();
     submit();
   });
+  element('tree-focus-flowers').addEventListener('click',()=>{if(!viewport.focusFlowers())status.textContent='Gere uma árvore V5 em florada para aproximar um cacho.';});
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button=>button.addEventListener('click',()=>viewport.view(button.dataset.view as TreeView)));
   element('tree-obj').addEventListener('click',()=>{if(asset){asset.setWind(0,0,0);downloadFile(serializeAssetObject(asset.group),'text/plain','polycraft-tree.obj');}});
   element('tree-json').addEventListener('click',()=>downloadFile(serializeTreeRecipe(recipe),'application/json','polycraft-tree.json'));

@@ -145,12 +145,13 @@ export function generateVegetationV5(recipe:TreeRecipe){
     const flowers=planCluster(recipe,spray);if(!flowers.length)continue;clusterCount++;
     for(const flower of flowers){
       flowerCount++;flowerAnchors.push({...flower,base:sub(flower.base,[0,ground,0])});
-      if(recipe.lod!==2)pedicel(stems,spray.base,flower.base,flower.diameter);
+      pedicel(stems,spray.base,flower.base,flower.diameter);
       if(flower.corolla){corolla(corollas,flower,recipe);corollaCount++;}
       else individualCards(cards,flower,recipe);
     }
   }
   const floralMeshes=[stems,cards,corollas].filter(m=>m.indices.length>0);
   for(const mesh of floralMeshes)for(let i=1;i<mesh.positions.length;i+=3)mesh.positions[i]=mesh.positions[i]!-ground;
-  return {meshes:[...woodAndLeaves,...floralMeshes],flowerStats:{flowerCount,clusterCount,corollaCount},flowerAnchors};
+  const focus=flowerAnchors.reduce<FlowerAnchor|undefined>((best,flower)=>!best||Math.hypot(flower.base[0],flower.base[2])>Math.hypot(best.base[0],best.base[2])?flower:best,undefined);
+  return {meshes:[...woodAndLeaves,...floralMeshes],flowerStats:{flowerCount,clusterCount,corollaCount},flowerAnchors,flowerFocus:focus?.base};
 }
