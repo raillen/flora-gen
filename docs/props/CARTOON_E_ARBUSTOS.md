@@ -20,3 +20,18 @@ Comparar modelos de perto e em cena com edifícios, silhueta e escala, LODs, ven
 Os controles de casca/atlas/união ficam ocultos no Cartoon. Parâmetros da copa, abertura dos ramos, assimetria, densidade e fase afetam o gerador simplificado. O estágio de botão é estilizado por escala e densidade, não por corola fechada. Controles técnicos do estilo anterior ficam em seções recolhíveis. Não há migração automática de arbustos legados.
 
 Refinamento visual inicial: folhas com três seções e nervura central, ancoradas na superfície lobada exata, cobertura maior; arbustos com hastes baixas e folhagem próxima ao solo. A forma ainda é simplificada; não há aprovação artística.
+
+## Estilos e edição automática
+
+| Estilo | Geometria/material | Parâmetros próprios |
+|---|---|---|
+| Stylized HQ | V1–V10 original, PBR e atlas | parâmetros por versão |
+| Stylized denso (arbustos) | gerador independente anterior | parâmetros de arbusto |
+| Cartoon Cozy | volumes arredondados, folhas geométricas | detalhe, cobertura |
+| Low Poly Faceted | redução de segmentos, normais por triângulo, cores por face | facetas, variação |
+| Hand Painted | folhas e formas suaves, textura procedural de pinceladas modulando cores | escala, intensidade |
+| Toon Fantasy | formas simplificadas, MeshToonMaterial com gradiente discreto | faixas, saturação |
+| Voxel | amostragem de triângulos em grade, cubos e supressão de faces entre células | blocos, tons |
+| Retro PS1 | malha reduzida e quantizada, textura nearest, paleta reduzida | resolução, precisão, tons |
+
+A composição reutiliza o motor cartoon/shrub para novos estilos. Não afirmar que cada estilo tem anatomia de espécie inteiramente independente. Voxel é casca de voxels amostrada, não voxelização sólida; vento pode deformar cubos. Retro não implementa ordenação PS1, affine mapping ou jitter temporal. Hand Painted usa pinceladas procedurais originais, sem arte pintada manualmente. Toon não tem contorno adicional. O exportador OBJ é geométrico; GLB segue planejado. A UI mantém estilo e versão separados, valida somente opções pertencentes ao estilo, atualiza a geometria após agrupamento de eventos, altera materiais sem reconstruir a malha quando possível e preserva a câmera ao editar o mesmo modelo. Importação legada permanece suportada no código. Testar em WebGL antes de aprovação.

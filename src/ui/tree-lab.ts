@@ -15,6 +15,10 @@ import { downloadFile } from '../export/download';
 import { createTreeViewport } from '../rendering/tree-viewport';
 import type { TreeView } from '../rendering/tree-viewport';
 import './tree-lab.css';
+import { treeStyles,styleNames } from '../model/assets/vegetation-style';
+import type { TreeStyle } from '../model/assets/vegetation-style';
+import { refreshArtMaterials,materialOnlyEdit } from '../rendering/vegetation-style-material';
+import { styleOptionsMarkup,bindStyleControls,bindLiveVegetation } from './vegetation-style-controls';
 import { organizeNatureInspector, labelFor, natureNode } from './nature-inspector';
 
 const fields:readonly [keyof Pick<TreeParameters,'height'|'trunkRadius'|'curvature'|'crownWidth'|'density'|'rootExposure'>,string,number,number][]=[
@@ -58,7 +62,7 @@ function markup(){
     <aside><div class="nature-heading"><span>VEGETAÇÃO / ÁRVORES</span><h1>Inspetor de árvores</h1><p>Escolha um modelo e personalize sua geometria.</p></div>
       <form id="tree-form">
         <label>Gerador<select id="tree-version"><option value="10">V10 — materiais e luz vegetal</option><option value="9">V9 — copa e cachos</option><option value="8">V8 — madeira fundida</option><option value="7">V7 — madeira e copa orgânica</option><option value="6">V6 — atlas baked e LOD</option><option value="5">V5 — flores individuais</option><option value="4">V4 — ipês e casca PBR</option><option value="3">V3 — folhas e vento</option><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
-        <label hidden>Forma legada<select id="tree-form-kind"><option value="tree">Árvore</option><option value="shrub">Arbusto legado</option></select></label><label>Estilo geométrico<select id="tree-art-style"><option value="faceted">Stylized (V1–V10)</option><option value="cartoon">Cartoon Cozy (V10)</option></select></label><div id="tree-model-cards" class="nature-catalog"></div>
+        <label hidden>Forma legada<select id="tree-form-kind"><option value="tree">Árvore</option><option value="shrub">Arbusto legado</option></select></label><label>Estilo geométrico<select id="tree-art-style">${styleOptionsMarkup(treeStyles)}</select></label><div id="tree-model-cards" class="nature-catalog"></div>
         <label>Espécie<select id="tree-species"><option value="oak">Carvalho</option><option value="willow">Salgueiro</option><option value="maple">Bordo</option><option value="birch">Bétula</option>${ornamentalPresets.map(id=>`<option value="${id}">${ipeLabels[id]}</option>`).join('')}</select></label>
         <label>Seed<input id="tree-seed" maxlength="128" required autocomplete="off"></label>
         <label>Estação<select id="tree-season"><option value="spring">Primavera</option><option value="summer">Verão</option><option value="autumn">Outono</option><option value="winter">Inverno</option></select></label>
@@ -89,7 +93,7 @@ function markup(){
         <fieldset id="tree-v10-fields" class="tree-wind" style="grid-column:1/-1"><legend>Acabamento e luz · V10</legend>
           ${materialFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="any" required></label>`).join('')}
         </fieldset>
-        <div class="nature-submit"><button type="submit" class="tree-primary">Aplicar alterações</button><button type="button" id="tree-random">Nova seed</button></div>
+        <fieldset id="tree-style-options" class="tree-wind"></fieldset><div class="nature-submit"><span class="nature-live">Atualização automática</span><button type="button" id="tree-random">Nova seed</button></div>
       </form>
       <fieldset id="tree-motion" class="tree-wind"><legend>Vento · V3–V10</legend><label><span>Intensidade <output id="wind-value">35%</output></span><input id="tree-wind" type="range" min="0" max="100" value="35"></label><label>Velocidade<input id="tree-wind-speed" type="range" min="0.25" max="3" step="0.05" value="1"></label><label>Direção (°)<input id="tree-wind-direction" type="range" min="0" max="360" value="30"></label><button id="tree-wind-toggle" type="button">Pausar vento</button></fieldset>
       <div id="tree-downloads" class="tree-export"><button id="tree-foliage-png">Atlas PNG</button><button id="tree-bark-png">Casca PNG</button><button id="tree-flower-png">Flores PNG</button><button id="tree-flower-normal-png">Normal floral PNG</button><button id="tree-flower-depth-png">Profundidade floral PNG</button><button id="tree-normal-png">Normal PNG</button><button id="tree-roughness-png">Roughness PNG</button><button id="tree-bark-height-png">Height da casca PNG</button><button id="tree-obj">Exportar OBJ</button><button id="tree-json">Receita JSON</button><label class="tree-import">Importar receita<input id="tree-import" type="file" accept=".json,application/json"></label></div>
@@ -105,9 +109,11 @@ export function startTreeLab(){
   organizeNatureInspector(element('tree-form').parentElement!,[
     {name:'Modelos',nodes:[natureNode('tree-model-cards'),...ids(['tree-species','tree-art-style','tree-seed','tree-version','tree-form-kind','tree-lod'])]},
     {name:'Geometria',nodes:[...ids(fields.map(([key])=>'tree-'+key)),natureNode('tree-v7-fields'),natureNode('tree-v8-fields'),natureNode('tree-v9-fields')]},
-    {name:'Aparência',nodes:[...ids(['tree-season','tree-age','tree-health']),natureNode('tree-v4-fields'),natureNode('tree-v5-fields'),natureNode('tree-v10-fields')]},
+    {name:'Aparência',nodes:[...ids(['tree-season','tree-age','tree-health']),natureNode('tree-v4-fields'),natureNode('tree-v5-fields'),natureNode('tree-v10-fields'),natureNode('tree-style-options')]},
     {name:'Cena / Exportar',nodes:[natureNode('tree-motion'),natureNode('tree-downloads')]}
   ]);
+  const styleControls=bindStyleControls(element('tree-style-options'));
+  const versionLabel=labelFor('tree-version'),versionDetails=document.createElement('details'),versionSummary=document.createElement('summary');versionDetails.className='nature-advanced';versionSummary.textContent='Versão técnica do gerador';versionLabel.before(versionDetails);versionDetails.append(versionSummary,versionLabel);
   labelFor('tree-species').hidden=true;
   for(const [id,title] of [['tree-v7-fields','Madeira orgânica'],['tree-v8-fields','Fusão volumétrica'],['tree-v9-fields','Arquitetura de copa'],['tree-v5-fields','Flor individual'],['tree-v10-fields','Acabamento e luz']] as const){
     const node=element(id),details=document.createElement('details'),summary=document.createElement('summary');details.className='nature-advanced';summary.textContent=title;node.before(details);details.append(summary,node);
@@ -155,6 +161,8 @@ export function startTreeLab(){
     const p=value.parameters;
     element<HTMLSelectElement>('tree-version').value=String(value.generatorVersion);
     element<HTMLSelectElement>('tree-art-style').value=value.style;
+    styleControls.show(value.style,value.styleOptions);
+    versionDetails.hidden=value.style!=='faceted';
     for(const card of catalog.querySelectorAll<HTMLButtonElement>('[data-model]')){card.setAttribute('aria-pressed',String(card.dataset.model===(p.ornamental??p.species)));card.disabled=value.generatorVersion<4&&!!card.dataset.model?.startsWith('ipe-');}
     const legacy=labelFor('tree-form-kind');legacy.hidden=p.form!=='shrub';
     element<HTMLSelectElement>('tree-art-style').disabled=p.form==='shrub';
@@ -183,9 +191,11 @@ export function startTreeLab(){
       const fieldset=element<HTMLFieldSetElement>('tree-v'+version+'-fields');fieldset.disabled=value.generatorVersion<version;fieldset.hidden=fieldset.disabled;
       for(const [key] of controls)element<HTMLInputElement>('tree-'+key).value=String(p[key]??(defaults as Record<string,number>)[key]);
     }
-    if(value.style==='cartoon')for(const id of ['tree-v7-fields','tree-v8-fields','tree-v9-fields','tree-v10-fields','tree-v5-fields']){const node=element<HTMLFieldSetElement>(id);node.hidden=true;node.disabled=true;}
-    for(const key of ['barkRelief','moss']){const label=labelFor('tree-'+key);label.hidden=value.style==='cartoon';}
-    for(const button of element('tree-downloads').querySelectorAll<HTMLButtonElement>('button'))if(!['tree-obj','tree-json'].includes(button.id)){button.hidden=value.style==='cartoon';}
+    if(value.style!=='faceted')for(const id of ['tree-v7-fields','tree-v8-fields','tree-v9-fields','tree-v10-fields','tree-v5-fields']){const node=element<HTMLFieldSetElement>(id);node.hidden=true;node.disabled=true;}
+    for(const key of ['barkRelief','moss']){const label=labelFor('tree-'+key);label.hidden=value.style!=='faceted';}
+    labelFor('tree-leafScale').hidden=value.style==='low-poly'||value.style==='voxel';
+    element<HTMLButtonElement>('tree-focus-flowers').disabled=value.style!=='faceted'||value.generatorVersion<5;
+    for(const button of element('tree-downloads').querySelectorAll<HTMLButtonElement>('button'))if(!['tree-obj','tree-json'].includes(button.id)){button.hidden=value.style!=='faceted';}
     element<HTMLInputElement>('tree-height').min=p.form==='shrub'?'0.5':'1.5';
     element<HTMLSelectElement>('tree-species').value=p.ornamental??p.species;
     element<HTMLInputElement>('tree-seed').value=value.seed;
@@ -203,7 +213,8 @@ export function startTreeLab(){
     const floral=version>=5?{...Object.fromEntries(flowerFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),flowerModel:version===5&&element<HTMLSelectElement>('tree-flower-model').value==='baked'?'hybrid':element<HTMLSelectElement>('tree-flower-model').value,...(version>=6?{corollaFraction:element<HTMLInputElement>('tree-corollaFraction').valueAsNumber}:{})}:{};
     const wood=version>=7?Object.fromEntries(woodFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])):{};
     const newer=Object.fromEntries(([...fusionFields.map(f=>[8,f[0]] as const),...crownFields.map(f=>[9,f[0]] as const),...materialFields.map(f=>[10,f[0]] as const)]).filter(([required])=>version>=required).map(([,key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber]));
-    return parseTreeRecipe({...recipe,style:version===10?element<HTMLSelectElement>('tree-art-style').value:'faceted',generatorVersion:Number(element<HTMLSelectElement>('tree-version').value),seed:element<HTMLInputElement>('tree-seed').value,lod:Number(element<HTMLSelectElement>('tree-lod').value),
+    const style=version===10?element<HTMLSelectElement>('tree-art-style').value as TreeStyle:'faceted';
+    return parseTreeRecipe({...recipe,style,styleOptions:style==='faceted'?undefined:styleControls.read(),generatorVersion:Number(element<HTMLSelectElement>('tree-version').value),seed:element<HTMLInputElement>('tree-seed').value,lod:Number(element<HTMLSelectElement>('tree-lod').value),
       parameters:{...parameters,...advanced,...floral,...wood,...newer,...(version>=3&&element<HTMLSelectElement>('tree-form-kind').value==='shrub'&&!ornamental?{form:'shrub'}:{}),species:ornamental?'oak':selection,season:element<HTMLSelectElement>('tree-season').value,
         age:element<HTMLSelectElement>('tree-age').value,health:element<HTMLSelectElement>('tree-health').value}});
   }
@@ -219,7 +230,10 @@ export function startTreeLab(){
     const image=context.createImageData(size,size);image.data.set(data);context.putImageData(image,0,0);return canvas;
   }
   function render(next:TreeRecipe){
-    const barkMaps=next.style!=='cartoon'&&next.generatorVersion>=4&&next.generatorVersion<7?createBarkMapsV4(next.parameters):undefined;
+    live.cancel();
+    if(asset&&JSON.stringify(recipe)===JSON.stringify(next))return;
+    if(asset&&materialOnlyEdit(recipe,next)){refreshArtMaterials(asset.group,next.style,next.styleOptions);asset.recipe=next;recipe=next;viewport.redraw();return;}
+    const barkMaps=next.style==='faceted'&&next.generatorVersion>=4&&next.generatorVersion<7?createBarkMapsV4(next.parameters):undefined;
     const generated=generateDeciduousTree(next,kind=>{
       if(next.generatorVersion>=7&&(kind==='bark'||kind==='normal'||kind==='roughness')){
         const maps=barkBake(next),key=kind==='bark'?'albedo':kind;
@@ -247,22 +261,23 @@ export function startTreeLab(){
       texture.wrapS=texture.wrapT=kind==='foliage'||kind==='flowers'?Three.ClampToEdgeWrapping:Three.RepeatWrapping;
       return texture;
     });
-    viewport.setAsset(generated);asset=generated;recipe=next;setControls(recipe);updateMetrics();updateWind();
-    status.textContent=(recipe.style==='cartoon'?'Cartoon Cozy · ':'Árvore V')+recipe.generatorVersion+' gerada com seed '+recipe.seed+'.'+(generated.flowerStats?' '+generated.flowerStats.flowerCount+' flores, '+generated.flowerStats.clusterCount+' cachos, '+generated.flowerStats.corollaCount+' corolas 3D.':'')+(generated.flowerStats&&'bakedClusters' in generated.flowerStats?' '+generated.flowerStats.bakedClusters+' cachos baked.':'');
+    const preserve=!!asset&&recipe.parameters.species===next.parameters.species&&recipe.parameters.ornamental===next.parameters.ornamental;
+    viewport.setAsset(generated,preserve);asset=generated;recipe=next;setControls(recipe);updateMetrics();updateWind();
+    status.textContent=(styleNames[recipe.style]+' · V')+recipe.generatorVersion+' gerada com seed '+recipe.seed+'.'+(generated.flowerStats?' '+generated.flowerStats.flowerCount+' flores, '+generated.flowerStats.clusterCount+' cachos, '+generated.flowerStats.corollaCount+' corolas 3D.':'')+(generated.flowerStats&&'bakedClusters' in generated.flowerStats?' '+generated.flowerStats.bakedClusters+' cachos baked.':'');
   }
   function submit(){
     try{render(readControls());}catch(error){status.textContent=error instanceof Error?error.message:'Não foi possível gerar a árvore.';}
   }
-  element<HTMLFormElement>('tree-form').addEventListener('submit',event=>{event.preventDefault();submit();});
+  const live=bindLiveVegetation(form,submit,target=>['tree-version','tree-art-style','tree-species','tree-form-kind','tree-flower-model','tree-wind','tree-wind-speed','tree-wind-direction','tree-import'].includes(target.id));
   element<HTMLSelectElement>('tree-version').addEventListener('change',()=>{
     const version=Number(element<HTMLSelectElement>('tree-version').value);
     if((version<3&&recipe.parameters.form==='shrub')||(version<4&&recipe.parameters.ornamental)){
       const species=recipe.parameters.species;
-      setControls({...recipe,generatorVersion:version as TreeRecipe['generatorVersion'],parameters:{...treePresets[species]}});
+      setControls({...recipe,style:'faceted',styleOptions:undefined,generatorVersion:version as TreeRecipe['generatorVersion'],parameters:{...treePresets[species]}});
     }
     submit();
   });
-  element<HTMLSelectElement>('tree-art-style').addEventListener('change',()=>{if(element<HTMLSelectElement>('tree-art-style').value==='cartoon')element<HTMLSelectElement>('tree-version').value='10';submit();});
+  element<HTMLSelectElement>('tree-art-style').addEventListener('change',()=>{const style=element<HTMLSelectElement>('tree-art-style').value as TreeStyle;if(style!=='faceted')element<HTMLSelectElement>('tree-version').value='10';styleControls.show(style,undefined,true);submit();});
   element<HTMLSelectElement>('tree-flower-model').addEventListener('change',submit);
   element('tree-full-bloom').addEventListener('click',()=>{
     try{
@@ -317,8 +332,8 @@ export function startTreeLab(){
   });
   element('tree-focus-flowers').addEventListener('click',()=>{if(!viewport.focusFlowers())status.textContent='Gere uma árvore V5 ou posterior em florada para aproximar um cacho.';});
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button=>button.addEventListener('click',()=>viewport.view(button.dataset.view as TreeView)));
-  element('tree-obj').addEventListener('click',()=>{if(asset){asset.setWind(0,0,0);downloadFile(serializeAssetObject(asset.group),'text/plain','polycraft-tree.obj');}});
-  element('tree-json').addEventListener('click',()=>downloadFile(serializeTreeRecipe(recipe),'application/json','polycraft-tree.json'));
+  element('tree-obj').addEventListener('click',()=>{live.flush();if(asset){asset.setWind(0,0,0);downloadFile(serializeAssetObject(asset.group),'text/plain','polycraft-tree.obj');}});
+  element('tree-json').addEventListener('click',()=>{live.flush();downloadFile(serializeTreeRecipe(recipe),'application/json','polycraft-tree.json');});
   element<HTMLInputElement>('tree-import').addEventListener('change',async event=>{
     const input=event.currentTarget as HTMLInputElement;
     const file=input.files?.[0];if(!file)return;

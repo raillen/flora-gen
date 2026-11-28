@@ -32,3 +32,21 @@ export function disposePlantMaterial(material:Three.Material){
   if(material instanceof Three.MeshToonMaterial){material.map?.dispose();material.gradientMap?.dispose();}
   material.dispose();
 }
+
+/** Replaces only material resources, preserving geometry and the wind state. */
+export function refreshArtMaterials(group:Three.Group,style:VegetationStyle,options?:StyleOptions){
+  group.traverse(object=>{
+    if(!(object instanceof Three.Mesh))return;
+    const old=object.material;
+    const base=new Three.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.88,metalness:0,side:object.name==='bark'?Three.FrontSide:Three.DoubleSide});
+    const next=createArtMaterial(style,options,base,object.name==='bark');if(next!==base)base.dispose();
+    next.name=object.name;object.material=next;
+    for(const material of [old].flat())disposePlantMaterial(material);
+  });
+}
+export function materialOnlyEdit(previous:{style:string;styleOptions?:StyleOptions},next:{style:string;styleOptions?:StyleOptions}){
+  const {styleOptions:before,...previousGeometry}=previous,{styleOptions:after,...nextGeometry}=next;
+  if(JSON.stringify(previousGeometry)!==JSON.stringify(nextGeometry))return false;
+  const changed=new Set([...Object.keys(before??{}),...Object.keys(after??{})].filter(key=>before?.[key as keyof StyleOptions]!==after?.[key as keyof StyleOptions]));
+  return changed.size>0&&[...changed].every(key=>['brushScale','brushStrength','bands','textureSize'].includes(key));
+}

@@ -71,7 +71,9 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
     const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
     renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();draw();
   }
-  function setAsset(next:TreeAsset){
+  function setAsset(next:TreeAsset,preserveCamera=false){
+    const previousRadius=radius,previousCenter=asset?new Three.Box3().setFromObject(asset.group).getCenter(new Three.Vector3()):undefined;
+    const oldTarget=controls.target.clone(),oldOffset=camera.position.clone().sub(oldTarget);
     if(asset){scene.remove(asset.group);asset.dispose();}
     asset=next;scene.add(next.group);
     const box=new Three.Box3().setFromObject(next.group),sphere=box.getBoundingSphere(new Three.Sphere());
@@ -81,11 +83,15 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
     light.position.copy(sphere.center).add(new Three.Vector3(radius*2,radius*3,radius*2));
     Object.assign(light.shadow.camera,{left:-radius*2,right:radius*2,top:radius*2,bottom:-radius*2,near:0.1,far:radius*10});
     light.shadow.camera.updateProjectionMatrix();
-    view('quarter');
+    if(preserveCamera&&previousCenter){
+      const ratio=radius/previousRadius;
+      controls.target.copy(sphere.center).addScaledVector(oldTarget.sub(previousCenter),ratio);
+      camera.position.copy(controls.target).addScaledVector(oldOffset,ratio);controls.update();draw();
+    }else view('quarter');
     setWind(strength,speed,direction);
   }
   controls.addEventListener('change',draw);
   const observer=new ResizeObserver(resize);observer.observe(canvas);
   resize();
-  return {setAsset,view,focusFlowers,focusWood,setWind,dispose(){if(frame)cancelAnimationFrame(frame);observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
+  return {setAsset,view,focusFlowers,focusWood,setWind,redraw:draw,dispose(){if(frame)cancelAnimationFrame(frame);observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
 }

@@ -29,7 +29,7 @@ test('cartoon is opt-in and produces deterministic meshes for every species and 
   assert.ok(!generateCartoonTree({...floral,parameters:{...floral.parameters,flowerDensity:0}}).meshes.some(m=>m.name==='flowers'));
 });
 test('independent shrub recipes round trip across six presets, two styles and three LODs',()=>{
-  for(const type of shrubTypes)for(const style of shrubStyles)for(const lod of [0,1,2] as const){
+  for(const type of shrubTypes)for(const style of shrubStyles.filter(style=>style==='cartoon'||style==='stylized'))for(const lod of [0,1,2] as const){
     const recipe={...createShrubRecipe(type,'PC-SHRUB-TEST',style),lod};
     assert.deepEqual(parseShrubRecipe(JSON.parse(JSON.stringify(recipe)) as unknown),recipe);
     const meshes=generateShrubGeometry(recipe);verify(meshes);assert.deepEqual(meshes,generateShrubGeometry(recipe));

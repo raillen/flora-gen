@@ -23,7 +23,7 @@ export function parseStyleOptions(style:VegetationStyle,input:unknown):StyleOpti
   for(const key of Object.keys(values))if(!styleFields[style].some(field=>field[0]===key))throw new Error('Parâmetro não pertence ao estilo: '+key);
   for(const [key,,min,max,step] of styleFields[style]){
     const value=values[key];if(value===undefined)continue;
-    if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max||(step>=1&&!Number.isInteger(value)))throw new Error('Parâmetro de estilo inválido: '+key);
+    if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max||(step>=1&&!Number.isInteger(value))||(key==='textureSize'&&![16,32,64,128].includes(value)))throw new Error('Parâmetro de estilo inválido: '+key);
     result[key]=value;
   }
   return result;
