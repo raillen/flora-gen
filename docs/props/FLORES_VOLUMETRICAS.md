@@ -121,3 +121,5 @@ Medições da V5 e limitações do ensaio isolado estão em [ENTREGA_ARVORES.md]
 ## 10. Protótipo de bake V6
 
 O atlas agora vem de corolas e pedicelos reais, não de desenhos Canvas. Três templates seedados × três projeções e quatro vistas de flores individuais compõem atlas 4×4, com RGBA, normal de vista e profundidade. O modo híbrido combina flores reais e individuais perto e clouds de cachos nos LOD1/2; o modo baked força clouds para comparação. O normal map oferece iluminação local aproximada, depth não é usado no shader. Compare em vista real Three.js, sobretudo transições e planos de perfil, overdraw e silhueta. Ver [ENTREGA_ARVORES.md](ENTREGA_ARVORES.md).
+
+A V6 acrescenta fechamento da garganta e tesselação de bake mais fina, além de um preset opcional de florada cheia. A tabela de medições isoladas e limitações está na entrega V6. A próxima avaliação deve concentrar-se em silhueta e ramificação, madeira/raízes e materiais reais, não apenas em contagem de flores.

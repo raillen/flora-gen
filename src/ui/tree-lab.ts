@@ -68,6 +68,7 @@ function markup(){
           <label>Representação<select id="tree-flower-model"><option value="hybrid">Híbrida</option><option value="cards">Cards individuais</option><option value="corolla">Corolas 3D</option><option value="baked">Cachos baked (V6)</option></select></label>
           <label id="tree-corolla-label">Fração 3D no híbrido<input id="tree-corollaFraction" type="number" min="0" max="1" step="any" value="0.15" required></label>
           ${flowerFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="${key==='flowersPerCluster'?1:'any'}" required></label>`).join('')}
+          <button id="tree-full-bloom" type="button">Ipê · Florada cheia (baked)</button>
         </fieldset>
         <button type="submit" class="tree-primary">Gerar vegetação</button>
         <button type="button" id="tree-random">Nova seed</button>
@@ -125,6 +126,7 @@ export function startTreeLab(){
     element<HTMLSelectElement>('tree-flower-model').value=p.flowerModel??flowerDefaultsV5.flowerModel;
     const fraction=element<HTMLInputElement>('tree-corollaFraction');fraction.disabled=value.generatorVersion!==6;fraction.value=String(p.corollaFraction??0.15);
     element('tree-corolla-label').hidden=value.generatorVersion!==6;
+    element<HTMLButtonElement>('tree-full-bloom').disabled=value.generatorVersion!==6||!p.ornamental;
     for(const option of element<HTMLSelectElement>('tree-flower-model').options)if(option.value==='baked')option.disabled=value.generatorVersion!==6;
     for(const id of ['tree-flower-normal-png','tree-flower-depth-png'])element<HTMLButtonElement>(id).disabled=value.generatorVersion!==6;
     for(const [key] of flowerFields)element<HTMLInputElement>('tree-'+key).value=String(p[key]??flowerDefaultsV5[key]);
@@ -185,6 +187,13 @@ export function startTreeLab(){
     submit();
   });
   element<HTMLSelectElement>('tree-flower-model').addEventListener('change',submit);
+  element('tree-full-bloom').addEventListener('click',()=>{
+    try{
+      const next=readControls();if(next.generatorVersion!==6||!next.parameters.ornamental)return;
+      const p=next.parameters;
+      render(parseTreeRecipe({...next,lod:0,parameters:{...p,bloomStage:'bloom',flowerModel:'baked',crownShape:'rounded',density:1,branchStart:0.40,branchSpread:0.85,leafDensity:0.10,flowerDensity:1,flowerScale:1.35,flowerDiameter:0.19,flowersPerCluster:16,clusterSpread:0.24,clusterDepth:0.72}}));
+    }catch(error){status.textContent=error instanceof Error?error.message:'Não foi possível aplicar a florada.';}
+  });
   element<HTMLSelectElement>('tree-form-kind').addEventListener('change',()=>{
     const isShrub=element<HTMLSelectElement>('tree-form-kind').value==='shrub';
     if(isShrub){setControls({...recipe,generatorVersion:recipe.generatorVersion>=4?recipe.generatorVersion:3,parameters:{...treePresets[recipe.parameters.species],form:'shrub',height:1.45,trunkRadius:0.075,crownWidth:1.1,density:0.94,rootExposure:0}});}

@@ -75,3 +75,5 @@ Flores individuais por atlas RGBA, corolas 3D ou modo híbrido, cachos com ânco
 ### Nature Lab V6 (experimental)
 
 Atlas 4×4 gerado por rasterização ortográfica de corolas reais: três variantes de cacho em três vistas e quatro flores individuais. Albedo RGBA, normal em espaço da vista e profundidade normalizada. O modo híbrido usa corolas e cards individuais no LOD0, cachos baked no LOD1/2. O modo Cachos baked permite comparar o LOD0. A fração de corolas 3D é ajustável; mapas florais PNG estão disponíveis. Normal map aplicado aos cards Three.js; profundidade exportada para pesquisa, sem paralaxe implementada. Vento CPU e exportação OBJ estática preservados. V1–V5 disponíveis; pomares não implementados. Build e aprovação artística pendentes.
+
+Use **Ipê · Florada cheia (baked)** para um preset ornamental mais denso, sem elevar o número de corolas reais. A escala é estilizada. A prévia HTML independente usa sombreamento aproximado de normais, não o PBR do editor.
