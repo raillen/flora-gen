@@ -111,3 +111,7 @@ Abra [docs/pesquisa/index.html](docs/pesquisa/index.html) no navegador após bai
 ### Buxinho V2 experimental
 
 No editor de arbustos, o Buxinho V2 usa grafo multicaules e folhas curvas ancoradas, sem copa opaca. Sete controles próprios, edição automática, modo esqueleto e material foliar com mapas de nervuras. V1 preservada; demais espécies e estilos continuam V1. Consulte [pesquisa e evidências](docs/props/PESQUISA_ARBUSTOS.md#primeira-entrega-experimental-buxinho-v2). Build/WebGL e aprovação artística pendentes.
+
+### Arbustos V3 e LOD híbrido
+
+O catálogo abre no gerador botânico V3 com seis perfis e sete estilos. Stylized, Hand Painted e Retro oferecem folhagem híbrida: folhas próximas e atlas de galhos a distância. V1/V2 e receitas anteriores preservadas. [Pesquisa e métricas](docs/props/PESQUISA_ARBUSTOS.md#arbustos-v3-seis-perfis-sete-estilos-e-folhagem-híbrida) · [prévia diagnóstica dos atlas](docs/pesquisa/sprays.html). Build/WebGL e aprovação artística pendentes.

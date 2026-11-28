@@ -134,3 +134,32 @@ A prévia HTML foi adaptada da anterior, com tradução local da lógica do novo
 Modo esqueleto: 11.424 triângulos. Ensaios locais: três LODs com atributos finitos e índices válidos; determinismo da geração padrão; densidade zero deixa apenas madeira; seleção V1/V2 e mudança automática de três para dois níveis (15.288 triângulos), sem erro JS observado. Testes Node de contrato/grafo/geometria/mapas adicionados na branch, mas não executados no repositório. O terminal não resolve GitHub; dependências, npm test/build e WebGL do aplicativo seguem pendentes. Não é benchmark de FPS.
 
 **Avaliação:** folhas reconhecíveis e ausência de massas opacas, porém copa aberta, base ainda muito exposta, aparência facetada na prévia e custo excessivo. O próximo refinamento deve melhorar a distribuição próxima ao chão e implementar sprays de ramos com bake RGBA/normal e LOD por grupos; não avançar para outros estilos ou espécies sem validar visualmente. SHR-01 a SHR-04 parcialmente implementados; SHR-05 a SHR-08 ainda abertos.
+
+## Arbustos V3: seis perfis, sete estilos e folhagem híbrida
+
+A V3 substitui as massas opacas da V1 por grafo multicaules em todos os seis perfis. A azaleia possui folhas alternadas e corolas tubulares; a hortênsia tem folhas largas serradas e flores de quatro lobos em pedicelos. Rasteiro, vertical e cerca viva têm envelopes e distribuição basal próprios. V1 e buxinho V2 permanecem importáveis. O controle de estilo não altera o grafo subjacente. Cartoon usa folhas ampliadas, Low Poly folhas facetadas, Toon folhas gráficas com material discreto, Voxel voxelização de superfície e vento desligado, Hand Painted e Retro folhas recortadas por textura; Stylized usa folhas curvas e mapas PBR. Não são modelos artisticamente aprovados.
+
+### Sprays reais nos LODs
+
+Receitas V3 antigas sem `foliageMode` continuam individuais. Novas receitas adotam `hybrid` por padrão, selecionável no inspetor para Stylized, Hand Painted e Retro PS1. LOD0 permanece igual. LOD1 conserva hastes e ramos primários; LOD2 conserva hastes e incorpora flores, pedicelos e madeira fina no atlas. Cada grupo é rasterizado em duas projeções ortogonais com teste de profundidade, UVs por tile, albedo RGBA, normal map e dilatação RGB em bordas transparentes. Albedo linear, alphaTest e customDepthMaterial para sombra recortada. Retro utiliza nearest e paleta reduzida, sem normal map. Voxel, Cartoon, Toon e Low Poly mantêm as representações anteriores. Os estágios sem folhas e densidade zero não ativam sprays.
+
+### Evidência geométrica isolada
+
+Executadas 126 combinações (6 tipos × 7 estilos × 3 LODs), 36 atlas híbridos, com atributos finitos, índices e UVs válidos, transparência e tamanho do atlas até 2048 px. Fonte dos oito módulos puros buscada no commit beb5894103a59c8bfa72e5bdea9ace9b544701dd; execução em V8 após remoção manual das anotações TypeScript e imports/exports, sem transpiler oficial. Comparação de determinismo do buxinho em LOD1 e LOD2, e presença de florada nos seis LOD2 híbridos floridos. Não equivale a npm test, checagem TypeScript completa ou render WebGL.
+
+| Modelo | LOD | Individual (tris) | Híbrido (tris) | Cards | Atlas (px) |
+|---|---:|---:|---:|---:|---:|
+| Arredondado | 1 | 7464 | 1476 | 90 | 1280 |
+| Arredondado | 2 | 1760 | 252 | 18 | 320 |
+| Rasteiro | 1 | 4088 | 1312 | 80 | 1152 |
+| Rasteiro | 2 | 1360 | 224 | 16 | 256 |
+| Vertical | 1 | 3912 | 1312 | 80 | 1152 |
+| Vertical | 2 | 1352 | 224 | 16 | 256 |
+| Cerca viva | 1 | 9312 | 1968 | 120 | 1408 |
+| Cerca viva | 2 | 2352 | 336 | 24 | 320 |
+| Azaleia | 1 | 5032 | 3424 | 80 | 1152 |
+| Azaleia | 2 | 2172 | 224 | 16 | 512 |
+| Hortênsia | 1 | 4632 | 3732 | 54 | 1024 |
+| Hortênsia | 2 | 1760 | 252 | 18 | 640 |
+
+Seed PC-SPRAY-TEST, preset Stylized. [Acervo de atlas gerados](../pesquisa/sprays.html) mostra amostras reduzidas do rasterizador, não renders 3D. LOD2 dos seis perfis ficou abaixo do teto proposto de 500 triângulos neste ensaio. LOD1 florido e LOD0 permanecem acima das metas. O bake CPU é síncrono, aloca atlas por asset e não usa mipmaps, cache, GPU wind, atlas compartilhado ou GLB; custo de memória, overdraw, qualidade de sombra, brilho, orientação e transições ainda precisam de WebGL. A aparência dos cards em outros ângulos não está aprovada. A versão Retro híbrida não quantiza a madeira retida do mesmo modo que o LOD individual; refinamento pendente. `npm test` e `npm run build` não foram executados: checkout do terminal bloqueado por DNS. Testes Node adicionados, aguardando execução no ambiente do projeto. SHR-01 a SHR-08 parcialmente implementados, sem aceite artístico.

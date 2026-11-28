@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- Arbustos V3 experimentais: seis perfis botânicos e sete políticas de geometria/material; V1 e V2 preservados. Adicionada folhagem híbrida optável em Stylized, Hand Painted e Retro, com atlas RGBA/normal por grupo de galhos e flores no LOD2. Matriz geométrica isolada e prévia dos atlas registradas; build e WebGL pendentes.
+
 - Buxinho V2 experimental: grafo hierárquico multicaules, folhas opostas curvas, sete controles específicos, modo esqueleto e mapas foliares de albedo, normal e roughness. V1 preservada; prévia independente verificada. Build/WebGL e aprovação artística pendentes, custo geométrico acima das metas.
 
 - Pesquisa: diagnóstico do gerador de arbustos, proposta V2 com esqueleto multicaules e políticas de representação por estilo, referências técnicas/botânicas e oito etapas de aceite. Biblioteca HTML em modo claro gerada dos guias, sem mudança de código do aplicativo.

@@ -171,3 +171,7 @@ Diagnóstico estático do código e proposta de solução em [PESQUISA_ARBUSTOS.
 ### Buxinho V2 experimental
 
 A primeira entrega e os ensaios da prévia Canvas estão detalhados em [PESQUISA_ARBUSTOS.md](PESQUISA_ARBUSTOS.md#primeira-entrega-experimental-buxinho-v2). Não houve validação integral do editor Three.js.
+
+### Arbustos V3 e sprays
+
+[Pesquisa de arbustos](PESQUISA_ARBUSTOS.md#arbustos-v3-seis-perfis-sete-estilos-e-folhagem-híbrida) registra a matriz isolada e os novos resultados; não é build Three.js nem aceite artístico. [Acervo dos atlas](../pesquisa/sprays.html).
