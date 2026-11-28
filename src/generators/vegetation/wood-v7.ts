@@ -59,7 +59,7 @@ export function appendOrganicWood(m:WoodBuffers,c:WoodCurve,r0:number,r1:number,
     }
     points.push(row);tangents.push(tangent);
     tones.push(0.88+0.12*Math.min(1,t*2.4));vs.push(distance*o.barkScale);
-    us.push(Math.max(0.06,TAU*r0)*o.barkScale);
+    us.push(Math.max(1,Math.round(TAU*r0*o.barkScale)));
   }
   // Derivatives across adjacent rings and the periodic angular seam provide continuous normals.
   for(let i=0;i<=rings;i++)for(let j=0;j<=sides;j++){

@@ -139,7 +139,7 @@ function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:Veget
       if(recipe.generatorVersion>=4){material.normalMap=createTexture?.('normal')??null;material.roughnessMap=createTexture?.('roughness')??null;material.roughness=1;}
       else{material.bumpMap=map;material.bumpScale=0.07;}
     }
-    if(recipe.generatorVersion===6&&data.name==='flowers'&&map){material.normalMap=createTexture?.('flowerNormal')??null;material.normalScale.set(0.8,0.8);material.roughness=0.83;}
+    if(recipe.generatorVersion>=6&&data.name==='flowers'&&map){material.normalMap=createTexture?.('flowerNormal')??null;material.normalScale.set(0.8,0.8);material.roughness=0.83;}
     if(corolla){material.emissive.set('#7b5741');material.emissiveIntensity=0.035;}
     if(foliage){material.emissive.set(data.name==='flowers'?'#b59a87':'#496634');material.emissiveIntensity=data.name==='flowers'?0.07:0.13;}
     material.name=data.name;
@@ -156,7 +156,7 @@ export function generateDeciduousTree(input:TreeRecipe,createTexture?:Vegetation
   const group=new Three.Group();group.name='Deciduous_'+p.species;
   if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
   else if(recipe.generatorVersion===2)populateTreeV2(group,recipe);
-  const v5=recipe.generatorVersion===6?generateVegetationV6(recipe):recipe.generatorVersion===5?generateVegetationV5(recipe):undefined;
+  const v5=recipe.generatorVersion>=6?generateVegetationV6(recipe):recipe.generatorVersion===5?generateVegetationV5(recipe):undefined;
   const windMeshes=recipe.generatorVersion>=3?populateTreeV3(group,recipe,createTexture,v5):[];
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds=new Three.Box3().setFromObject(group);
