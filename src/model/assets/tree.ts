@@ -7,7 +7,31 @@ export type TreeAge = typeof treeAges[number];
 export type AssetLod = 0 | 1 | 2;
 export type VectorTuple = readonly [number, number, number];
 
-export interface TreeParameters {
+export const ornamentalPresets = ['ipe-yellow','ipe-pink','ipe-purple','ipe-white'] as const;
+export const bloomStages = ['foliage','buds','bloom','fading','bare'] as const;
+export const crownShapes = ['natural','rounded','columnar','open','spreading'] as const;
+export type OrnamentalPreset = typeof ornamentalPresets[number];
+export type BloomStage = typeof bloomStages[number];
+export type CrownShape = typeof crownShapes[number];
+export interface VegetationOptions {
+  ornamental?: OrnamentalPreset;
+  bloomStage?: BloomStage;
+  crownShape?: CrownShape;
+  branchStart?: number;
+  branchSpread?: number;
+  asymmetry?: number;
+  leafDensity?: number;
+  leafScale?: number;
+  flowerDensity?: number;
+  flowerScale?: number;
+  barkRelief?: number;
+  moss?: number;
+}
+export const vegetationDefaults = {
+  bloomStage:'foliage',crownShape:'natural',branchStart:0.32,branchSpread:1,asymmetry:0.3,
+  leafDensity:1,leafScale:1,flowerDensity:0.85,flowerScale:1,barkRelief:0.8,moss:0.15
+} as const;
+export interface TreeParameters extends VegetationOptions {
   species: TreeSpecies;
   form?: 'tree' | 'shrub';
   season: TreeSeason;
@@ -22,7 +46,7 @@ export interface TreeParameters {
 }
 export interface TreeRecipe {
   generatorId: 'deciduous-tree';
-  generatorVersion: 1 | 2 | 3;
+  generatorVersion: 1 | 2 | 3 | 4;
   category: 'vegetation';
   style: 'faceted';
   seed: string;
@@ -55,7 +79,7 @@ export const treePresets: Readonly<Record<TreeSpecies, TreeParameters>> = {
   birch: {species:'birch',season:'summer',age:'adult',height:6.1,trunkRadius:0.17,curvature:0.15,crownWidth:0.63,density:0.65,rootExposure:0.25,health:'healthy'}
 };
 export function createTreeRecipe(species: TreeSpecies = 'oak', seed = 'PC-OAK-001'): TreeRecipe {
-  return {generatorId:'deciduous-tree', generatorVersion:3, category:'vegetation', style:'faceted', seed, lod:0, parameters:{...treePresets[species]}};
+  return {generatorId:'deciduous-tree', generatorVersion:4, category:'vegetation', style:'faceted', seed, lod:0, parameters:{...treePresets[species]}};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,14 +92,38 @@ function isBounded(value: unknown, minimum: number, maximum: number): value is n
   return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum;
 }
 export function parseTreeRecipe(value: unknown): TreeRecipe {
-  if (!isRecord(value) || value.generatorId !== 'deciduous-tree' || (value.generatorVersion !== 1 && value.generatorVersion !== 2 && value.generatorVersion !== 3) ||
+  if (!isRecord(value) || value.generatorId !== 'deciduous-tree' || (value.generatorVersion !== 1 && value.generatorVersion !== 2 && value.generatorVersion !== 3 && value.generatorVersion !== 4) ||
       value.category !== 'vegetation' || value.style !== 'faceted' ||
       typeof value.seed !== 'string' || !value.seed.trim() || value.seed.length > 128 ||
       (value.lod !== 0 && value.lod !== 1 && value.lod !== 2) || !isRecord(value.parameters)) {
     throw new Error('Receita de árvore inválida ou versão não suportada.');
   }
   const p = value.parameters;
-  if (p.form !== undefined && (value.generatorVersion !== 3 || (p.form !== 'tree' && p.form !== 'shrub'))) throw new Error('Forma vegetal incompatível com a receita.');
+  if (p.form !== undefined && ((value.generatorVersion !== 3 && value.generatorVersion !== 4) || (p.form !== 'tree' && p.form !== 'shrub'))) throw new Error('Forma vegetal incompatível com a receita.');
+  const extra:VegetationOptions={};
+  const numericOptions = [
+    ['branchStart',0.15,0.70],['branchSpread',0.55,1.5],['asymmetry',0,1],
+    ['leafDensity',0,1],['leafScale',0.45,1.7],['flowerDensity',0,1],
+    ['flowerScale',0.5,1.6],['barkRelief',0,1],['moss',0,1]
+  ] as const;
+  for(const [key,min,max] of numericOptions){
+    if(p[key]!==undefined){
+      if(value.generatorVersion!==4||!isBounded(p[key],min,max))throw new Error('Parâmetro V4 inválido: '+key);
+      extra[key]=p[key];
+    }
+  }
+  if(p.ornamental!==undefined){
+    if(value.generatorVersion!==4||!isOption(p.ornamental,ornamentalPresets)||p.form==='shrub')throw new Error('Ipê exige árvore V4.');
+    extra.ornamental=p.ornamental;
+  }
+  if(p.bloomStage!==undefined){
+    if(value.generatorVersion!==4||!isOption(p.bloomStage,bloomStages))throw new Error('Estágio de floração inválido.');
+    extra.bloomStage=p.bloomStage;
+  }
+  if(p.crownShape!==undefined){
+    if(value.generatorVersion!==4||!isOption(p.crownShape,crownShapes))throw new Error('Formato de copa inválido.');
+    extra.crownShape=p.crownShape;
+  }
   if (!isOption(p.species, treeSpecies) || !isOption(p.season, treeSeasons) || !isOption(p.age, treeAges) ||
       !isOption(p.health, ['healthy','dry','dead'] as const) ||
       !isBounded(p.height, p.form === 'shrub' ? 0.5 : 1.5, 12) || !isBounded(p.trunkRadius, 0.06, 0.9) ||
@@ -85,6 +133,6 @@ export function parseTreeRecipe(value: unknown): TreeRecipe {
     throw new Error('Parâmetros de árvore fora dos limites.');
   }
   return {generatorId:'deciduous-tree', generatorVersion:value.generatorVersion, category:'vegetation', style:'faceted',
-    seed:value.seed, lod:value.lod, parameters:{...(p.form===undefined?{}:{form:p.form}),species:p.species, season:p.season, age:p.age, health:p.health,
+    seed:value.seed, lod:value.lod, parameters:{...extra,...(p.form===undefined?{}:{form:p.form}),species:p.species, season:p.season, age:p.age, health:p.health,
       height:p.height,trunkRadius:p.trunkRadius,curvature:p.curvature,crownWidth:p.crownWidth,density:p.density,rootExposure:p.rootExposure}};
 }
