@@ -175,3 +175,7 @@ A primeira entrega e os ensaios da prévia Canvas estão detalhados em [PESQUISA
 ### Arbustos V3 e sprays
 
 [Pesquisa de arbustos](PESQUISA_ARBUSTOS.md#arbustos-v3-seis-perfis-sete-estilos-e-folhagem-híbrida) registra a matriz isolada e os novos resultados; não é build Three.js nem aceite artístico. [Acervo dos atlas](../pesquisa/sprays.html).
+
+### Acabamento orgânico V3
+
+[Comparação CPU LOD0](../pesquisa/arbustos-closeup.html) e [relatório](PESQUISA_ARBUSTOS.md#v3-acabamento-orgânico-e-refinamento-do-lod0) registram o perfil adaptativo, brotos, folhas, flores e equivalência do modo legado. Não é renderização WebGL.

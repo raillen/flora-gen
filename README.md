@@ -115,3 +115,7 @@ No editor de arbustos, o Buxinho V2 usa grafo multicaules e folhas curvas ancora
 ### Arbustos V3 e LOD híbrido
 
 O catálogo abre no gerador botânico V3 com seis perfis e sete estilos. Stylized, Hand Painted e Retro oferecem folhagem híbrida: folhas próximas e atlas de galhos a distância. V1/V2 e receitas anteriores preservadas. [Pesquisa e métricas](docs/props/PESQUISA_ARBUSTOS.md#arbustos-v3-seis-perfis-sete-estilos-e-folhagem-híbrida) · [prévia diagnóstica dos atlas](docs/pesquisa/sprays.html). Build/WebGL e aprovação artística pendentes.
+
+### Acabamento orgânico dos arbustos
+
+O V3 oferece perfil original, orgânico adaptativo e orgânico de alto detalhe. Os novos controles de preenchimento inferior e lacunas acrescentam brotos conectados, sem massas opacas. Receitas antigas continuam no perfil original. [Comparação CPU LOD0](docs/pesquisa/arbustos-closeup.html) · [relatório](docs/props/PESQUISA_ARBUSTOS.md#v3-acabamento-orgânico-e-refinamento-do-lod0). Build e WebGL pendentes.

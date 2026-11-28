@@ -163,3 +163,28 @@ Executadas 126 combinações (6 tipos × 7 estilos × 3 LODs), 36 atlas híbrido
 | Hortênsia | 2 | 1760 | 252 | 18 | 640 |
 
 Seed PC-SPRAY-TEST, preset Stylized. [Acervo de atlas gerados](../pesquisa/sprays.html) mostra amostras reduzidas do rasterizador, não renders 3D. LOD2 dos seis perfis ficou abaixo do teto proposto de 500 triângulos neste ensaio. LOD1 florido e LOD0 permanecem acima das metas. O bake CPU é síncrono, aloca atlas por asset e não usa mipmaps, cache, GPU wind, atlas compartilhado ou GLB; custo de memória, overdraw, qualidade de sombra, brilho, orientação e transições ainda precisam de WebGL. A aparência dos cards em outros ângulos não está aprovada. A versão Retro híbrida não quantiza a madeira retida do mesmo modo que o LOD individual; refinamento pendente. `npm test` e `npm run build` não foram executados: checkout do terminal bloqueado por DNS. Testes Node adicionados, aguardando execução no ambiente do projeto. SHR-01 a SHR-08 parcialmente implementados, sem aceite artístico.
+
+## V3: acabamento orgânico e refinamento do LOD0
+
+Receitas novas V3 incluem `refinement: {baseFill, crownFill, detail}`. As anteriores sem esse campo mantêm a geometria original. Perfil orgânico adaptativo reduz subdivisões distais, redistribui pontos de inserção, alonga brotos primários inferiores e aumenta a cobertura basal com ramos conectados. O segundo controle busca regiões vazias do envelope, escolhe um ramo pai próximo e acrescenta um broto determinístico com raio afunilado. Não é Space Colonization completo. O perfil alto detalhe mantém maior tesselação; não promete contagem inferior ao V3 original. Controles de preenchimento inferior e lacunas variam de 0 a 1, com presets por hábito. As formas de crescimento, os sete estilos e os LODs híbridos permanecem distintos.
+
+Pecíolos afunilados conectam lâminas curvas nos estilos com folhas 3D. O detalhe adaptativo depende do tamanho foliar, da espécie e do estilo. Hortênsia: quatro sépalas modeladas separadamente, com nervura elevada, concavidade e centro, mais variação de rotação por flor; a azaleia mantém corola em funil com redução adaptativa de seções. Os materiais florais Stylized, Hand Painted e Retro receberam mapas procedurais próprios com pigmento, fibras e variação na garganta. O perfil Retro preserva resolução nearest e paleta. Toon, Cartoon, Low Poly e Voxel continuam com políticas próprias. Não houve render WebGL novo.
+
+### Evidência isolada e comparação
+
+Seed PC-CLOSEUP-TEST, Stylized, LOD0; comparações com mesmos parâmetros nominais. As folhas inferiores são âncoras com y menor que 30% da altura nominal. Não é uma medida direta de área visível. A redução de triângulos não representa FPS.
+
+| Perfil | Original (tris) | Adaptativo (tris) | Alto detalhe (tris) | Folhas inferiores antes | Folhas inferiores depois | Brotos de lacuna |
+|---|---:|---:|---:|---:|---:|---:|
+| Arredondado | 35592 | 21260 | 36080 | 218 | 364 | 5 |
+| Rasteiro | 13856 | 12584 | 21068 | 278 | 540 | 15 |
+| Vertical | 12488 | 11076 | 16560 | 110 | 186 | 19 |
+| Cerca viva | 39824 | 26832 | 45216 | 574 | 860 | 18 |
+| Azaleia | 13136 | 11006 | 16316 | 38 | 103 | 13 |
+| Hortênsia | 20520 | 12300 | 20128 | 8 | 54 | 7 |
+
+[Comparação visual CPU dos seis perfis](../pesquisa/arbustos-closeup.html): projeção ortográfica com z-buffer, cores de vértice, normais e mesma câmera para cada par. A forma permanece aberta em alguns setores; os modelos ainda não possuem acabamento aprovado. As imagens não simulam os materiais Three.js nem iluminação real.
+
+Ensaios isolados dos nove módulos puros: 126 combinações (6 × 7 × 3), 36 atlas; atributos finitos, índices válidos, ramos conectados e dentro do limite de profundidade, âncoras com pai existente, transparência nos atlas, LOD2 híbrido até 500 tris na seed testada. Determinismo e grafo independente de estilo/LOD verificados nos seis perfis Stylized. O modo legado gerou resultados byte a byte equivalentes na comparação JSON de 126 combinações com o código anterior `3c850c3`, usando os mesmos módulos auxiliares inalterados. Os módulos TypeScript foram executados em V8 após remoção manual das anotações e imports; isso não substitui compilação oficial. Testes de regressão adicionados. Checkout local ainda bloqueado por DNS, portanto npm test/build/WebGL não executados.
+
+**Pendências:** todos os LOD0 adaptativos ainda ultrapassam o teto de 8.000 tris; a cerca viva e o buxinho são mais caros. A forma vertical e a azaleia ainda precisam de maior coerência da silhueta; verificar iluminação traseira e nervuras no renderizador real. A tesselação de alto detalhe é opcional e pode elevar custo. Próximo: validação WebGL, redução geométrica por importância visual e materiais específicos, cache/worker e exportação GLB. Sem aprovação artística.
