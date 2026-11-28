@@ -113,7 +113,7 @@ export function parseTreeRecipe(value: unknown): TreeRecipe {
     }
   }
   if(p.ornamental!==undefined){
-    if(value.generatorVersion!==4||!isOption(p.ornamental,ornamentalPresets)||p.form==='shrub')throw new Error('Ipê exige árvore V4.');
+    if(value.generatorVersion!==4||!isOption(p.ornamental,ornamentalPresets)||p.form==='shrub'||p.species!=='oak')throw new Error('Ipê exige árvore V4 com perfil base compatível.');
     extra.ornamental=p.ornamental;
   }
   if(p.bloomStage!==undefined){
