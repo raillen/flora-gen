@@ -45,3 +45,14 @@ test('hybrid LODs bake branch groups and retain a much smaller geometry',()=>{
   assert.equal(generateBotanicalShrubV3({...base,style:'voxel',lod:1}).sprayAtlas,undefined);
   assert.throws(()=>parseShrubRecipe({...base,foliageMode:'unknown'}));
 });
+
+test('flowering hybrid LOD2 preserves color in the atlas without full flower geometry',()=>{
+  for(const type of ['azalea','hydrangea'] as const){
+    const recipe={...createBotanicalShrubRecipe(type,'PC-SPRAY-TEST','stylized'),lod:2 as const};
+    const result=generateBotanicalShrubV3(recipe),withoutFlowers=generateBotanicalShrubV3({...recipe,parameters:{...recipe.parameters,flowerDensity:0}});
+    assert.ok(result.sprayAtlas&&withoutFlowers.sprayAtlas);
+    assert.ok(!result.meshes.some(mesh=>mesh.name==='flowers'));
+    assert.notDeepEqual(result.sprayAtlas.albedo,withoutFlowers.sprayAtlas.albedo);
+    assert.ok(result.meshes.reduce((n,m)=>n+m.indices.length/3,0)<=500);
+  }
+});

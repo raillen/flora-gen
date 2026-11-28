@@ -52,12 +52,13 @@ function rasterTile(group:SprayGroup,p:Projection,size:number,options:SprayBakeO
     }
   }
   // Dilate RGB outside coverage without changing alpha. Linear filtering will not introduce black fringes.
+  let filled=Uint8Array.from({length:size*size},(_,index)=>albedo[index*4+3]===255?1:0);
   for(let pass=0;pass<2;pass++){
-    const source=albedo.slice();
+    const source=albedo.slice(),previous=filled;filled=previous.slice();
     for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
-      const at=(y*size+x)*4;if(source[at+3])continue;
-      const candidates=[at-4,at+4,at-size*4,at+size*4];const nearest=candidates.find(index=>source[index+3]===255);
-      if(nearest===undefined)continue;for(let channel=0;channel<3;channel++)albedo[at+channel]=source[nearest+channel]!;
+      const at=(y*size+x)*4;if(previous[at/4])continue;
+      const candidates=[at-4,at+4,at-size*4,at+size*4];const nearest=candidates.find(index=>previous[index/4]===1);
+      if(nearest===undefined)continue;filled[at/4]=1;for(let channel=0;channel<3;channel++)albedo[at+channel]=source[nearest+channel]!;
     }
   }
   return {albedo,normal};
@@ -75,7 +76,7 @@ function appendCard(mesh:PlantMesh,p:Projection,tileX:number,tileY:number,size:n
 }
 /** Bake two orthogonal views of each actual branch group. The CPU rasterizer is deterministic and DOM-free. */
 export function bakeShrubSprays(groups:SprayGroup[],options:SprayBakeOptions):{mesh:PlantMesh;atlas:SprayAtlas}|undefined{
-  const valid=groups.filter(g=>g.parts.some(part=>part.name==='foliage'&&part.indices.length>0));if(!valid.length)return undefined;
+  const valid=groups.filter(g=>g.parts.some(part=>part.name!=='bark'&&part.indices.length>0));if(!valid.length)return undefined;
   const columns=Math.ceil(Math.sqrt(valid.length*2)),size=Math.max(16,Math.min(options.tileSize,Math.floor(2048/columns))),atlasSize=columns*size;
   const albedo=new Uint8Array(atlasSize*atlasSize*4),normal=new Uint8Array(albedo.length),mesh=plantMesh('foliage');
   for(const [index,group] of valid.entries())for(let view=0;view<2;view++){

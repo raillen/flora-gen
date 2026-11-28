@@ -147,15 +147,16 @@ function addFlowerClusters(recipe:ShrubRecipe,branches:ShrubBranch[],bark:PlantM
 function generateHybridShrub(recipe:ShrubRecipe,graph:ReturnType<typeof buildShrubSkeletonV3>){
   const p=recipe.parameters,o=recipe.botany??boxwoodDefaults,bark=plantMesh('bark'),flowers=plantMesh('flowers');
   const woodColor=linearColor(p.type==='hydrangea'?'#7e8350':'#8b7350'),leafColor=linearColor(p.leafColor);
-  const groups=new Map<string,{axis:Vec;parts:PlantMesh[];wood:PlantMesh;leaves:PlantMesh}>(),owners=new Map<string,string>(),retained:ShrubBranch[]=[];
+  const groups=new Map<string,{axis:Vec;parts:PlantMesh[];wood:PlantMesh;leaves:PlantMesh;flowers:PlantMesh;branches:ShrubBranch[]}>(),owners=new Map<string,string>(),retained:ShrubBranch[]=[];
   const groupLevel=recipe.lod===1?1:0;
-  const supportLevel=recipe.lod===1||p.type==='azalea'&&p.stage==='bloom'?1:0;
+  const supportLevel=recipe.lod===1?1:0;
   for(const branch of graph.branches){
     const owner=branch.level<=groupLevel?branch.id:owners.get(branch.parentId!)??branch.id;owners.set(branch.id,owner);
     if(!groups.has(owner)){
-      const wood=plantMesh('bark'),leaves=plantMesh('foliage');
-      groups.set(owner,{axis:sub(branch.curve[3],branch.curve[0]),parts:[wood,leaves],wood,leaves});
+      const wood=plantMesh('bark'),leaves=plantMesh('foliage'),flowers=plantMesh('flowers');
+      groups.set(owner,{axis:sub(branch.curve[3],branch.curve[0]),parts:[wood,leaves,flowers],wood,leaves,flowers,branches:[]});
     }
+    groups.get(owner)!.branches.push(branch);
     const keep=branch.level<=supportLevel;
     if(keep)retained.push(branch);
     const target=keep?bark:groups.get(owner)!.wood;
@@ -167,10 +168,17 @@ function generateHybridShrub(recipe:ShrubRecipe,graph:ReturnType<typeof buildShr
     const owner=owners.get(leaf.branchId);if(!owner)continue;
     appendBotanicalLeaf(groups.get(owner)!.leaves,leaf,scale(leafColor,leaf.tint),o.leafCurl,p.type==='hydrangea'?4:2,p.type==='hydrangea');
   }
-  addFlowerClusters(recipe,retained,bark,flowers);
+  if(recipe.lod===2){
+    // Project the complete inflorescences into the same stem atlas. This also preserves the thin pedicels.
+    for(const group of groups.values()){
+      const start=group.wood.colors.length;
+      addFlowerClusters({...recipe,lod:0},group.branches,group.wood,group.flowers);
+      for(let i=start;i<group.wood.colors.length;i++)group.wood.colors[i]=group.wood.colors[i]!*woodColor[i%3]!;
+    }
+  }else addFlowerClusters(recipe,retained,bark,flowers);
   for(let i=0;i<bark.colors.length;i++)bark.colors[i]=bark.colors[i]!*woodColor[i%3]!;
   const retro=recipe.style==='retro-ps1',painted=recipe.style==='hand-painted';
-  const baked=bakeShrubSprays([...groups.values()],{tileSize:retro?styleValue(recipe.style,recipe.styleOptions,'textureSize',64):recipe.lod===1?128:64,
+  const baked=bakeShrubSprays([...groups.values()],{tileSize:retro?styleValue(recipe.style,recipe.styleOptions,'textureSize',64):recipe.lod===1||p.stage==='bloom'?128:64,
     paletteSteps:retro?styleValue(recipe.style,recipe.styleOptions,'paletteSteps',12):undefined,
     brushStrength:painted?styleValue(recipe.style,recipe.styleOptions,'brushStrength',.55):undefined,
     brushScale:painted?styleValue(recipe.style,recipe.styleOptions,'brushScale',3):undefined});
