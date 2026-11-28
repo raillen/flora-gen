@@ -1,7 +1,7 @@
 import { createAssetRandom,deriveAssetSeed } from '../../model/assets/seed';
 import { styleValue } from '../../model/assets/vegetation-style';
 import { applyStyleGeometry } from './style-geometry';
-import { refinedBranchCount,refinedAttachment,refinedLeafDetail,refinedLeafPigment,appendHydrangeaFloret,appendShrubPetiole } from './shrub-refinement';
+import { refinedBranchCount,refinedAttachment,refinedLeafDetail,refinedLeafPigment,appendHydrangeaFloret,appendShrubPetiole,shrubFillTargets } from './shrub-refinement';
 import { bakeShrubSprays } from './shrub-spray';
 import type { SprayAtlas } from './shrub-spray';
 import { boxwoodDefaults,supportsShrubSprays } from '../../model/assets/shrub';
@@ -54,6 +54,29 @@ export function buildShrubSkeletonV3(recipe:ShrubRecipe){
         const radius=woodRadius(parent.radius,parent.tipRadius,t)*.56;
         branches.push({id:parent.id+'-'+j,parentId:parent.id,attachment:t,curve:curveBetween(start,end,.13),radius,tipRadius:radius*.22,level});
       }
+    }
+  }
+  // Fill uncovered envelope sectors with real attached shoots, never solid canopy volumes.
+  if(refinement&&refinement.crownFill>0){
+    const eligible=branches.filter(branch=>branch.level<o.branchLevels);
+    const occupied=branches.map(branch=>branch.curve[3]);
+    const dimension=Math.min(p.height,p.width,p.depth);
+    const maxDistance=Math.max(dimension*.43,p.type==='spreading'?p.height*.76:0);
+    const separation=Math.max(p.leafSize*1.12,dimension*.13);
+    const targets=shrubFillTargets(recipe,phase);
+    for(const [index,target] of targets.entries()){
+      if(occupied.some(point=>Math.hypot(...sub(point,target))<separation))continue;
+      let nearest:ShrubBranch|undefined,attachment=0,distance=Infinity;
+      for(const parent of eligible)for(const t of [.22,.43,.64,.83]){
+        const delta=Math.hypot(...sub(sample(parent.curve,t),target));
+        if(delta<distance){nearest=parent;distance=delta;attachment=t;}
+      }
+      if(!nearest||distance>maxDistance||distance<separation*.55)continue;
+      const start=sample(nearest.curve,attachment),end=clip(target);
+      if(Math.hypot(...sub(end,start))<separation*.45)continue;
+      const radius=woodRadius(nearest.radius,nearest.tipRadius,attachment)*.38;
+      branches.push({id:'fill-'+index,parentId:nearest.id,attachment,curve:curveBetween(start,end,.08),radius,tipRadius:radius*.20,level:nearest.level+1});
+      occupied.push(end);
     }
   }
   for(const branch of branches){

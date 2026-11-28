@@ -11,7 +11,7 @@ export interface ShrubParameters {
 }
 export type ShrubFoliageMode='individual'|'hybrid';
 export const supportsShrubSprays=(style:ShrubStyle)=>style==='stylized'||style==='hand-painted'||style==='retro-ps1';
-export interface ShrubRefinement {baseFill:number;detail:'adaptive'|'high'}
+export interface ShrubRefinement {baseFill:number;crownFill:number;detail:'adaptive'|'high'}
 export interface ShrubRecipe {refinement?:ShrubRefinement;foliageMode?:ShrubFoliageMode;generatorId:'shrub';generatorVersion:1|2|3;boxwood?:BoxwoodOptions;botany?:BoxwoodOptions;category:'vegetation';style:ShrubStyle;styleOptions?:StyleOptions;seed:string;lod:AssetLod;parameters:ShrubParameters;}
 export const shrubNames:Record<ShrubType,string>={round:'Arredondado',spreading:'Rasteiro',upright:'Vertical',hedge:'Cerca viva',azalea:'Azaleia',hydrangea:'Hortênsia'};
 const base:ShrubParameters={type:'round',height:1,width:1.55,depth:1.3,stemCount:7,density:0.85,leafSize:0.13,irregularity:0.4,flowerDensity:0.6,flowerSize:0.12,flowerColor:'#e87ca8',leafColor:'#65974d',stage:'foliage'};
@@ -37,7 +37,7 @@ export function createBotanicalShrubRecipe(type:ShrubType='round',seed='PC-SHRUB
     azalea:{parameters:{height:.85,width:1.4,depth:1.25,stemCount:8,leafSize:.072,leafColor:'#547c3e',flowerSize:.10,flowerDensity:.8},botany:{branchLevels:2,branchAngle:55,internode:.045,leafWidthRatio:.46}},
     hydrangea:{parameters:{height:1.05,width:1.35,depth:1.3,stemCount:9,leafSize:.16,leafColor:'#54834b',flowerSize:.22,flowerDensity:.8},botany:{branchLevels:2,branchAngle:36,internode:.085,leafWidthRatio:.80,leafCurl:.55}}
   };
-  const preset=presets[type];return {...old,generatorVersion:3,foliageMode:'hybrid',refinement:{baseFill:shrubBaseFill[type],detail:'adaptive'},botany:{...boxwoodDefaults,...preset.botany},parameters:{...old.parameters,...preset.parameters}};
+  const preset=presets[type];return {...old,generatorVersion:3,foliageMode:'hybrid',refinement:{baseFill:shrubBaseFill[type],crownFill:.65,detail:'adaptive'},botany:{...boxwoodDefaults,...preset.botany},parameters:{...old.parameters,...preset.parameters}};
 }
 export const shrubFields=[['height','Altura (m)',0.25,3],['width','Largura (m)',0.3,4],['depth','Profundidade (m)',0.3,4],['stemCount','Hastes',3,16],['density','Densidade',0.2,1],['leafSize','Tamanho da folha (m)',0.04,0.35],['irregularity','Irregularidade',0,1],['flowerDensity','Densidade floral',0,1],['flowerSize','Tamanho floral (m)',0.04,0.3]] as const;
 function isShrubStyle(v:unknown):v is ShrubStyle{return shrubStyles.some(style=>style===v);}
@@ -67,9 +67,9 @@ export function parseShrubRecipe(value:unknown):ShrubRecipe{
   let refinement:ShrubRefinement|undefined;
   if(value.refinement!==undefined){
     if(value.generatorVersion!==3||!record(value.refinement))throw new Error('Refinamento de arbusto inválido.');
-    const {baseFill,detail}=value.refinement;
-    if(typeof baseFill!=='number'||!Number.isFinite(baseFill)||baseFill<0||baseFill>1||(detail!=='adaptive'&&detail!=='high'))throw new Error('Preenchimento ou detalhe inválido.');
-    refinement={baseFill,detail};
+    const {baseFill,crownFill,detail}=value.refinement;
+    if(typeof baseFill!=='number'||!Number.isFinite(baseFill)||baseFill<0||baseFill>1||typeof crownFill!=='number'||!Number.isFinite(crownFill)||crownFill<0||crownFill>1||(detail!=='adaptive'&&detail!=='high'))throw new Error('Preenchimento ou detalhe inválido.');
+    refinement={baseFill,crownFill,detail};
   }
   const styleOptions=parseStyleOptions(value.style,value.styleOptions);
   return {generatorId:'shrub',generatorVersion:value.generatorVersion,...(boxwood?{boxwood}:{}),...(botany?{botany}:{}),...(foliageMode===undefined?{}:{foliageMode}),...(refinement?{refinement}:{}),category:'vegetation',style:value.style,...(styleOptions===undefined?{}:{styleOptions}),seed:value.seed,lod:value.lod,parameters:params};

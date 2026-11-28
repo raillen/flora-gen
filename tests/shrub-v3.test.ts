@@ -70,7 +70,20 @@ test('optional refinement preserves historical recipes and reduces closeup geome
     assert.deepEqual(buildShrubSkeletonV3(recipe),buildShrubSkeletonV3({...recipe,lod:2,style:'toon'}));
   }
   const recipe=createBotanicalShrubRecipe();
-  assert.throws(()=>parseShrubRecipe({...recipe,refinement:{baseFill:2,detail:'adaptive'}}));
+  assert.throws(()=>parseShrubRecipe({...recipe,refinement:{baseFill:2,crownFill:.65,detail:'adaptive'}}));
   const withoutLeaves=generateBotanicalShrubV3({...recipe,parameters:{...recipe.parameters,density:0}});
   assert.deepEqual(withoutLeaves.meshes.map(m=>m.name),['bark']);
+});
+
+test('gap fill adds attached shoots while retaining the requested branch depth',()=>{
+  for(const type of shrubTypes){
+    const recipe=createBotanicalShrubRecipe(type,'PC-CLOSEUP-TEST','stylized'),refinement=recipe.refinement!;
+    const empty=buildShrubSkeletonV3({...recipe,refinement:{...refinement,crownFill:0}}),full=buildShrubSkeletonV3(recipe);
+    assert.ok(full.branches.length>=empty.branches.length);
+    const ids=new Set(full.branches.map(branch=>branch.id));
+    for(const branch of full.branches.filter(branch=>branch.id.startsWith('fill-'))){
+      assert.ok(branch.parentId&&ids.has(branch.parentId));assert.ok(branch.level<=recipe.botany!.branchLevels);
+    }
+    assert.ok(full.leaves.length>=empty.leaves.length);
+  }
 });

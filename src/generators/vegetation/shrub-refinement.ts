@@ -64,3 +64,22 @@ export function appendShrubPetiole(mesh:PlantMesh,position:Vec,direction:Vec,nor
   for(const [i,point] of points.entries())vertex(mesh,point,face,.5,i<2?0:.15,scale(color,.68),i<2?0:.08);
   mesh.indices.push(base,base+1,base+2,base,base+2,base+3);return end;
 }
+
+/** Three bands of deterministic occupancy targets. No mass is emitted; these are search targets only. */
+export function shrubFillTargets(recipe:ShrubRecipe,phase:number):Vec[]{
+  const {parameters:p,refinement}=recipe;
+  if(!refinement||refinement.crownFill===0)return [];
+  const count=Math.max(1,Math.round(p.stemCount*refinement.crownFill*(p.type==='hydrangea'?.65:1.4))),targets:Vec[]=[];
+  const levels=p.type==='spreading'?[.14,.31,.54]:p.type==='upright'?[.23,.51,.79]:[.19,.48,.77];
+  for(const [band,height] of levels.entries())for(let i=0;i<count;i++){
+    const angle=phase+band*.78+i*Math.PI*2/count;
+    if(p.type==='hedge'){
+      const x=((i+.5)/count-.5)*p.width*.91,z=(i%2===0?-1:1)*p.depth*.40;
+      targets.push([x,height*p.height,z]);
+    }else{
+      const radius=p.type==='upright'?.84:p.type==='spreading'?.90:band===1?.88:.72;
+      targets.push([Math.cos(angle)*p.width*.5*radius,height*p.height,Math.sin(angle)*p.depth*.5*radius]);
+    }
+  }
+  return targets;
+}

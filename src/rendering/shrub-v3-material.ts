@@ -32,7 +32,8 @@ export function createShrubV3Material(recipe:ShrubRecipe,name:string,sprayAtlas?
     const strength=recipe.style==='hand-painted'?styleValue(recipe.style,recipe.styleOptions,'brushStrength',.55):.28;
     for(let y=0;y<size;y++)for(let x=0;x<size;x++){
       const u=(x+.5)/size,v=(y+.5)/size,vein=Math.exp(-Math.pow((u-.5)/.045,2));
-      const fibers=.5+.5*Math.sin(u*97+Math.sin(v*17)*2),throat=recipe.parameters.type==='azalea'?.76+.24*Math.min(1,v*2.5):.85+.15*v;
+      const frequency=recipe.style==='hand-painted'?styleValue(recipe.style,recipe.styleOptions,'brushScale',3):3;
+      const fibers=.5+.5*Math.sin(u*97*frequency/3+Math.sin(v*17)*2),throat=recipe.parameters.type==='azalea'?.76+.24*Math.min(1,v*2.5):.85+.15*v;
       let tone=Math.max(.25,Math.min(1,throat+strength*(.06*vein-.08*fibers)));
       if(retro){const steps=styleValue(recipe.style,recipe.styleOptions,'paletteSteps',12)-1;tone=Math.round(tone*steps)/steps;}
       const at=(y*size+x)*4;bytes[at]=bytes[at+1]=bytes[at+2]=Math.round(tone*255);bytes[at+3]=255;
