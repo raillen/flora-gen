@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- V6 experimental: bake determinístico de corolas e cachos em atlas 4×4, albedo, normal e profundidade; modo híbrido com LODs de cachos baked, fração de corolas ajustável, PNGs dos mapas. Correção de referência fora do escopo no adaptador V2. Receitas V1–V5 preservadas; profundidade ainda não usada em shader.
+
 - V5 experimental: flores individuais com atlas RGBA frontal/lateral/botão, corolas tubulares paramétricas de cinco lobos, modo híbrido, cachos com posições e pedicelos próprios, parâmetros de escala e profundidade independentes. Preservadas receitas V1–V4. Batching e vento CPU; bake de atlas de cachos e instancing pendentes.
 
 - Consolidada a pesquisa de vegetação e a proposta de flores volumétricas V5, com fontes, parâmetros, espécies, materiais, experimentos, métricas e diagrama. Expandida a especificação do pomar futuro e integrado o plano ao roadmap. Entrega exclusivamente documental; nenhum algoritmo alterado ou teste de execução novo realizado.

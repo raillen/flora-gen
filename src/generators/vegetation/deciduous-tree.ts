@@ -8,6 +8,7 @@ import { generateTreeMeshV2 } from './tree-mesh-v2';
 import { generateVegetationV3, deformVegetation } from './vegetation-v3';
 import { generateVegetationV4 } from './vegetation-v4';
 import { generateVegetationV5 } from './vegetation-v5';
+import { generateVegetationV6 } from './vegetation-v6';
 import type { CrownAnchor } from './tree-shape';
 
 const palettes = {
@@ -108,7 +109,6 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
     geometry.computeBoundingSphere();
     const material=new Three.MeshStandardMaterial({color:data.color,roughness:0.94,metalness:0,flatShading:true,
       side:data.name==='bark'?Three.FrontSide:Three.DoubleSide});
-    if(corolla){material.emissive.set('#7b5741');material.emissiveIntensity=0.035;}
     material.name=data.name;
     const mesh=new Three.Mesh(geometry,material);
     mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
@@ -117,9 +117,9 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
 
 interface WindMesh { geometry:Three.BufferGeometry; rest:Float32Array; live:Float32Array; weights:Float32Array; }
 
-export type VegetationTextureFactory = (kind:'bark'|'foliage'|'flowers'|'normal'|'roughness')=>Three.Texture | undefined;
+export type VegetationTextureFactory = (kind:'bark'|'foliage'|'flowers'|'normal'|'roughness'|'flowerNormal')=>Three.Texture | undefined;
 
-function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:VegetationTextureFactory,v5?:ReturnType<typeof generateVegetationV5>):WindMesh[]{
+function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:VegetationTextureFactory,v5?:ReturnType<typeof generateVegetationV5>|ReturnType<typeof generateVegetationV6>):WindMesh[]{
   const windMeshes:WindMesh[]=[];
   for(const data of v5?.meshes??(recipe.generatorVersion===4?generateVegetationV4(recipe):generateVegetationV3(recipe))){
     const geometry=new Three.BufferGeometry();
@@ -133,12 +133,14 @@ function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:Veget
     const corolla=data.name==='corollas',stem=data.name==='pedicels';
     // The browser owns texture creation; Node tests can generate geometry without Canvas.
     const map=corolla||stem?undefined:createTexture?.(data.name as 'bark'|'foliage'|'flowers');
-    const material=new Three.MeshStandardMaterial({map,vertexColors:true,color:map||corolla||stem?'#ffffff':foliage?'#729a54':'#79583c',
+    const material=new Three.MeshStandardMaterial({map:map??null,vertexColors:true,color:map||corolla||stem?'#ffffff':foliage?'#729a54':'#79583c',
       roughness:corolla?0.78:0.92,metalness:0,side:foliage||corolla?Three.DoubleSide:Three.FrontSide,alphaTest:foliage&&map?0.4:0,transparent:false});
     if(!foliage&&map){
       if(recipe.generatorVersion>=4){material.normalMap=createTexture?.('normal')??null;material.roughnessMap=createTexture?.('roughness')??null;material.roughness=1;}
       else{material.bumpMap=map;material.bumpScale=0.07;}
     }
+    if(recipe.generatorVersion===6&&data.name==='flowers'&&map){material.normalMap=createTexture?.('flowerNormal')??null;material.normalScale.set(0.8,0.8);material.roughness=0.83;}
+    if(corolla){material.emissive.set('#7b5741');material.emissiveIntensity=0.035;}
     if(foliage){material.emissive.set(data.name==='flowers'?'#b59a87':'#496634');material.emissiveIntensity=data.name==='flowers'?0.07:0.13;}
     material.name=data.name;
     const mesh=new Three.Mesh(geometry,material);mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;
@@ -154,7 +156,7 @@ export function generateDeciduousTree(input:TreeRecipe,createTexture?:Vegetation
   const group=new Three.Group();group.name='Deciduous_'+p.species;
   if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
   else if(recipe.generatorVersion===2)populateTreeV2(group,recipe);
-  const v5=recipe.generatorVersion===5?generateVegetationV5(recipe):undefined;
+  const v5=recipe.generatorVersion===6?generateVegetationV6(recipe):recipe.generatorVersion===5?generateVegetationV5(recipe):undefined;
   const windMeshes=recipe.generatorVersion>=3?populateTreeV3(group,recipe,createTexture,v5):[];
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds=new Three.Box3().setFromObject(group);

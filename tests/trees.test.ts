@@ -48,7 +48,7 @@ test('seed is deterministic and differs by seed',()=>{
 test('recipe round-trip and runtime validation',()=>{
   const recipe:TreeRecipe={...createTreeRecipe(),generatorVersion:2};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
-  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:6}));
+  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:7}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,height:NaN}}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,trunkRadius:-1}}));
 });
@@ -80,9 +80,9 @@ test('five fixed seeds and parameter extremes stay valid',()=>{
 });
 
 
-test('V1 remains reproducible and V5 is selected for new recipes',()=>{
+test('V1 remains reproducible and V6 is selected for new recipes',()=>{
   const current=createTreeRecipe();
-  assert.equal(current.generatorVersion,5);
+  assert.equal(current.generatorVersion,6);
   const legacy:TreeRecipe={...current,generatorVersion:1};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(legacy)) as unknown),legacy);
   assert.equal(inspect(legacy).obj,inspect(legacy).obj);
@@ -157,7 +157,7 @@ test('V4 ornamental phenology, texture coordinates and legacy isolation',()=>{
 
 
 test('V5 individual flower anchors remain stable across representations and bloom settings',()=>{
-  const base=createTreeRecipe('oak','PC-IPE-005');
+  const base:TreeRecipe={...createTreeRecipe('oak','PC-IPE-005'),generatorVersion:5};
   const recipe:TreeRecipe={...base,parameters:{...base.parameters,ornamental:'ipe-yellow',bloomStage:'bloom',flowerDensity:1,leafDensity:0,flowerModel:'hybrid'}};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
   const hybrid=generateVegetationV5(recipe);

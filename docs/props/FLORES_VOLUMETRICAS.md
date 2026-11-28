@@ -117,3 +117,7 @@ A unidade de autoria passa a ser uma flor individual; o cacho é uma composiçã
 A inspeção Canvas do primeiro protótipo revelou copa esparsa, pedicelos excessivamente visíveis e bordas facetadas nas corolas. O ajuste inicial compacta os cachos, aumenta a dimensão floral estilizada, amostra 20 segmentos na corola próxima e reduz subdivisões nos cards distantes. A análise visual ainda exige o material e a luz do Three.js; tamanho e espaçamento permanecem independentes. A V5 não é uma versão artisticamente aprovada.
 
 Medições da V5 e limitações do ensaio isolado estão em [ENTREGA_ARVORES.md](ENTREGA_ARVORES.md#evidência-v5-núcleo-e-prévia). Não confundir menor quantidade de chamadas com menor número de triângulos ou custo de overdraw. A prioridade seguinte é calibrar copa/ramificação e validar materiais, depois produzir cachos baked para LOD1/2.
+
+## 10. Protótipo de bake V6
+
+O atlas agora vem de corolas e pedicelos reais, não de desenhos Canvas. Três templates seedados × três projeções e quatro vistas de flores individuais compõem atlas 4×4, com RGBA, normal de vista e profundidade. O modo híbrido combina flores reais e individuais perto e clouds de cachos nos LOD1/2; o modo baked força clouds para comparação. O normal map oferece iluminação local aproximada, depth não é usado no shader. Compare em vista real Three.js, sobretudo transições e planos de perfil, overdraw e silhueta. Ver [ENTREGA_ARVORES.md](ENTREGA_ARVORES.md).

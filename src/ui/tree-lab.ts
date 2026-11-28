@@ -6,6 +6,9 @@ import { serializeAssetObject, serializeTreeRecipe } from '../export/asset-obj';
 import { createBarkTexture, createFoliageAtlas } from '../rendering/botanical-textures';
 import { createBarkMapsV4, createFlowerAtlasV4, createFoliageAtlasV4 } from '../rendering/botanical-textures-v4';
 import { createSingleFlowerAtlasV5 } from '../rendering/flower-textures-v5';
+import { createBakeSources } from '../generators/vegetation/vegetation-v6';
+import { bakeFlowerMaps } from '../rendering/flower-bake-v6';
+import type { BakedFlowerMaps } from '../rendering/flower-bake-v6';
 import { downloadFile } from '../export/download';
 import { createTreeViewport } from '../rendering/tree-viewport';
 import type { TreeView } from '../rendering/tree-viewport';
@@ -45,9 +48,9 @@ function markup(){
         <button data-view="front">Frente</button><button data-view="side">Lado</button><button data-view="back">Costas</button><button data-view="top">Topo</button><button data-view="quarter">¾</button><button id="tree-focus-flowers" type="button">Cacho próximo</button>
       </nav>
       <div class="tree-metrics" id="tree-metrics" aria-live="polite"></div></main>
-    <aside><h1>Vegetação procedural</h1><p>V5: flores individuais, corolas volumétricas e modo híbrido. Compare a mesma seed com V4.</p>
+    <aside><h1>Vegetação procedural</h1><p>V6: atlas derivados de corolas e cachos reais, com mapas normal e profundidade. Compare os modos e LODs.</p>
       <form id="tree-form">
-        <label>Gerador<select id="tree-version"><option value="5">V5 — flores individuais</option><option value="4">V4 — ipês e casca PBR</option><option value="3">V3 — folhas e vento</option><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
+        <label>Gerador<select id="tree-version"><option value="6">V6 — atlas baked e LOD</option><option value="5">V5 — flores individuais</option><option value="4">V4 — ipês e casca PBR</option><option value="3">V3 — folhas e vento</option><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
         <label>Forma<select id="tree-form-kind"><option value="tree">Árvore</option><option value="shrub">Arbusto</option></select></label>
         <label>Espécie<select id="tree-species"><option value="oak">Carvalho</option><option value="willow">Salgueiro</option><option value="maple">Bordo</option><option value="birch">Bétula</option>${ornamentalPresets.map(id=>`<option value="${id}">${ipeLabels[id]}</option>`).join('')}</select></label>
         <label>Seed<input id="tree-seed" maxlength="128" required autocomplete="off"></label>
@@ -61,15 +64,16 @@ function markup(){
           <label>Estágio vegetal<select id="tree-bloom-stage"><option value="foliage">Folhagem</option><option value="buds">Botões florais</option><option value="bloom">Florada</option><option value="fading">Pós-florada</option><option value="bare">Sem folhas</option></select></label>
           ${advancedFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="any" required></label>`).join('')}
         </fieldset>
-        <fieldset id="tree-v5-fields" class="tree-wind" style="grid-column:1/-1"><legend>Flor individual · V5</legend>
-          <label>Representação<select id="tree-flower-model"><option value="hybrid">Híbrida</option><option value="cards">Cards individuais</option><option value="corolla">Corolas 3D</option></select></label>
+        <fieldset id="tree-v5-fields" class="tree-wind" style="grid-column:1/-1"><legend>Flor individual · V5/V6</legend>
+          <label>Representação<select id="tree-flower-model"><option value="hybrid">Híbrida</option><option value="cards">Cards individuais</option><option value="corolla">Corolas 3D</option><option value="baked">Cachos baked (V6)</option></select></label>
+          <label id="tree-corolla-label">Fração 3D no híbrido<input id="tree-corollaFraction" type="number" min="0" max="1" step="any" value="0.15" required></label>
           ${flowerFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="${key==='flowersPerCluster'?1:'any'}" required></label>`).join('')}
         </fieldset>
         <button type="submit" class="tree-primary">Gerar vegetação</button>
         <button type="button" id="tree-random">Nova seed</button>
       </form>
-      <fieldset class="tree-wind"><legend>Vento · V3–V5</legend><label><span>Intensidade <output id="wind-value">35%</output></span><input id="tree-wind" type="range" min="0" max="100" value="35"></label><label>Velocidade<input id="tree-wind-speed" type="range" min="0.25" max="3" step="0.05" value="1"></label><label>Direção (°)<input id="tree-wind-direction" type="range" min="0" max="360" value="30"></label><button id="tree-wind-toggle" type="button">Pausar vento</button></fieldset>
-      <div class="tree-export"><button id="tree-foliage-png">Atlas PNG</button><button id="tree-bark-png">Casca PNG</button><button id="tree-flower-png">Flores PNG</button><button id="tree-normal-png">Normal PNG</button><button id="tree-roughness-png">Roughness PNG</button><button id="tree-obj">Exportar OBJ</button><button id="tree-json">Receita JSON</button><label class="tree-import">Importar receita<input id="tree-import" type="file" accept=".json,application/json"></label></div>
+      <fieldset class="tree-wind"><legend>Vento · V3–V6</legend><label><span>Intensidade <output id="wind-value">35%</output></span><input id="tree-wind" type="range" min="0" max="100" value="35"></label><label>Velocidade<input id="tree-wind-speed" type="range" min="0.25" max="3" step="0.05" value="1"></label><label>Direção (°)<input id="tree-wind-direction" type="range" min="0" max="360" value="30"></label><button id="tree-wind-toggle" type="button">Pausar vento</button></fieldset>
+      <div class="tree-export"><button id="tree-foliage-png">Atlas PNG</button><button id="tree-bark-png">Casca PNG</button><button id="tree-flower-png">Flores PNG</button><button id="tree-flower-normal-png">Normal floral PNG</button><button id="tree-flower-depth-png">Profundidade floral PNG</button><button id="tree-normal-png">Normal PNG</button><button id="tree-roughness-png">Roughness PNG</button><button id="tree-obj">Exportar OBJ</button><button id="tree-json">Receita JSON</button><label class="tree-import">Importar receita<input id="tree-import" type="file" accept=".json,application/json"></label></div>
       <p class="tree-note">OBJ estático inclui geometria, UVs e normais. Baixe os PNGs separadamente; MTL/GLB e vento exportável continuam pendentes.</p>
       <p id="tree-status" role="status" aria-live="polite"></p>
     </aside></div>`;
@@ -81,6 +85,17 @@ export function startTreeLab(){
   let recipe=createTreeRecipe();
   let asset:ReturnType<typeof generateDeciduousTree>|undefined;
   let calls=0;
+  let cachedBake:{key:string;maps:BakedFlowerMaps}|undefined;
+  function floralBake(value:TreeRecipe){
+    const p=value.parameters,key=JSON.stringify([value.seed,p.ornamental,p.form,p.bloomStage,p.flowerDiameter,p.flowerScale,p.flowersPerCluster,p.clusterSpread,p.clusterDepth,p.bloomOpening,p.tubeRatio,p.petalRuffle]);
+    if(cachedBake?.key!==key)cachedBake={key,maps:bakeFlowerMaps(createBakeSources(value))};
+    return cachedBake.maps;
+  }
+  function bakedCanvas(maps:BakedFlowerMaps,kind:'albedo'|'normal'|'depth'){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=maps.size;
+    const context=canvas.getContext('2d');if(!context)throw new Error('Canvas indisponível.');
+    const image=context.createImageData(maps.size,maps.size);image.data.set(maps[kind]);context.putImageData(image,0,0);return canvas;
+  }
   let windPaused=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function updateWind(){
     const intensity=Number(element<HTMLInputElement>('tree-wind').value);
@@ -105,9 +120,13 @@ export function startTreeLab(){
     element<HTMLSelectElement>('tree-crown-shape').value=p.crownShape??vegetationDefaults.crownShape;
     element<HTMLSelectElement>('tree-bloom-stage').value=p.bloomStage??(p.ornamental?'bloom':'foliage');
     for(const [key] of advancedFields)element<HTMLInputElement>('tree-'+key).value=String(p[key]??vegetationDefaults[key]);
-    element<HTMLFieldSetElement>('tree-v5-fields').disabled=value.generatorVersion!==5;
+    element<HTMLFieldSetElement>('tree-v5-fields').disabled=value.generatorVersion<5;
     element('tree-v5-fields').hidden=value.generatorVersion!==5;
     element<HTMLSelectElement>('tree-flower-model').value=p.flowerModel??flowerDefaultsV5.flowerModel;
+    const fraction=element<HTMLInputElement>('tree-corollaFraction');fraction.disabled=value.generatorVersion!==6;fraction.value=String(p.corollaFraction??0.15);
+    element('tree-corolla-label').hidden=value.generatorVersion!==6;
+    for(const option of element<HTMLSelectElement>('tree-flower-model').options)if(option.value==='baked')option.disabled=value.generatorVersion!==6;
+    for(const id of ['tree-flower-normal-png','tree-flower-depth-png'])element<HTMLButtonElement>(id).disabled=value.generatorVersion!==6;
     for(const [key] of flowerFields)element<HTMLInputElement>('tree-'+key).value=String(p[key]??flowerDefaultsV5[key]);
     element<HTMLInputElement>('tree-height').min=p.form==='shrub'?'0.5':'1.5';
     element<HTMLSelectElement>('tree-species').value=p.ornamental??p.species;
@@ -123,7 +142,7 @@ export function startTreeLab(){
     const ornamental=selection.startsWith('ipe-')?selection:undefined;
     const parameters=Object.fromEntries(fields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber]));
     const advanced=version>=4?{...Object.fromEntries(advancedFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),crownShape:element<HTMLSelectElement>('tree-crown-shape').value,bloomStage:element<HTMLSelectElement>('tree-bloom-stage').value,...(ornamental?{ornamental}:{})}:{};
-    const floral=version===5?{...Object.fromEntries(flowerFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),flowerModel:element<HTMLSelectElement>('tree-flower-model').value}:{};
+    const floral=version>=5?{...Object.fromEntries(flowerFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),flowerModel:version===5&&element<HTMLSelectElement>('tree-flower-model').value==='baked'?'hybrid':element<HTMLSelectElement>('tree-flower-model').value,...(version===6?{corollaFraction:element<HTMLInputElement>('tree-corollaFraction').valueAsNumber}:{})}:{};
     return parseTreeRecipe({...recipe,generatorVersion:Number(element<HTMLSelectElement>('tree-version').value),seed:element<HTMLInputElement>('tree-seed').value,lod:Number(element<HTMLSelectElement>('tree-lod').value),
       parameters:{...parameters,...advanced,...floral,...(version>=3&&element<HTMLSelectElement>('tree-form-kind').value==='shrub'&&!ornamental?{form:'shrub'}:{}),species:ornamental?'oak':selection,season:element<HTMLSelectElement>('tree-season').value,
         age:element<HTMLSelectElement>('tree-age').value,health:element<HTMLSelectElement>('tree-health').value}});
@@ -131,12 +150,19 @@ export function startTreeLab(){
   function render(next:TreeRecipe){
     const barkMaps=next.generatorVersion>=4?createBarkMapsV4(next.parameters):undefined;
     const generated=generateDeciduousTree(next,kind=>{
+      if(next.generatorVersion===6&&(kind==='flowers'||kind==='flowerNormal')){
+        const maps=floralBake(next),data=kind==='flowers'?maps.albedo:maps.normal;
+        const texture=new Three.DataTexture(new Uint8Array(data),maps.size,maps.size,Three.RGBAFormat);
+        texture.flipY=true;texture.encoding=kind==='flowers'?Three.sRGBEncoding:Three.LinearEncoding;
+        texture.magFilter=Three.LinearFilter;texture.minFilter=Three.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.anisotropy=4;texture.needsUpdate=true;
+        return texture;
+      }
       let image:HTMLCanvasElement|undefined;
       if(kind==='foliage')image=next.generatorVersion>=4?createFoliageAtlasV4(next.parameters):createFoliageAtlas(next.parameters);
       else if(kind==='flowers')image=next.generatorVersion===5?createSingleFlowerAtlasV5(next.parameters):createFlowerAtlasV4(next.parameters);
       else if(kind==='bark')image=barkMaps?.albedo??createBarkTexture(next.parameters);
       else if(kind==='normal')image=barkMaps?.normal;
-      else image=barkMaps?.roughness;
+      else if(kind==='roughness')image=barkMaps?.roughness;
       if(!image)return undefined;
       const texture=new Three.CanvasTexture(image);
       texture.encoding=kind==='normal'||kind==='roughness'?Three.LinearEncoding:Three.sRGBEncoding;texture.anisotropy=4;
@@ -144,7 +170,7 @@ export function startTreeLab(){
       return texture;
     });
     viewport.setAsset(generated);asset=generated;recipe=next;setControls(recipe);updateMetrics();updateWind();
-    status.textContent='Árvore V'+recipe.generatorVersion+' gerada com seed '+recipe.seed+'.'+(generated.flowerStats?' '+generated.flowerStats.flowerCount+' flores, '+generated.flowerStats.clusterCount+' cachos, '+generated.flowerStats.corollaCount+' corolas 3D.':'');
+    status.textContent='Árvore V'+recipe.generatorVersion+' gerada com seed '+recipe.seed+'.'+(generated.flowerStats?' '+generated.flowerStats.flowerCount+' flores, '+generated.flowerStats.clusterCount+' cachos, '+generated.flowerStats.corollaCount+' corolas 3D.':'')+(generated.flowerStats&&'bakedClusters' in generated.flowerStats?' '+generated.flowerStats.bakedClusters+' cachos baked.':'');
   }
   function submit(){
     try{render(readControls());}catch(error){status.textContent=error instanceof Error?error.message:'Não foi possível gerar a árvore.';}
@@ -154,7 +180,7 @@ export function startTreeLab(){
     const version=Number(element<HTMLSelectElement>('tree-version').value);
     if((version<3&&recipe.parameters.form==='shrub')||(version<4&&recipe.parameters.ornamental)){
       const species=recipe.parameters.species;
-      setControls({...recipe,generatorVersion:version as 1|2|3|4|5,parameters:{...treePresets[species]}});
+      setControls({...recipe,generatorVersion:version as 1|2|3|4|5|6,parameters:{...treePresets[species]}});
     }
     submit();
   });
@@ -169,11 +195,15 @@ export function startTreeLab(){
   element('tree-wind-toggle').addEventListener('click',()=>{windPaused=!windPaused;updateWind();});
   function downloadTexture(kind:'foliage'|'bark'|'flowers'|'normal'|'roughness'){
     const p=recipe.parameters;
-    if((kind==='normal'||kind==='roughness'||kind==='flowers')&&recipe.generatorVersion<4){status.textContent='Selecione V4 ou V5 para este mapa.';return;}
+    if((kind==='normal'||kind==='roughness'||kind==='flowers')&&recipe.generatorVersion<4){status.textContent='Selecione V4 ou posterior para este mapa.';return;}
     const maps=recipe.generatorVersion>=4&&(kind==='bark'||kind==='normal'||kind==='roughness')?createBarkMapsV4(p):undefined;
-    const image=kind==='foliage'?(recipe.generatorVersion>=4?createFoliageAtlasV4(p):createFoliageAtlas(p)):kind==='flowers'?(recipe.generatorVersion===5?createSingleFlowerAtlasV5(p):createFlowerAtlasV4(p)):kind==='normal'?maps!.normal:kind==='roughness'?maps!.roughness:maps?.albedo??createBarkTexture(p);
+    const image=kind==='foliage'?(recipe.generatorVersion>=4?createFoliageAtlasV4(p):createFoliageAtlas(p)):kind==='flowers'?(recipe.generatorVersion===6?bakedCanvas(floralBake(recipe),'albedo'):recipe.generatorVersion===5?createSingleFlowerAtlasV5(p):createFlowerAtlasV4(p)):kind==='normal'?maps!.normal:kind==='roughness'?maps!.roughness:maps?.albedo??createBarkTexture(p);
     image.toBlob(blob=>{if(!blob){status.textContent='Falha ao gerar PNG.';return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='polycraft-'+(recipe.parameters.ornamental??recipe.parameters.species)+'-'+kind+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
   }
+  for(const [id,kind] of [['tree-flower-normal-png','normal'],['tree-flower-depth-png','depth']] as const)element(id).addEventListener('click',()=>{
+    if(recipe.generatorVersion!==6)return;
+    const image=bakedCanvas(floralBake(recipe),kind);image.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='polycraft-flower-'+kind+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+  });
   element('tree-foliage-png').addEventListener('click',()=>downloadTexture('foliage'));
   element('tree-bark-png').addEventListener('click',()=>downloadTexture('bark'));
   for(const kind of ['flowers','normal','roughness'] as const)element('tree-'+(kind==='flowers'?'flower':kind)+'-png').addEventListener('click',()=>downloadTexture(kind));
@@ -181,7 +211,7 @@ export function startTreeLab(){
     const selection=element<HTMLSelectElement>('tree-species').value;
     const ornamental=ornamentalPresets.find(id=>id===selection);
     if(ornamental){
-      setControls({...recipe,generatorVersion:recipe.generatorVersion===5?5:4,seed:element<HTMLInputElement>('tree-seed').value,parameters:{...treePresets.oak,ornamental,bloomStage:'bloom',height:6.2,trunkRadius:0.28,crownWidth:1.10,rootExposure:0.30,branchStart:0.43,flowerDensity:1,flowerScale:1.2,leafDensity:0.85,...(recipe.generatorVersion===5?{flowerDiameter:0.17,clusterSpread:0.18,clusterDepth:0.65}: {})}});
+      setControls({...recipe,generatorVersion:recipe.generatorVersion>=5?recipe.generatorVersion:4,seed:element<HTMLInputElement>('tree-seed').value,parameters:{...treePresets.oak,ornamental,bloomStage:'bloom',height:6.2,trunkRadius:0.28,crownWidth:1.10,rootExposure:0.30,branchStart:0.43,flowerDensity:1,flowerScale:1.2,leafDensity:0.85,...(recipe.generatorVersion>=5?{flowerDiameter:0.17,clusterSpread:0.18,clusterDepth:0.65}: {}),...(recipe.generatorVersion===6?{flowersPerCluster:10,clusterSpread:0.20,clusterDepth:0.85,corollaFraction:0.15}: {})}});
       submit();return;
     }
     const species=selection as TreeSpecies;
@@ -193,7 +223,7 @@ export function startTreeLab(){
     element<HTMLInputElement>('tree-seed').value='PC-'+values[0]!.toString(36).toUpperCase()+'-'+values[1]!.toString(36).toUpperCase();
     submit();
   });
-  element('tree-focus-flowers').addEventListener('click',()=>{if(!viewport.focusFlowers())status.textContent='Gere uma árvore V5 em florada para aproximar um cacho.';});
+  element('tree-focus-flowers').addEventListener('click',()=>{if(!viewport.focusFlowers())status.textContent='Gere uma árvore V5 ou V6 em florada para aproximar um cacho.';});
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button=>button.addEventListener('click',()=>viewport.view(button.dataset.view as TreeView)));
   element('tree-obj').addEventListener('click',()=>{if(asset){asset.setWind(0,0,0);downloadFile(serializeAssetObject(asset.group),'text/plain','polycraft-tree.obj');}});
   element('tree-json').addEventListener('click',()=>downloadFile(serializeTreeRecipe(recipe),'application/json','polycraft-tree.json'));
