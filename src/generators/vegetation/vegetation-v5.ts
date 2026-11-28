@@ -43,7 +43,7 @@ const palettes={
 } as const;
 export function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe,bakeDetail=false){
   const {diameter,opening,tubeRatio,rotation,tint,bud}=flower,frame=basis(flower.direction,rotation);
-  const v6=recipe.generatorVersion===6;
+  const v6=recipe.generatorVersion>=6;
   const segments=v6&&bakeDetail?40:recipe.lod===0?20:10,rings=v6&&bakeDetail?8:recipe.lod===0?(v6?5:4):3,baseRadius=diameter*0.5;
   const length=diameter*0.90*tubeRatio*(bud?0.72:1);
   const palette=palettes[recipe.parameters.ornamental??'ipe-pink'];
