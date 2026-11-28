@@ -75,17 +75,25 @@ export function appendFusedWood(mesh:WoodBuffers,branches:readonly ImplicitBranc
     const p=add(lo,mul(add([x,y,z],mul(position,1/count)),step));
     ids[index(x,y,z)]=vertices.length;vertices.push(p);normals.push(unit(normal));
   }
+  const trunk=branches[0]!,hasTrunk=Math.abs(trunk.curve[0][1])<1e-8&&trunk.curve[3][1]>2*trunk.baseRadius;
+  const trunkHeight=trunk.curve[3][1]-trunk.curve[0][1];
   function quad(indices:number[],positive:boolean){
     if(indices.some(i=>i<0))return;
     if(!positive)indices.reverse();
     const n=unit(indices.reduce<V>((sum,i)=>add(sum,normals[i]!),[0,0,0]));
     const axis=Math.abs(n[0])>Math.abs(n[1])&&Math.abs(n[0])>Math.abs(n[2])?0:Math.abs(n[1])>Math.abs(n[2])?1:2;
     const start=mesh.positions.length/3;
-    // Per-quad planar UVs prevent angular singularities at junctions. UV chart seams are expected.
-    for(const i of indices){
-      const p=vertices[i]!,normal=normals[i]!;
+    const center=mul(indices.reduce<V>((sum,i)=>add(sum,vertices[i]!),[0,0,0]),0.25);
+    const t=clamp(center[1]/Math.max(trunkHeight,1e-6)),axisCenter=point(trunk.curve,t);
+    const cylindrical=hasTrunk&&center[1]>trunk.baseRadius*0.35&&t<0.55&&Math.hypot(center[0]-axisCenter[0],center[2]-axisCenter[2])<trunk.baseRadius*1.5;
+    const angles=indices.map(i=>{const p=vertices[i]!,c=point(trunk.curve,clamp(p[1]/Math.max(trunkHeight,1e-6)));return Math.atan2(p[2]-c[2],p[0]-c[0])/(2*Math.PI);});
+    const baseAngle=angles[0]!,repeats=Math.max(1,Math.round(2*Math.PI*trunk.baseRadius*barkScale));
+    // Cylindrical trunk chart with local seam unwrapping; other surfaces use dominant projection.
+    for(let j=0;j<indices.length;j++){
+      const i=indices[j]!,p=vertices[i]!,normal=normals[i]!;
       mesh.positions.push(...p);mesh.normals.push(...normal);
-      mesh.uvs.push((axis===0?p[2]:p[0])*barkScale,(axis===1?p[2]:p[1])*barkScale);
+      const angle=angles[j]!-Math.round(angles[j]!-baseAngle);
+      mesh.uvs.push(cylindrical?angle*repeats:(axis===0?p[2]:p[0])*barkScale,cylindrical?p[1]*barkScale:(axis===1?p[2]:p[1])*barkScale);
       const tint=0.88+0.12*clamp((p[1]-lo[1])*0.8);mesh.colors.push(tint,tint,tint);mesh.weights.push(0);
     }
     mesh.indices.push(start,start+1,start+2,start,start+2,start+3);

@@ -112,12 +112,13 @@ export function generateVegetationV4(recipe:TreeRecipe,observer?:BotanicalAnchor
       implicit.push({curve:trunk,baseRadius:r,tipRadius:r*0.045,flare:wood.rootFlare});
       if(p.rootExposure>0)for(let i=0;i<wood.rootCount;i++){
         const rng=random('v8-root-'+i),angle=phase+i*TAU/wood.rootCount+(rng()-0.5)*0.4;
-        const length=r*(1+fusion.rootLength*p.rootExposure)*(0.8+rng()*0.4);
-        const rootRadius=r*(0.28+0.12*rng())*Math.sqrt(p.rootExposure);
-        const end=polar(angle,length,rootRadius*0.1);
-        implicit.push({curve:[[0,r*0.68,0],polar(angle-0.22,r*0.9,r*0.40),polar(angle+0.18,length*0.62,rootRadius*0.38),end],baseRadius:rootRadius,tipRadius:rootRadius*0.10,flare:0.12});
+        const length=r*(1.4+fusion.rootLength*(0.45+0.55*p.rootExposure))*(0.8+rng()*0.4);
+        const rootRadius=r*(0.34+0.13*rng())*Math.sqrt(p.rootExposure);
+        const end=polar(angle,length,rootRadius*0.28);
+        const rootCurve:Curve=[[0,r*0.68,0],polar(angle-0.22,r*0.9,r*0.55),polar(angle+0.18,length*0.62,rootRadius*0.80),end];
+        implicit.push({curve:rootCurve,baseRadius:rootRadius,tipRadius:rootRadius*0.10,flare:0.12});
         if(lod===0&&i%2===0){
-          const fork=polar(angle+0.18,length*0.57,rootRadius*0.32),tip=add(fork,polar(angle+0.72,length*0.42,-rootRadius*0.18));
+          const fork=sample(rootCurve,0.65),tip=add(fork,polar(angle+0.72,length*0.42,-rootRadius*0.18));
           implicit.push({curve:[fork,mix(fork,tip,0.3),mix(fork,tip,0.72),tip],baseRadius:rootRadius*0.43,tipRadius:rootRadius*0.08,flare:0});
         }
       }
