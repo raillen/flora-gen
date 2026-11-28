@@ -53,6 +53,8 @@ export function appendFusedWood(mesh:WoodBuffers,branches:readonly ImplicitBranc
     }
     for(const at of touched){field[at]=smoothMin(field[at]!,local[at]!,blend);local[at]=1e4;}
   }
+  // Roots meet the ground plane instead of leaving a spherical trunk cap below them.
+  for(let y=0;y<ny;y++){const floor=-(lo[1]+y*step);if(floor<=-step)continue;for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const at=index(x,y,z);field[at]=Math.max(field[at]!,floor);}}
   const ids=new Int32Array(total);ids.fill(-1);
   const vertices:V[]=[],normals:V[]=[];
   function gradient(x:number,y:number,z:number):V{

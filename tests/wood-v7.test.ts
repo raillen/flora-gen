@@ -28,7 +28,7 @@ test('V7 continuous root base, periodic normals and UV seam',()=>{
 });
 test('V7 geometry finite, indexed and deterministic for four species and LODs',()=>{
   for(const species of treeSpecies)for(const lod of [0,1,2] as const){
-    const recipe:TreeRecipe={...createTreeRecipe(species),lod};
+    const recipe:TreeRecipe={...createTreeRecipe(species),generatorVersion:7,lod};
     const a=generateVegetationV6(recipe);
     assert.deepEqual(a,generateVegetationV6(recipe));
     for(const m of a.meshes){

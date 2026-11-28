@@ -48,7 +48,7 @@ test('seed is deterministic and differs by seed',()=>{
 test('recipe round-trip and runtime validation',()=>{
   const recipe:TreeRecipe={...createTreeRecipe(),generatorVersion:2};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
-  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:8}));
+  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:11}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,height:NaN}}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,trunkRadius:-1}}));
 });
@@ -80,9 +80,9 @@ test('five fixed seeds and parameter extremes stay valid',()=>{
 });
 
 
-test('V1 remains reproducible and V7 is selected for new recipes',()=>{
+test('V1 remains reproducible and V10 is selected for new recipes',()=>{
   const current=createTreeRecipe();
-  assert.equal(current.generatorVersion,7);
+  assert.equal(current.generatorVersion,10);
   const legacy:TreeRecipe={...current,generatorVersion:1};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(legacy)) as unknown),legacy);
   assert.equal(inspect(legacy).obj,inspect(legacy).obj);

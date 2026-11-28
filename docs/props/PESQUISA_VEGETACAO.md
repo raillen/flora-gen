@@ -160,3 +160,7 @@ Receita → grafo de crescimento → madeira + âncoras botânicas → geradores
 ### Implementação experimental V7
 
 O protótipo utiliza contrafortes como parte do mesmo sweep radial, raios de ramos limitados pelo pai e cascas celulares PBR. Parâmetros: rootFlare, rootCount, woodTwist, branchVariation, barkScale, barkFissures, lichen. Não confundir a continuidade da base com união das bifurcações ou o limite de raio com pipe model completo. Consulte [ENTREGA_ARVORES.md](ENTREGA_ARVORES.md) para evidências.
+
+### Evolução experimental V8–V10
+
+V8 testa união de campos de distância de curvas com surface nets; V9 testa arquitetura de copa e espaçamento de cachos; V10 testa fibras, intemperismo e luz traseira. Os limites e critérios de validação estão no [guia de entrega](ENTREGA_ARVORES.md). Não considerar esses protótipos uma aprovação visual ou simulação botânica.

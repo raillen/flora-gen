@@ -1,6 +1,6 @@
 import * as Three from 'three';
 import { generateDeciduousTree } from '../generators/vegetation/deciduous-tree';
-import { createTreeRecipe, parseTreeRecipe, treePresets, vegetationDefaults, ornamentalPresets, flowerDefaultsV5, woodDefaultsV7 } from '../model/assets/tree';
+import { createTreeRecipe, parseTreeRecipe, treePresets, vegetationDefaults, ornamentalPresets, flowerDefaultsV5, woodDefaultsV7, fusionDefaultsV8, crownDefaultsV9, materialDefaultsV10 } from '../model/assets/tree';
 import type { TreeRecipe, TreeSpecies, TreeParameters, OrnamentalPreset } from '../model/assets/tree';
 import { serializeAssetObject, serializeTreeRecipe } from '../export/asset-obj';
 import { createBarkTexture, createFoliageAtlas } from '../rendering/botanical-textures';
@@ -35,6 +35,9 @@ const flowerFields = [
  ['petalRuffle','Ondulação das pétalas',0,0.25],['cardBend','Dobra dos cards',0,0.4]
 ] as const;
 const woodFields=[['rootFlare','Alargamento da base',0,1.4],['rootCount','Contrafortes radiais',3,9],['woodTwist','Torção da madeira',0,1],['branchVariation','Irregularidade dos galhos',0,1],['barkScale','Escala da casca (repetições/m)',0.5,3],['barkFissures','Fissuras da casca',0,1],['lichen','Líquens',0,1]] as const;
+const fusionFields=[['rootLength','Comprimento das raízes (× raio)',1,6],['junctionBlend','Suavidade das junções',0,1],['woodResolution','Resolução volumétrica',48,112]] as const;
+const crownFields=[['crownFill','Preenchimento interno',0,1],['crownLobes','Lobos da copa',2,9],['crownDepth','Profundidade vertical',0.55,1.5],['crownGap','Espaçamento dos cachos',0,1]] as const;
+const materialFields=[['barkFibers','Fibras da casca',0,1],['barkWeathering','Envelhecimento da casca',0,1],['leafTransmission','Luz traseira das folhas',0,1],['flowerTransmission','Luz traseira das flores',0,1]] as const;
 const ipeLabels:Record<OrnamentalPreset,string>={'ipe-yellow':'Ipê-amarelo','ipe-pink':'Ipê-rosa','ipe-purple':'Ipê-roxo','ipe-white':'Ipê-branco'};
 
 function element<Type extends HTMLElement>(id:string):Type{
@@ -51,9 +54,9 @@ function markup(){
         <button data-view="front">Frente</button><button data-view="side">Lado</button><button data-view="back">Costas</button><button data-view="top">Topo</button><button data-view="quarter">¾</button><button id="tree-focus-flowers" type="button">Cacho próximo</button><button id="tree-focus-wood" type="button">Tronco e raízes</button>
       </nav>
       <div class="tree-metrics" id="tree-metrics" aria-live="polite"></div></main>
-    <aside><h1>Vegetação procedural</h1><p>V7: madeira orgânica, raízes contínuas, cascas celulares PBR e copa irregular. Compare V6 e V7.</p>
+    <aside><h1>Vegetação procedural</h1><p>V10: junções volumétricas, copa em lobos, casca fibrosa e luz traseira. Compare as versões anteriores.</p>
       <form id="tree-form">
-        <label>Gerador<select id="tree-version"><option value="7">V7 — madeira e copa orgânica</option><option value="6">V6 — atlas baked e LOD</option><option value="5">V5 — flores individuais</option><option value="4">V4 — ipês e casca PBR</option><option value="3">V3 — folhas e vento</option><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
+        <label>Gerador<select id="tree-version"><option value="10">V10 — materiais e luz vegetal</option><option value="9">V9 — copa e cachos</option><option value="8">V8 — madeira fundida</option><option value="7">V7 — madeira e copa orgânica</option><option value="6">V6 — atlas baked e LOD</option><option value="5">V5 — flores individuais</option><option value="4">V4 — ipês e casca PBR</option><option value="3">V3 — folhas e vento</option><option value="2">V2 — copas lobadas</option><option value="1">V1 — original</option></select></label>
         <label>Forma<select id="tree-form-kind"><option value="tree">Árvore</option><option value="shrub">Arbusto</option></select></label>
         <label>Espécie<select id="tree-species"><option value="oak">Carvalho</option><option value="willow">Salgueiro</option><option value="maple">Bordo</option><option value="birch">Bétula</option>${ornamentalPresets.map(id=>`<option value="${id}">${ipeLabels[id]}</option>`).join('')}</select></label>
         <label>Seed<input id="tree-seed" maxlength="128" required autocomplete="off"></label>
@@ -67,7 +70,7 @@ function markup(){
           <label>Estágio vegetal<select id="tree-bloom-stage"><option value="foliage">Folhagem</option><option value="buds">Botões florais</option><option value="bloom">Florada</option><option value="fading">Pós-florada</option><option value="bare">Sem folhas</option></select></label>
           ${advancedFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="any" required></label>`).join('')}
         </fieldset>
-        <fieldset id="tree-v5-fields" class="tree-wind" style="grid-column:1/-1"><legend>Flor individual · V5–V7</legend>
+        <fieldset id="tree-v5-fields" class="tree-wind" style="grid-column:1/-1"><legend>Flor individual · V5+</legend>
           <label>Representação<select id="tree-flower-model"><option value="hybrid">Híbrida</option><option value="cards">Cards individuais</option><option value="corolla">Corolas 3D</option><option value="baked">Cachos baked (V6)</option></select></label>
           <label id="tree-corolla-label">Fração 3D no híbrido<input id="tree-corollaFraction" type="number" min="0" max="1" step="any" value="0.15" required></label>
           ${flowerFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="${key==='flowersPerCluster'?1:'any'}" required></label>`).join('')}
@@ -76,10 +79,19 @@ function markup(){
         <fieldset id="tree-v7-fields" class="tree-wind" style="grid-column:1/-1"><legend>Madeira orgânica · V7</legend>
           ${woodFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="${key==='rootCount'?1:'any'}" required></label>`).join('')}
         </fieldset>
+        <fieldset id="tree-v8-fields" class="tree-wind" style="grid-column:1/-1"><legend>Fusão volumétrica · V8+</legend>
+          ${fusionFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="${key==='woodResolution'?1:'any'}" required></label>`).join('')}
+        </fieldset>
+        <fieldset id="tree-v9-fields" class="tree-wind" style="grid-column:1/-1"><legend>Arquitetura de copa · V9+</legend>
+          ${crownFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="${key==='crownLobes'?1:'any'}" required></label>`).join('')}
+        </fieldset>
+        <fieldset id="tree-v10-fields" class="tree-wind" style="grid-column:1/-1"><legend>Acabamento e luz · V10</legend>
+          ${materialFields.map(([key,label,min,max])=>`<label>${label}<input id="tree-${key}" type="number" min="${min}" max="${max}" step="any" required></label>`).join('')}
+        </fieldset>
         <button type="submit" class="tree-primary">Gerar vegetação</button>
         <button type="button" id="tree-random">Nova seed</button>
       </form>
-      <fieldset class="tree-wind"><legend>Vento · V3–V7</legend><label><span>Intensidade <output id="wind-value">35%</output></span><input id="tree-wind" type="range" min="0" max="100" value="35"></label><label>Velocidade<input id="tree-wind-speed" type="range" min="0.25" max="3" step="0.05" value="1"></label><label>Direção (°)<input id="tree-wind-direction" type="range" min="0" max="360" value="30"></label><button id="tree-wind-toggle" type="button">Pausar vento</button></fieldset>
+      <fieldset class="tree-wind"><legend>Vento · V3–V10</legend><label><span>Intensidade <output id="wind-value">35%</output></span><input id="tree-wind" type="range" min="0" max="100" value="35"></label><label>Velocidade<input id="tree-wind-speed" type="range" min="0.25" max="3" step="0.05" value="1"></label><label>Direção (°)<input id="tree-wind-direction" type="range" min="0" max="360" value="30"></label><button id="tree-wind-toggle" type="button">Pausar vento</button></fieldset>
       <div class="tree-export"><button id="tree-foliage-png">Atlas PNG</button><button id="tree-bark-png">Casca PNG</button><button id="tree-flower-png">Flores PNG</button><button id="tree-flower-normal-png">Normal floral PNG</button><button id="tree-flower-depth-png">Profundidade floral PNG</button><button id="tree-normal-png">Normal PNG</button><button id="tree-roughness-png">Roughness PNG</button><button id="tree-bark-height-png">Height da casca PNG</button><button id="tree-obj">Exportar OBJ</button><button id="tree-json">Receita JSON</button><label class="tree-import">Importar receita<input id="tree-import" type="file" accept=".json,application/json"></label></div>
       <p class="tree-note">OBJ estático inclui geometria, UVs e normais. Baixe os PNGs separadamente; MTL/GLB e vento exportável continuam pendentes.</p>
       <p id="tree-status" role="status" aria-live="polite"></p>
@@ -136,10 +148,14 @@ export function startTreeLab(){
     for(const option of element<HTMLSelectElement>('tree-flower-model').options)if(option.value==='baked')option.disabled=value.generatorVersion<6;
     for(const id of ['tree-flower-normal-png','tree-flower-depth-png'])element<HTMLButtonElement>(id).disabled=value.generatorVersion<6;
     for(const [key] of flowerFields)element<HTMLInputElement>('tree-'+key).value=String(p[key]??flowerDefaultsV5[key]);
-    element<HTMLFieldSetElement>('tree-v7-fields').disabled=value.generatorVersion!==7;
-    element('tree-v7-fields').hidden=value.generatorVersion!==7;
-    element<HTMLButtonElement>('tree-bark-height-png').disabled=value.generatorVersion!==7;
+    element<HTMLFieldSetElement>('tree-v7-fields').disabled=value.generatorVersion<7;
+    element('tree-v7-fields').hidden=value.generatorVersion<7;
+    element<HTMLButtonElement>('tree-bark-height-png').disabled=value.generatorVersion<7;
     for(const [key] of woodFields)element<HTMLInputElement>('tree-'+key).value=String(p[key]??woodDefaultsV7[key]);
+    for(const [version,controls,defaults] of [[8,fusionFields,fusionDefaultsV8],[9,crownFields,crownDefaultsV9],[10,materialFields,materialDefaultsV10]] as const){
+      const fieldset=element<HTMLFieldSetElement>('tree-v'+version+'-fields');fieldset.disabled=value.generatorVersion<version;fieldset.hidden=fieldset.disabled;
+      for(const [key] of controls)element<HTMLInputElement>('tree-'+key).value=String(p[key]??(defaults as Record<string,number>)[key]);
+    }
     element<HTMLInputElement>('tree-height').min=p.form==='shrub'?'0.5':'1.5';
     element<HTMLSelectElement>('tree-species').value=p.ornamental??p.species;
     element<HTMLInputElement>('tree-seed').value=value.seed;
@@ -155,15 +171,16 @@ export function startTreeLab(){
     const parameters=Object.fromEntries(fields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber]));
     const advanced=version>=4?{...Object.fromEntries(advancedFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),crownShape:element<HTMLSelectElement>('tree-crown-shape').value,bloomStage:element<HTMLSelectElement>('tree-bloom-stage').value,...(ornamental?{ornamental}:{})}:{};
     const floral=version>=5?{...Object.fromEntries(flowerFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),flowerModel:version===5&&element<HTMLSelectElement>('tree-flower-model').value==='baked'?'hybrid':element<HTMLSelectElement>('tree-flower-model').value,...(version>=6?{corollaFraction:element<HTMLInputElement>('tree-corollaFraction').valueAsNumber}:{})}:{};
-    const wood=version===7?Object.fromEntries(woodFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])):{};
+    const wood=version>=7?Object.fromEntries(woodFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])):{};
+    const newer=Object.fromEntries(([...fusionFields.map(f=>[8,f[0]] as const),...crownFields.map(f=>[9,f[0]] as const),...materialFields.map(f=>[10,f[0]] as const)]).filter(([required])=>version>=required).map(([,key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber]));
     return parseTreeRecipe({...recipe,generatorVersion:Number(element<HTMLSelectElement>('tree-version').value),seed:element<HTMLInputElement>('tree-seed').value,lod:Number(element<HTMLSelectElement>('tree-lod').value),
-      parameters:{...parameters,...advanced,...floral,...wood,...(version>=3&&element<HTMLSelectElement>('tree-form-kind').value==='shrub'&&!ornamental?{form:'shrub'}:{}),species:ornamental?'oak':selection,season:element<HTMLSelectElement>('tree-season').value,
+      parameters:{...parameters,...advanced,...floral,...wood,...newer,...(version>=3&&element<HTMLSelectElement>('tree-form-kind').value==='shrub'&&!ornamental?{form:'shrub'}:{}),species:ornamental?'oak':selection,season:element<HTMLSelectElement>('tree-season').value,
         age:element<HTMLSelectElement>('tree-age').value,health:element<HTMLSelectElement>('tree-health').value}});
   }
   let cachedBark:{key:string;maps:BarkPixels}|undefined;
   function barkBake(value:TreeRecipe){
-    const p=value.parameters,key=JSON.stringify([p.species,!!p.ornamental,p.age,p.health,p.barkRelief,p.barkFissures,p.moss,p.lichen]);
-    if(cachedBark?.key!==key)cachedBark={key,maps:generateBarkPixelsV7(p)};
+    const p=value.parameters,key=JSON.stringify([p.species,!!p.ornamental,p.age,p.health,p.barkRelief,p.barkFissures,p.moss,p.lichen,value.generatorVersion>=10,p.barkFibers,p.barkWeathering]);
+    if(cachedBark?.key!==key)cachedBark={key,maps:generateBarkPixelsV7(p,1024,value.generatorVersion>=10)};
     return cachedBark.maps;
   }
   function pixelCanvas(size:number,data:Uint8ClampedArray){
@@ -174,7 +191,7 @@ export function startTreeLab(){
   function render(next:TreeRecipe){
     const barkMaps=next.generatorVersion>=4&&next.generatorVersion<7?createBarkMapsV4(next.parameters):undefined;
     const generated=generateDeciduousTree(next,kind=>{
-      if(next.generatorVersion===7&&(kind==='bark'||kind==='normal'||kind==='roughness')){
+      if(next.generatorVersion>=7&&(kind==='bark'||kind==='normal'||kind==='roughness')){
         const maps=barkBake(next),key=kind==='bark'?'albedo':kind;
         const texture=new Three.DataTexture(new Uint8Array(maps[key]),maps.size,maps.size,Three.RGBAFormat);
         texture.flipY=true;texture.encoding=kind==='bark'?Three.sRGBEncoding:Three.LinearEncoding;
@@ -211,7 +228,7 @@ export function startTreeLab(){
     const version=Number(element<HTMLSelectElement>('tree-version').value);
     if((version<3&&recipe.parameters.form==='shrub')||(version<4&&recipe.parameters.ornamental)){
       const species=recipe.parameters.species;
-      setControls({...recipe,generatorVersion:version as 1|2|3|4|5|6|7,parameters:{...treePresets[species]}});
+      setControls({...recipe,generatorVersion:version as TreeRecipe['generatorVersion'],parameters:{...treePresets[species]}});
     }
     submit();
   });
@@ -235,7 +252,7 @@ export function startTreeLab(){
     const p=recipe.parameters;
     if((kind==='normal'||kind==='roughness'||kind==='flowers')&&recipe.generatorVersion<4){status.textContent='Selecione V4 ou posterior para este mapa.';return;}
     const barkKind=kind==='bark'||kind==='normal'||kind==='roughness';
-    const v7=recipe.generatorVersion===7&&barkKind?barkBake(recipe):undefined;
+    const v7=recipe.generatorVersion>=7&&barkKind?barkBake(recipe):undefined;
     const maps=recipe.generatorVersion>=4&&!v7&&barkKind?createBarkMapsV4(p):undefined;
     const image=v7?pixelCanvas(v7.size,v7[kind==='bark'?'albedo':kind as 'normal'|'roughness']):kind==='foliage'?(recipe.generatorVersion>=4?createFoliageAtlasV4(p):createFoliageAtlas(p)):kind==='flowers'?(recipe.generatorVersion>=6?bakedCanvas(floralBake(recipe),'albedo'):recipe.generatorVersion===5?createSingleFlowerAtlasV5(p):createFlowerAtlasV4(p)):kind==='normal'?maps!.normal:kind==='roughness'?maps!.roughness:maps?.albedo??createBarkTexture(p);
     image.toBlob(blob=>{if(!blob){status.textContent='Falha ao gerar PNG.';return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='polycraft-'+(recipe.parameters.ornamental??recipe.parameters.species)+'-'+kind+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
@@ -245,7 +262,7 @@ export function startTreeLab(){
     const image=bakedCanvas(floralBake(recipe),kind);image.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='polycraft-flower-'+kind+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
   });
   element('tree-bark-height-png').addEventListener('click',()=>{
-    if(recipe.generatorVersion!==7)return;const maps=barkBake(recipe);pixelCanvas(maps.size,maps.height).toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='polycraft-bark-height.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+    if(recipe.generatorVersion<7)return;const maps=barkBake(recipe);pixelCanvas(maps.size,maps.height).toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='polycraft-bark-height.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
   });
   element('tree-focus-wood').addEventListener('click',()=>viewport.focusWood());
   element('tree-foliage-png').addEventListener('click',()=>downloadTexture('foliage'));

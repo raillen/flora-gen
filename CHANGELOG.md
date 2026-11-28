@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- V8–V10 experimentais: campo de distância com união suave e surface nets para tronco/raízes/ramos principais; novos controles de envelope de copa, preenchimento e espaçamento; casca fibrosa e intemperismo, iluminação traseira vegetal aproximada. Onze parâmetros versionados e testes adicionados. V1–V7 preservadas no código; LOD2 usa sweeps. Validação integral pendente.
+
 - V7 experimental: sweep orgânico com raízes radiais contínuas e normais sem costura, raios condicionados ao galho pai e copa irregular, casca celular multiescala com albedo/normal/roughness/height e controles de contraforte, torção, escala, fissuras e líquens. V1–V6 preservadas; bifurcações ainda intersectantes. Corrigida ocultação indevida dos controles florais V6 e resposta das fissuras na bétula; foco em tronco/raízes. Evidência isolada e limitações registradas.
 
 - V6 experimental: bake determinístico de corolas e cachos em atlas 4×4, albedo, normal e profundidade; modo híbrido com LODs de cachos baked, fração de corolas ajustável, PNGs dos mapas. Correção de referência fora do escopo no adaptador V2. Receitas V1–V5 preservadas; profundidade ainda não usada em shader. Garganta das corolas fechada, tesselação maior durante bake e preset opcional de florada cheia.

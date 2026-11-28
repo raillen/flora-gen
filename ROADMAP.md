@@ -31,7 +31,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas (protótipo V7 com madeira orgânica, casca PBR e atlas de corolas/cachos na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
+- [ ] Árvores frondosas (protótipos V8–V10 com fusão lenhosa, copa em lobos e acabamento na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
 - [ ] Coníferas
 - [ ] Arbustos (protótipo de múltiplas hastes no laboratório V3; revisão artística e integração pendentes)
 - [ ] Flores
@@ -192,7 +192,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 A primeira entrega proposta é a árvore frondosa. A ordem artística das primeiras 25 famílias e as ondas de entrega estão no [índice do catálogo](docs/props/README.md). Marque um item concluído somente após implementação, revisão visual, testes e validação dos formatos de exportação.
 
-### Refinamento de vegetação antes da expansão (V5/V6 experimental)
+### Refinamento de vegetação antes da expansão (V5–V10 experimental)
 
 A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 introduziu bake de cachos. As três continuam experimentais. Referências: [pesquisa consolidada](docs/props/PESQUISA_VEGETACAO.md) e [experimentos de flores volumétricas](docs/props/FLORES_VOLUMETRICAS.md).
 
@@ -203,3 +203,5 @@ A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 
 - [ ] P1: validar bake de cachos próprios e clouds (protótipo V6 implementado e núcleo verificado isoladamente), medir LODs/overdraw e implementar vento GPU ancorado; implementar GLB estático e validar reimportação.
 - [ ] P1: generalizar somente após aprovação para demais ipês, jacarandá, flamboyant, cerejeira e outros perfis do catálogo de pesquisa.
 - [ ] P2: impostores multivista, florestas e pomar futuro (escopo separado, sem frutificação nesta etapa).
+
+- [ ] Validar V8: superfície implícita, transições para ramos finos, UVs e orçamento de resolução. V9: envelope e espaçamento de cachos, coerência entre LODs. V10: casca fibrosa, mapas e shader de transmissão aproximada em WebGL. Não marcar como concluído antes de build, render e exportação verificados.

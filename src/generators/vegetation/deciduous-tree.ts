@@ -142,6 +142,21 @@ function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:Veget
     if(recipe.generatorVersion>=6&&data.name==='flowers'&&map){material.normalMap=createTexture?.('flowerNormal')??null;material.normalScale.set(0.8,0.8);material.roughness=0.83;}
     if(corolla){material.emissive.set('#7b5741');material.emissiveIntensity=0.035;}
     if(foliage){material.emissive.set(data.name==='flowers'?'#b59a87':'#496634');material.emissiveIntensity=data.name==='flowers'?0.07:0.13;}
+    if(recipe.generatorVersion>=10&&(foliage||corolla)){
+      const amount=data.name==='foliage'?(recipe.parameters.leafTransmission??0.30):(recipe.parameters.flowerTransmission??0.45);
+      // Art-directed thin-surface backlighting. Not a physical subsurface or shadow transmission model.
+      material.emissiveIntensity*=0.30;
+      material.onBeforeCompile=shader=>{
+        shader.uniforms.vegetationTransmission={value:amount};
+        shader.fragmentShader='uniform float vegetationTransmission;\n'+shader.fragmentShader;
+        shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+          #if NUM_DIR_LIGHTS > 0
+            float transmitted = max(0.0, dot(-normal, directionalLights[0].direction));
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * transmitted * vegetationTransmission * 0.25;
+          #endif`);
+      };
+      material.customProgramCacheKey=()=> 'polycraft-vegetation-transmission-v10';
+    }
     material.name=data.name;
     const mesh=new Three.Mesh(geometry,material);mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;
     // The static bounding sphere does not include the largest wind displacement.
