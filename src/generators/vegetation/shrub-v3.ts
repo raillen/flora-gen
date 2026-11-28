@@ -100,7 +100,7 @@ function appendDiamondLeaf(mesh:PlantMesh,anchor:ShrubLeafAnchor,color:Vec){
     const ridge=u===0&&t===.45?length*.09:0;
     vertex(mesh,add(position,add(scale(direction,length*t),add(scale(right,width*.5*u),scale(normal,ridge)))),normal,(u+1)/2,t,color,t*.65);
   }
-  mesh.indices.push(base,base+1,base+4,base+1,base+2,base+4,base+2,base+3,base+4,base+3,base,base+4);
+  mesh.indices.push(base,base+4,base+1,base+1,base+4,base+2,base+2,base+4,base+3,base+3,base+4,base);
 }
 /** Corollas are open surfaces: a narrow tube opens into lobed petals, not a solid floral sphere. */
 function appendCorolla(mesh:PlantMesh,center:Vec,axis:Vec,diameter:number,color:Vec,lobes:number,tube:boolean,detail:number){
@@ -152,8 +152,14 @@ export function generateBotanicalShrubV3(recipe:ShrubRecipe){
     const rng=createAssetRandom(deriveAssetSeed(recipe.seed,branch.id+'-lod')),threshold=recipe.lod===0?1:recipe.lod===1?(branch.level>=3?.38:.88):(branch.level>=2?.22:.65);
     if(branch.level>0&&rng()>threshold)continue;
     retained.add(branch.id);branches.push(branch);
+    const vertexStart=bark.positions.length;
     const sides=branch.level===0?Math.max(4,Math.min(10,Math.round(detail*.65))):low?3:cartoon?5:4;
     appendOrganicWood(bark,branch.curve,branch.radius*(cartoon?1.22:1),branch.tipRadius,branch.level===0?(recipe.lod===0?4:2):recipe.lod===0&&branch.level===1?2:1,sides,{phase:branch.level,twist:.06,barkScale:5,flare:0,rootExposure:0,rootCount:0});
+    if(style==='retro-ps1'){
+      // Bound the quantization by twig thickness to avoid deleting the supports of leaf cards.
+      const step=Math.min(Math.max(p.height,p.width,p.depth)/styleValue(style,recipe.styleOptions,'vertexGrid',48),branch.tipRadius*.40);
+      for(let index=vertexStart;index<bark.positions.length;index++)bark.positions[index]=Math.round(bark.positions[index]!/step)*step;
+    }
   }
   if(p.stage!=='bare')for(const leaf of graph.leaves){
     if(!retained.has(leaf.branchId))continue;
@@ -171,7 +177,11 @@ export function generateBotanicalShrubV3(recipe:ShrubRecipe){
   for(let i=0;i<bark.colors.length;i++)bark.colors[i]=bark.colors[i]!*woodColor[i%3]!;
   let meshes=[bark,foliage,flowers].filter(m=>m.indices.length);
   // Retro keeps cutout leaf cards intact; quantization applies to wood only.
-  if(style==='retro-ps1')meshes=meshes.flatMap(m=>m.name==='bark'?applyStyleGeometry([m],style,recipe.styleOptions,recipe.lod):[m]);
+  if(style==='retro-ps1'){
+    const steps=styleValue(style,recipe.styleOptions,'paletteSteps',12);
+    for(const mesh of meshes)mesh.colors=mesh.colors.map(value=>Math.pow(Math.round(Math.pow(Math.max(0,Math.min(1,value)),1/2.2)*(steps-1))/(steps-1),2.2));
+    meshes=meshes.map(m=>m.name==='bark'?applyStyleGeometry([m],'low-poly',{variation:.10},recipe.lod)[0]!:m);
+  }
   else meshes=applyStyleGeometry(meshes,style,recipe.styleOptions,recipe.lod);
   let lowY=Infinity;for(const m of meshes)for(let i=1;i<m.positions.length;i+=3)lowY=Math.min(lowY,m.positions[i]!);
   for(const m of meshes)for(let i=1;i<m.positions.length;i+=3)m.positions[i]=m.positions[i]!-lowY;
