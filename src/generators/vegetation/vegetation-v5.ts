@@ -41,9 +41,10 @@ const palettes={
   'ipe-purple':[[0.20,0.028,0.24],[0.49,0.12,0.59],[0.87,0.45,0.90]],
   'ipe-white':[[0.49,0.38,0.23],[0.86,0.80,0.64],[1,0.97,0.87]]
 } as const;
-export function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
+export function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe,bakeDetail=false){
   const {diameter,opening,tubeRatio,rotation,tint,bud}=flower,frame=basis(flower.direction,rotation);
-  const segments=recipe.lod===0?20:10,rings=recipe.lod===0?4:3,baseRadius=diameter*0.5;
+  const v6=recipe.generatorVersion===6;
+  const segments=v6&&bakeDetail?40:recipe.lod===0?20:10,rings=v6&&bakeDetail?8:recipe.lod===0?(v6?5:4):3,baseRadius=diameter*0.5;
   const length=diameter*0.90*tubeRatio*(bud?0.72:1);
   const palette=palettes[recipe.parameters.ornamental??'ipe-pink'];
   const ruffle=recipe.parameters.petalRuffle??flowerDefaultsV5.petalRuffle;
@@ -59,11 +60,18 @@ export function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
   for(let i=0;i<=rings;i++)for(let j=0;j<=segments;j++){
     const t=i/rings,a=TAU*j/segments;
     const normal=unit(cross(sub(point(t,a+0.001),point(t,a-0.001)),sub(point(Math.min(1,t+0.001),a),point(Math.max(0,t-0.001),a))));
-    const color=scale(t<0.5?mix(palette[0],palette[1],t*2):mix(palette[1],palette[2],(t-0.5)*2),tint*(0.94+0.06*Math.cos(5*a)));
+    const pigment=v6?1-0.055*Math.pow(Math.abs(Math.sin(10*a+0.35*t)),5)*(1-t*0.45)+0.025*Math.sin(a*7+t*11):1;
+    const color=scale(t<0.5?mix(palette[0],palette[1],t*2):mix(palette[1],palette[2],(t-0.5)*2),tint*(0.94+0.06*Math.cos(5*a))*pigment);
     vertex(mesh,point(t,a),normal,j/segments,t,color,t*t*0.42);
   }
   grid(mesh,start,rings,segments);
-  // The open trumpet is intentionally double sided. A bud has a tiny closed tip.
+  if(v6){
+    // The throat ends at the receptacle; it must not be a see-through hole.
+    const color=scale(palette[0],tint*0.62),center=vertex(mesh,flower.base,frame.z,0.5,0.5,color,0);
+    for(let j=0;j<segments;j++)vertex(mesh,point(0,TAU*j/segments),frame.z,0.5+0.48*Math.cos(TAU*j/segments),0.5+0.48*Math.sin(TAU*j/segments),color,0);
+    for(let j=0;j<segments;j++)mesh.indices.push(center,center+1+j,center+1+(j+1)%segments);
+  }
+  // The trumpet mouth is intentionally open and double sided. A bud has a tiny closed tip.
   if(bud){
     const tip=vertex(mesh,world(flower.base,frame,0,0,length*1.015),frame.z,0.5,1,scale(palette[1],tint),0.42);
     for(let j=0;j<segments;j++){const i=start+rings*(segments+1)+j;mesh.indices.push(i,i+1,tip);}

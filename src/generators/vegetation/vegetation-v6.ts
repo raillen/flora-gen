@@ -41,7 +41,7 @@ export function createClusterTemplates(recipe:TreeRecipe):ClusterTemplate[]{
   return Array.from({length:3},(_,variant)=>{
     const flowers=planCluster(source,{base:[0,0,0],angle:0,id:'bake-v6-'+variant,inner:false},true);
     const petals=batch('corollas'),stems=batch('pedicels');
-    for(const flower of flowers){corolla(petals,flower,source);pedicel(stems,[0,0,0],flower.base,flower.diameter);}
+    for(const flower of flowers){corolla(petals,flower,source,true);pedicel(stems,[0,0,0],flower.base,flower.diameter);}
     const meshes=[petals,stems],b=bounds(meshes);
     return {flowers,meshes,center:b.center,span:b.span};
   });
@@ -57,7 +57,7 @@ export function createBakeSources(recipe:TreeRecipe,templates=createClusterTempl
     const bud=i===3,mesh=batch('corollas');
     const flower:FlowerAnchor={id:'single-'+i,base:[0,0,0],direction:[0,0,1],diameter:1,opening:p.bloomOpening??flowerDefaultsV5.bloomOpening,
       tubeRatio:p.tubeRatio??1,rotation:i===1?Math.PI/5:0,tint:1,bud,corolla:true};
-    corolla(mesh,flower,source);
+    corolla(mesh,flower,source,true);
     const b=bounds([mesh]),view=i<2?clusterViews[0]!:sideView;
     const width=i<2?Math.max(b.size[0],b.size[1])*1.04:b.size[0]*1.04;
     const height=i<2?width:b.size[2]*1.04;
