@@ -18,7 +18,7 @@ function createMarkup():string {
     const entry=aquaticCatalog[species];
     return '<button type="button" data-aquatic="'+species+'" class="nature-preset aquatic-card"><span class="aquatic-preview '+species+'" aria-hidden="true"></span><strong>'+entry.name+'</strong><small>'+entry.scientific+'</small></button>';
   }).join('');
-  const fields=aquaticFields.map(([key,label,min,max,step])=>'<label>'+label+'<input id="aquatic-'+key+'" type="number" required min="'+min+'" max="'+max+'" step="'+step+'"></label>').join('');
+  const fields=aquaticFields.map(([key,label,min,max,step])=>`<label>${label}<input id="aquatic-${key}" type="number" required min="${min}" max="${max}" step="${step}"></label>`).join('');
   return `<div class="tree-lab aquatic-lab"><main class="tree-stage">
     ${createNatureHeaderMarkup()}<canvas id="tree-canvas" tabindex="0" aria-label="Visualização 3D da planta aquática"></canvas>
     <div class="viewport-view-actions">${createNatureCategoryMarkup('aquatic')}
@@ -54,7 +54,7 @@ function createMarkup():string {
 export async function startAquaticLab():Promise<void>{
   document.title='Flora Gen · Aquáticas';document.body.innerHTML=createMarkup();
   const form=requireControl<HTMLFormElement>('aquatic-form'),status=requireControl('tree-status');
-  const labelNodes=(keys:readonly string[])=>keys.map(key=>labelFor('aquatic-'+key));
+  const labelNodes=(keys:readonly string[])=>keys.map(key=>labelFor(`aquatic-${key}`));
   organizeNatureInspector(requireControl('nature-inspector'),[
     {name:'Modelos',nodes:[natureNode('aquatic-catalog'),...labelNodes(['seed','lod'])]},
     {name:'Geometria',nodes:labelNodes(['spread','height','depth','count','leafSize','curl'])},
@@ -71,14 +71,14 @@ export async function startAquaticLab():Promise<void>{
     if(asset)requireControl('tree-metrics').textContent=asset.triangles.toLocaleString('pt-BR')+' tris · '+calls+' draws';
   });
   function sync():void{
-    for(const [key] of aquaticFields)requireControl<HTMLInputElement>('aquatic-'+key).value=String(recipe.parameters[key]);
-    for(const key of ['leafColor','flowerColor'] as const)requireControl<HTMLInputElement>('aquatic-'+key).value=recipe.parameters[key];
+    for(const [key] of aquaticFields)requireControl<HTMLInputElement>(`aquatic-${key}`).value=String(recipe.parameters[key]);
+    for(const key of ['leafColor','flowerColor'] as const)requireControl<HTMLInputElement>(`aquatic-${key}`).value=recipe.parameters[key];
     requireControl<HTMLInputElement>('aquatic-seed').value=recipe.seed;
     requireControl<HTMLSelectElement>('aquatic-lod').value=String(recipe.lod);
     const entry=aquaticCatalog[recipe.species];requireControl('aquatic-description').textContent=entry.name+' · '+entry.scientific+' · '+entry.description;
     for(const button of form.querySelectorAll<HTMLButtonElement>('[data-aquatic]'))button.setAttribute('aria-pressed',String(button.dataset.aquatic===recipe.species));
     const flowering=recipe.species!=='duckweed'&&recipe.species!=='milfoil';
-    for(const key of ['bloom','flowerSize','flowerColor']){labelFor('aquatic-'+key).hidden=!flowering;requireControl<HTMLInputElement>('aquatic-'+key).disabled=!flowering;}
+    for(const key of ['bloom','flowerSize','flowerColor']){labelFor(`aquatic-${key}`).hidden=!flowering;requireControl<HTMLInputElement>(`aquatic-${key}`).disabled=!flowering;}
     syncSliders();
   }
   function render(next:AquaticRecipe):void{
@@ -90,8 +90,8 @@ export async function startAquaticLab():Promise<void>{
   function submit():void{
     try{if(!form.checkValidity())return;
       const parameters={...recipe.parameters};
-      for(const [key] of aquaticFields)parameters[key]=requireControl<HTMLInputElement>('aquatic-'+key).valueAsNumber;
-      for(const key of ['leafColor','flowerColor'] as const)parameters[key]=requireControl<HTMLInputElement>('aquatic-'+key).value;
+      for(const [key] of aquaticFields)parameters[key]=requireControl<HTMLInputElement>(`aquatic-${key}`).valueAsNumber;
+      for(const key of ['leafColor','flowerColor'] as const)parameters[key]=requireControl<HTMLInputElement>(`aquatic-${key}`).value;
       const next=parseAquaticRecipe({...recipe,parameters,seed:requireControl<HTMLInputElement>('aquatic-seed').value,lod:Number(requireControl<HTMLSelectElement>('aquatic-lod').value)});
       if(JSON.stringify(next)!==JSON.stringify(recipe))render(next);
     }catch(error){status.textContent=error instanceof Error?error.message:'Erro ao gerar planta.';}
