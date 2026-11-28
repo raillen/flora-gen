@@ -71,7 +71,12 @@ const profiles={
   maple:{spread:0.30,rise:0.21,start:0.36,end:0.85,drop:0.025,leaf:1.03},
   birch:{spread:0.20,rise:0.24,start:0.36,end:0.91,drop:0.06,leaf:0.78}
 };
-export function generateVegetationV4(recipe:TreeRecipe):VegetationMeshV4[]{
+export interface BotanicalAnchorObserver {
+  spray(base:readonly [number,number,number],angle:number,radius:number,id:string,inner:boolean):void;
+  ground(offset:number):void;
+}
+/** The optional observer is used by V5 only; legacy V4 calls retain their output. */
+export function generateVegetationV4(recipe:TreeRecipe,observer?:BotanicalAnchorObserver):VegetationMeshV4[]{
   const p=recipe.parameters,options={...vegetationDefaults,...p},isIpe=!!p.ornamental;
   const ipes={spread:0.37,rise:0.16,start:0.36,end:0.80,drop:0.02,leaf:0.85};
   const q=isIpe?ipes:profiles[p.species],lod=recipe.lod,shrub=p.form==='shrub';
@@ -98,6 +103,7 @@ export function generateVegetationV4(recipe:TreeRecipe):VegetationMeshV4[]{
     }
   }
   function spray(base:Vec,angle:number,radius:number,id:string,inner=false){
+    observer?.spray(base,angle,radius,id,inner);
     if(!hasLeaves&&!hasFlowers)return;
     const rng=random(id);
     if(p.health==='dry'&&rng()<0.31)return;
@@ -113,7 +119,7 @@ export function generateVegetationV4(recipe:TreeRecipe):VegetationMeshV4[]{
       const roll=(j%2===0?0.36:-0.56)+rng()*0.78,tile=Math.floor(rng()*4);
       if(hasLeaves&&rng()<options.leafDensity*leafFraction*(shape==='open'?0.70:1))
         card(foliage,base,direction,length*(hanging?0.69:1.02),length,roll,tile,canopyCenter,tint);
-      if(hasFlowers&&rng()<options.flowerDensity*flowerFraction){
+      if(!observer&&hasFlowers&&rng()<options.flowerDensity*flowerFraction){
         const flowerLength=radius*options.flowerScale*(stage==='buds'?0.57:0.86)*(0.82+rng()*0.34);
         const flowerDirection=polar(a,1,0.16+rng()*0.58);
         card(flowers,base,flowerDirection,flowerLength*1.14,flowerLength,roll+0.24,tile,canopyCenter,Math.min(1,0.85+rng()*0.15));
@@ -149,7 +155,8 @@ export function generateVegetationV4(recipe:TreeRecipe):VegetationMeshV4[]{
   }
   if(!shrub)for(let i=0;i<6;i++)spray(sample(trunk,0.82+i*0.034),phase+i*GOLDEN,h*0.25*p.crownWidth,'top-'+i,true);
   const result=[bark,foliage,flowers].filter(m=>m.indices.length);
-  let low=Infinity;for(const m of result)for(let i=1;i<m.positions.length;i+=3)low=Math.min(low,m.positions[i]!);
+  let low=Infinity;for(const m of observer?[bark]:result)for(let i=1;i<m.positions.length;i+=3)low=Math.min(low,m.positions[i]!);
+  observer?.ground(low);
   for(const m of result)for(let i=1;i<m.positions.length;i+=3)m.positions[i]=m.positions[i]!-low;
   return result;
 }
