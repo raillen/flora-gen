@@ -1,11 +1,17 @@
-import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import type { Group } from 'three';
+import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
+import type { ShrubRecipe } from '../model/assets/shrub';
 import type { TreeRecipe } from '../model/assets/tree';
 
-export function serializeAssetObject(group:Group){
+export function serializeAssetObject(group: Group): string {
   group.updateMatrixWorld(true);
   return new OBJExporter().parse(group);
 }
-export function serializeTreeRecipe(recipe:TreeRecipe){
-  return JSON.stringify(recipe,null,2)+'\n';
+
+export function serializeAssetRecipe(recipe: TreeRecipe | ShrubRecipe): string {
+  return `${JSON.stringify(recipe, null, 2)}\n`;
+}
+
+export function serializeTreeRecipe(recipe: TreeRecipe): string {
+  return serializeAssetRecipe(recipe);
 }

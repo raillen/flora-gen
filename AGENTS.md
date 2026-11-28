@@ -1,9 +1,9 @@
-# PolyCraft Studio
+# Flora Gen
 
 ## Antes de implementar
 
-1. Leia o [README](README.md) para localizar o código e os comandos.
-2. Leia o [roadmap](ROADMAP.md) e as entradas relevantes do [changelog](CHANGELOG.md).
+1. Leia o [README](README.md) (mapa do código, comandos e direção das dependências).
+2. Leia o [roadmap](ROADMAP.md) (estado atual, pendências e zona de módulos realocados) e as entradas relevantes do [changelog](CHANGELOG.md).
 3. Consulte as skills da tarefa e siga as regras deste arquivo. Confira o comportamento atual no código e nas verificações antes de mudar um contrato.
 
 Prossiga com decisões locais e reversíveis. Consulte o mantenedor quando houver uma dúvida que mude o resultado, uma alteração incompatível de contrato ou risco de perda de dados. Registre divergências entre código e documentação e resolva as que fizerem parte da tarefa.
@@ -15,7 +15,18 @@ Prossiga com decisões locais e reversíveis. Consulte o mantenedor quando houve
 - Dê **uma responsabilidade a cada função** e mantenha a mesma escala de abstração no corpo. Divida funções com etapas independentes ou que já exigem rolagem para entender. Use retornos antecipados para descartar casos inválidos ou que não se aplicam.
 - Prefira **dados tipados separados de ações**. Guarde presets, opções e configurações em dados declarativos. Calcule a partir de entradas explícitas. Concentre alterações de estado no ponto de composição e efeitos nas bordas de renderização, do DOM e dos downloads.
 - Comente a **razão**, o contrato ou a restrição que o código sozinho não explica. Remova comentários que só narram a próxima linha ou guardam código desativado.
-- Separe arquivos por responsabilidade. Reuse regras antes de criar outra abstração. Extraia uma pasta ou dependência quando tiver um papel concreto. Preserve a direção das dependências descrita no README.
+- Separe arquivos por responsabilidade. Reuse utilitários compartilhados em `src/core/` antes de duplicar matemática vetorial, curvas ou ruído. Extraia uma pasta ou dependência quando tiver um papel concreto. Preserve a direção das dependências descrita no README (validada por `tests/core-architecture.test.ts`).
+
+## Governança documental
+
+Cada documento raiz possui um papel único sem sobreposição:
+
+| Documento | Papel | O que mantém |
+| --- | --- | --- |
+| `AGENTS.md` | Constituição | Normas de engenharia, skills e verificação |
+| [README.md](README.md) | Mapa | Como rodar, uso do editor e onde alterar cada camada |
+| [ROADMAP.md](ROADMAP.md) | Estado | Entregas, bloqueios, critérios abertos e módulos realocados |
+| [CHANGELOG.md](CHANGELOG.md) | Histórico | Decisões duráveis, correções e alterações entregues |
 
 ## Skills do projeto
 

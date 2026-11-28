@@ -5,7 +5,7 @@ import type { TreeRecipe } from '../src/model/assets/tree';
 import { appendFusedWood } from '../src/generators/vegetation/wood-v8';
 import type { WoodBuffers } from '../src/generators/vegetation/wood-v7';
 import { generateVegetationV6 } from '../src/generators/vegetation/vegetation-v6';
-import { generateBarkPixelsV7 } from '../src/rendering/bark-v7';
+import { generateBarkPixelsV7 } from '../src/rendering/vegetation/bark-v7';
 test('V8 implicit trunk and branch surface is finite and deterministic',()=>{
   function build(){
     const mesh:WoodBuffers={positions:[],normals:[],uvs:[],colors:[],weights:[],indices:[]};

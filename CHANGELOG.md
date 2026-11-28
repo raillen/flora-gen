@@ -2,6 +2,28 @@
 
 ## Não publicado
 
+- Produto renomeado para **Flora Gen**: identidade visual, títulos, favicon SVG, nomes de arquivos exportados e metadados do pacote atualizados.
+- HUD superior reorganizado como no PolyCraft: marca e métricas em pílulas separadas, categoria em dropdown, material/iluminação à direita e remoção do menu de ângulos. Focos de cacho/tronco e esqueleto permanecem na toolbar inferior.
+- Incorporado o plano mestre de evolução procedural (`docs/pesquisa/relatorio.md` e `.html`) ao roadmap, com os próximos bounded checks `FG-*` e a decisão explícita sobre dropdown/gaveta lateral. Os 13 SVGs incorporados no HTML foram extraídos para `docs/pesquisa/assets/`, mantendo as imagens do Markdown disponíveis no repositório.
+- Exportação ampliada para **GLB** (geometria, materiais e texturas), **JSON** (receita), **OBJ** e **HTML** com visualizador 3D autônomo. O HTML incorpora o GLB e um viewer bundled, funciona offline e inclui zoom, reenquadramento, rotação, grade, wireframe e modo noturno. `DataTexture` é convertida temporariamente para `Uint8ClampedArray` durante o GLB para compatibilidade com o `GLTFExporter` r128.
+- Casas e edifícios desativados como produto. A página inicial abre o laboratório de árvores; `?props=shrubs` abre os arbustos. O editor de edifícios foi removido do ponto de entrada e do `index.html`, e `src/building/` permanece como referência técnica.
+- Laboratórios de árvores e arbustos receberam ferramentas de câmera (aproximar, afastar, reenquadrar e girar) e o botão **Restaurar**, alinhando os controles essenciais ao antigo editor de edifícios. Fluxos validados em navegador com WebGL e sem erros de console.
+- Inspeção ampliada com grade, wireframe e modo noturno; campos numéricos inválidos ficam marcados e não regeneram o modelo; o status mostra o tempo de geração.
+- Viewport de vegetação recupera o contexto WebGL após perda e redesenha ao restaurar.
+- Viewport e workspace de vegetação alinhados ao PolyCraft: céu em gradiente com fog, environment map, iluminação de estúdio, grade compartilhada visível por padrão, tone mapping e limites de câmera equivalentes; HUD superior flutuante, toolbar de câmera com ícones, menu de exportação e inspetor lateral no desktop/tablet ou gaveta vinda da direita no mobile. O helper de grade foi extraído para `src/rendering/stage.ts`.
+- Adicionado `tests/vegetation-lab-contract.test.ts`, que verifica os IDs literais exigidos pelos dois laboratórios no markup gerado; a suíte passou a ter 51 testes.
+- Documentação de produto e estado atual corrigida: rotas, câmera em perspectiva, contratos já entregues, validações de build/WebGL concluídas e escopo real do gate de arquitetura.
+- Servidores de desenvolvimento e prévia fixados na porta `5177` (`vite.config.ts`), com o endereço `http://localhost:5177` documentado no README.
+
+- Refatoração arquitetural e de Clean Code (alinhada ao Flora Gen e `AGENTS.md`):
+  - Corrigidos cinco erros de TypeScript estrito em `shrub-v3.ts`, `boxwood-material.ts`, `shrub-v3-material.ts` e `flower-bake.test.ts`, desbloqueando `npm run typecheck` e `npm run build`.
+  - Extraído o núcleo compartilhado livre de DOM/Three.js em `src/core/geometry/{vector,curve,mesh}.ts` e `src/core/noise.ts`, eliminando duplicação de álgebra vetorial, curvas Bézier cúbicas, construção de buffers e ruído periódico entre geradores e texturas.
+  - Extraído `src/model/assets/contract.ts` com tipos e validadores de borda compartilhados entre contratos de árvores e arbustos, e decompostos os parsers em funções coesas.
+  - Reorganizados módulos de vegetação em `src/rendering/vegetation/` e `src/ui/vegetation/` (com `lab-shared.ts` e `nature-lab.css`), removendo dependências diretas de `src/generators/vegetation/` para `src/rendering/` por injeção de `ShrubMaterialProvider` e limpeza local de materiais em `deciduous-tree.ts`.
+  - Consolidada a serialização de receitas de árvore e arbusto em `src/export/asset-obj.ts` (`serializeAssetRecipe`).
+  - Adicionado `tests/core-architecture.test.ts` validando as primitivas de `src/core/` e a direção das dependências entre `model`, `core` e `generators`.
+  - Atualizada a governança documental (`AGENTS.md`, `README.md`, `ROADMAP.md`, `CHANGELOG.md` e link em `docs/props/FLORES_VOLUMETRICAS.md`).
+
 - Árvores V2: removida referência a variável inexistente na criação de materiais. Preservados materiais facetados, nomes e lados das faces; acrescentada regressão para receitas legadas. Validação de CI e WebGL acompanha a entrega.
 
 - Arbustos V3: perfil orgânico adaptativo/alto detalhe com preenchimento basal e de lacunas, pecíolos, folhas de tesselação adaptativa, sépalas próprias da hortênsia e pigmentação floral. Receitas sem refinamento preservadas; comparação CPU dos seis perfis e testes isolados registrados. Build/WebGL pendentes.

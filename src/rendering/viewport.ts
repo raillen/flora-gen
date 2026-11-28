@@ -8,6 +8,7 @@ import { createEnvironmentTexture } from './environment';
 import { createStudioLighting } from './lighting';
 import { createMaterialSet } from './materials';
 import { applySkyTheme, createSkyDome } from './sky';
+import { createStageGrid } from './stage';
 import { createProceduralTextures } from './textures';
 
 interface RenderedBuilding {
@@ -26,7 +27,7 @@ export function createViewport(
   const textures = createProceduralTextures();
   const sky = createSkyDome();
   const lighting = createStudioLighting(scene);
-  const grid = createGrid();
+  const grid = createStageGrid();
   scene.add(sky.mesh, grid);
 
   let viewport = initialViewport;
@@ -118,16 +119,6 @@ function createRenderer(canvas: HTMLCanvasElement) {
   renderer.toneMapping = Three.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   return renderer;
-}
-
-function createGrid() {
-  const grid = new Three.GridHelper(34, 34, 0xcbd5e1, 0xe2e8f0);
-  grid.position.y = -0.41;
-  for (const material of [grid.material].flat()) {
-    material.transparent = true;
-    material.opacity = 0.55;
-  }
-  return grid;
 }
 
 function animateSmoke(smokePuffs: SmokePuff[], elapsedSeconds: number, deltaSeconds: number) {

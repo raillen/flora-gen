@@ -2,197 +2,367 @@ import * as Three from 'three';
 import { createAssetRandom } from '../../model/assets/seed';
 import { parseTreeRecipe } from '../../model/assets/tree';
 import type { AssetMetadata, TreeRecipe, VectorTuple } from '../../model/assets/tree';
+import { generateCartoonTree } from './cartoon-tree';
 import { createTaperedSweep } from './sweep';
-import { buildTreeShape } from './tree-shape';
 import { generateTreeMeshV2 } from './tree-mesh-v2';
-import { generateVegetationV3, deformVegetation } from './vegetation-v3';
+import { buildTreeShape } from './tree-shape';
+import type { CrownAnchor } from './tree-shape';
+import { deformVegetation, generateVegetationV3 } from './vegetation-v3';
 import { generateVegetationV4 } from './vegetation-v4';
 import { generateVegetationV5 } from './vegetation-v5';
-import { disposePlantMaterial } from '../../rendering/vegetation-style-material';
-import { generateCartoonTree } from './cartoon-tree';
 import { generateVegetationV6 } from './vegetation-v6';
-import type { CrownAnchor } from './tree-shape';
 
-const palettes = {
-  spring:['#6b9f45','#93bd55','#b3cb67'],
-  summer:['#39704d','#528b54','#7aa45c'],
-  autumn:['#a54d35','#d78938','#e2b64b'],
-  winter:['#77736a','#8b8678','#9d9581']
+const legacySeasonalPalettes = {
+  spring: ['#6b9f45', '#93bd55', '#b3cb67'],
+  summer: ['#39704d', '#528b54', '#7aa45c'],
+  autumn: ['#a54d35', '#d78938', '#e2b64b'],
+  winter: ['#77736a', '#8b8678', '#9d9581'],
 } as const;
-const dryPalette = ['#817044','#aa925d','#bdad79'] as const;
+
+const legacyDryPalette = ['#817044', '#aa925d', '#bdad79'] as const;
 
 class GeometryBatch {
-  private readonly positions:number[]=[];
-  private readonly normals:number[]=[];
-  private readonly uvs:number[]=[];
-  private readonly indices:number[]=[];
-  add(geometry:Three.BufferGeometry) {
-    const offset=this.positions.length/3;
-    const positions=geometry.getAttribute('position'), normals=geometry.getAttribute('normal'), uvs=geometry.getAttribute('uv');
-    for(let index=0;index<positions.count;index++){
-      this.positions.push(positions.getX(index),positions.getY(index),positions.getZ(index));
-      this.normals.push(normals.getX(index),normals.getY(index),normals.getZ(index));
-      this.uvs.push(uvs?.getX(index)??0,uvs?.getY(index)??0);
+  private readonly positions: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly uvs: number[] = [];
+  private readonly indices: number[] = [];
+
+  add(geometry: Three.BufferGeometry): void {
+    const offset = this.positions.length / 3;
+    const positions = geometry.getAttribute('position');
+    const normals = geometry.getAttribute('normal');
+    const uvs = geometry.getAttribute('uv');
+    for (let index = 0; index < positions.count; index++) {
+      this.positions.push(positions.getX(index), positions.getY(index), positions.getZ(index));
+      this.normals.push(normals.getX(index), normals.getY(index), normals.getZ(index));
+      this.uvs.push(uvs?.getX(index) ?? 0, uvs?.getY(index) ?? 0);
     }
-    const indices=geometry.index;
-    for(let index=0;index<(indices?.count??positions.count);index++) this.indices.push(offset+(indices?.getX(index)??index));
+    const indices = geometry.index;
+    for (let index = 0; index < (indices?.count ?? positions.count); index++) {
+      this.indices.push(offset + (indices?.getX(index) ?? index));
+    }
     geometry.dispose();
   }
-  build() {
-    if(this.indices.length===0) return null;
-    const geometry=new Three.BufferGeometry();
-    geometry.setAttribute('position',new Three.Float32BufferAttribute(this.positions,3));
-    geometry.setAttribute('normal',new Three.Float32BufferAttribute(this.normals,3));
-    geometry.setAttribute('uv',new Three.Float32BufferAttribute(this.uvs,2));
+
+  build(): Three.BufferGeometry | null {
+    if (this.indices.length === 0) return null;
+    const geometry = new Three.BufferGeometry();
+    geometry.setAttribute('position', new Three.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('normal', new Three.Float32BufferAttribute(this.normals, 3));
+    geometry.setAttribute('uv', new Three.Float32BufferAttribute(this.uvs, 2));
     geometry.setIndex(this.indices);
-    geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
     return geometry;
   }
 }
 
-function createCrownGeometry(anchor:CrownAnchor, detail:number){
-  const random=createAssetRandom(anchor.seed);
-  const geometry=new Three.IcosahedronGeometry(1,detail);
-  const phase=random()*Math.PI*2;
-  const positions=geometry.getAttribute('position');
-  for(let index=0;index<positions.count;index++){
-    const x=positions.getX(index),y=positions.getY(index),z=positions.getZ(index);
+function createCrownGeometry(anchor: CrownAnchor, detail: number): Three.BufferGeometry {
+  const random = createAssetRandom(anchor.seed);
+  const geometry = new Three.IcosahedronGeometry(1, detail);
+  const phase = random() * Math.PI * 2;
+  const positions = geometry.getAttribute('position');
+  for (let index = 0; index < positions.count; index++) {
+    const x = positions.getX(index);
+    const y = positions.getY(index);
+    const z = positions.getZ(index);
     // A continuous field gives coincident vertices identical displacement.
-    const deformation=1+0.11*Math.sin(x*4.1+y*2.7+phase)*Math.cos(z*3.4-phase)+0.06*Math.sin(y*5.2-z*3.1);
-    positions.setXYZ(index,x*deformation,y*deformation,z*deformation);
+    const deformation =
+      1 + 0.11 * Math.sin(x * 4.1 + y * 2.7 + phase) * Math.cos(z * 3.4 - phase) + 0.06 * Math.sin(y * 5.2 - z * 3.1);
+    positions.setXYZ(index, x * deformation, y * deformation, z * deformation);
   }
-  geometry.scale(anchor.scale.x,anchor.scale.y,anchor.scale.z);
+  geometry.scale(anchor.scale.x, anchor.scale.y, anchor.scale.z);
   geometry.rotateY(phase);
-  geometry.translate(anchor.position.x,anchor.position.y,anchor.position.z);
+  geometry.translate(anchor.position.x, anchor.position.y, anchor.position.z);
   geometry.computeVertexNormals();
   return geometry;
 }
-function appendBatch(group:Three.Group,batch:GeometryBatch,name:string,color:string,flatShading:boolean){
-  const geometry=batch.build(); if(!geometry) return;
-  const material=new Three.MeshStandardMaterial({color,roughness:0.94,metalness:0,flatShading});
-  material.name=name;
-  const mesh=new Three.Mesh(geometry,material); mesh.name=name; mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh);
-}
-function tuple(vector:Three.Vector3):VectorTuple{return [vector.x,vector.y,vector.z];}
 
-function populateLegacyTree(group:Three.Group,recipe:TreeRecipe){
-  const p=recipe.parameters, shape=buildTreeShape(recipe);
-  const bark=new GeometryBatch(), leaves=[new GeometryBatch(),new GeometryBatch(),new GeometryBatch()];
-  for(const [index,branch] of shape.branches.entries()){
-    if(recipe.lod===2&&(branch.level>=2||(branch.level===1&&index%2===0))) continue;
-    if(recipe.lod===1&&branch.level===3) continue;
-    const sides=recipe.lod===0?(branch.level===0?10:7):recipe.lod===1?6:5;
-    const segments=recipe.lod===0?(branch.level===0?12:5):recipe.lod===1?3:branch.level===0?4:2;
-    bark.add(createTaperedSweep(branch.points,branch.startRadius,branch.endRadius,segments,sides));
-  }
-  const hasLeaves=p.season!=='winter'&&p.health!=='dead';
-  if(hasLeaves){
-    const selected=recipe.lod===2?shape.crowns.filter((_,index)=>index%6===0||index===shape.crowns.length-1):shape.crowns;
-    for(const [index,anchor] of selected.entries()){
-      if(p.health==='dry'&&index%3===0) continue;
-      const detail=recipe.lod===0?1:0;
-      const scale=recipe.lod===2?anchor.scale.clone().multiplyScalar(1.24):anchor.scale;
-      leaves[anchor.tone]!.add(createCrownGeometry({...anchor,scale},detail));
+function appendBatch(
+  group: Three.Group,
+  batch: GeometryBatch,
+  name: string,
+  color: string,
+  flatShading: boolean,
+): void {
+  const geometry = batch.build();
+  if (!geometry) return;
+  const material = new Three.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0, flatShading });
+  material.name = name;
+  const mesh = new Three.Mesh(geometry, material);
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+}
+
+function toVectorTuple(vector: Three.Vector3): VectorTuple {
+  return [vector.x, vector.y, vector.z];
+}
+
+function disposeMaterialResources(material: Three.Material): void {
+  if (material instanceof Three.MeshStandardMaterial) {
+    for (const texture of new Set([material.map, material.bumpMap, material.normalMap, material.roughnessMap])) {
+      texture?.dispose();
     }
   }
-  appendBatch(group,bark,'bark',p.species==='birch'?'#d6c9ae':p.species==='willow'?'#786046':'#73513c',false);
-  const palette=p.health==='dry'?dryPalette:palettes[p.season];
-  leaves.forEach((batch,index)=>appendBatch(group,batch,'foliage-'+index,palette[index]!,true));
+  if (material instanceof Three.MeshToonMaterial) {
+    material.map?.dispose();
+    material.gradientMap?.dispose();
+  }
+  material.dispose();
 }
 
-function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
-  for(const data of generateTreeMeshV2(recipe)){
-    const geometry=new Three.BufferGeometry();
-    geometry.setAttribute('position',new Three.Float32BufferAttribute(data.positions,3));
-    geometry.setAttribute('uv',new Three.Float32BufferAttribute(data.uvs,2));
+function populateLegacyTree(group: Three.Group, recipe: TreeRecipe): void {
+  const parameters = recipe.parameters;
+  const shape = buildTreeShape(recipe);
+  const bark = new GeometryBatch();
+  const leaves = [new GeometryBatch(), new GeometryBatch(), new GeometryBatch()];
+
+  for (const [index, branch] of shape.branches.entries()) {
+    if (recipe.lod === 2 && (branch.level >= 2 || (branch.level === 1 && index % 2 === 0))) continue;
+    if (recipe.lod === 1 && branch.level === 3) continue;
+    const sides = recipe.lod === 0 ? (branch.level === 0 ? 10 : 7) : recipe.lod === 1 ? 6 : 5;
+    const segments = recipe.lod === 0 ? (branch.level === 0 ? 12 : 5) : recipe.lod === 1 ? 3 : branch.level === 0 ? 4 : 2;
+    bark.add(createTaperedSweep(branch.points, branch.startRadius, branch.endRadius, segments, sides));
+  }
+
+  const hasLeaves = parameters.season !== 'winter' && parameters.health !== 'dead';
+  if (hasLeaves) {
+    const selected =
+      recipe.lod === 2
+        ? shape.crowns.filter((_, index) => index % 6 === 0 || index === shape.crowns.length - 1)
+        : shape.crowns;
+    for (const [index, anchor] of selected.entries()) {
+      if (parameters.health === 'dry' && index % 3 === 0) continue;
+      const detail = recipe.lod === 0 ? 1 : 0;
+      const scale = recipe.lod === 2 ? anchor.scale.clone().multiplyScalar(1.24) : anchor.scale;
+      leaves[anchor.tone]!.add(createCrownGeometry({ ...anchor, scale }, detail));
+    }
+  }
+
+  const barkColor = parameters.species === 'birch' ? '#d6c9ae' : parameters.species === 'willow' ? '#786046' : '#73513c';
+  appendBatch(group, bark, 'bark', barkColor, false);
+  const palette = parameters.health === 'dry' ? legacyDryPalette : legacySeasonalPalettes[parameters.season];
+  leaves.forEach((batch, index) => appendBatch(group, batch, `foliage-${index}`, palette[index]!, true));
+}
+
+function populateTreeV2(group: Three.Group, recipe: TreeRecipe): void {
+  for (const data of generateTreeMeshV2(recipe)) {
+    const geometry = new Three.BufferGeometry();
+    geometry.setAttribute('position', new Three.Float32BufferAttribute(data.positions, 3));
+    geometry.setAttribute('uv', new Three.Float32BufferAttribute(data.uvs, 2));
     geometry.setIndex(data.indices);
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
-    const material=new Three.MeshStandardMaterial({color:data.color,roughness:0.94,metalness:0,flatShading:true,
-      side:data.name==='bark'?Three.FrontSide:Three.DoubleSide});
-    material.name=data.name;
-    const mesh=new Three.Mesh(geometry,material);
-    mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+
+    const material = new Three.MeshStandardMaterial({
+      color: data.color,
+      roughness: 0.94,
+      metalness: 0,
+      flatShading: true,
+      side: data.name === 'bark' ? Three.FrontSide : Three.DoubleSide,
+    });
+    material.name = data.name;
+    const mesh = new Three.Mesh(geometry, material);
+    mesh.name = data.name;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
   }
 }
 
-interface WindMesh { geometry:Three.BufferGeometry; rest:Float32Array; live:Float32Array; weights:Float32Array; }
+interface WindMesh {
+  geometry: Three.BufferGeometry;
+  rest: Float32Array;
+  live: Float32Array;
+  weights: Float32Array;
+}
 
-export type VegetationTextureFactory = (kind:'bark'|'foliage'|'flowers'|'normal'|'roughness'|'flowerNormal')=>Three.Texture | undefined;
+export type VegetationTextureKind = 'bark' | 'foliage' | 'flowers' | 'normal' | 'roughness' | 'flowerNormal';
+export type VegetationTextureFactory = (kind: VegetationTextureKind) => Three.Texture | undefined;
 
-export function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:VegetationTextureFactory,v5?:ReturnType<typeof generateVegetationV5>|ReturnType<typeof generateVegetationV6>|ReturnType<typeof generateCartoonTree>):WindMesh[]{
-  const windMeshes:WindMesh[]=[];
-  for(const data of v5?.meshes??(recipe.generatorVersion===4?generateVegetationV4(recipe):generateVegetationV3(recipe))){
-    const geometry=new Three.BufferGeometry();
-    const rest=new Float32Array(data.positions), live=rest.slice();
-    geometry.setAttribute('position',new Three.BufferAttribute(live,3).setUsage(Three.DynamicDrawUsage));
-    geometry.setAttribute('normal',new Three.Float32BufferAttribute(data.normals,3));
-    geometry.setAttribute('uv',new Three.Float32BufferAttribute(data.uvs,2));
-    geometry.setAttribute('color',new Three.Float32BufferAttribute(data.colors,3));
-    geometry.setIndex(data.indices);geometry.computeBoundingBox();geometry.computeBoundingSphere();
-    const foliage=data.name==='foliage'||data.name==='flowers';
-    const corolla=data.name==='corollas',stem=data.name==='pedicels';
+type TreeMeshPayload =
+  | ReturnType<typeof generateVegetationV5>
+  | ReturnType<typeof generateVegetationV6>
+  | ReturnType<typeof generateCartoonTree>;
+
+function applyVegetationBacklighting(material: Three.MeshStandardMaterial, transmission: number): void {
+  // Art-directed thin-surface backlighting. Not a physical subsurface or shadow transmission model.
+  material.emissiveIntensity *= 0.30;
+  material.onBeforeCompile = shader => {
+    shader.uniforms.vegetationTransmission = { value: transmission };
+    shader.fragmentShader = `uniform float vegetationTransmission;\n${shader.fragmentShader}`;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        float transmitted = max(0.0, dot(-normal, directionalLights[0].direction));
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * transmitted * vegetationTransmission * 0.25;
+      #endif`,
+    );
+  };
+  material.customProgramCacheKey = () => 'polycraft-vegetation-transmission-v10';
+}
+
+export function populateTreeV3(
+  group: Three.Group,
+  recipe: TreeRecipe,
+  createTexture?: VegetationTextureFactory,
+  payload?: TreeMeshPayload,
+): WindMesh[] {
+  const windMeshes: WindMesh[] = [];
+  const sourceMeshes =
+    payload?.meshes ?? (recipe.generatorVersion === 4 ? generateVegetationV4(recipe) : generateVegetationV3(recipe));
+
+  for (const data of sourceMeshes) {
+    const geometry = new Three.BufferGeometry();
+    const rest = new Float32Array(data.positions);
+    const live = rest.slice();
+    geometry.setAttribute('position', new Three.BufferAttribute(live, 3).setUsage(Three.DynamicDrawUsage));
+    geometry.setAttribute('normal', new Three.Float32BufferAttribute(data.normals, 3));
+    geometry.setAttribute('uv', new Three.Float32BufferAttribute(data.uvs, 2));
+    geometry.setAttribute('color', new Three.Float32BufferAttribute(data.colors, 3));
+    geometry.setIndex(data.indices);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+
+    const isFoliageCard = data.name === 'foliage' || data.name === 'flowers';
+    const isCorolla = data.name === 'corollas';
+    const isPedicel = data.name === 'pedicels';
     // The browser owns texture creation; Node tests can generate geometry without Canvas.
-    const solid=recipe.style!=='faceted';
-    const map=solid||corolla||stem?undefined:createTexture?.(data.name as 'bark'|'foliage'|'flowers');
-    const material=new Three.MeshStandardMaterial({map:map??null,vertexColors:true,color:solid||map||corolla||stem?'#ffffff':foliage?'#729a54':'#79583c',
-      roughness:solid?0.88:corolla?0.78:0.92,metalness:0,side:foliage||corolla?Three.DoubleSide:Three.FrontSide,alphaTest:foliage&&map?0.4:0,transparent:false});
-    if(!foliage&&map){
-      if(recipe.generatorVersion>=4){material.normalMap=createTexture?.('normal')??null;material.roughnessMap=createTexture?.('roughness')??null;material.roughness=1;}
-      else{material.bumpMap=map;material.bumpScale=0.07;}
+    const isSolidStyle = recipe.style !== 'faceted';
+    const map = isSolidStyle || isCorolla || isPedicel ? undefined : createTexture?.(data.name as 'bark' | 'foliage' | 'flowers');
+    const material = new Three.MeshStandardMaterial({
+      map: map ?? null,
+      vertexColors: true,
+      color: isSolidStyle || map || isCorolla || isPedicel ? '#ffffff' : isFoliageCard ? '#729a54' : '#79583c',
+      roughness: isSolidStyle ? 0.88 : isCorolla ? 0.78 : 0.92,
+      metalness: 0,
+      side: isFoliageCard || isCorolla ? Three.DoubleSide : Three.FrontSide,
+      alphaTest: isFoliageCard && map ? 0.4 : 0,
+      transparent: false,
+    });
+
+    if (!isFoliageCard && map) {
+      if (recipe.generatorVersion >= 4) {
+        material.normalMap = createTexture?.('normal') ?? null;
+        material.roughnessMap = createTexture?.('roughness') ?? null;
+        material.roughness = 1;
+      } else {
+        material.bumpMap = map;
+        material.bumpScale = 0.07;
+      }
     }
-    if(recipe.generatorVersion>=6&&data.name==='flowers'&&map){material.normalMap=createTexture?.('flowerNormal')??null;material.normalScale.set(0.8,0.8);material.roughness=0.83;}
-    if(corolla){material.emissive.set('#7b5741');material.emissiveIntensity=0.035;}
-    if(foliage&&!solid){material.emissive.set(data.name==='flowers'?'#b59a87':'#496634');material.emissiveIntensity=data.name==='flowers'?0.07:0.13;}
-    if(!solid&&recipe.generatorVersion>=10&&(foliage||corolla)){
-      const amount=data.name==='foliage'?(recipe.parameters.leafTransmission??0.30):(recipe.parameters.flowerTransmission??0.45);
-      // Art-directed thin-surface backlighting. Not a physical subsurface or shadow transmission model.
-      material.emissiveIntensity*=0.30;
-      material.onBeforeCompile=shader=>{
-        shader.uniforms.vegetationTransmission={value:amount};
-        shader.fragmentShader='uniform float vegetationTransmission;\n'+shader.fragmentShader;
-        shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-          #if NUM_DIR_LIGHTS > 0
-            float transmitted = max(0.0, dot(-normal, directionalLights[0].direction));
-            reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * transmitted * vegetationTransmission * 0.25;
-          #endif`);
-      };
-      material.customProgramCacheKey=()=> 'polycraft-vegetation-transmission-v10';
+    if (recipe.generatorVersion >= 6 && data.name === 'flowers' && map) {
+      material.normalMap = createTexture?.('flowerNormal') ?? null;
+      material.normalScale.set(0.8, 0.8);
+      material.roughness = 0.83;
     }
-    material.name=data.name;
-    const mesh=new Three.Mesh(geometry,material);mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;
+    if (isCorolla) {
+      material.emissive.set('#7b5741');
+      material.emissiveIntensity = 0.035;
+    }
+    if (isFoliageCard && !isSolidStyle) {
+      material.emissive.set(data.name === 'flowers' ? '#b59a87' : '#496634');
+      material.emissiveIntensity = data.name === 'flowers' ? 0.07 : 0.13;
+    }
+    if (!isSolidStyle && recipe.generatorVersion >= 10 && (isFoliageCard || isCorolla)) {
+      const amount =
+        data.name === 'foliage' ? (recipe.parameters.leafTransmission ?? 0.30) : (recipe.parameters.flowerTransmission ?? 0.45);
+      applyVegetationBacklighting(material, amount);
+    }
+
+    material.name = data.name;
+    const mesh = new Three.Mesh(geometry, material);
+    mesh.name = data.name;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     // The static bounding sphere does not include the largest wind displacement.
-    mesh.frustumCulled=false;
-    group.add(mesh);windMeshes.push({geometry,rest,live,weights:new Float32Array(data.weights)});
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    windMeshes.push({ geometry, rest, live, weights: new Float32Array(data.weights) });
   }
+
   return windMeshes;
 }
 
-export function generateDeciduousTree(input:TreeRecipe,createTexture?:VegetationTextureFactory){
-  const recipe=parseTreeRecipe(input),p=recipe.parameters;
-  const group=new Three.Group();group.name='Deciduous_'+p.species;
-  if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
-  else if(recipe.generatorVersion===2)populateTreeV2(group,recipe);
-  const v5=recipe.style!=='faceted'?generateCartoonTree(recipe):recipe.generatorVersion>=6?generateVegetationV6(recipe):recipe.generatorVersion===5?generateVegetationV5(recipe):undefined;
-  const windMeshes=recipe.generatorVersion>=3?populateTreeV3(group,recipe,createTexture,v5):[];
+export function generateDeciduousTree(input: TreeRecipe, createTexture?: VegetationTextureFactory) {
+  const recipe = parseTreeRecipe(input);
+  const parameters = recipe.parameters;
+  const group = new Three.Group();
+  group.name = `Deciduous_${parameters.species}`;
+
+  if (recipe.generatorVersion === 1) populateLegacyTree(group, recipe);
+  else if (recipe.generatorVersion === 2) populateTreeV2(group, recipe);
+
+  const payload =
+    recipe.style !== 'faceted'
+      ? generateCartoonTree(recipe)
+      : recipe.generatorVersion >= 6
+        ? generateVegetationV6(recipe)
+        : recipe.generatorVersion === 5
+          ? generateVegetationV5(recipe)
+          : undefined;
+  const windMeshes = recipe.generatorVersion >= 3 ? populateTreeV3(group, recipe, createTexture, payload) : [];
+
   // Position the lowest point of the root/trunk at the asset ground plane.
-  const originalBounds=new Three.Box3().setFromObject(group);
-  for(const child of group.children) child.position.y-=originalBounds.min.y;
-  const bounds=new Three.Box3().setFromObject(group);
-  const dimensions=bounds.getSize(new Three.Vector3());
-  const metadata:AssetMetadata={
-    dimensions:tuple(dimensions),pivot:[0,0,0],bounds:{min:tuple(bounds.min),max:tuple(bounds.max)},
-    connectors:[{id:'ground',type:'surface',position:[0,0,0],rotation:[0,0,0],compatibleTags:['terrain','soil','planter']}],
-    supportSurfaces:[],collisionBounds:[{min:[-p.trunkRadius,0,-p.trunkRadius],max:[p.trunkRadius,dimensions.y*0.45,p.trunkRadius]}],
-    materialSlots:group.children.map(child=>child.name),lodLevels:[0,1,2],styleTags:['nature','deciduous',p.species,recipe.style],
-    exportSettings:{unitScale:1}
+  const originalBounds = new Three.Box3().setFromObject(group);
+  for (const child of group.children) {
+    child.position.y -= originalBounds.min.y;
+  }
+
+  const bounds = new Three.Box3().setFromObject(group);
+  const dimensions = bounds.getSize(new Three.Vector3());
+  const metadata: AssetMetadata = {
+    dimensions: toVectorTuple(dimensions),
+    pivot: [0, 0, 0],
+    bounds: { min: toVectorTuple(bounds.min), max: toVectorTuple(bounds.max) },
+    connectors: [{ id: 'ground', type: 'surface', position: [0, 0, 0], rotation: [0, 0, 0], compatibleTags: ['terrain', 'soil', 'planter'] }],
+    supportSurfaces: [],
+    collisionBounds: [
+      {
+        min: [-parameters.trunkRadius, 0, -parameters.trunkRadius],
+        max: [parameters.trunkRadius, dimensions.y * 0.45, parameters.trunkRadius],
+      },
+    ],
+    materialSlots: group.children.map(child => child.name),
+    lodLevels: [0, 1, 2],
+    styleTags: ['nature', 'deciduous', parameters.species, recipe.style],
+    exportSettings: { unitScale: 1 },
   };
-  let triangles=0;
-  group.traverse(object=>{if(object instanceof Three.Mesh)triangles+=(object.geometry.index?.count??object.geometry.getAttribute('position').count)/3;});
-  return {group,metadata,triangles,recipe,flowerStats:v5?.flowerStats,flowerFocus:v5?.flowerFocus,setWind(time:number,strength:number,direction:number){
-    for(const mesh of windMeshes){const position=mesh.geometry.getAttribute('position');deformVegetation(mesh.rest,mesh.weights,mesh.live,dimensions.y,time,strength,direction);position.needsUpdate=true;}
-  },dispose(){
-    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){disposePlantMaterial(material);}}});
-  }};
+
+  let triangles = 0;
+  group.traverse(object => {
+    if (object instanceof Three.Mesh) {
+      triangles += (object.geometry.index?.count ?? object.geometry.getAttribute('position').count) / 3;
+    }
+  });
+
+  return {
+    group,
+    metadata,
+    triangles,
+    recipe,
+    flowerStats: payload?.flowerStats,
+    flowerFocus: payload?.flowerFocus,
+    setWind(time: number, strength: number, direction: number) {
+      for (const mesh of windMeshes) {
+        const position = mesh.geometry.getAttribute('position');
+        deformVegetation(mesh.rest, mesh.weights, mesh.live, dimensions.y, time, strength, direction);
+        position.needsUpdate = true;
+      }
+    },
+    dispose() {
+      group.traverse(object => {
+        if (object instanceof Three.Mesh) {
+          object.geometry.dispose();
+          for (const material of [object.material].flat()) {
+            disposeMaterialResources(material);
+          }
+        }
+      });
+    },
+  };
 }

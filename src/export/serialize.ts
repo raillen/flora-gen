@@ -6,6 +6,7 @@ import type { ShaderSettings } from '../model/settings';
 
 export function serializeRecipe(parameters: BuildingParameters, shader: ShaderSettings) {
   return JSON.stringify({
+    // Legacy building-recipe identifier, kept so old recipes round-trip unchanged.
     generator: 'PolyCraft Studio',
     category: 'Houses & Buildings',
     shader,

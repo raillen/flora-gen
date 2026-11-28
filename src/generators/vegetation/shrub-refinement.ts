@@ -1,84 +1,214 @@
-import type { ShrubType,ShrubRecipe } from '../../model/assets/shrub';
-import type { PlantMesh,Vec } from './cartoon-geometry';
-import { add,scale } from './cartoon-geometry';
-const clamp=(value:number)=>Math.max(0,Math.min(1,value));
-const cross=(a:Vec,b:Vec):Vec=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const unit=(v:Vec):Vec=>scale(v,1/Math.max(1e-9,Math.hypot(...v)));
-const sub=(a:Vec,b:Vec):Vec=>add(a,scale(b,-1));
+import { appendMeshVertex } from '../../core/geometry/mesh';
+import {
+  addVectors,
+  clamp,
+  crossProduct,
+  normalizeVector,
+  scaleVector,
+  subtractVectors,
+} from '../../core/geometry/vector';
+import type { ShrubRecipe, ShrubType } from '../../model/assets/shrub';
+import type { PlantMesh, Vec } from './cartoon-geometry';
+
 /** Keep the primary shoots and replace redundant distal splits with longer leafy shoots. */
-export function refinedBranchCount(type:ShrubType,level:number){
-  if(level===1)return type==='hydrangea'?3:type==='upright'?4:5;
-  return level===2?2:1;
+export function refinedBranchCount(type: ShrubType, level: number): number {
+  if (level === 1) return type === 'hydrangea' ? 3 : type === 'upright' ? 4 : 5;
+  return level === 2 ? 2 : 1;
 }
-export function refinedAttachment(level:number,index:number,count:number,baseFill:number){
-  const fraction=(index+.5)/count;
-  return level===1?.035+.91*Math.pow(fraction,1+baseFill*.8):.16+.78*fraction;
+
+export function refinedAttachment(level: number, index: number, count: number, baseFill: number): number {
+  const fraction = (index + 0.5) / count;
+  return level === 1 ? 0.035 + 0.91 * Math.pow(fraction, 1 + baseFill * 0.8) : 0.16 + 0.78 * fraction;
 }
-export function refinedLeafDetail(recipe:ShrubRecipe,leafLength:number,cartoonDetail:number){
-  const high=recipe.refinement?.detail==='high';
-  if(recipe.lod>0)return 1;
-  if(recipe.parameters.type==='hydrangea')return high?8:4;
-  if(recipe.style==='cartoon')return Math.max(2,Math.round(cartoonDetail/(high?4:7)));
-  if(recipe.style==='toon')return high?3:2;
-  return high?4:leafLength<.095?2:3;
+
+export function refinedLeafDetail(recipe: ShrubRecipe, leafLength: number, cartoonDetail: number): number {
+  const isHighDetail = recipe.refinement?.detail === 'high';
+  if (recipe.lod > 0) return 1;
+  if (recipe.parameters.type === 'hydrangea') return isHighDetail ? 8 : 4;
+  if (recipe.style === 'cartoon') return Math.max(2, Math.round(cartoonDetail / (isHighDetail ? 4 : 7)));
+  if (recipe.style === 'toon') return isHighDetail ? 3 : 2;
+  return isHighDetail ? 4 : leafLength < 0.095 ? 2 : 3;
 }
-export function refinedLeafPigment(tint:number,position:Vec,height:number){
-  const exposure=clamp(position[1]/Math.max(height,.001));
+
+export function refinedLeafPigment(tint: number, position: Vec, height: number): number {
+  const exposure = clamp(position[1] / Math.max(height, 0.001));
   // Muted interior leaves, younger and warmer outer tips; no per-face noise.
-  return tint*(.80+.20*exposure);
+  return tint * (0.80 + 0.20 * exposure);
 }
-function vertex(mesh:PlantMesh,point:Vec,normal:Vec,u:number,v:number,color:Vec,weight:number){
-  const index=mesh.positions.length/3;
-  mesh.positions.push(...point);mesh.normals.push(...normal);mesh.uvs.push(u,v);mesh.colors.push(...color);mesh.weights.push(weight);
-  return index;
-}
+
 /** Four broad, individually curved sepals. Each has a central ridge and a cupped tip.
  * The same organ is used by the geometry renderer and the distant CPU atlas.
  */
-export function appendHydrangeaFloret(mesh:PlantMesh,center:Vec,axis:Vec,diameter:number,color:Vec,rotation:number,highDetail:boolean){
-  const normal=unit(axis),right=unit(cross(normal,Math.abs(normal[1])>.93?[1,0,0]:[0,1,0])),up=unit(cross(normal,right));
-  for(let petal=0;petal<4;petal++){
-    const angle=rotation+petal*Math.PI/2,direction=add(scale(right,Math.cos(angle)),scale(up,Math.sin(angle))),side=unit(cross(normal,direction));
-    const point=(length:number,width:number,height:number)=>add(center,add(scale(direction,diameter*length),add(scale(side,diameter*width),scale(normal,diameter*height))));
-    const start=vertex(mesh,point(.035,0,0),normal,.5,0,scale(color,.73),0);
-    const left=vertex(mesh,point(.29,-.22,.03),unit(add(normal,scale(side,-.28))),0,.55,color,.25);
-    const ridge=vertex(mesh,point(.31,0,.11),normal,.5,.60,scale(color,1.05),.30);
-    const rightIndex=vertex(mesh,point(.29,.22,.03),unit(add(normal,scale(side,.28))),1,.55,color,.25);
-    const tip=vertex(mesh,point(.51,0,.07),unit(add(normal,scale(direction,.22))),.5,1,scale(color,.95),.40);
-    mesh.indices.push(start,left,ridge,start,ridge,rightIndex,left,tip,ridge,ridge,tip,rightIndex);
-    if(highDetail){
-      const shoulderLeft=vertex(mesh,point(.43,-.15,.06),normal,.12,.82,color,.36),shoulderRight=vertex(mesh,point(.43,.15,.06),normal,.88,.82,color,.36);
-      mesh.indices.splice(mesh.indices.length-6,6,left,shoulderLeft,ridge,shoulderLeft,tip,ridge,ridge,tip,shoulderRight,ridge,shoulderRight,rightIndex);
+export function appendHydrangeaFloret(
+  mesh: PlantMesh,
+  center: Vec,
+  axis: Vec,
+  diameter: number,
+  color: Vec,
+  rotation: number,
+  highDetail: boolean,
+): void {
+  const normal = normalizeVector(axis, 1e-9);
+  const right = normalizeVector(crossProduct(normal, Math.abs(normal[1]) > 0.93 ? [1, 0, 0] : [0, 1, 0]), 1e-9);
+  const up = normalizeVector(crossProduct(normal, right), 1e-9);
+
+  for (let petal = 0; petal < 4; petal++) {
+    const angle = rotation + (petal * Math.PI) / 2;
+    const direction = addVectors(scaleVector(right, Math.cos(angle)), scaleVector(up, Math.sin(angle)));
+    const side = normalizeVector(crossProduct(normal, direction), 1e-9);
+    const point = (length: number, width: number, height: number): Vec =>
+      addVectors(
+        center,
+        addVectors(
+          scaleVector(direction, diameter * length),
+          addVectors(scaleVector(side, diameter * width), scaleVector(normal, diameter * height)),
+        ),
+      );
+
+    const start = appendMeshVertex(mesh, point(0.035, 0, 0), normal, 0.5, 0, scaleVector(color, 0.73), 0);
+    const left = appendMeshVertex(
+      mesh,
+      point(0.29, -0.22, 0.03),
+      normalizeVector(addVectors(normal, scaleVector(side, -0.28)), 1e-9),
+      0,
+      0.55,
+      color,
+      0.25,
+    );
+    const ridge = appendMeshVertex(mesh, point(0.31, 0, 0.11), normal, 0.5, 0.60, scaleVector(color, 1.05), 0.30);
+    const rightVertex = appendMeshVertex(
+      mesh,
+      point(0.29, 0.22, 0.03),
+      normalizeVector(addVectors(normal, scaleVector(side, 0.28)), 1e-9),
+      1,
+      0.55,
+      color,
+      0.25,
+    );
+    const tip = appendMeshVertex(
+      mesh,
+      point(0.51, 0, 0.07),
+      normalizeVector(addVectors(normal, scaleVector(direction, 0.22)), 1e-9),
+      0.5,
+      1,
+      scaleVector(color, 0.95),
+      0.40,
+    );
+
+    mesh.indices.push(start, left, ridge, start, ridge, rightVertex, left, tip, ridge, ridge, tip, rightVertex);
+    if (highDetail) {
+      const shoulderLeft = appendMeshVertex(mesh, point(0.43, -0.15, 0.06), normal, 0.12, 0.82, color, 0.36);
+      const shoulderRight = appendMeshVertex(mesh, point(0.43, 0.15, 0.06), normal, 0.88, 0.82, color, 0.36);
+      mesh.indices.splice(
+        mesh.indices.length - 6,
+        6,
+        left,
+        shoulderLeft,
+        ridge,
+        shoulderLeft,
+        tip,
+        ridge,
+        ridge,
+        tip,
+        shoulderRight,
+        ridge,
+        shoulderRight,
+        rightVertex,
+      );
     }
   }
-  const top=vertex(mesh,add(center,scale(normal,diameter*.08)),normal,.5,.5,scale(color,.58),.08);
-  const ring: number[]=[];
-  for(let i=0;i<4;i++){const a=i*Math.PI/2;ring.push(vertex(mesh,add(center,add(scale(right,diameter*.065*Math.cos(a)),scale(up,diameter*.065*Math.sin(a)))),normal,.5,.1,scale(color,.70),0));}
-  for(let i=0;i<4;i++)mesh.indices.push(top,ring[i]!,ring[(i+1)%4]!);
+
+  const top = appendMeshVertex(mesh, addVectors(center, scaleVector(normal, diameter * 0.08)), normal, 0.5, 0.5, scaleVector(color, 0.58), 0.08);
+  const ring: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2;
+    ring.push(
+      appendMeshVertex(
+        mesh,
+        addVectors(
+          center,
+          addVectors(scaleVector(right, diameter * 0.065 * Math.cos(angle)), scaleVector(up, diameter * 0.065 * Math.sin(angle))),
+        ),
+        normal,
+        0.5,
+        0.1,
+        scaleVector(color, 0.70),
+        0,
+      ),
+    );
+  }
+  for (let i = 0; i < 4; i++) {
+    mesh.indices.push(top, ring[i]!, ring[(i + 1) % 4]!);
+  }
 }
+
 /** A tapered petiole bridges the attachment and leaf blade, rather than floating the blade. */
-export function appendShrubPetiole(mesh:PlantMesh,position:Vec,direction:Vec,normal:Vec,length:number,width:number,color:Vec):Vec{
-  const end=add(position,scale(direction,length)),side=unit(cross(direction,normal)),half=Math.min(width*.045,length*.16),base=mesh.positions.length/3;
-  const points=[add(position,scale(side,-half)),add(position,scale(side,half)),add(end,scale(side,half*.5)),add(end,scale(side,-half*.5))];
-  const face=unit(cross(sub(points[1]!,points[0]!),sub(points[2]!,points[0]!)));
-  for(const [i,point] of points.entries())vertex(mesh,point,face,.5,i<2?0:.15,scale(color,.68),i<2?0:.08);
-  mesh.indices.push(base,base+1,base+2,base,base+2,base+3);return end;
+export function appendShrubPetiole(
+  mesh: PlantMesh,
+  position: Vec,
+  direction: Vec,
+  normal: Vec,
+  length: number,
+  width: number,
+  color: Vec,
+): Vec {
+  const end = addVectors(position, scaleVector(direction, length));
+  const side = normalizeVector(crossProduct(direction, normal), 1e-9);
+  const halfWidth = Math.min(width * 0.045, length * 0.16);
+  const base = mesh.positions.length / 3;
+  const points: Vec[] = [
+    addVectors(position, scaleVector(side, -halfWidth)),
+    addVectors(position, scaleVector(side, halfWidth)),
+    addVectors(end, scaleVector(side, halfWidth * 0.5)),
+    addVectors(end, scaleVector(side, -halfWidth * 0.5)),
+  ];
+  const faceNormal = normalizeVector(crossProduct(subtractVectors(points[1]!, points[0]!), subtractVectors(points[2]!, points[0]!)), 1e-9);
+  for (const [index, point] of points.entries()) {
+    appendMeshVertex(mesh, point, faceNormal, 0.5, index < 2 ? 0 : 0.15, scaleVector(color, 0.68), index < 2 ? 0 : 0.08);
+  }
+  mesh.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  return end;
 }
 
 /** Three bands of deterministic occupancy targets. No mass is emitted; these are search targets only. */
-export function shrubFillTargets(recipe:ShrubRecipe,phase:number):Vec[]{
-  const {parameters:p,refinement}=recipe;
-  if(!refinement||refinement.crownFill===0)return [];
-  const count=Math.max(1,Math.round(p.stemCount*refinement.crownFill*(p.type==='hydrangea'?.65:1.4))),targets:Vec[]=[];
-  const levels=p.type==='spreading'?[.14,.31,.54]:p.type==='upright'?[.23,.51,.79]:[.19,.48,.77];
-  for(const [band,height] of levels.entries())for(let i=0;i<count;i++){
-    const angle=phase+band*.78+i*Math.PI*2/count;
-    if(p.type==='hedge'){
-      const x=((i+.5)/count-.5)*p.width*.91,z=(i%2===0?-1:1)*p.depth*.40;
-      targets.push([x,height*p.height,z]);
-    }else{
-      const radius=p.type==='upright'?.84:p.type==='spreading'?.90:band===1?.88:.72;
-      targets.push([Math.cos(angle)*p.width*.5*radius,height*p.height,Math.sin(angle)*p.depth*.5*radius]);
+export function shrubFillTargets(recipe: ShrubRecipe, phase: number): Vec[] {
+  const { parameters, refinement } = recipe;
+  if (!refinement || refinement.crownFill === 0) return [];
+
+  const count = Math.max(
+    1,
+    Math.round(parameters.stemCount * refinement.crownFill * (parameters.type === 'hydrangea' ? 0.65 : 1.4)),
+  );
+  const targets: Vec[] = [];
+  const levels =
+    parameters.type === 'spreading'
+      ? [0.14, 0.31, 0.54]
+      : parameters.type === 'upright'
+        ? [0.23, 0.51, 0.79]
+        : [0.19, 0.48, 0.77];
+
+  for (const [band, height] of levels.entries()) {
+    for (let i = 0; i < count; i++) {
+      const angle = phase + band * 0.78 + (i * Math.PI * 2) / count;
+      if (parameters.type === 'hedge') {
+        const x = ((i + 0.5) / count - 0.5) * parameters.width * 0.91;
+        const z = (i % 2 === 0 ? -1 : 1) * parameters.depth * 0.40;
+        targets.push([x, height * parameters.height, z]);
+      } else {
+        const radius =
+          parameters.type === 'upright'
+            ? 0.84
+            : parameters.type === 'spreading'
+              ? 0.90
+              : band === 1
+                ? 0.88
+                : 0.72;
+        targets.push([
+          Math.cos(angle) * parameters.width * 0.5 * radius,
+          height * parameters.height,
+          Math.sin(angle) * parameters.depth * 0.5 * radius,
+        ]);
+      }
     }
   }
   return targets;

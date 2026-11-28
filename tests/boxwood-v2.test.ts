@@ -22,5 +22,5 @@ test('V2 mesh attributes and density; V1 contract unchanged',()=>{
   assert.throws(()=>parseShrubRecipe({...recipe,style:'cartoon'}));
 });
 
-import {generateBoxwoodLeafPixels} from '../src/rendering/boxwood-material';
+import { generateBoxwoodLeafPixels } from '../src/rendering/vegetation/boxwood-material';
 test('leaf material maps deterministic and nonuniform',()=>{const maps=generateBoxwoodLeafPixels(64);assert.deepEqual(maps,generateBoxwoodLeafPixels(64));for(const data of [maps.albedo,maps.normal,maps.roughness]){assert.equal(data.length,64*64*4);assert.ok(new Set(data).size>2);for(let i=3;i<data.length;i+=4)assert.equal(data[i],255);}});

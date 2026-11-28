@@ -11,8 +11,44 @@
 
 ## Estabilização do Flora Gen
 
-- Corrigir a referência a `solid` no gerador de árvores V2, preservando os materiais facetados legados e acrescentando regressão específica.
-- Validar testes, typecheck, build e publicação pelo workflow de Pages; verificar o editor de árvores em navegador com WebGL.
+- [x] Corrigir a referência a `solid` no gerador de árvores V2, preservando os materiais facetados legados e acrescentando regressão específica.
+- [x] Corrigir erros de TypeScript estrito (`shrub-v3.ts`, `boxwood-material.ts`, `shrub-v3-material.ts`, `flower-bake.test.ts`) e validar `npm test` (50/50) e `npm run build` (`tsc --noEmit` + Vite).
+- [x] Reorganizar pastas (`src/core/`, `src/rendering/vegetation/`, `src/ui/vegetation/`), extrair núcleo compartilhado, eliminar dependências inversas de `generators/` para `rendering/` e validar fronteiras em `tests/core-architecture.test.ts`.
+- [x] Desativar casas e edifícios como produto, abrir o laboratório de árvores na página inicial e manter `src/building/` apenas como referência técnica.
+- [x] Renomear o produto para Flora Gen, com favicon SVG, cores de destaque e nomes de arquivos exportados próprios.
+- [x] Acrescentar ferramentas de câmera e **Restaurar** aos laboratórios de árvores e arbustos.
+- [x] Acrescentar grade, wireframe, modo noturno e sinalização de campos inválidos.
+- [x] Alinhar o viewport e o workspace ao do Polycraft: céu com fog, environment map, iluminação de estúdio, grade compartilhada, HUD flutuante, toolbar de câmera, ações inferiores, inspetor lateral no desktop/tablet e gaveta vinda da direita no mobile.
+- [x] Separar marca e métricas no topo esquerdo, trocar a navegação de categorias por dropdown e remover o menu de ângulos; focos de cacho/tronco e esqueleto permanecem na toolbar.
+- [x] Exportar árvores e arbustos em GLB, OBJ, JSON (receita) e HTML com visualizador 3D autônomo.
+- [x] Recuperar o viewport após perda de contexto WebGL e exibir o tempo de geração no status.
+- [x] Validar árvores e arbustos em navegador real com WebGL, incluindo navegação, câmera, restauração e console sem erros.
+- [ ] Aprovar a publicação pelo workflow de Pages.
+
+## Plano mestre de evolução procedural
+
+O [relatório mestre](docs/pesquisa/relatorio.md) e sua [versão HTML](docs/pesquisa/relatorio.html) consolidam 92 melhorias `FG-*`, arquitetura botânica, UI, materiais, LOD, exportação e benchmarks. Ele é pesquisa e direção; o status real permanece neste roadmap.
+
+Próximos bounded checks, em ordem:
+
+- **P0 — FG-003/FG-004/FG-008**: matriz de receitas legadas, baseline visual com cinco espécies e thumbnails reais 16:9.
+- **P0 — FG-009/FG-010/FG-011**: Enter/Esc e sliders padronizados, erro preservando o modelo, regressões mobile/acessibilidade a 320 px.
+- **P0 — FG-013**: aprovação artística dos sete estilos por categoria.
+- **P1 — FG-014/FG-015/FG-016/FG-017**: schema/migrações, sub-seeds, `PlantGraph` e adapters dos geradores legados.
+- **P1 — FG-039/FG-056**: paletas sem rebuild estrutural e instrumentação p50/p95 por estágio.
+- **P1 — FG-066**: GLB passa no validador, reimporta no Three.js/Blender e preserva materiais, texturas, bounds e pivô.
+
+Decisão atual de interface: o menu de ângulos foi removido por solicitação de produto, embora o relatório ainda liste vistas no HUD. A navegação de vegetação usa dropdown; o inspetor mobile é gaveta lateral direita.
+
+## Módulos realocados (Delete-Zone)
+
+Não recriar arquivos de vegetação na raiz de `src/rendering/` ou `src/ui/`, nem importar `rendering/` dentro de `src/generators/`.
+
+| Caminho antigo | Motivo da remoção | Substituto atual |
+| --- | --- | --- |
+| `src/rendering/{bark-v7,botanical-textures,botanical-textures-v4,boxwood-material,flower-bake-v6,flower-textures-v5,shrub-v3-material,tree-viewport,vegetation-style-material}.ts` | Misturava renderização de edifícios e de vegetação no mesmo diretório | `src/rendering/vegetation/*` |
+| `src/ui/{tree-lab,shrub-lab,nature-inspector,vegetation-style-controls}.ts` e `src/ui/tree-lab.css` | Misturava inspetor de edifícios com laboratórios do Nature Studio e duplicava utilitários | `src/ui/vegetation/*` (e `lab-shared.ts` / `nature-lab.css`) |
+| Vetores, curvas Bézier e ruído duplicados em cada gerador/textura | Copy-paste em mais de dez arquivos com risco de divergência | `src/core/geometry/{vector,curve,mesh}.ts` e `src/core/noise.ts` |
 
 ## Próximos pontos de manutenção
 
@@ -28,17 +64,17 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 ### Fundação mínima (pré-requisito)
 
-- [ ] Contrato de asset, PRNG determinístico e receitas versionadas (implementação inicial para árvores na branch experimental; validação pendente).
-- [ ] Motores geométricos necessários à primeira família, materiais compartilhados, conectores e superfícies de suporte.
+- [x] Contrato de asset, PRNG determinístico e receitas versionadas para árvores e arbustos, validados por testes e importação.
+- [ ] Conectores e superfícies de suporte para compor assets em cena.
 - [ ] Baseline visual, testes de geometria, LOD, desempenho e exportação.
 
 ### P0 — Essencial (18)
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas (protótipos V8–V10 com fusão lenhosa, copa em lobos e acabamento, mais seis estilos adicionais na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
+- [ ] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos e acabamento, mais seis estilos adicionais; núcleo geométrico, testes, build e WebGL verificados; revisão artística pendente)
 - [ ] Coníferas
-- [ ] Arbustos (gerador independente V1, seis presets e sete estilos experimentais; integração WebGL e revisão artística pendentes)
+- [ ] Arbustos (gerador independente V1, seis presets e sete estilos experimentais; testes, build e WebGL verificados; revisão artística pendente)
 - [ ] Flores
 - [ ] Gramíneas
 - [ ] Pedras
@@ -211,18 +247,18 @@ A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 
 
 - [ ] Validar V8 (núcleo isolado verificado): superfície implícita, transições para ramos finos, UVs e orçamento de resolução. V9: envelope e espaçamento de cachos, coerência entre LODs. V10: casca fibrosa, mapas e shader de transmissão aproximada em WebGL. Não marcar como concluído antes de build, render e exportação verificados.
 
-### Nature Studio: direção de produto
+### Flora Gen: direção de produto
 
-- [ ] Validar inspetor com abas e catálogo em desktop/mobile/teclado; integrar categorias ao editor principal sem duplicar recursos.
+- [ ] Validar inspetor com abas e catálogo em desktop/mobile/teclado nos laboratórios de árvores e arbustos.
 - [ ] Validar os seis presets de arbusto independentes e os sete estilos (núcleo verificado isoladamente; WebGL e revisão artística pendentes).
 - [ ] Refinar árvores cartoon (carvalho, salgueiro, bordo, bétula e ipês) com silhuetas e folhas esculpidas; revisar florada e proporções.
 - [ ] GLB com cores de vértice e materiais; teste real WebGL e aprovação artística antes de expansão.
 
-- [ ] Validar os sete estilos por categoria, seus parâmetros próprios e edição automática (prévia Canvas verificada; build WebGL pendente); medir latência dos geradores pesados e transições de câmera. Verificar build, WebGL, importação/exportação e aparência antes de aprovar.
+- [ ] Validar os sete estilos por categoria, seus parâmetros próprios e edição automática (prévia Canvas, build e WebGL verificados); medir latência dos geradores pesados e transições de câmera. Verificar importação/exportação e aparência antes de aprovar.
 
-### Consolidação do Nature Studio
+### Consolidação do Flora Gen
 
-Estado em 28/11/2026: sete estilos por categoria e edição automática presentes no código da branch experimental. Nenhum dos estilos tem aprovação artística final; build integral e WebGL pendentes. Consulte [limitações por estilo](docs/props/CARTOON_E_ARBUSTOS.md#limitações-atuais-28112026) e [evidências](docs/props/ENTREGA_ARVORES.md). Esta fila técnica complementa, sem substituir, as prioridades P0–P4 das 138 famílias. Aqui P0 = bloqueador de qualidade/validação, P1 = alta prioridade após baseline, P2 = expansão.
+Estado em 28/11/2026: sete estilos por categoria e edição automática presentes no código. Nenhum dos estilos tem aprovação artística final; testes, build e WebGL verificados. Consulte [limitações por estilo](docs/props/CARTOON_E_ARBUSTOS.md#limitações-atuais-28112026) e [evidências](docs/props/ENTREGA_ARVORES.md). Esta fila técnica complementa, sem substituir, as prioridades P0–P4 das 138 famílias. Aqui P0 = bloqueador de qualidade/validação, P1 = alta prioridade após baseline, P2 = expansão.
 
 #### P0 · validação, interface e qualidade visual
 
@@ -249,7 +285,7 @@ Estado em 28/11/2026: sete estilos por categoria e edição automática presente
 | NAT-14 | LOD, instancing e overdraw | Definir orçamentos por estilo e prop; reduzir malhas, chamadas e transparência; transições com silhueta/âncoras estáveis. Testar uma árvore e uma cena densa. |
 | NAT-15 | Vento hierárquico e materiais vegetais | Vento GPU com ancoragem em tronco, galhos, folhas e flores; verificar repouso, amplitude, direção e LOD. Transmissão/normal map validados sob luz real; avaliar depth/paralaxe opcional. |
 | NAT-16 | Exportação GLB/glTF e interoperabilidade | Reimportar em Three.js e Blender; escala, pivô, geometria, cores, alpha, UV e materiais preservados quando suportados. Documentar fallback de shaders/vento; OBJ/JSON continuam disponíveis. |
-| NAT-17 | UX integrada e persistência | Catálogo de arquitetura e natureza com miniaturas renderizadas, parâmetros filtrados, presets próprios, estados de geração e erro, restaurar/undo/redo, teclado e toque. Uma prévia derivada do mesmo build. |
+| NAT-17 | UX integrada e persistência | Catálogo de vegetação com miniaturas renderizadas, parâmetros filtrados, presets próprios, estados de geração e erro, restaurar/undo/redo, teclado e toque. Uma prévia derivada do mesmo build. |
 | NAT-18 | Fundação modular comum | Contrato de asset, conectores, limites, superfícies de suporte, seed e versão; reuso sem quebrar receitas existentes. Validar integração com arquitetura e futuros props. |
 | NAT-19 | Testes de qualidade contínuos | Matriz de espécies, estilos, estágios, LODs, seeds e importação; regressões visuais e geométricas; medir desempenho e registrar aprovação sem atualizar baselines indiscriminadamente. |
 

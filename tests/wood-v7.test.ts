@@ -5,7 +5,7 @@ import type { TreeRecipe } from '../src/model/assets/tree';
 import { appendOrganicWood } from '../src/generators/vegetation/wood-v7';
 import type { WoodBuffers, WoodCurve } from '../src/generators/vegetation/wood-v7';
 import { generateVegetationV6 } from '../src/generators/vegetation/vegetation-v6';
-import { generateBarkPixelsV7 } from '../src/rendering/bark-v7';
+import { generateBarkPixelsV7 } from '../src/rendering/vegetation/bark-v7';
 
 test('V7 continuous root base, periodic normals and UV seam',()=>{
   const c:WoodCurve=[[0,0,0],[0,1,0],[0.15,3,0.1],[0.25,5,0.2]];

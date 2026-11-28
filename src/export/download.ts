@@ -1,4 +1,4 @@
-export function downloadFile(content: string, mimeType: string, filename: string) {
+export function downloadFile(content: string | ArrayBuffer, mimeType: string, filename: string) {
   const downloadUrl = URL.createObjectURL(new Blob([content], { type: mimeType }));
   const link = document.createElement('a');
   link.href = downloadUrl;
@@ -9,6 +9,6 @@ export function downloadFile(content: string, mimeType: string, filename: string
   } finally {
     link.remove();
     // The browser may start reading the blob after the click handler returns.
-    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
   }
 }
