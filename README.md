@@ -93,3 +93,5 @@ Resultados dos ensaios isolados V8–V10 e limites da prévia estão no [guia de
 ### Nature Studio: árvores e arbustos
 
 Acesse `?props=trees` ou `?props=shrubs` pelo editor principal. Inspetor com catálogo, abas Modelos/Geometria/Aparência/Cena e Exportar; miniaturas esquemáticas próprias. Árvores V1–V10 continuam no estilo anterior; V10 aceita `style: cartoon` para o novo gerador de volumes e folhas geométricas. Arbustos têm receita `generatorId: shrub`, V1, seis presets e dois estilos geométricos; receitas antigas `deciduous-tree` com `form: shrub` permanecem no editor de árvores. OBJ e JSON disponíveis; cartoon usa cores de vértice, não atlas. OBJ não garante preservação dessas cores. Build e aprovação visual pendentes.
+
+O guia [Cartoon e arbustos](docs/props/CARTOON_E_ARBUSTOS.md) registra as referências e decisões. O núcleo dos novos geradores foi verificado isoladamente em 60 combinações; a prévia Canvas separada não substitui a validação do editor Three.js.

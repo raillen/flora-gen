@@ -209,6 +209,6 @@ A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 
 ### Nature Studio: direção de produto
 
 - [ ] Validar inspetor com abas e catálogo em desktop/mobile/teclado; integrar categorias ao editor principal sem duplicar recursos.
-- [ ] Validar os seis presets de arbusto independentes e estilos Cartoon Cozy/Stylized denso.
+- [ ] Validar os seis presets de arbusto independentes e estilos Cartoon Cozy/Stylized denso (núcleo verificado isoladamente; WebGL e revisão artística pendentes).
 - [ ] Refinar árvores cartoon (carvalho, salgueiro, bordo, bétula e ipês) com silhuetas e folhas esculpidas; revisar florada e proporções.
 - [ ] GLB com cores de vértice e materiais; teste real WebGL e aprovação artística antes de expansão.
