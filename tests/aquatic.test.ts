@@ -34,3 +34,13 @@ test('aquatic recipe rejects invalid seeds, dimensions and fractional count',()=
   assert.throws(()=>parseAquaticRecipe({...recipe,parameters:{...recipe.parameters,leafSize:NaN}}));
   assert.throws(()=>parseAquaticRecipe({...recipe,parameters:{...recipe.parameters,count:1.5}}));
 });
+
+ test('V1 recipe is retained and V2 supports distinct botanical controls',()=>{
+  const current=createAquaticRecipe('victoria');
+  const legacy=parseAquaticRecipe({...current,generatorVersion:1});
+  assert.equal(legacy.generatorVersion,1);assert.equal(legacy.botany,undefined);
+  assert.throws(()=>parseAquaticRecipe({...current,botany:{...current.botany,petalLayers:7}}));
+  const low=generateAquaticAsset(parseAquaticRecipe({...current,botany:{...current.botany,petalLayers:1,rimHeight:.04}}));
+  const high=generateAquaticAsset(parseAquaticRecipe({...current,botany:{...current.botany,petalLayers:5,rimHeight:.18}}));
+  try{assert.ok(high.triangles>low.triangles);assert.notEqual(serializeAssetObject(low.group),serializeAssetObject(high.group));}finally{low.dispose();high.dispose();}
+});

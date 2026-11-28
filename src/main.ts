@@ -8,7 +8,7 @@ import '@phosphor-icons/web/regular/style.css';
 import '@phosphor-icons/web/bold/style.css';
 import './styles.css';
 
-const natureCategory = new URLSearchParams(window.location.search).get('props');
+const natureCategory = new URLSearchParams(window.location.search).get('props') ?? (window.location.pathname.endsWith('aquatic-preview.html') ? 'aquatic' : null);
 if (natureCategory === 'aquatic') {
   void import('./ui/vegetation/aquatic-lab').then(({ startAquaticLab }) => startAquaticLab()).catch(error => {
     console.error('Erro no editor aquático:', error);

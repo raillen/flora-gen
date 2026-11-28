@@ -4,7 +4,7 @@ Estúdio no navegador para gerar vegetação procedural em 3D: árvores e arbust
 
 O editor de casas e edifícios está desativado como produto. O código em [src/building](src/building/) permanece como referência técnica e não é carregado pela aplicação.
 
-## Plantas aquáticas (V1 experimental)
+## Plantas aquáticas (V1/V2 experimental)
 
 Abra `?props=aquatic` ou selecione **Aquáticas** no seletor de categorias. Sete presets, seed, LOD0–2, controles dimensionais, florada, materiais e exportação OBJ/GLB/JSON/HTML. Pivô na linha d’água; a água da prévia não é exportada. Consulte [pesquisa e escopo](docs/props/AQUATICAS.md).
 
@@ -74,3 +74,7 @@ As espécies, presets e parâmetros dos laboratórios são definidos em [src/mod
 - [Catálogo de expansão procedural](docs/props/README.md) — 138 famílias planejadas de natureza, props, infraestrutura, mobiliário, veículos e ambientes.
 - [Biblioteca de pesquisa](docs/pesquisa/index.html) — compilação navegável dos guias técnicos e diagramas.
 - [Plano mestre de evolução procedural](docs/pesquisa/relatorio.md) — 92 melhorias `FG-*`, arquitetura botânica, UI, materiais, LOD, exportação e benchmarks; [versão HTML](docs/pesquisa/relatorio.html).
+
+### Prévia HTML da branch aquática
+
+O workflow `aquatic-ci.yml` gera `aquatic-preview.html` como artefato `flora-gen-aquatic-preview`. A prévia contém o build real do editor e abre localmente, sem servidor. A V2 acrescenta controles botânicos mantendo importação V1.

@@ -8,8 +8,24 @@ export interface AquaticParameters {
   spread: number; height: number; depth: number; count: number; leafSize: number;
   curl: number; bloom: number; flowerSize: number; leafColor: string; flowerColor: string;
 }
+export interface AquaticBotany {
+  rimHeight:number; veinStrength:number; petalLayers:number; opening:number;
+  leafRoughness:number; surfaceRelief:number; variation:number; rootDensity:number;
+}
+export const aquaticBotanyFields = [
+  ['rimHeight','Altura da borda / raio',.025,.22,.005],
+  ['veinStrength','Espessura das nervuras',.15,1.5,.05],
+  ['petalLayers','Camadas de pétalas',1,5,1],
+  ['opening','Abertura floral',.15,1,.05],
+  ['leafRoughness','Rugosidade foliar',.15,1,.05],
+  ['surfaceRelief','Relevo de superfície',0,1,.05],
+  ['variation','Variação orgânica',0,1,.05],
+  ['rootDensity','Densidade de raízes',0,1,.05],
+] as const;
+export const aquaticBotanyDefaults: Readonly<AquaticBotany>={rimHeight:.10,veinStrength:.85,petalLayers:4,opening:.85,leafRoughness:.48,surfaceRelief:.55,variation:.4,rootDensity:.55};
 export interface AquaticRecipe {
-  generatorId: 'aquatic'; generatorVersion: 1; category: 'vegetation';
+  generatorId: 'aquatic'; generatorVersion: 1 | 2; category: 'vegetation';
+  botany?: AquaticBotany;
   species: AquaticSpecies; seed: string; lod: AssetLod; parameters: AquaticParameters;
 }
 export const aquaticCatalog: Record<AquaticSpecies, { name: string; scientific: string; habit: AquaticHabit; description: string; parameters: AquaticParameters }> = {
@@ -29,10 +45,10 @@ export const aquaticFields = [
 ] as const;
 
 export function createAquaticRecipe(species: AquaticSpecies = 'victoria', seed = 'FL-A-001'): AquaticRecipe {
-  return {generatorId:'aquatic',generatorVersion:1,category:'vegetation',species,seed,lod:0,parameters:{...aquaticCatalog[species].parameters}};
+  return {generatorId:'aquatic',generatorVersion:2,category:'vegetation',species,seed,lod:0,parameters:{...aquaticCatalog[species].parameters},botany:{...aquaticBotanyDefaults,leafRoughness:species==='lotus'?.65:.45}};
 }
 export function parseAquaticRecipe(raw: unknown): AquaticRecipe {
-  if (!isRecord(raw) || raw.generatorId !== 'aquatic' || raw.generatorVersion !== 1 || raw.category !== 'vegetation' ||
+  if (!isRecord(raw) || raw.generatorId !== 'aquatic' || (raw.generatorVersion !== 1 && raw.generatorVersion !== 2) || raw.category !== 'vegetation' ||
       !isOption(raw.species,aquaticSpecies) || !isValidSeed(raw.seed) || !isAssetLod(raw.lod) || !isRecord(raw.parameters)) {
     throw new Error('Receita aquática inválida.');
   }
@@ -45,5 +61,13 @@ export function parseAquaticRecipe(raw: unknown): AquaticRecipe {
   }
   if (!isHexColor(values.leafColor) || !isHexColor(values.flowerColor)) throw new Error('Cor inválida.');
   parameters.leafColor=values.leafColor; parameters.flowerColor=values.flowerColor;
-  return {generatorId:'aquatic',generatorVersion:1,category:'vegetation',species:raw.species,seed:raw.seed,lod:raw.lod,parameters};
+  if(raw.generatorVersion===1)return {generatorId:'aquatic',generatorVersion:1,category:'vegetation',species:raw.species,seed:raw.seed,lod:raw.lod,parameters};
+  if(!isRecord(raw.botany))throw new Error('Botânica aquática V2 inválida.');
+  const botany={...aquaticBotanyDefaults};
+  for(const [key,,minimum,maximum] of aquaticBotanyFields){
+    const value=raw.botany[key];
+    if(!isBoundedNumber(value,minimum,maximum)||(key==='petalLayers'&&!Number.isInteger(value)))throw new Error('Parâmetro botânico inválido: '+key);
+    botany[key]=value;
+  }
+  return {generatorId:'aquatic',generatorVersion:2,category:'vegetation',species:raw.species,seed:raw.seed,lod:raw.lod,parameters,botany};
 }

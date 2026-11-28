@@ -319,3 +319,9 @@ A revisão do código confirmou que todos os estilos partem de volumes opacos de
 **Atualização V3:** seis perfis e sete estilos implementados experimentalmente. SHR-04 avançou com bake de folhas, galhos e flores nos LODs híbridos (126 combinações exercitadas no núcleo isolado). Priorizar WebGL real e qualidade de silhueta, reduzir LOD0 e LOD1 florido, cache/worker de atlas, exportação de materiais e transição de LOD. Todos os critérios SHR continuam abertos até aceite. Veja [evidências](docs/props/PESQUISA_ARBUSTOS.md#arbustos-v3-seis-perfis-sete-estilos-e-folhagem-híbrida).
 
 **Refinamento V3:** perfil orgânico adaptativo, preenchimento basal, brotos de lacuna, pecíolos e sépalas da hortênsia. Todos os seis LOD0 Stylized reduziram triângulos na comparação isolada, mas permanecem acima do alvo. Próxima prioridade: validar o aplicativo real, corrigir silhueta e reduzir o custo LOD0 por importância visual. SHR-01 a SHR-08 continuam parcialmente implementados; aceite artístico e desempenho abertos. [Comparação](docs/pesquisa/arbustos-closeup.html).
+
+### AQU-02 · Refinamento V2 (em validação)
+
+- [x] V2 opcional: borda da Victoria, nervuras ramificadas, florada em camadas, receptáculo do lótus, raízes finas do aguapé, mapas normais derivados.
+- [x] Prévia HTML autônoma a partir do build real; vistas superior, lateral e submersa.
+- [ ] Aprovação visual das sete espécies e benchmark no navegador; correnteza e novos perfis depois.

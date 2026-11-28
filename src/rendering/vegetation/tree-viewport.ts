@@ -10,7 +10,7 @@ import { createStageGrid } from '../stage';
 import type { generateAquaticAsset } from '../../generators/vegetation/aquatic-asset';
 
 type VegetationAsset = ReturnType<typeof generateAquaticAsset> | ReturnType<typeof generateDeciduousTree> | ReturnType<typeof generateShrubAsset>;
-export type TreeView = 'front' | 'side' | 'back' | 'top' | 'quarter';
+export type TreeView = 'front' | 'side' | 'back' | 'top' | 'quarter' | 'under';
 
 const isWindSupported = (asset: VegetationAsset): boolean =>
   asset.recipe.generatorId === 'shrub' || asset.recipe.generatorVersion >= 3;
@@ -21,6 +21,7 @@ const VIEW_DIRECTION_VECTORS: Record<TreeView, Three.Vector3> = {
   back: new Three.Vector3(0, 0.12, -1),
   top: new Three.Vector3(0, 1, 0.001),
   quarter: new Three.Vector3(1, 0.62, 1),
+  under: new Three.Vector3(1,-0.85,1),
 };
 
 export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: number) => void) {
@@ -46,7 +47,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   const lighting = createStudioLighting(scene, -0.015);
   lighting.update(45, false);
 
-  const water = new Three.Mesh(new Three.PlaneGeometry(1,1),new Three.MeshStandardMaterial({color:0x76b7ca,transparent:true,opacity:0.25,depthWrite:false,roughness:0.28,side:Three.DoubleSide}));
+  const water = new Three.Mesh(new Three.CircleGeometry(.5,64),new Three.MeshStandardMaterial({color:0x76b7ca,transparent:true,opacity:0.25,depthWrite:false,roughness:0.28,side:Three.DoubleSide}));
   water.rotation.x=-Math.PI/2;water.visible=false;scene.add(water);
   const grid = createStageGrid(-0.01);
   scene.add(grid);
@@ -226,7 +227,8 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
 
     const box = new Three.Box3().setFromObject(next.group);
     const sphere = box.getBoundingSphere(new Three.Sphere());
-    radius = Math.max(0.5, sphere.radius);
+    radius = Math.max(next.recipe.generatorId==='aquatic'?0.015:0.5, sphere.radius);
+    camera.near=next.recipe.generatorId==='aquatic'?Math.max(.0005,radius*.005):.05;camera.updateProjectionMatrix();
     controls.target.copy(sphere.center);
     controls.minDistance = radius * 0.4;
     controls.maxDistance = radius * 12;

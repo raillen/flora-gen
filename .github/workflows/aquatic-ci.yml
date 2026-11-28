@@ -17,3 +17,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Build self-contained HTML preview
+        run: |
+          FLORA_STANDALONE=1 npm run build
+          node --import tsx scripts/make-aquatic-preview.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flora-gen-aquatic-preview
+          path: preview/aquatic-preview.html
+          if-no-files-found: error

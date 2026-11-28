@@ -130,7 +130,7 @@ export function bindNatureWorkspace(): void {
     document.querySelector<HTMLButtonElement>('#nature-tab-2')?.click();
   });
   categorySelect.addEventListener('change', () => {
-    window.location.assign(categorySelect.value === 'trees' ? './' : '?props=' + categorySelect.value);
+    const url=new URL(window.location.href);url.searchParams.set('props',categorySelect.value);window.location.assign(url.href);
   });
 
   document.addEventListener('click', event => {

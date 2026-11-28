@@ -64,3 +64,7 @@ AQU-02: baseline de sete espécies em vistas superior/lateral/submersa; inspeç�
 - NC State, Typha: https://plants.ces.ncsu.edu/plants/typha-latifolia/common-name/common-cattail/
 - NC State, Myriophyllum: https://plants.ces.ncsu.edu/plants/myriophyllum-spicatum/common-name/spike-watermilfoil/
 - UF/IFAS, Pistia: https://plant-directory.ifas.ufl.edu/plant-directory/pistia-stratiotes/
+
+## Iteração V2 · refinamento visual
+
+A V2 preserva V1 e adiciona borda de altura configurável, rede inferior simplificada de nervuras radiais e reticuladas, flores em camadas com curvatura e estames, receptáculo cônico do lótus, raízes laterais finas do aguapé, controles de rugosidade e mapas normais derivados dos mapas de cor (aproximação, não PBR escaneado). A geometria continua agrupada por material. Fontes: [Kew Victoria amazonica](https://www.kew.org/plants/giant-waterlily), [Gigantic floating leaves occupy a large surface area at an economical material cost](https://pmc.ncbi.nlm.nih.gov/articles/PMC8827653/), [USGS Nelumbo nucifera](https://nas.er.usgs.gov/Queries/FactSheet.aspx?SpeciesID=244). Prévia HTML gerada pelo CI. Vento/correnteza e benchmarks pendentes.

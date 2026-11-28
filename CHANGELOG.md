@@ -1,5 +1,7 @@
 # Changelog
 
+- Aquáticas V2: refinamento botânico e materiais com normal map derivado, controles por espécie, vistas aquáticas e artefato HTML do build real. Receitas V1 permanecem importáveis. Validação gráfica pendente.
+
 ## Aquáticas V1 (experimental)
 
 - Nova categoria com sete perfis, parâmetros, materiais originais, LODs, exportação e plano d’água de prévia. Testes e workflow próprios; evidência visual e benchmark pendentes.
