@@ -58,6 +58,13 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
     camera.position.copy(target).addScaledVector(outward,Math.max(0.85,(asset.recipe.parameters.clusterSpread??0.28)*5));
     controls.minDistance=0.15;controls.update();draw();return true;
   }
+  function focusWood(){
+    if(!asset)return;
+    const r=asset.recipe.parameters.trunkRadius,h=asset.metadata.dimensions[1];
+    const target=new Three.Vector3(0,Math.min(h*0.19,r*2.7),0);
+    controls.target.copy(target);controls.minDistance=0.12;
+    camera.position.copy(target).add(new Three.Vector3(r*5.0,r*2.6,r*5.0));controls.update();draw();
+  }
   function resize(){
     const width=Math.max(1,canvas.clientWidth),height=Math.max(1,canvas.clientHeight);
     renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();draw();
@@ -78,5 +85,5 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
   controls.addEventListener('change',draw);
   const observer=new ResizeObserver(resize);observer.observe(canvas);
   resize();
-  return {setAsset,view,focusFlowers,setWind,dispose(){if(frame)cancelAnimationFrame(frame);observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
+  return {setAsset,view,focusFlowers,focusWood,setWind,dispose(){if(frame)cancelAnimationFrame(frame);observer.disconnect();controls.dispose();asset?.dispose();ground.geometry.dispose();ground.material.dispose();renderer.dispose();}};
 }

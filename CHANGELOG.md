@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- V7 experimental: sweep orgânico com raízes radiais contínuas e normais sem costura, raios condicionados ao galho pai e copa irregular, casca celular multiescala com albedo/normal/roughness/height e controles de contraforte, torção, escala, fissuras e líquens. V1–V6 preservadas; bifurcações ainda intersectantes. Corrigida ocultação indevida dos controles florais V6; foco em tronco/raízes.
+
 - V6 experimental: bake determinístico de corolas e cachos em atlas 4×4, albedo, normal e profundidade; modo híbrido com LODs de cachos baked, fração de corolas ajustável, PNGs dos mapas. Correção de referência fora do escopo no adaptador V2. Receitas V1–V5 preservadas; profundidade ainda não usada em shader. Garganta das corolas fechada, tesselação maior durante bake e preset opcional de florada cheia.
 
 - V5 experimental: flores individuais com atlas RGBA frontal/lateral/botão, corolas tubulares paramétricas de cinco lobos, modo híbrido, cachos com posições e pedicelos próprios, parâmetros de escala e profundidade independentes. Preservadas receitas V1–V4. Batching e vento CPU; bake de atlas de cachos e instancing pendentes.

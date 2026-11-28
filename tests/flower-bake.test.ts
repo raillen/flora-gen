@@ -4,7 +4,7 @@ import { createTreeRecipe, parseTreeRecipe } from '../src/model/assets/tree';
 import type { TreeRecipe } from '../src/model/assets/tree';
 import { createBakeSources, generateVegetationV6 } from '../src/generators/vegetation/vegetation-v6';
 import { bakeFlowerMaps } from '../src/rendering/flower-bake-v6';
-const recipe:TreeRecipe={...createTreeRecipe('oak','PC-IPE-006'),parameters:{...createTreeRecipe().parameters,ornamental:'ipe-yellow',bloomStage:'bloom',flowerDensity:1,leafDensity:0,flowerModel:'hybrid'}};
+const recipe:TreeRecipe={...createTreeRecipe('oak','PC-IPE-006'),generatorVersion:6,parameters:{...createTreeRecipe().parameters,ornamental:'ipe-yellow',bloomStage:'bloom',flowerDensity:1,leafDensity:0,flowerModel:'hybrid'}};
 test('V6 bake retains color, surface normal and depth in occupied cells',()=>{
   const sources=createBakeSources(recipe),maps=bakeFlowerMaps(sources,64);
   assert.equal(sources.length,13);assert.equal(maps.size,256);

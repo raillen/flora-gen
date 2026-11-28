@@ -156,3 +156,7 @@ Nenhum código/asset externo foi importado nesta etapa. Benchmark comparativo da
 ## 9. Arquitetura incremental e reuso
 
 Receita → grafo de crescimento → madeira + âncoras botânicas → geradores de folhas/flores → mapas e materiais → LOD/vento → viewport e exportação. Extrair motores compartilhados somente quando houver consumidor real. Alpha cards/atlas/normal editing ajudam arbustos, flores e grama; sweep ajuda tubos/cordas; branching ajuda trepadeiras; SDF ajuda rochas e formas orgânicas; vento ajuda bandeiras/cortinas; instancing ajuda cercas, tijolos e telhas; impostores ajudam cenários distantes. Preservar editor de edifícios e contratos anteriores. A fila de trabalho vive no [ROADMAP](../../ROADMAP.md).
+
+### Implementação experimental V7
+
+O protótipo utiliza contrafortes como parte do mesmo sweep radial, raios de ramos limitados pelo pai e cascas celulares PBR. Parâmetros: rootFlare, rootCount, woodTwist, branchVariation, barkScale, barkFissures, lichen. Não confundir a continuidade da base com união das bifurcações ou o limite de raio com pipe model completo. Consulte [ENTREGA_ARVORES.md](ENTREGA_ARVORES.md) para evidências.
