@@ -11,7 +11,7 @@ import {
   shrubNames,
   shrubTypes,
 } from '../../model/assets/shrub';
-import type { ShrubRecipe } from '../../model/assets/shrub';
+import type { ShrubRecipe, ShrubType } from '../../model/assets/shrub';
 import { supportsShrubFoliageMode, supportsShrubStyle } from '../../model/assets/compatibility';
 import { shrubArtStyles, styleNames } from '../../model/assets/vegetation-style';
 import type { ShrubArtStyle } from '../../model/assets/vegetation-style';
@@ -33,6 +33,7 @@ import {
 import './nature-lab.css';
 import { bindNatureExports } from './nature-exports';
 import { labelFor, natureNode, organizeNatureInspector } from './nature-inspector';
+import { bindPresetThumbnails } from './preset-thumbnails';
 import { bindLiveVegetation, bindNumericSliders, bindStyleControls, styleOptionsMarkup } from './vegetation-style-controls';
 
 function createShrubLabMarkup(): string {
@@ -453,8 +454,27 @@ export function startShrubLab(): void {
     },
   );
 
+  const disposeThumbnails = bindPresetThumbnails([
+    {
+      key: 'shrub:boxwood-v2',
+      button: requireControl<HTMLButtonElement>('shrub-boxwood'),
+      generate: () => generateShrubAsset({ ...createBoxwoodRecipe('THUMB-BOXWOOD'), lod: 1 }, materialProvider),
+    },
+    ...[...form.querySelectorAll<HTMLButtonElement>('[data-shrub]')].map(button => {
+      const type = button.dataset.shrub as ShrubType;
+      return {
+        key: `shrub:${type}`,
+        button,
+        generate: () => generateShrubAsset({ ...createBotanicalShrubRecipe(type, `THUMB-${type}`), lod: 1 }, materialProvider),
+      };
+    }),
+  ]);
+
   window.addEventListener('pagehide', event => {
-    if (!event.persisted) viewport.dispose();
+    if (!event.persisted) {
+      disposeThumbnails();
+      viewport.dispose();
+    }
   }, { once: true });
 
   render(recipe);

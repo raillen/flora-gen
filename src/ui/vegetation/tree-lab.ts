@@ -44,6 +44,7 @@ import {
 import './nature-lab.css';
 import { bindNatureExports } from './nature-exports';
 import { labelFor, natureNode, organizeNatureInspector } from './nature-inspector';
+import { bindPresetThumbnails } from './preset-thumbnails';
 import { bindLiveVegetation, bindNumericSliders, bindStyleControls, styleOptionsMarkup } from './vegetation-style-controls';
 
 const coreFields: readonly [
@@ -870,8 +871,32 @@ export function startTreeLab(): void {
     },
   );
 
+  const disposeThumbnails = bindPresetThumbnails(
+    [...catalog.querySelectorAll<HTMLButtonElement>('[data-model]')].map(button => {
+      const modelKey = button.dataset.model!;
+      const ornamental = ornamentalPresets.find(id => id === modelKey);
+      const species = ornamental ? 'oak' : modelKey as TreeSpecies;
+      const previewRecipe: TreeRecipe = {
+        ...createTreeRecipe(species, `THUMB-${modelKey}`),
+        generatorVersion: 10,
+        lod: 1,
+        parameters: ornamental
+          ? { ...treePresets.oak, ornamental, bloomStage: 'bloom', height: 6.2, trunkRadius: 0.28, crownWidth: 1.1, rootExposure: 0.3, flowerDensity: 1, flowerScale: 1.2, leafDensity: 0.85 }
+          : { ...treePresets[species] },
+      };
+      return {
+        key: `tree:${modelKey}`,
+        button,
+        generate: () => generateDeciduousTree(previewRecipe, createTextureFor(previewRecipe, undefined)),
+      };
+    }),
+  );
+
   window.addEventListener('pagehide', event => {
-    if (!event.persisted) viewport.dispose();
+    if (!event.persisted) {
+      disposeThumbnails();
+      viewport.dispose();
+    }
   }, { once: true });
 
   render(recipe);

@@ -22,6 +22,8 @@
 - [x] Separar marca e métricas no topo esquerdo, trocar a navegação de categorias por dropdown e remover o menu de ângulos; focos de cacho/tronco e esqueleto permanecem na toolbar.
 - [x] Exportar árvores e arbustos em GLB, OBJ, JSON (receita) e HTML com visualizador 3D autônomo.
 - [x] FG-003: matriz de receitas legadas V1–V10/V1–V3, estilos e LODs com round-trip JSON; controles de estilo incompatíveis desativados no inspetor.
+- [x] FG-008: cards de modelos com thumbnails 3D reais 16:9 (WebGL sob demanda via `IntersectionObserver` + cache em `localStorage`).
+- [x] FG-004: baseline WebGL exercitado nas cinco espécies de referência (Carvalho `31.296 tris`, Ipê-amarelo `111.540 tris`, Buxinho V2 `30.136 tris`, Azaleia `10.504 tris`, Hortênsia `14.184 tris`) em vista ¾ com zero erros de console.
 - [x] Recuperar o viewport após perda de contexto WebGL e exibir o tempo de geração no status.
 - [x] Validar árvores e arbustos em navegador real com WebGL, incluindo navegação, câmera, restauração e console sem erros.
 - [ ] Aprovar a publicação pelo workflow de Pages.
@@ -32,7 +34,6 @@ O [relatório mestre](docs/pesquisa/relatorio.md) e sua [versão HTML](docs/pesq
 
 Próximos bounded checks, em ordem:
 
-- **P0 — FG-004/FG-008**: baseline visual com cinco espécies e thumbnails reais 16:9.
 - **P0 — FG-009/FG-010/FG-011**: Enter/Esc e sliders padronizados, erro preservando o modelo, regressões mobile/acessibilidade a 320 px.
 - **P0 — FG-013**: aprovação artística dos sete estilos por categoria.
 - **P1 — FG-014/FG-015/FG-016/FG-017**: schema/migrações, sub-seeds, `PlantGraph` e adapters dos geradores legados.
