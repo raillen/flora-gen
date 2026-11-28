@@ -19,3 +19,6 @@
 .pond-exemplar-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
 .pond-exemplar-actions button { flex:1; }
 .pond-exemplars p { font-size:.75rem; color:var(--studio-muted); margin:0; }
+
+.aquatic-lab #tree-canvas { touch-action:none; }
+.aquatic-lab #pond-edit-mode[aria-pressed=true] { color:var(--studio-accent); background:var(--studio-accent-soft,#e3f1ed); }

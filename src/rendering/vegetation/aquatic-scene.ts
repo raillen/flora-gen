@@ -52,9 +52,13 @@ export function createAquaticScene(){
     }
   }
   function select(id:number):void{selectedId=id;updateSelection();}
+  function move(id:number,x:number,z:number):void{
+    const display=displays.get(id);if(!display)return;
+    display.placement={...display.placement,x,z};display.node.position.x=x;display.node.position.z=z;updateSelection();
+  }
   function dispose():void{
     for(const [id,display] of displays)remove(id,display);
     marker.geometry.dispose();marker.material.dispose();
   }
-  return {root,marker,sync,select,animate,dispose,get size(){return displays.size;}};
+  return {root,marker,sync,select,move,animate,dispose,get size(){return displays.size;}};
 }

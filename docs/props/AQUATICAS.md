@@ -76,3 +76,7 @@ A água usa plano horizontal de 64 × 64 segmentos, com ondas senoidais na GPU, 
 ## Composição de lagoa V1
 
 Contrato `flora-gen-aquatic-layout` versão 1: até oito receitas independentes, identificadores únicos, posição X/Z ±12 m, rotação 0–360°, escala .25–3, seleção e orçamento total de 600 mil triângulos. O plano aumenta para acomodar exemplares. Nós de apresentação clonam a hierarquia, compartilhando buffers e materiais, sem modificar o grupo de origem usado nas exportações. O amostrador CPU replica as três ondas do shader; apenas espécies livres flutuantes recebem deslocamento vertical. Não há colisão, inclinação física, reflexão de objetos nem distribuição automática; configurações da água e shader não fazem parte deste JSON de layout. Validação gráfica e benchmark pendentes.
+
+## Composição V2 · edição e aparência
+
+O modo mover seleciona malhas por raycast, desloca no plano Y=0 com offset de seleção, captura o ponteiro e cancela com Esc. A geometria não é reconstruída durante o arraste; apenas a posição do nó visual muda. O enquadramento e orçamento permanecem limitados. O layout V2 inclui aparência (água, shader, visibilidade, noite), valida limites e preserva leitura V1. Não salva a câmera nem estado transitório de interação. A validação manual de toque/mouse e WebGL permanece pendente.

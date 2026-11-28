@@ -333,3 +333,7 @@ A revisão do código confirmou que todos os estilos partem de volumes opacos de
 ### AQU-03 · Composição experimental
 
 - Seleção, duplicação, remoção, posicionamento, escala, rotação e persistência de até oito exemplares. Flutuação vertical sincronizada com a superfície, sem inclinação ou deslocamento horizontal. Validação visual e medição em hardware real pendentes. Próximos: posicionamento por clique/arraste, reflexos reais opcionais, novos perfis botânicos.
+
+### AQU-03 · Manipulação direta
+
+- Modo de posicionamento por raycast, arraste no plano XZ, cancelamento por Esc e campos sincronizados. Layout V2 com aparência da lagoa e importação V1. Validação interativa WebGL pendente; próximos reflexos e correnteza.

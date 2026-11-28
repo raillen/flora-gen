@@ -38,3 +38,30 @@ test('water height sampling is bounded, deterministic and disabled when hidden',
     water.mesh.visible=false;assert.equal(water.sampleHeight(.2,.3),0);
   }finally{water.dispose();}
 });
+
+import * as Three from 'three';
+import { createPondAppearance } from '../src/model/assets/pond-settings';
+import { clampPondPosition,pickPondPlant } from '../src/rendering/vegetation/pond-interaction';
+test('V2 layout saves pond settings and rejects invalid appearance',()=>{
+  const appearance=createPondAppearance();appearance.shader='comic';appearance.night=true;appearance.water.agitation=.45;
+  const next={...layout,version:2,appearance};
+  assert.deepEqual(parseAquaticLayout(JSON.parse(JSON.stringify(next))),next);
+  assert.throws(()=>parseAquaticLayout({...next,appearance:{...appearance,shader:'invalid'}}));
+  assert.throws(()=>parseAquaticLayout({...next,appearance:{...appearance,water:{...appearance.water,opacity:2}}}));
+  assert.equal(parseAquaticLayout(layout).version,1);
+});
+test('pointer ray selects a plant and placement preview leaves its source intact',()=>{
+  const scene=createAquaticScene(),first=plant(1),asset=generateAquaticAsset(first.recipe);
+  try{
+    scene.sync([{...first,asset}],1);
+    const node=scene.root.children[0]!;
+    const box=new Three.Box3().setFromObject(node);const center=box.getCenter(new Three.Vector3());
+    const proxy=new Three.Mesh(new Three.SphereGeometry(.1),new Three.MeshBasicMaterial());
+    proxy.position.copy(node.worldToLocal(center.clone()));node.add(proxy);
+    const raycaster=new Three.Raycaster(center.clone().add(new Three.Vector3(0,5,0)),new Three.Vector3(0,-1,0));
+    assert.equal(pickPondPlant(raycaster,scene.root),1);
+    scene.move(1,2,3);assert.equal(node.position.x,2);assert.equal(node.position.z,3);assert.equal(asset.group.position.x,0);
+    assert.deepEqual(clampPondPosition(30,-25),{x:12,z:-12});
+    proxy.geometry.dispose();proxy.material.dispose();
+  }finally{scene.dispose();}
+});

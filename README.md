@@ -86,3 +86,7 @@ A categoria Aquáticas oferece uma superfície de água procedural, com agitaç�
 ### Composição da lagoa
 
 Em Modelos, adicione uma cópia, selecione exemplares e altere espécie, seed, posição X/Z, rotação e escala. Até oito exemplares e 600 mil triângulos. Salve/abra a composição em JSON separado; as exportações OBJ/GLB/HTML/receita continuam individuais e no pivô original. Plantas livres flutuantes seguem a altura das ondas; as enraizadas permanecem fixas.
+
+### Edição direta da lagoa
+
+Ative o botão de mão na viewport para entrar em vista superior e selecionar/arrastar um exemplar. Esc cancela o arraste; desative a mão para orbitar. A composição JSON V2 salva água, shader, visibilidade e dia/noite, além das plantas; V1 segue importável. A exportação individual não muda.

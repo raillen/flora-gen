@@ -1,18 +1,10 @@
 import * as Three from 'three';
 import type { ShaderMode } from '../../model/settings';
 
-export interface PondSettings {
-  agitation: number;
-  speed: number;
-  direction: number;
-  size: number;
-  opacity: number;
-  tint: string;
-}
-export const pondDefaults: Readonly<PondSettings> = {
-  agitation: .28, speed: .7, direction: 35, size: 1.25, opacity: .68, tint: '#4e9c9c',
-};
-export const pondModes = ['standard','toon','comic','clay','blueprint','holo'] as const;
+import { pondDefaults } from '../../model/assets/pond-settings';
+import type { PondSettings } from '../../model/assets/pond-settings';
+export { pondDefaults,pondModes } from '../../model/assets/pond-settings';
+export type { PondSettings } from '../../model/assets/pond-settings';
 const styles: Record<ShaderMode,{ mode:number; base:string; shallow:string; highlight:string }> = {
   standard:{mode:0,base:'#195b63',shallow:'#70bdb1',highlight:'#def5ed'},
   toon:{mode:1,base:'#237b99',shallow:'#62c5c0',highlight:'#e5fcf4'},

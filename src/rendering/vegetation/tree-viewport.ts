@@ -10,6 +10,8 @@ import { createAquaticWater } from './aquatic-water';
 import type { PondSettings } from './aquatic-water';
 import { createAquaticScene } from './aquatic-scene';
 import type { PondPlant } from './aquatic-scene';
+import { createPondInteraction } from './pond-interaction';
+import type { PondInteractionCallbacks } from './pond-interaction';
 import { createAquaticComposition } from './aquatic-composition';
 import type { ShaderMode } from '../../model/settings';
 
@@ -56,6 +58,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   const water=createAquaticWater();scene.add(water.mesh);
   const composition=createAquaticComposition();
   const aquaticScene=createAquaticScene();scene.add(aquaticScene.root,aquaticScene.marker);
+  const pondInteraction=createPondInteraction(canvas,camera,aquaticScene.root);
   let compositionMode:ShaderMode='standard';
   const grid = createStageGrid(-0.01);
   scene.add(grid);
@@ -303,6 +306,9 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     setAsset,
     setAquaticScene,
     selectAquaticPlant(id:number){aquaticScene.select(id);draw();},
+    configurePondInteraction(callbacks:PondInteractionCallbacks){pondInteraction.configure(callbacks);},
+    setPondEditing(enabled:boolean){pondInteraction.setEnabled(enabled);controls.enabled=!enabled;if(enabled)setAutoRotate(false);},
+    previewPondPosition(id:number,x:number,z:number){aquaticScene.move(id,x,z);draw();},
     setWaterPreview(enabled:boolean){water.mesh.visible=enabled&&asset?.recipe.generatorId==='aquatic';draw();startAnimation();},
     setPondSettings(settings:PondSettings){water.configure(settings);draw();startAnimation();},
     setCompositionMode(mode:ShaderMode){compositionMode=mode;water.setStyle(mode);composition.configure(aquaticScene.size?aquaticScene.root:asset?.recipe.generatorId==='aquatic'?asset.group:undefined,mode);draw();startAnimation();},
@@ -322,7 +328,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-      controls.dispose();
+      pondInteraction.dispose();controls.dispose();
       composition.dispose();
       if(aquaticScene.size)aquaticScene.dispose();else{asset?.dispose();aquaticScene.dispose();}
       environment.dispose();
