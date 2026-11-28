@@ -31,9 +31,9 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas (protótipos V8–V10 com fusão lenhosa, copa em lobos e acabamento na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
+- [ ] Árvores frondosas (protótipos V8–V10 com fusão lenhosa, copa em lobos e acabamento, mais seis estilos adicionais na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
 - [ ] Coníferas
-- [ ] Arbustos (protótipo de múltiplas hastes no laboratório V3; revisão artística e integração pendentes)
+- [ ] Arbustos (gerador independente V1, seis presets e sete estilos experimentais; integração WebGL e revisão artística pendentes)
 - [ ] Flores
 - [ ] Gramíneas
 - [ ] Pedras
@@ -209,8 +209,55 @@ A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 
 ### Nature Studio: direção de produto
 
 - [ ] Validar inspetor com abas e catálogo em desktop/mobile/teclado; integrar categorias ao editor principal sem duplicar recursos.
-- [ ] Validar os seis presets de arbusto independentes e estilos Cartoon Cozy/Stylized denso (núcleo verificado isoladamente; WebGL e revisão artística pendentes).
+- [ ] Validar os seis presets de arbusto independentes e os sete estilos (núcleo verificado isoladamente; WebGL e revisão artística pendentes).
 - [ ] Refinar árvores cartoon (carvalho, salgueiro, bordo, bétula e ipês) com silhuetas e folhas esculpidas; revisar florada e proporções.
 - [ ] GLB com cores de vértice e materiais; teste real WebGL e aprovação artística antes de expansão.
 
 - [ ] Validar os sete estilos por categoria, seus parâmetros próprios e edição automática (prévia Canvas verificada; build WebGL pendente); medir latência dos geradores pesados e transições de câmera. Verificar build, WebGL, importação/exportação e aparência antes de aprovar.
+
+### Consolidação do Nature Studio
+
+Estado em 28/11/2026: sete estilos por categoria e edição automática presentes no código da branch experimental. Nenhum dos estilos tem aprovação artística final; build integral e WebGL pendentes. Consulte [limitações por estilo](docs/props/CARTOON_E_ARBUSTOS.md#limitações-atuais-28112026) e [evidências](docs/props/ENTREGA_ARVORES.md). Esta fila técnica complementa, sem substituir, as prioridades P0–P4 das 138 famílias. Aqui P0 = bloqueador de qualidade/validação, P1 = alta prioridade após baseline, P2 = expansão.
+
+#### P0 · validação, interface e qualidade visual
+
+| ID | Pendência | Critério de aceite proposto |
+|---|---|---|
+| NAT-01 | Build e regressões do repositório; ambiente WebGL e prévia do build real | `npm ci`, `npm test`, `npm run build` bem-sucedidos; abrir rotas reais sem erros, V1–V10 e sete estilos por categoria; preservar receitas e arquitetura. |
+| NAT-02 | Edição automática e controles por estilo | Cada parâmetro visível tem efeito mensurável/visual; nenhuma opção incompatível; verificar valores inválidos, mudanças rápidas, câmera, troca de modelo/estilo/versão e importação. |
+| NAT-03 | Baseline artístico reproduzível | Aprovar carvalho, ipê-amarelo e arbusto florido em cada estilo; vistas frente, lateral, topo e detalhe, luz fixa, seed registrada. Capturas Three.js, não só Canvas. |
+| NAT-04 | Madeira e arquitetura Stylized | Raízes naturais, junções suaves, espessuras hierárquicas, UVs coerentes, casca menos repetitiva e silhueta específica por espécie. Sem ilhas ou faces inválidas. |
+| NAT-05 | Folhas, flores e copas Stylized | Atlas com volume, variação e alpha coerente; cachos sem placas evidentes; estágios distintos; teste de iluminação traseira, LODs e cobertura sem colisões grosseiras. |
+| NAT-06 | Cartoon Cozy | Copas esculpidas coesas, troncos e raízes com proporções próprias, folhas e pétalas reconhecíveis por espécie, orçamento geométrico menor sem perder leitura. |
+| NAT-07 | Low Poly Faceted | Geometria deliberadamente simplificada, normais por face, flores econômicas e paleta consistente, inclusive ipês. |
+| NAT-08 | Hand Painted | Atlas e materiais originais com pinceladas direcionais e variação de pigmentação; textura distinta de casca, folhas e pétalas; leitura próxima e distante. |
+| NAT-09 | Toon Fantasy | Silhuetas próprias, faixas de luz e sombras previsíveis, opções de contorno quando úteis; validar iluminação e parâmetros no shader real. |
+| NAT-10 | Voxel | Ocupação sem lacunas indevidas, resolução controlada, faces internas removidas e mesclagem de faces externas; movimento que preserve blocos. |
+| NAT-11 | Retro PS1 | Modelos e flores econômicos, atlas pixelados, paleta e precisão configuráveis; efeitos retrô opcionais sem chamar de emulação completa. |
+| NAT-12 | Arbustos independentes | Seis presets com silhueta, folhas e flores específicas; dimensões e base coerentes; cerca viva modular tratada separadamente; compatibilidade de receitas legadas. |
+
+#### P1 · consolidação técnica e produto
+
+| ID | Pendência | Critério de aceite proposto |
+|---|---|---|
+| NAT-13 | Desempenho durante edição | Medir tempo p50/p95 de geração e resposta, FPS e memória em dispositivo de referência. Avaliar workers, cancelamento de geração obsoleta, prévia leve durante arraste e cache de materiais/geometria. |
+| NAT-14 | LOD, instancing e overdraw | Definir orçamentos por estilo e prop; reduzir malhas, chamadas e transparência; transições com silhueta/âncoras estáveis. Testar uma árvore e uma cena densa. |
+| NAT-15 | Vento hierárquico e materiais vegetais | Vento GPU com ancoragem em tronco, galhos, folhas e flores; verificar repouso, amplitude, direção e LOD. Transmissão/normal map validados sob luz real; avaliar depth/paralaxe opcional. |
+| NAT-16 | Exportação GLB/glTF e interoperabilidade | Reimportar em Three.js e Blender; escala, pivô, geometria, cores, alpha, UV e materiais preservados quando suportados. Documentar fallback de shaders/vento; OBJ/JSON continuam disponíveis. |
+| NAT-17 | UX integrada e persistência | Catálogo de arquitetura e natureza com miniaturas renderizadas, parâmetros filtrados, presets próprios, estados de geração e erro, restaurar/undo/redo, teclado e toque. Uma prévia derivada do mesmo build. |
+| NAT-18 | Fundação modular comum | Contrato de asset, conectores, limites, superfícies de suporte, seed e versão; reuso sem quebrar receitas existentes. Validar integração com arquitetura e futuros props. |
+| NAT-19 | Testes de qualidade contínuos | Matriz de espécies, estilos, estágios, LODs, seeds e importação; regressões visuais e geométricas; medir desempenho e registrar aprovação sem atualizar baselines indiscriminadamente. |
+
+#### P2 · expansão após consolidação
+
+| ID | Pendência | Próxima entrega |
+|---|---|---|
+| NAT-20 | Coníferas, pedras, flores e gramíneas | Geradores independentes na fila artística original; compartilhar motores e estilos; aprovar referência visual antes de multiplicar presets. |
+| NAT-21 | Cercas vivas, vasos e jardineiras | Módulos conectáveis e encaixe de plantas; não confundir preset de arbusto com gerador de cerca viva contínua. |
+| NAT-22 | Demais props essenciais e utilitários | Retomar as primeiras 25 famílias do catálogo, incluindo cercas, muros, caixas, barris, postes e bancos. |
+| NAT-23 | Vegetação complementar | Cogumelos, samambaias, cactos, palmeiras, trepadeiras, troncos, tocos e demais famílias da fila P1. |
+| NAT-24 | Novas espécies ornamentais | Jacarandá, flamboyant, cerejeira e demais perfis da pesquisa, após aprovação dos ipês. |
+| NAT-25 | Pomar (adiado por decisão de escopo) | Módulo separado com estágios de crescimento, botão, flor, fruto verde/maduro e colheita; não implementar agora. |
+| NAT-26 | Composição de ambientes | Após biblioteca e exportação estáveis, espalhamento, biomas, jardins e florestas, depois demais famílias P2–P4. |
+
+**Ordem recomendada:** NAT-01 a NAT-03 primeiro; depois refinar os sete estilos e arbustos em pequenos lotes, sem criar nova versão apenas para acumular recursos. NAT-13 a NAT-19 podem avançar quando necessários para atingir os critérios P0. Os IDs não representam prazos nem funcionalidades entregues. Todas as linhas continuam abertas; a priorização é proposta técnica.

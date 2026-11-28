@@ -83,6 +83,7 @@ Criar uma árvore frondosa com qualidade de referência, preservando o gerador a
 - [Pesquisa de vegetação](PESQUISA_VEGETACAO.md): técnicas, espécies, parâmetros, materiais, vento, LOD e fontes.
 - [Flores volumétricas](FLORES_VOLUMETRICAS.md): comparação de cards dobrados, corolas 3D e billboard clouds; experimentos V5.
 - [Pomar](POMARES.md): especificação futura, sem frutificação implementada.
-- [Entrega experimental](ENTREGA_ARVORES.md): evidência e limitações das versões V1–V4.
+- [Entrega experimental](ENTREGA_ARVORES.md): evidências e limitações das versões V1–V10 e da prévia de estilos.
 
-- [Nature Studio: cartoon e arbustos](CARTOON_E_ARBUSTOS.md): referências de jogos, interface e novos contratos.
+- [Nature Studio: cartoon e arbustos](CARTOON_E_ARBUSTOS.md): referências de jogos, interface, contratos e limitações dos sete estilos.
+- [Consolidação do Nature Studio](../../ROADMAP.md#consolidação-do-nature-studio): pendências priorizadas antes de retomar a expansão.
