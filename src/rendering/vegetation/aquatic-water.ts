@@ -151,6 +151,17 @@ export function createAquaticWater(){
     setStyle(next:ShaderMode){mode=next;applyStyle();},
     setNight(night:boolean){uniforms.uNight.value=Number(night);},
     isAnimated(){return mesh.visible&&settings.agitation>0&&settings.speed>0;},
+    sampleHeight(x:number,z:number):number{
+      if(!mesh.visible||settings.agitation===0)return 0;
+      const radius=uniforms.uRadius.value,px=x/radius,pz=z/radius,edge=Math.hypot(px,pz);
+      if(edge>=1)return 0;
+      const direction=uniforms.uDirection.value,windX=Math.cos(direction),windZ=Math.sin(direction);
+      const along=px*windX+pz*windZ,across=-px*windZ+pz*windX;
+      const second=(along*.55+across*.85)/Math.hypot(.55,.85);
+      const third=(along*.85-across*.52)/Math.hypot(.85,.52);
+      const fade=1-Three.MathUtils.smoothstep(edge,.85,1);
+      return (Math.sin(along*16-clock*1.3)*.55+Math.sin(second*24-clock*.9)*.30+Math.sin(third*35-clock*1.7)*.15)*settings.agitation*Math.min(.008,radius*.008)*fade;
+    },
     update(delta:number){if(mesh.visible){clock=(clock+Math.max(0,Math.min(.05,delta))*settings.speed)%10000;uniforms.uTime.value=clock;}},
     dispose(){geometry.dispose();material.dispose();},
   };

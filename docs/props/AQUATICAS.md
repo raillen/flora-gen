@@ -72,3 +72,7 @@ A V2 preserva V1 e adiciona borda de altura configurável, rede inferior simplif
 ## Lagoa procedural · composição
 
 A água usa plano horizontal de 64 × 64 segmentos, com ondas senoidais na GPU, Fresnel aproximado e ondulações de superfície; sem render target, simulação hidrodinâmica ou reflexão real. PBR, Toon, Comic, Clay, Gooch e Holograma compartilham seleção de composição. Os shaders de planta reutilizam fontes da suíte, sem passe de contorno nesta iteração; são temporários durante render. A lagoa não integra a receita nem exportação. Amplitude máxima de deslocamento 8 mm, limitada proporcionalmente ao tamanho da lagoa. A animação para com agitação/velocidade zero ou ao ocultar a água, respeitando preferência de movimento reduzido no padrão. Fonte técnica: https://threejs.org/docs/pages/ShaderMaterial.html. Validação visual e benchmarks pendentes.
+
+## Composição de lagoa V1
+
+Contrato `flora-gen-aquatic-layout` versão 1: até oito receitas independentes, identificadores únicos, posição X/Z ±12 m, rotação 0–360°, escala .25–3, seleção e orçamento total de 600 mil triângulos. O plano aumenta para acomodar exemplares. Nós de apresentação clonam a hierarquia, compartilhando buffers e materiais, sem modificar o grupo de origem usado nas exportações. O amostrador CPU replica as três ondas do shader; apenas espécies livres flutuantes recebem deslocamento vertical. Não há colisão, inclinação física, reflexão de objetos nem distribuição automática; configurações da água e shader não fazem parte deste JSON de layout. Validação gráfica e benchmark pendentes.

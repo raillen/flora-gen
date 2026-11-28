@@ -329,3 +329,7 @@ A revisão do código confirmou que todos os estilos partem de volumes opacos de
 ### AQU-02 · Lagoa de apresentação
 
 - Implementados plano segmentado animado por GPU, Fresnel aproximado, seis respostas de composição, controles de cena e pausa em agitação zero. Aguardam validação visual WebGL e medição de frame time. Flutuabilidade, colocação de múltiplas plantas e reflexões reais ficam para uma fase posterior.
+
+### AQU-03 · Composição experimental
+
+- Seleção, duplicação, remoção, posicionamento, escala, rotação e persistência de até oito exemplares. Flutuação vertical sincronizada com a superfície, sem inclinação ou deslocamento horizontal. Validação visual e medição em hardware real pendentes. Próximos: posicionamento por clique/arraste, reflexos reais opcionais, novos perfis botânicos.

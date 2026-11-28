@@ -14,3 +14,8 @@
 .aquatic-lab #aquatic-pond-controls { display:grid; gap:.55rem; }
 .aquatic-lab #aquatic-pond-controls input[type=range] { width:100%; accent-color:var(--studio-accent); }
 .aquatic-lab #aquatic-pond-controls button { grid-column:1/-1; }
+
+.pond-exemplars { display:grid; gap:.5rem; }
+.pond-exemplar-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+.pond-exemplar-actions button { flex:1; }
+.pond-exemplars p { font-size:.75rem; color:var(--studio-muted); margin:0; }

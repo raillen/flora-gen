@@ -82,3 +82,7 @@ O workflow `aquatic-ci.yml` gera `aquatic-preview.html` como artefato `flora-gen
 ### Lagoa experimental
 
 A categoria Aquáticas oferece uma superfície de água procedural, com agitação, velocidade, direção, tamanho e transparência ajustáveis na aba Cena / Exportar. O shader da composição fica em Aparência e sincroniza a água e a planta; PBR Studio preserva os materiais originais. Água e materiais de apresentação não integram os arquivos exportados. [Prévia Pages](https://raillen.github.io/flora-gen/preview/aquatic-preview.html).
+
+### Composição da lagoa
+
+Em Modelos, adicione uma cópia, selecione exemplares e altere espécie, seed, posição X/Z, rotação e escala. Até oito exemplares e 600 mil triângulos. Salve/abra a composição em JSON separado; as exportações OBJ/GLB/HTML/receita continuam individuais e no pivô original. Plantas livres flutuantes seguem a altura das ondas; as enraizadas permanecem fixas.

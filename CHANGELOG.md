@@ -83,3 +83,5 @@
 - Documentadas as responsabilidades dos módulos, as normas de código e as skills que acompanham o projeto.
 
 - Aquáticas: lagoa procedural com ondas leves, cores e brilho por composição, seis shaders de apresentação compartilhados, controles de agitação/direção/velocidade/escala/transparência e redução de movimento. Exportações preservam materiais originais.
+
+- Aquáticas: edição independente de exemplares em uma lagoa, composição JSON, limites de segurança geométrica, flutuação vertical de plantas livres, exportação individual sem transformação de cena.
