@@ -18,7 +18,7 @@ import './tree-lab.css';
 import { treeStyles,styleNames } from '../model/assets/vegetation-style';
 import type { TreeStyle } from '../model/assets/vegetation-style';
 import { refreshArtMaterials,materialOnlyEdit } from '../rendering/vegetation-style-material';
-import { styleOptionsMarkup,bindStyleControls,bindLiveVegetation } from './vegetation-style-controls';
+import { styleOptionsMarkup,bindStyleControls,bindLiveVegetation,bindNumericSliders } from './vegetation-style-controls';
 import { organizeNatureInspector, labelFor, natureNode } from './nature-inspector';
 
 const fields:readonly [keyof Pick<TreeParameters,'height'|'trunkRadius'|'curvature'|'crownWidth'|'density'|'rootExposure'>,string,number,number][]=[
@@ -113,6 +113,8 @@ export function startTreeLab(){
     {name:'Cena / Exportar',nodes:[natureNode('tree-motion'),natureNode('tree-downloads')]}
   ]);
   const styleControls=bindStyleControls(element('tree-style-options'));
+  const syncSliders=bindNumericSliders(form);
+  let lastStylizedVersion:TreeRecipe['generatorVersion']=10;
   const versionLabel=labelFor('tree-version'),versionDetails=document.createElement('details'),versionSummary=document.createElement('summary');versionDetails.className='nature-advanced';versionSummary.textContent='Versão técnica do gerador';versionLabel.before(versionDetails);versionDetails.append(versionSummary,versionLabel);
   labelFor('tree-species').hidden=true;
   for(const [id,title] of [['tree-v7-fields','Madeira orgânica'],['tree-v8-fields','Fusão volumétrica'],['tree-v9-fields','Arquitetura de copa'],['tree-v5-fields','Flor individual'],['tree-v10-fields','Acabamento e luz']] as const){
@@ -163,6 +165,7 @@ export function startTreeLab(){
     element<HTMLSelectElement>('tree-art-style').value=value.style;
     styleControls.show(value.style,value.styleOptions);
     versionDetails.hidden=value.style!=='faceted';
+    if(value.style==='faceted')lastStylizedVersion=value.generatorVersion;
     for(const card of catalog.querySelectorAll<HTMLButtonElement>('[data-model]')){card.setAttribute('aria-pressed',String(card.dataset.model===(p.ornamental??p.species)));card.disabled=value.generatorVersion<4&&!!card.dataset.model?.startsWith('ipe-');}
     const legacy=labelFor('tree-form-kind');legacy.hidden=p.form!=='shrub';
     element<HTMLSelectElement>('tree-art-style').disabled=p.form==='shrub';
@@ -204,11 +207,15 @@ export function startTreeLab(){
     element<HTMLSelectElement>('tree-health').value=p.health;
     element<HTMLSelectElement>('tree-lod').value=String(value.lod);
     for(const [key] of fields)element<HTMLInputElement>('tree-'+key).value=String(p[key]);
+    syncSliders();
   }
   function readControls(){
     const version=Number(element<HTMLSelectElement>('tree-version').value),selection=element<HTMLSelectElement>('tree-species').value;
     const ornamental=selection.startsWith('ipe-')?selection:undefined;
     const parameters=Object.fromEntries(fields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber]));
+    const radiusInput=element<HTMLInputElement>('tree-trunkRadius'),limit=parameters.height!*0.12;
+    if(parameters.trunkRadius!>limit){parameters.trunkRadius=Math.max(0.06,Math.floor(limit*1000)/1000);radiusInput.value=String(parameters.trunkRadius);}
+    radiusInput.max=String(Math.min(0.9,limit));
     const advanced=version>=4?{...Object.fromEntries(advancedFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),crownShape:element<HTMLSelectElement>('tree-crown-shape').value,bloomStage:element<HTMLSelectElement>('tree-bloom-stage').value,...(ornamental?{ornamental}:{})}:{};
     const floral=version>=5?{...Object.fromEntries(flowerFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])),flowerModel:version===5&&element<HTMLSelectElement>('tree-flower-model').value==='baked'?'hybrid':element<HTMLSelectElement>('tree-flower-model').value,...(version>=6?{corollaFraction:element<HTMLInputElement>('tree-corollaFraction').valueAsNumber}:{})}:{};
     const wood=version>=7?Object.fromEntries(woodFields.map(([key])=>[key,element<HTMLInputElement>('tree-'+key).valueAsNumber])):{};
@@ -277,7 +284,7 @@ export function startTreeLab(){
     }
     submit();
   });
-  element<HTMLSelectElement>('tree-art-style').addEventListener('change',()=>{const style=element<HTMLSelectElement>('tree-art-style').value as TreeStyle;if(style!=='faceted')element<HTMLSelectElement>('tree-version').value='10';styleControls.show(style,undefined,true);submit();});
+  element<HTMLSelectElement>('tree-art-style').addEventListener('change',()=>{const style=element<HTMLSelectElement>('tree-art-style').value as TreeStyle;element<HTMLSelectElement>('tree-version').value=String(style!=='faceted'?10:recipe.parameters.ornamental?Math.max(4,lastStylizedVersion):lastStylizedVersion);styleControls.show(style,undefined,true);submit();});
   element<HTMLSelectElement>('tree-flower-model').addEventListener('change',submit);
   element('tree-full-bloom').addEventListener('click',()=>{
     try{

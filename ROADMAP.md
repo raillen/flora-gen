@@ -213,4 +213,4 @@ A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 
 - [ ] Refinar árvores cartoon (carvalho, salgueiro, bordo, bétula e ipês) com silhuetas e folhas esculpidas; revisar florada e proporções.
 - [ ] GLB com cores de vértice e materiais; teste real WebGL e aprovação artística antes de expansão.
 
-- [ ] Validar os sete estilos por categoria, seus parâmetros próprios e edição automática; medir latência dos geradores pesados e transições de câmera. Verificar build, WebGL, importação/exportação e aparência antes de aprovar.
+- [ ] Validar os sete estilos por categoria, seus parâmetros próprios e edição automática (prévia Canvas verificada; build WebGL pendente); medir latência dos geradores pesados e transições de câmera. Verificar build, WebGL, importação/exportação e aparência antes de aprovar.

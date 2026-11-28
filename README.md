@@ -99,3 +99,5 @@ O guia [Cartoon e arbustos](docs/props/CARTOON_E_ARBUSTOS.md) registra as refer�
 ### Estilos de vegetação e edição automática
 
 Árvores: Stylized HQ (V1–V10), Cartoon Cozy, Low Poly Faceted, Hand Painted, Toon Fantasy, Voxel e Retro PS1. Arbustos: Stylized denso e os seis estilos estilizados. Cada estilo tem controles próprios; os demais ficam ocultos. A versão técnica de árvores fica recolhida e se aplica ao Stylized HQ. Edição por input/change com agrupamento de 140 ms para geometria; pinceladas, faixas Toon e resolução de textura usam atualização apenas de material quando não há outra alteração. A câmera conserva orientação e enquadramento relativo ao editar o mesmo modelo. Exportação JSON inclui opções do estilo; OBJ não preserva os shaders nem todas as cores. Voxel usa voxelização de superfícies, não preenchimento volumétrico; Retro é estilização, não emulação PS1 completa. Build e aprovação artística pendentes.
+
+Na edição de vegetação, use os sliders ou os campos numéricos. Não há botão Aplicar obrigatório. A prévia independente verificada não é o build do editor; as evidências estão no [guia de entrega](docs/props/ENTREGA_ARVORES.md).

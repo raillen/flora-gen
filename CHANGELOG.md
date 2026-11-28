@@ -2,7 +2,7 @@
 
 ## Não publicado
 
-- Nature Studio: sete estilos por categoria, incluindo Low Poly Faceted, Hand Painted, Toon Fantasy, Voxel e Retro PS1. Opções de design validadas e persistidas separadamente. Edição automática, agrupamento de eventos de geometria, atualização de materiais e preservação da câmera. Versão técnica recolhida, estilos antigos preservados. Implementação experimental, build e WebGL pendentes.
+- Nature Studio: sete estilos por categoria, incluindo Low Poly Faceted, Hand Painted, Toon Fantasy, Voxel e Retro PS1. Opções de design validadas e persistidas separadamente. Edição automática, agrupamento de eventos de geometria, atualização de materiais e preservação da câmera. Versão técnica recolhida, estilos antigos preservados. Sliders com entrada numérica e prévia unificada verificada. Implementação experimental, build e WebGL pendentes.
 
 - Nature Studio: navegação separada Árvores/Arbustos, inspetor tabulado com catálogo de modelos e controles agrupados, visual alinhado à paleta do PolyCraft. Receita de arbustos V1 independente com seis presets e dois estilos; árvores V10 ganham estilo cartoon com volumes lobados, folhas e flores geométricas. Validação de build e visual pendente. Refinadas folhas curvadas e posição da folhagem dos arbustos; verificação isolada registrada.
 

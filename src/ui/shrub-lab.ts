@@ -1,7 +1,7 @@
 import { shrubArtStyles,styleNames } from '../model/assets/vegetation-style';
 import type { ShrubArtStyle } from '../model/assets/vegetation-style';
 import { refreshArtMaterials,materialOnlyEdit } from '../rendering/vegetation-style-material';
-import { styleOptionsMarkup,bindStyleControls,bindLiveVegetation } from './vegetation-style-controls';
+import { styleOptionsMarkup,bindStyleControls,bindLiveVegetation,bindNumericSliders } from './vegetation-style-controls';
 import { createShrubRecipe,parseShrubRecipe,shrubNames,shrubFields,shrubTypes } from '../model/assets/shrub';
 import type { ShrubRecipe } from '../model/assets/shrub';
 import { generateShrubAsset } from '../generators/vegetation/shrub-asset';
@@ -19,15 +19,17 @@ export function startShrubLab(){
   const labels=(keys:readonly string[])=>keys.map(key=>labelFor('shrub-'+key));
   organizeNatureInspector(form.parentElement!,[{name:'Modelos',nodes:[field('shrub-catalog'),...labels(['style','seed','lod'])]},{name:'Geometria',nodes:labels(shrubFields.slice(0,7).map(f=>f[0]))},{name:'Aparência',nodes:[...labels(['stage','leafColor','flowerColor','flowerDensity','flowerSize']),field('shrub-style-options')]},{name:'Cena / Exportar',nodes:[field('shrub-wind'),field('shrub-exports')]}]);
   const styleControls=bindStyleControls(field('shrub-style-options'));
+  const syncSliders=bindNumericSliders(form);
   const bar=form.querySelector('.nature-submit');if(bar)form.append(bar);
   let recipe=createShrubRecipe(),asset:ReturnType<typeof generateShrubAsset>|undefined;
   const viewport=createTreeViewport(field<HTMLCanvasElement>('tree-canvas'),calls=>{if(asset)field('tree-metrics').textContent=asset.triangles.toLocaleString('pt-BR')+' triângulos · '+calls+' chamadas · '+asset.metadata.dimensions[1].toFixed(2)+' m';});
   function controls(){
-    styleControls.show(recipe.style,recipe.styleOptions);labelFor('shrub-leafSize').hidden=recipe.style==='voxel'||recipe.style==='low-poly';
+    styleControls.show(recipe.style,recipe.styleOptions??(recipe.style==='cartoon'?{detail:12}:undefined));labelFor('shrub-leafSize').hidden=recipe.style==='voxel'||recipe.style==='low-poly';
     for(const [key] of shrubFields)field<HTMLInputElement>('shrub-'+key).value=String(recipe.parameters[key]);
     for(const key of ['stage','leafColor','flowerColor'] as const)field<HTMLInputElement>('shrub-'+key).value=recipe.parameters[key];
     field<HTMLInputElement>('shrub-seed').value=recipe.seed;field<HTMLSelectElement>('shrub-style').value=recipe.style;field<HTMLSelectElement>('shrub-lod').value=String(recipe.lod);
     for(const button of form.querySelectorAll<HTMLButtonElement>('[data-shrub]'))button.setAttribute('aria-pressed',String(button.dataset.shrub===recipe.parameters.type));
+    syncSliders();
   }
   function wind(){viewport.setWind(Number(field<HTMLInputElement>('shrub-strength').value),Number(field<HTMLInputElement>('shrub-speed').value),Number(field<HTMLInputElement>('shrub-direction').value)*Math.PI/180);}
   function render(value:ShrubRecipe){live.cancel();if(asset&&JSON.stringify(recipe)===JSON.stringify(value))return;if(asset&&materialOnlyEdit(recipe,value)){refreshArtMaterials(asset.group,value.style,value.styleOptions);asset.recipe=value;recipe=value;viewport.redraw();return;}const next=generateShrubAsset(value),preserve=!!asset&&recipe.parameters.type===value.parameters.type;asset=next;recipe=value;viewport.setAsset(next,preserve);controls();wind();status.textContent=shrubNames[value.parameters.type]+' · '+styleNames[value.style]+' · '+value.seed;}

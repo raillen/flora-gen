@@ -43,7 +43,7 @@ export function bindLiveVegetation(form:HTMLFormElement,apply:()=>void,skip:(tar
   function flush(){cancel();apply();}
   function schedule(event:Event){
     const target=event.target;
-    if(!(target instanceof HTMLInputElement||target instanceof HTMLSelectElement)||skip(target)||target.disabled||target.type==='file')return;
+    if(!(target instanceof HTMLInputElement||target instanceof HTMLSelectElement)||skip(target)||target.disabled||target.type==='file'||target.classList.contains('nature-scrubber'))return;
     if(!target.checkValidity()||(target.type==='number'&&!Number.isFinite(target.valueAsNumber)))return;
     cancel();
     if(target.dataset.styleKey&&['brushScale','brushStrength','bands','textureSize'].includes(target.dataset.styleKey)){frame=requestAnimationFrame(flush);return;}
@@ -53,4 +53,28 @@ export function bindLiveVegetation(form:HTMLFormElement,apply:()=>void,skip:(tar
   form.addEventListener('submit',event=>{event.preventDefault();flush();});
   window.addEventListener('pagehide',cancel,{once:true});
   return {cancel,flush};
+}
+
+/** Match the building inspector: precise numeric entry and a scrubber for quick edits. */
+export function bindNumericSliders(form:HTMLFormElement){
+  const pairs:{number:HTMLInputElement;slider:HTMLInputElement}[]=[];
+  for(const number of form.querySelectorAll<HTMLInputElement>('input[type="number"]')){
+    const label=number.closest('label');if(!label||!number.min||!number.max)continue;
+    const slider=document.createElement('input');slider.type='range';slider.className='nature-scrubber';
+    slider.setAttribute('aria-label',(label.textContent??'Valor').trim()+' (controle deslizante)');
+    const sync=()=>{
+      slider.min=number.min;slider.max=number.max;
+      slider.step=number.step==='any'||!number.step?String((Number(number.max)-Number(number.min))>5?0.05:0.01):number.step;
+      slider.value=number.value;slider.disabled=number.disabled;
+    };
+    for(const event of ['input','change'] as const)slider.addEventListener(event,()=>{
+      number.value=slider.value;number.dispatchEvent(new Event(event,{bubbles:true}));
+    });
+    number.addEventListener('input',sync);number.addEventListener('change',sync);
+    label.append(slider);pairs.push({number,slider});
+    sync();
+  }
+  return ()=>{
+    for(const {number,slider} of pairs){slider.min=number.min;slider.max=number.max;slider.value=number.value;slider.disabled=number.disabled;}
+  };
 }
