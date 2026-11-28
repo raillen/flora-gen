@@ -43,14 +43,14 @@ const palettes={
 } as const;
 function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
   const {diameter,opening,tubeRatio,rotation,tint,bud}=flower,frame=basis(flower.direction,rotation);
-  const segments=recipe.lod===0?15:10,rings=recipe.lod===0?4:3,baseRadius=diameter*0.5;
+  const segments=recipe.lod===0?20:10,rings=recipe.lod===0?4:3,baseRadius=diameter*0.5;
   const length=diameter*0.90*tubeRatio*(bud?0.72:1);
   const palette=palettes[recipe.parameters.ornamental??'ipe-pink'];
   const ruffle=recipe.parameters.petalRuffle??flowerDefaultsV5.petalRuffle;
   function point(t:number,a:number){
     const rim=Math.pow(t,3.5);
     const profile=bud?0.20+0.20*Math.sin(Math.PI*t)-0.18*Math.pow(t,7):0.14+0.15*t+opening*0.75*Math.pow(t,2.9);
-    const lobe=bud?1:1+rim*(0.17*Math.cos(5*a)+ruffle*0.25*Math.sin(11*a));
+    const lobe=bud?1:1+rim*(0.14*Math.cos(5*a)+ruffle*0.25*Math.sin(11*a));
     const radius=baseRadius*profile*lobe;
     const z=length*t+baseRadius*rim*(bud?0:0.13*Math.cos(5*a)+ruffle*0.4*Math.sin(9*a));
     return world(flower.base,frame,radius*Math.cos(a),radius*Math.sin(a),z);
@@ -76,26 +76,31 @@ function individualCards(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
   const frame=basis(flower.direction,flower.rotation),diameter=flower.diameter,width=diameter*(flower.bud?0.42:flower.opening),length=diameter*0.90*flower.tubeRatio*(flower.bud?0.72:1);
   const bend=recipe.parameters.cardBend??flowerDefaultsV5.cardBend;
   const color:Vector=[flower.tint,flower.tint,flower.tint];
-  const planeCount=recipe.lod===2?1:2,subdivisions=recipe.lod===2?1:2;
+  const planeCount=2,subdivisions=recipe.lod===0?2:1;
   for(let plane=0;plane<planeCount;plane++){
     const start=mesh.positions.length/3,axis=plane===0?frame.x:frame.y,normal=unit(cross(axis,frame.z));
     for(let i=0;i<=subdivisions;i++)for(let j=0;j<=subdivisions;j++){
       const u=j/subdivisions,v=i/subdivisions,w=(u-0.5)*width;
       const p=add(add(flower.base,scale(frame.z,length*v)),add(scale(axis,w),scale(normal,diameter*bend*Math.sin(Math.PI*v)*(1-Math.abs(2*u-1)))));
       const uv=cardUV(flower.bud?3:2,u,v);
-      vertex(mesh,p,normal,...uv,color,v*v*0.42);
+      const du=diameter*bend*Math.sin(Math.PI*v)*(u<0.5?2:u>0.5?-2:0);
+      const dv=diameter*bend*Math.PI*Math.cos(Math.PI*v)*(1-Math.abs(2*u-1));
+      const curvedNormal=unit(cross(add(scale(axis,width),scale(normal,du)),add(scale(frame.z,length),scale(normal,dv))));
+      vertex(mesh,p,curvedNormal,...uv,color,v*v*0.42);
     }
     grid(mesh,start,subdivisions,subdivisions);
   }
   // A separate shallow mouth card supplies the front view, not another full spray.
   if(!flower.bud&&recipe.lod!==2){
     const start=mesh.positions.length/3;
-    for(let i=0;i<=2;i++)for(let j=0;j<=2;j++){
-      const u=j/2,v=i/2,x=(u-0.5)*width,y=(v-0.5)*width;
+    for(let i=0;i<=subdivisions;i++)for(let j=0;j<=subdivisions;j++){
+      const u=j/subdivisions,v=i/subdivisions,x=(u-0.5)*width,y=(v-0.5)*width;
       const cup=diameter*bend*(x*x+y*y)/Math.max(width*width*0.5,1e-8);
-      const uv=cardUV(flower.rotation>Math.PI?1:0,u,v);vertex(mesh,world(flower.base,frame,x,y,length+cup),frame.z,...uv,color,0.42);
+      const slope=diameter*bend*2/Math.max(width*width*0.5,1e-8);
+      const curvedNormal=unit(add(frame.z,add(scale(frame.x,-x*slope),scale(frame.y,-y*slope))));
+      const uv=cardUV(flower.rotation>Math.PI?1:0,u,v);vertex(mesh,world(flower.base,frame,x,y,length+cup),curvedNormal,...uv,color,0.42);
     }
-    grid(mesh,start,2,2);
+    grid(mesh,start,subdivisions,subdivisions);
   }
 }
 function pedicel(mesh:FlowerMesh,from:Vector,to:Vector,diameter:number){

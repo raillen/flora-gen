@@ -181,7 +181,7 @@ export function startTreeLab(){
     const selection=element<HTMLSelectElement>('tree-species').value;
     const ornamental=ornamentalPresets.find(id=>id===selection);
     if(ornamental){
-      setControls({...recipe,generatorVersion:recipe.generatorVersion===5?5:4,seed:element<HTMLInputElement>('tree-seed').value,parameters:{...treePresets.oak,ornamental,bloomStage:'bloom',height:6.2,trunkRadius:0.28,crownWidth:1.10,rootExposure:0.30,branchStart:0.43,flowerDensity:1,flowerScale:1.2,leafDensity:0.85}});
+      setControls({...recipe,generatorVersion:recipe.generatorVersion===5?5:4,seed:element<HTMLInputElement>('tree-seed').value,parameters:{...treePresets.oak,ornamental,bloomStage:'bloom',height:6.2,trunkRadius:0.28,crownWidth:1.10,rootExposure:0.30,branchStart:0.43,flowerDensity:1,flowerScale:1.2,leafDensity:0.85,...(recipe.generatorVersion===5?{flowerDiameter:0.17,clusterSpread:0.18,clusterDepth:0.65}: {})}});
       submit();return;
     }
     const species=selection as TreeSpecies;
