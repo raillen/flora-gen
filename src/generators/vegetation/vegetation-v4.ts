@@ -75,8 +75,8 @@ export function generateVegetationV4(recipe:TreeRecipe):VegetationMeshV4[]{
   const p=recipe.parameters,options={...vegetationDefaults,...p},isIpe=!!p.ornamental;
   const ipes={spread:0.37,rise:0.16,start:0.36,end:0.80,drop:0.02,leaf:0.85};
   const q=isIpe?ipes:profiles[p.species],lod=recipe.lod,shrub=p.form==='shrub';
-  const shape=options.crownShape,spreadFactor=shape==='columnar'?0.62:shape==='spreading'?1.34:shape==='open'?1.12:1;
-  const riseFactor=shape==='columnar'?1.38:shape==='spreading'?0.72:1;
+  const shape=options.crownShape,spreadFactor=shape==='columnar'?0.62:shape==='spreading'?1.34:shape==='open'?1.12:shape==='rounded'?1.08:1;
+  const riseFactor=shape==='columnar'?1.38:shape==='spreading'?0.72:shape==='rounded'?0.85:1;
   const stage=p.bloomStage??(isIpe?'bloom':'foliage');
   const flowerFraction=stage==='buds'?0.48:stage==='bloom'?1:stage==='fading'?0.36:0;
   const leafFraction=stage==='bare'?0:isIpe&&stage==='bloom'?0.035:isIpe&&stage==='buds'?0.08:isIpe&&stage==='fading'?0.45:1;

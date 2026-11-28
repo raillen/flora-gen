@@ -6,6 +6,7 @@ import { createTaperedSweep } from './sweep';
 import { buildTreeShape } from './tree-shape';
 import { generateTreeMeshV2 } from './tree-mesh-v2';
 import { generateVegetationV3, deformVegetation } from './vegetation-v3';
+import { generateVegetationV4 } from './vegetation-v4';
 import type { CrownAnchor } from './tree-shape';
 
 const palettes = {
@@ -114,11 +115,11 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
 
 interface WindMesh { geometry:Three.BufferGeometry; rest:Float32Array; live:Float32Array; weights:Float32Array; }
 
-export type VegetationTextureFactory = (kind:'bark'|'foliage')=>Three.Texture;
+export type VegetationTextureFactory = (kind:'bark'|'foliage'|'flowers'|'normal'|'roughness')=>Three.Texture | undefined;
 
 function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:VegetationTextureFactory):WindMesh[]{
   const windMeshes:WindMesh[]=[];
-  for(const data of generateVegetationV3(recipe)){
+  for(const data of recipe.generatorVersion===4?generateVegetationV4(recipe):generateVegetationV3(recipe)){
     const geometry=new Three.BufferGeometry();
     const rest=new Float32Array(data.positions), live=rest.slice();
     geometry.setAttribute('position',new Three.BufferAttribute(live,3).setUsage(Three.DynamicDrawUsage));
@@ -126,13 +127,16 @@ function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture?:Veget
     geometry.setAttribute('uv',new Three.Float32BufferAttribute(data.uvs,2));
     geometry.setAttribute('color',new Three.Float32BufferAttribute(data.colors,3));
     geometry.setIndex(data.indices);geometry.computeBoundingBox();geometry.computeBoundingSphere();
-    const foliage=data.name==='foliage';
+    const foliage=data.name!=='bark';
     // The browser owns texture creation; Node tests can generate geometry without Canvas.
     const map=createTexture?.(data.name);
     const material=new Three.MeshStandardMaterial({map,vertexColors:true,color:map?'#ffffff':foliage?'#729a54':'#79583c',
       roughness:0.92,metalness:0,side:foliage?Three.DoubleSide:Three.FrontSide,alphaTest:foliage&&map?0.4:0,transparent:false});
-    if(!foliage&&map){material.bumpMap=map;material.bumpScale=0.07;}
-    if(foliage){material.emissive.set('#496634');material.emissiveIntensity=0.13;}
+    if(!foliage&&map){
+      if(recipe.generatorVersion===4){material.normalMap=createTexture?.('normal')??null;material.roughnessMap=createTexture?.('roughness')??null;material.roughness=1;}
+      else{material.bumpMap=map;material.bumpScale=0.07;}
+    }
+    if(foliage){material.emissive.set(data.name==='flowers'?'#b59a87':'#496634');material.emissiveIntensity=data.name==='flowers'?0.07:0.13;}
     material.name=data.name;
     const mesh=new Three.Mesh(geometry,material);mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;
     // The static bounding sphere does not include the largest wind displacement.
@@ -147,7 +151,7 @@ export function generateDeciduousTree(input:TreeRecipe,createTexture?:Vegetation
   const group=new Three.Group();group.name='Deciduous_'+p.species;
   if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
   else if(recipe.generatorVersion===2)populateTreeV2(group,recipe);
-  const windMeshes=recipe.generatorVersion===3?populateTreeV3(group,recipe,createTexture):[];
+  const windMeshes=recipe.generatorVersion>=3?populateTreeV3(group,recipe,createTexture):[];
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds=new Three.Box3().setFromObject(group);
   for(const child of group.children) child.position.y-=originalBounds.min.y;
@@ -165,6 +169,6 @@ export function generateDeciduousTree(input:TreeRecipe,createTexture?:Vegetation
   return {group,metadata,triangles,recipe,setWind(time:number,strength:number,direction:number){
     for(const mesh of windMeshes){const position=mesh.geometry.getAttribute('position');deformVegetation(mesh.rest,mesh.weights,mesh.live,dimensions.y,time,strength,direction);position.needsUpdate=true;}
   },dispose(){
-    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){if(material instanceof Three.MeshStandardMaterial)material.map?.dispose();material.dispose();}}});
+    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){if(material instanceof Three.MeshStandardMaterial){for(const texture of new Set([material.map,material.bumpMap,material.normalMap,material.roughnessMap]))texture?.dispose();}material.dispose();}}});
   }};
 }

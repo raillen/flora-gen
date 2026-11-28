@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- V4 experimental: quatro presets ornamentais de ipê, estágios de floração, nove parâmetros de variedade, cinco formas de copa, mapas separados de albedo/normal/roughness de casca e atlas de flores. Vento compartilhado com V3; receitas V1–V3 preservadas. Pomares documentados, não implementados. Validação de build e artística pendente.
+
 - V3 experimental de vegetação: substitui copas sólidas por sprays de folhas RGBA em cards curvos, atlas botânico original de quatro variantes, casca procedural, normais de copa, arbustos multihastes e vento parametrizado compartilhado. Mantém receitas V1/V2; permite baixar PNGs. OBJ exporta a pose de repouso, sem MTL/GLB. Validação integral ainda pendente.
 
 - Árvores V2: núcleo geométrico independente, curvas Bézier com afunilamento e alargamento basal, copas lobadas, folhas dobradas, perfis por espécie, LODs reorganizados e seletor V1/V2. Mantida a reprodução das receitas V1. Núcleo compilado isoladamente e prévia externa testada em navegador; build e testes completos ainda pendentes.

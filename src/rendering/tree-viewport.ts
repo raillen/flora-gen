@@ -27,14 +27,14 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
   let radius=5;
   let frame=0, strength=0, speed=1, direction=0.5, elapsed=0, previous=0;
   function animate(now:number){
-    if(!strength||!speed||!asset||asset.recipe.generatorVersion!==3){frame=0;return;}
+    if(!strength||!speed||!asset||asset.recipe.generatorVersion<3){frame=0;return;}
     elapsed+=Math.min(0.05,(now-previous)/1000)*speed;previous=now;
     asset.setWind(elapsed,strength,direction);draw();frame=requestAnimationFrame(animate);
   }
   function setWind(nextStrength:number,nextSpeed:number,nextDirection:number){
     strength=Math.max(0,Math.min(1,nextStrength));speed=Math.max(0,Math.min(3,nextSpeed));direction=nextDirection;
     if(frame)cancelAnimationFrame(frame);frame=0;
-    if(strength&&speed&&asset?.recipe.generatorVersion===3){previous=performance.now();frame=requestAnimationFrame(animate);}
+    if(strength&&speed&&asset&&asset.recipe.generatorVersion>=3){previous=performance.now();frame=requestAnimationFrame(animate);}
     else{asset?.setWind(0,0,direction);draw();}
   }
   function draw(){renderer.render(scene,camera);onDraw(renderer.info.render.calls);}

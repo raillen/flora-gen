@@ -31,7 +31,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas (protótipo V3 com foliage cards, texturas e vento na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
+- [ ] Árvores frondosas (protótipo V4 com foliage cards, texturas PBR, ipês, florada e vento na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
 - [ ] Coníferas
 - [ ] Arbustos (protótipo de múltiplas hastes no laboratório V3; revisão artística e integração pendentes)
 - [ ] Flores
@@ -112,7 +112,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [ ] Plantações
 - [ ] Hortaliças
 - [ ] Frutas
-- [ ] Árvores frutíferas
+- [ ] Árvores frutíferas (futuro módulo Pomar: [especificação](docs/props/POMARES.md); sem implementação nesta etapa)
 - [ ] Abóboras
 - [ ] Canteiros
 - [ ] Fardos de feno

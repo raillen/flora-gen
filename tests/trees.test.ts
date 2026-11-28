@@ -4,6 +4,7 @@ import * as Three from 'three';
 import { createAssetRandom } from '../src/model/assets/seed';
 import { createTreeRecipe, parseTreeRecipe, treeSpecies } from '../src/model/assets/tree';
 import type { AssetLod, TreeRecipe } from '../src/model/assets/tree';
+import { generateVegetationV4 } from '../src/generators/vegetation/vegetation-v4';
 import { generateVegetationV3, deformVegetation } from '../src/generators/vegetation/vegetation-v3';
 import { generateTreeMeshV2 } from '../src/generators/vegetation/tree-mesh-v2';
 import { generateDeciduousTree } from '../src/generators/vegetation/deciduous-tree';
@@ -46,7 +47,7 @@ test('seed is deterministic and differs by seed',()=>{
 test('recipe round-trip and runtime validation',()=>{
   const recipe:TreeRecipe={...createTreeRecipe(),generatorVersion:2};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
-  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:4}));
+  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:5}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,height:NaN}}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,trunkRadius:-1}}));
 });
@@ -78,9 +79,9 @@ test('five fixed seeds and parameter extremes stay valid',()=>{
 });
 
 
-test('V1 remains reproducible and V3 is selected for new recipes',()=>{
+test('V1 remains reproducible and V4 is selected for new recipes',()=>{
   const current=createTreeRecipe();
-  assert.equal(current.generatorVersion,3);
+  assert.equal(current.generatorVersion,4);
   const legacy:TreeRecipe={...current,generatorVersion:1};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(legacy)) as unknown),legacy);
   assert.equal(inspect(legacy).obj,inspect(legacy).obj);
@@ -106,7 +107,7 @@ test('V2 pure geometry stays within budgets across species, seasons, health and 
 
 test('V3 botanical geometry, shrub, LOD and wind invariants',()=>{
   for(const species of treeSpecies)for(const form of ['tree','shrub'] as const){
-    const base=createTreeRecipe(species),recipe:TreeRecipe={...base,parameters:{...base.parameters,form,...(form==='shrub'?{height:1.45,trunkRadius:0.075}:{})}};
+    const base=createTreeRecipe(species),recipe:TreeRecipe={...base,generatorVersion:3,parameters:{...base.parameters,form,...(form==='shrub'?{height:1.45,trunkRadius:0.075}:{})}};
     assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
     const results=([0,1,2] as const).map(lod=>generateVegetationV3({...recipe,lod}));
     const totals=results.map(meshes=>meshes.reduce((total,m)=>total+m.indices.length/3,0));
@@ -127,12 +128,28 @@ test('V3 botanical geometry, shrub, LOD and wind invariants',()=>{
 
 
 test('V3 foliage cards have atlas coordinates, anchored bases and flutter tips',()=>{
-  const recipe=createTreeRecipe('oak','PC-ATLAS');
+  const recipe:TreeRecipe={...createTreeRecipe('oak','PC-ATLAS'),generatorVersion:3};
   const foliage=generateVegetationV3(recipe).find(mesh=>mesh.name==='foliage');
   assert.ok(foliage);assert.equal(foliage.positions.length/3%9,0);
   assert.ok(foliage.uvs.every(value=>value>=0&&value<=1));
   for(let index=0;index<foliage.weights.length;index+=9){
     assert.deepEqual(foliage.weights.slice(index,index+3),[0,0,0]);
     assert.deepEqual(foliage.weights.slice(index+6,index+9),[1,1,1]);
+  }
+});
+
+
+test('V4 ornamental phenology, texture coordinates and legacy isolation',()=>{
+  const base=createTreeRecipe();
+  for(const ornamental of ['ipe-yellow','ipe-pink','ipe-purple','ipe-white'] as const){
+    const recipe:TreeRecipe={...base,parameters:{...base.parameters,ornamental,bloomStage:'bloom',flowerDensity:1,leafDensity:0}};
+    assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
+    const bloom=generateVegetationV4(recipe);assert.deepEqual(bloom.map(m=>m.name),['bark','flowers']);
+    assert.deepEqual(bloom,generateVegetationV4(recipe));
+    const bare=generateVegetationV4({...recipe,parameters:{...recipe.parameters,bloomStage:'bare'}});assert.deepEqual(bare.map(m=>m.name),['bark']);
+    const dead=generateVegetationV4({...recipe,parameters:{...recipe.parameters,health:'dead'}});assert.deepEqual(dead.map(m=>m.name),['bark']);
+    for(const m of bloom){assert.ok(m.positions.every(Number.isFinite));assert.ok(m.indices.every(index=>index>=0&&index<m.positions.length/3));assert.equal(m.weights.length,m.positions.length/3);}
+    assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:3}));
+    assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,flowerDensity:1.5}}));
   }
 });
