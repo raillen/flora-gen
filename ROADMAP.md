@@ -198,7 +198,7 @@ A V4 permanece experimental e a captura de revisão mostra placas florais repeti
 
 - [ ] P0: executar build e testes completos da branch; fixar baseline WebGL real e capturas V4 (carvalho e ipê-amarelo).
 - [ ] P0: melhorar casca, raízes, junções, perfil lenhoso e UVs; avaliar texturas originais e CC0/PBR com iluminação real.
-- [ ] P0: comparar cards individuais e corola tubular 3D, com cachos seedados de profundidade e orientação independentes (protótipo V5 implementado; verificação WebGL e aprovação artística pendentes).
+- [ ] P0: comparar cards individuais e corola tubular 3D, com cachos seedados de profundidade e orientação independentes (protótipo V5 implementado, geometria e prévia Canvas verificadas isoladamente; WebGL e aprovação artística pendentes).
 - [ ] P0: revisar atlas e materiais florais, normal editing, translucidez, espaços negativos, variedade de estágios e parâmetros; aprovar um ipê de referência.
 - [ ] P1: gerar bake de cachos próprios, clouds, LODs, métricas de overdraw e vento GPU ancorado; implementar GLB estático e validar reimportação.
 - [ ] P1: generalizar somente após aprovação para demais ipês, jacarandá, flamboyant, cerejeira e outros perfis do catálogo de pesquisa.
