@@ -41,12 +41,12 @@ export function appendFusedWood(mesh:WoodBuffers,branches:readonly ImplicitBranc
     const touched:number[]=[];
     for(const s of group){
       const direction=sub(s.b,s.a),length2=Math.max(1e-12,dot(direction,direction));
-      const radius=Math.max(s.r0,s.r1,step*0.55)+blend+step*2;
+      const radius=Math.max(s.r0,s.r1,step*1.05)+blend+step*2;
       const lower=s.a.map((v,k)=>Math.max(0,Math.floor((Math.min(v,s.b[k]!)-radius-lo[k]!)/step)));
       const upper=s.a.map((v,k)=>Math.min(size[k]!-1,Math.ceil((Math.max(v,s.b[k]!)+radius-lo[k]!)/step)));
       for(let z=lower[2]!;z<=upper[2]!;z++)for(let y=lower[1]!;y<=upper[1]!;y++)for(let x=lower[0]!;x<=upper[0]!;x++){
         const p:V=[lo[0]+x*step,lo[1]+y*step,lo[2]+z*step],delta=sub(p,s.a);
-        const t=clamp(dot(delta,direction)/length2),distance=Math.hypot(...sub(delta,mul(direction,t)))-Math.max(step*0.55,s.r0+(s.r1-s.r0)*t);
+        const t=clamp(dot(delta,direction)/length2),distance=Math.hypot(...sub(delta,mul(direction,t)))-Math.max(step*1.05,s.r0+(s.r1-s.r0)*t);
         const at=index(x,y,z);
         if(distance<local[at]!){if(local[at]===1e4)touched.push(at);local[at]=distance;}
       }
@@ -55,6 +55,27 @@ export function appendFusedWood(mesh:WoodBuffers,branches:readonly ImplicitBranc
   }
   // Roots meet the ground plane instead of leaving a spherical trunk cap below them.
   for(let y=0;y<ny;y++){const floor=-(lo[1]+y*step);if(floor<=-step)continue;for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const at=index(x,y,z);field[at]=Math.max(field[at]!,floor);}}
+  // Thin root tips must be resolved by the grid. Remove disconnected negative islands
+  // only when the first curve is an upright trunk; multi-stem shrubs retain all components.
+  const isTree=Math.abs(branches[0]!.curve[0][1])<1e-8&&branches[0]!.curve[3][1]>2*branches[0]!.baseRadius;
+  if(isTree){
+    const visited=new Uint8Array(total),queue=new Int32Array(total);
+    let largest:number[]=[];
+    for(let start=0;start<total;start++){
+      if(visited[start]||field[start]!>=0)continue;
+      let head=0,tail=1;queue[0]=start;visited[start]=1;
+      while(head<tail){
+        const at=queue[head++]!,x=at%nx,y=Math.floor(at/nx)%ny,z=Math.floor(at/plane);
+        const neighbors=[x>0?at-1:-1,x<nx-1?at+1:-1,y>0?at-nx:-1,y<ny-1?at+nx:-1,z>0?at-plane:-1,z<nz-1?at+plane:-1];
+        for(const next of neighbors)if(next>=0&&!visited[next]&&field[next]!<0){visited[next]=1;queue[tail++]=next;}
+      }
+      if(tail>largest.length)largest=Array.from(queue.subarray(0,tail));
+    }
+    if(largest.length){
+      visited.fill(0);for(const at of largest)visited[at]=1;
+      for(let i=0;i<total;i++)if(field[i]!<0&&!visited[i])field[i]=Math.max(step*0.25,-field[i]!);
+    }
+  }
   const ids=new Int32Array(total);ids.fill(-1);
   const vertices:V[]=[],normals:V[]=[];
   function gradient(x:number,y:number,z:number):V{
