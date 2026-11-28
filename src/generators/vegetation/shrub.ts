@@ -1,3 +1,4 @@
+import { generateBotanicalShrubV3 } from './shrub-v3';
 import { generateBoxwoodV2 } from './boxwood-v2';
 import { createAssetRandom,deriveAssetSeed } from '../../model/assets/seed';
 import { parseShrubRecipe } from '../../model/assets/shrub';
@@ -8,7 +9,7 @@ import { appendOrganicWood } from './wood-v7';
 import { plantMesh,linearColor,crownVolume,crownPoint,surfaceLeaves,blossom,GOLDEN,add,scale } from './cartoon-geometry';
 import type { Vec } from './cartoon-geometry';
 export function generateShrubGeometry(input:ShrubRecipe){
-  const recipe=parseShrubRecipe(input);if(recipe.generatorVersion===2)return generateBoxwoodV2(recipe).meshes;
+  const recipe=parseShrubRecipe(input);if(recipe.generatorVersion===3)return generateBotanicalShrubV3(recipe).meshes;if(recipe.generatorVersion===2)return generateBoxwoodV2(recipe).meshes;
   const p=recipe.parameters,rng=createAssetRandom(deriveAssetSeed(recipe.seed,'shrub-v1'));
   const bark=plantMesh('bark'),foliage=plantMesh('foliage'),flowers=plantMesh('flowers');
   const leafColor=linearColor(p.leafColor),flowerColor=linearColor(p.flowerColor),woodColor=linearColor('#846344');
