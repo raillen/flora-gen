@@ -128,3 +128,20 @@ A V7 investe mais geometria na madeira (22.416 triângulos do LOD0 deste preset)
 - Os onze controles são validados por versão. Novas receitas usam V10. Testes automatizados foram adicionados, mas precisam de execução integral; não há aprovação artística nem prova de renderização WebGL nesta etapa. Pomares, GLB, vento GPU e integração total ao catálogo permanecem planejados.
 
 Após revisão das primeiras capturas, alongamos as raízes em exposições intermediárias, conectamos as bifurcações radiculares à curva de origem e introduzimos UV cilíndrica com costura local no trecho baixo do tronco. O restante conserva projeção dominante; transições ainda podem existir.
+
+### Verificação isolada V8–V10
+
+Compilação strict, noUncheckedIndexedAccess, noUnusedLocals e noUnusedParameters dos módulos wood-v8.ts, bark-v7.ts e vegetation-v6.ts; hashes dos blobs locais coincidentes com a branch: 38d61adf375735048f861913766100bcf68de0dc, 3f7b03a82cc347a7f95f008a87826b817def23cd, 5afb973eff29cd4d958d979c4acd30da9bb640da. O ensaio integrado reaproveita JS V7 local com adaptações correspondentes da ramificação e declarações de tipos locais, portanto não comprova build integral. 48 gerações verificadas (12 comparações V7–V10/LOD de ipê e 36 de quatro espécies em V8–V10/LOD), posições/normais/UVs finitos, índices e contagem de atributos; também determinismo, âncoras estáveis entre baked e corola, resposta/determinismo da casca e plano do solo em caso isolado. A prévia HTML V6–V10 executada em Chromium Canvas mostrou troca de versões, foco de tronco, preset de florada, vento e retorno à pose estática, sem erros JS observados. A prévia não executa o shader Three.js de transmissão. npm/build e WebGL não verificados: DNS do terminal não resolve GitHub, dependências indisponíveis.
+
+Durante a revisão visual alongamos as raízes e ajustamos UV cilíndrica no trecho baixo. A primeira versão apresentava pontas isoladas; raio mínimo de 1,05 células e filtragem de componentes negativos desconectados em árvores corrigiram o defeito observado. Não comprova manifold geral; resolução de grade ainda limita detalhes e pode engrossar pontas. UVs de transição e casca repetitiva requerem refinamento. Capturas finais ainda exibem raízes angulares, padrões repetidos e lacunas na copa. Não há aprovação artística.
+
+Comparação geométrica isolada, ipê-amarelo PC-OAK-001, altura 6,2 m, raio 0,28 m, exposição 0,65, modo baked, 16 flores por cacho, florada cheia, demais parâmetros do ensaio V7:
+
+| Versão | LOD0 | LOD1 | LOD2 | Flores lógicas LOD0 |
+|---|---:|---:|---:|---:|
+| V7 | 23.244 | 4.446 | 1.916 | 2.144 |
+| V8 | 29.108 | 9.850 | 1.916 | 2.144 |
+| V9 | 29.578 | 10.354 | 1.916 | 2.384 |
+| V10 | 29.578 | 10.354 | 1.916 | 2.384 |
+
+O preset da prévia tem exposição 0,30, por isso registra 29.194 triângulos e 2.384 flores. Não é benchmark de velocidade. V10 muda aparência, não geometria. Próximo passo: aprovação artística e build/WebGL antes de novos geradores, testar união adaptativa, UVs de junção, detalhe de casca e LOD1 menos pesado. Pomares não implementados.

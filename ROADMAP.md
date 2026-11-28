@@ -204,4 +204,4 @@ A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 
 - [ ] P1: generalizar somente após aprovação para demais ipês, jacarandá, flamboyant, cerejeira e outros perfis do catálogo de pesquisa.
 - [ ] P2: impostores multivista, florestas e pomar futuro (escopo separado, sem frutificação nesta etapa).
 
-- [ ] Validar V8: superfície implícita, transições para ramos finos, UVs e orçamento de resolução. V9: envelope e espaçamento de cachos, coerência entre LODs. V10: casca fibrosa, mapas e shader de transmissão aproximada em WebGL. Não marcar como concluído antes de build, render e exportação verificados.
+- [ ] Validar V8 (núcleo isolado verificado): superfície implícita, transições para ramos finos, UVs e orçamento de resolução. V9: envelope e espaçamento de cachos, coerência entre LODs. V10: casca fibrosa, mapas e shader de transmissão aproximada em WebGL. Não marcar como concluído antes de build, render e exportação verificados.

@@ -87,3 +87,5 @@ O guia de entrega registra as medições isoladas V7 e limitações da prévia. 
 ### Nature Lab V8–V10 (experimental)
 
 V8: união suave de campos de distância amostrados para tronco, raízes alongadas e ramos principais nos LOD0/1, extraída por surface nets; ramos finos continuam sweeps, LOD2 usa madeira V7. V9: envelope por perfil, lobos, profundidade e preenchimento de copa com novos ramos ancorados, além de espaçamento de cachos. V10: fibras e intemperismo na casca, iluminação traseira aproximada em materiais vegetais. Onze novos controles versionados. As versões anteriores permanecem selecionáveis. UVs da superfície implícita usam projeções por face e podem apresentar transições. Não é união manifold validada de toda a árvore. Build, WebGL, qualidade artística e exportação integral precisam de verificação. Pomares seguem planejados.
+
+Resultados dos ensaios isolados V8–V10 e limites da prévia estão no [guia de entrega](docs/props/ENTREGA_ARVORES.md). O raio mínimo volumétrico é dependente da grade; a translucidez do editor não foi validada em WebGL.
