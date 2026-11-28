@@ -63,3 +63,7 @@ Os módulos de geometria e texturas V4 foram copiados para teste isolado e confe
 ## Revisão artística após V4
 
 O mantenedor apontou que a copa floral ainda parece plana. O diagnóstico de código e a proposta de três experimentos estão em [FLORES_VOLUMETRICAS.md](FLORES_VOLUMETRICAS.md). A [pesquisa consolidada](PESQUISA_VEGETACAO.md) guarda as recomendações anteriores e o catálogo de espécies. Esta revisão é documental; não declara V5 implementada nem aprova a V4.
+
+## V5: flores individuais e cachos 3D
+
+A unidade floral agora é uma âncora 3D com ID estável, direção, diâmetro, abertura, comprimento, rotação, cor e estado de botão. `vegetation-v5.ts` reutiliza a madeira e folhas da V4 por observador opcional de âncoras, sem modificar a saída de chamadas V4 normais. Gera modos cards (textura de flor única frontal/lateral/botão, planos curvos), corolla (superfície tubular de cinco lobos, cor por vértice) e hybrid (mistura seedada no LOD0; cards nos LODs 1/2). Os modos mantêm as mesmas posições. Pedicelos conectam flores aos terminais no LOD0/1. A textura de cacho V4 fica disponível em V4, e bake de clusters continua planejado. Os controles V5 separam tamanho da flor de raio, profundidade e contagem do cacho. A geometria é consolidada por material, não instanciada; o vento CPU anterior é reaproveitado. Textura própria para corolas e translucidez avançada, bake de cachos, GLB e revisão artística continuam pendentes. Testes adicionados.

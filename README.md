@@ -67,3 +67,7 @@ Na branch `feat/p0-procedural-props`, abra **Laboratório de natureza** na aba M
 A V4 inclui quatro presets ornamentais de ipê (amarelo, rosa, roxo e branco), estágios de folhagem, botão, florada, pós-florada e copa nua, nove controles numéricos e cinco formatos de copa. Gera albedo, normal e roughness de casca 1024×1024 e atlas de flores original. V1–V3 permanecem disponíveis. Não é uma simulação botânica de espécies individuais; ipês são presets artísticos. Build e avaliação visual pendentes. Pomares continuam planejados em [POMARES.md](docs/props/POMARES.md).
 
 A [pesquisa de vegetação](docs/props/PESQUISA_VEGETACAO.md) reúne perfis de árvores, parâmetros, materiais, vento, LOD e referências. A [proposta de flores volumétricas](docs/props/FLORES_VOLUMETRICAS.md) detalha a próxima avaliação artística (cards curvos, corolas e cachos 3D). São planos, não novas funcionalidades implementadas.
+
+### Nature Lab V5 (experimental)
+
+Flores individuais por atlas RGBA, corolas 3D ou modo híbrido, cachos com âncoras e pedicelos, diâmetro em metros separado do raio/profundidade do cacho, abertura, tubo, ondulação e dobra. O laboratório informa contagem de flores, cachos e corolas. V1–V4 permanecem disponíveis. A V5 usa batching e vento CPU, não instancing nem bake de cachos. Consulte [flores volumétricas](docs/props/FLORES_VOLUMETRICAS.md). Build e aprovação artística pendentes.

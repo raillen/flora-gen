@@ -82,7 +82,7 @@ function individualCards(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
     for(let i=0;i<=subdivisions;i++)for(let j=0;j<=subdivisions;j++){
       const u=j/subdivisions,v=i/subdivisions,w=(u-0.5)*width;
       const p=add(add(flower.base,scale(frame.z,length*v)),add(scale(axis,w),scale(normal,diameter*bend*Math.sin(Math.PI*v)*(1-Math.abs(2*u-1)))));
-      const uv=cardUV(2+plane,u,v);
+      const uv=cardUV(flower.bud?3:2,u,v);
       vertex(mesh,p,normal,...uv,color,v*v*0.42);
     }
     grid(mesh,start,subdivisions,subdivisions);
@@ -93,7 +93,7 @@ function individualCards(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
     for(let i=0;i<=2;i++)for(let j=0;j<=2;j++){
       const u=j/2,v=i/2,x=(u-0.5)*width,y=(v-0.5)*width;
       const cup=diameter*bend*(x*x+y*y)/Math.max(width*width*0.5,1e-8);
-      const uv=cardUV(0,u,v);vertex(mesh,world(flower.base,frame,x,y,length+cup),frame.z,...uv,color,0.42);
+      const uv=cardUV(flower.rotation>Math.PI?1:0,u,v);vertex(mesh,world(flower.base,frame,x,y,length+cup),frame.z,...uv,color,0.42);
     }
     grid(mesh,start,2,2);
   }

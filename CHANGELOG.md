@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- V5 experimental: flores individuais com atlas RGBA frontal/lateral/botão, corolas tubulares paramétricas de cinco lobos, modo híbrido, cachos com posições e pedicelos próprios, parâmetros de escala e profundidade independentes. Preservadas receitas V1–V4. Batching e vento CPU; bake de atlas de cachos e instancing pendentes.
+
 - Consolidada a pesquisa de vegetação e a proposta de flores volumétricas V5, com fontes, parâmetros, espécies, materiais, experimentos, métricas e diagrama. Expandida a especificação do pomar futuro e integrado o plano ao roadmap. Entrega exclusivamente documental; nenhum algoritmo alterado ou teste de execução novo realizado.
 
 - V4 experimental: quatro presets ornamentais de ipê, estágios de floração, nove parâmetros de variedade, cinco formas de copa, mapas separados de albedo/normal/roughness de casca e atlas de flores. Vento compartilhado com V3; receitas V1–V3 preservadas. Pomares documentados, não implementados. Validação de build e artística pendente.

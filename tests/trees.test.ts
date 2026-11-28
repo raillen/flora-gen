@@ -4,6 +4,7 @@ import * as Three from 'three';
 import { createAssetRandom } from '../src/model/assets/seed';
 import { createTreeRecipe, parseTreeRecipe, treeSpecies } from '../src/model/assets/tree';
 import type { AssetLod, TreeRecipe } from '../src/model/assets/tree';
+import { generateVegetationV5 } from '../src/generators/vegetation/vegetation-v5';
 import { generateVegetationV4 } from '../src/generators/vegetation/vegetation-v4';
 import { generateVegetationV3, deformVegetation } from '../src/generators/vegetation/vegetation-v3';
 import { generateTreeMeshV2 } from '../src/generators/vegetation/tree-mesh-v2';
@@ -47,7 +48,7 @@ test('seed is deterministic and differs by seed',()=>{
 test('recipe round-trip and runtime validation',()=>{
   const recipe:TreeRecipe={...createTreeRecipe(),generatorVersion:2};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
-  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:5}));
+  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:6}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,height:NaN}}));
   assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,trunkRadius:-1}}));
 });
@@ -79,9 +80,9 @@ test('five fixed seeds and parameter extremes stay valid',()=>{
 });
 
 
-test('V1 remains reproducible and V4 is selected for new recipes',()=>{
+test('V1 remains reproducible and V5 is selected for new recipes',()=>{
   const current=createTreeRecipe();
-  assert.equal(current.generatorVersion,4);
+  assert.equal(current.generatorVersion,5);
   const legacy:TreeRecipe={...current,generatorVersion:1};
   assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(legacy)) as unknown),legacy);
   assert.equal(inspect(legacy).obj,inspect(legacy).obj);
@@ -140,7 +141,7 @@ test('V3 foliage cards have atlas coordinates, anchored bases and flutter tips',
 
 
 test('V4 ornamental phenology, texture coordinates and legacy isolation',()=>{
-  const base=createTreeRecipe();
+  const base:TreeRecipe={...createTreeRecipe(),generatorVersion:4};
   for(const ornamental of ['ipe-yellow','ipe-pink','ipe-purple','ipe-white'] as const){
     const recipe:TreeRecipe={...base,parameters:{...base.parameters,ornamental,bloomStage:'bloom',flowerDensity:1,leafDensity:0}};
     assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
@@ -152,4 +153,34 @@ test('V4 ornamental phenology, texture coordinates and legacy isolation',()=>{
     assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:3}));
     assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,flowerDensity:1.5}}));
   }
+});
+
+
+test('V5 individual flower anchors remain stable across representations and bloom settings',()=>{
+  const base=createTreeRecipe('oak','PC-IPE-005');
+  const recipe:TreeRecipe={...base,parameters:{...base.parameters,ornamental:'ipe-yellow',bloomStage:'bloom',flowerDensity:1,leafDensity:0,flowerModel:'hybrid'}};
+  assert.deepEqual(parseTreeRecipe(JSON.parse(serializeTreeRecipe(recipe)) as unknown),recipe);
+  const hybrid=generateVegetationV5(recipe);
+  const cards=generateVegetationV5({...recipe,parameters:{...recipe.parameters,flowerModel:'cards'}});
+  const corollas=generateVegetationV5({...recipe,parameters:{...recipe.parameters,flowerModel:'corolla'}});
+  const anchors=(r:ReturnType<typeof generateVegetationV5>)=>r.flowerAnchors.map(({id,base,direction,diameter})=>({id,base,direction,diameter}));
+  assert.deepEqual(anchors(hybrid),anchors(cards));assert.deepEqual(anchors(hybrid),anchors(corollas));
+  assert.ok(hybrid.flowerStats.flowerCount>0&&hybrid.flowerStats.corollaCount>0&&hybrid.flowerStats.corollaCount<hybrid.flowerStats.flowerCount);
+  assert.equal(cards.flowerStats.corollaCount,0);
+  assert.equal(corollas.flowerStats.corollaCount,corollas.flowerStats.flowerCount);
+  assert.deepEqual(hybrid,generateVegetationV5(recipe));
+  const resized=generateVegetationV5({...recipe,parameters:{...recipe.parameters,flowerDiameter:0.20}});
+  assert.deepEqual(hybrid.flowerAnchors.map(f=>f.base),resized.flowerAnchors.map(f=>f.base));
+  assert.ok(resized.flowerAnchors[0]!.diameter>hybrid.flowerAnchors[0]!.diameter);
+  for(const result of [hybrid,cards,corollas])for(const m of result.meshes){
+    assert.ok(m.positions.every(Number.isFinite)&&m.normals.every(Number.isFinite)&&m.uvs.every(Number.isFinite));
+    assert.equal(m.positions.length/3,m.weights.length);assert.equal(m.positions.length,m.colors.length);
+    assert.ok(m.indices.every(index=>Number.isInteger(index)&&index>=0&&index<m.positions.length/3));
+    const rest=new Float32Array(m.positions),target=new Float32Array(rest.length);
+    deformVegetation(rest,m.weights,target,recipe.parameters.height,1,0,0);assert.deepEqual(target,rest);
+  }
+  const bare=generateVegetationV5({...recipe,parameters:{...recipe.parameters,bloomStage:'bare'}});
+  assert.equal(bare.flowerStats.flowerCount,0);assert.deepEqual(bare.meshes[0],hybrid.meshes[0]);
+  assert.throws(()=>parseTreeRecipe({...recipe,generatorVersion:4}));
+  assert.throws(()=>parseTreeRecipe({...recipe,parameters:{...recipe.parameters,flowersPerCluster:3.5}}));
 });

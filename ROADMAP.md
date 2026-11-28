@@ -31,7 +31,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas (protótipo V4 com foliage cards, texturas PBR, ipês, florada e vento na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
+- [ ] Árvores frondosas (protótipo V5 com flores individuais, corolas, cards e vento na branch `feat/p0-procedural-props`; núcleo geométrico validado isoladamente, integração Three.js e revisão artística pendentes)
 - [ ] Coníferas
 - [ ] Arbustos (protótipo de múltiplas hastes no laboratório V3; revisão artística e integração pendentes)
 - [ ] Flores
@@ -198,7 +198,7 @@ A V4 permanece experimental e a captura de revisão mostra placas florais repeti
 
 - [ ] P0: executar build e testes completos da branch; fixar baseline WebGL real e capturas V4 (carvalho e ipê-amarelo).
 - [ ] P0: melhorar casca, raízes, junções, perfil lenhoso e UVs; avaliar texturas originais e CC0/PBR com iluminação real.
-- [ ] P0: comparar cards menores curvos/recortados e corola tubular 3D, com cachos seedados de profundidade e orientação independentes.
+- [ ] P0: comparar cards individuais e corola tubular 3D, com cachos seedados de profundidade e orientação independentes (protótipo V5 implementado; verificação WebGL e aprovação artística pendentes).
 - [ ] P0: revisar atlas e materiais florais, normal editing, translucidez, espaços negativos, variedade de estágios e parâmetros; aprovar um ipê de referência.
 - [ ] P1: gerar bake de cachos próprios, clouds, LODs, métricas de overdraw e vento GPU ancorado; implementar GLB estático e validar reimportação.
 - [ ] P1: generalizar somente após aprovação para demais ipês, jacarandá, flamboyant, cerejeira e outros perfis do catálogo de pesquisa.

@@ -109,3 +109,7 @@ Testes unitários: seed, IDs de âncora, limites, normal finita, UV, índices, �
 - [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html). Alpha MASK, materiais PBR, doubleSided.
 
 Todas as equações, parâmetros e metas de implementação acima são propostas próprias para o PolyCraft, não transcrição de código de terceiros.
+
+## 9. Decisão e protótipo V5
+
+A unidade de autoria passa a ser uma flor individual; o cacho é uma composição procedural de âncoras e não uma imagem indivisível. A V5 implementa cards de flor única (atlas 2×2 com duas frontais, perfil e botão), corola real e modo híbrido, com pedicelos e parâmetros independentes. A representação não altera as posições dentro do mesmo LOD. Os atlas de galhos V4 continuam disponíveis na receita antiga; bake dos cachos 3D para otimização posterior continua proposto. Nesta primeira entrega as corolas usam cores de vértice e normais geométricas, não textura normal própria; as malhas são agrupadas, não instanciadas, e LODs reduzem amostragem. Custo e aparência devem ser avaliados em Three.js real. Ver [ENTREGA_ARVORES.md](ENTREGA_ARVORES.md).
