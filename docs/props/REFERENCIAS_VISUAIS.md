@@ -58,3 +58,11 @@ Não confundir direção artística com reprodução de um asset protegido. Para
 ## Padrão de captura
 
 Manter câmera, iluminação, resolução, escala e seed fixas na comparação antes/depois. Usar frente, lado, costas, topo, três quartos e close dos encaixes. Mostrar Standard/Clay para avaliar a forma, depois o material final. Registrar os resultados reais no PR. As pranchas acima são entregas planejadas, não imagens já produzidas.
+
+## Referências técnicas de vegetação
+
+As fontes técnicas, referências botânicas de ipê, estratégias de licença e experimentos são mantidos em [PESQUISA_VEGETACAO.md](PESQUISA_VEGETACAO.md) e [FLORES_VOLUMETRICAS.md](FLORES_VOLUMETRICAS.md).
+
+![Esquema original: volume floral](diagramas/flores-volume.svg)
+
+O esquema é conceitual, não uma captura do aplicativo. Nenhuma imagem de terceiros foi copiada nesta revisão.

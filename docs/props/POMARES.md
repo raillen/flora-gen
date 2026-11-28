@@ -14,6 +14,11 @@
 | Pessegueiro | flor rosa, fruto maduro | ramos visíveis, copa aberta |
 | Mangueira | tropical | copa larga, folhas alongadas, frutos pendentes |
 | Jabuticabeira | tropical brasileira | flores e frutos ancorados no tronco e galhos grossos |
+| Goiabeira | branca, vermelha | casca descamante e frutos arredondados |
+| Figueira | cultivares | folhas lobadas, frutos em posições específicas |
+| Cerejeira frutífera | vermelha, escura | flores e frutos em agrupamentos |
+| Abacateiro | cultivares | copa larga e frutos de perfis variados |
+| Romãzeira | ornamental e frutífera | flores intensas e frutos com cálice característico |
 
 ## Contrato futuro
 
@@ -26,3 +31,5 @@
 ## Critério de início
 
 Aprovar visualmente árvore e florada V4 antes de iniciar. Testar uma macieira de referência em cada estágio, depois generalizar. Colheita, física e simulação de crescimento ficam fora da primeira entrega.
+
+Reaproveitar os motores de corola e âncoras da [proposta floral](FLORES_VOLUMETRICAS.md), sem iniciar o módulo antes de aprovação da vegetação. O catálogo de pesquisa está em [PESQUISA_VEGETACAO.md](PESQUISA_VEGETACAO.md).

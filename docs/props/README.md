@@ -77,3 +77,10 @@ Prioridade não é cronograma nem dependência rígida. Pequenos props P1 podem 
 ## Primeira entrega recomendada
 
 Criar uma árvore frondosa com qualidade de referência, preservando o gerador arquitetônico. Validar a forma e as imagens reais, então parametrizar espécies e LODs. Integrar o catálogo sem misturar o estado de receitas de edifícios com o de outros assets. Seguir AGENTS.md. O primeiro PR deve ser pequeno e reversível.
+
+## Pesquisa especializada de vegetação
+
+- [Pesquisa de vegetação](PESQUISA_VEGETACAO.md): técnicas, espécies, parâmetros, materiais, vento, LOD e fontes.
+- [Flores volumétricas](FLORES_VOLUMETRICAS.md): comparação de cards dobrados, corolas 3D e billboard clouds; experimentos V5.
+- [Pomar](POMARES.md): especificação futura, sem frutificação implementada.
+- [Entrega experimental](ENTREGA_ARVORES.md): evidência e limitações das versões V1–V4.

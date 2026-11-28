@@ -28,3 +28,7 @@
 ## Sequência
 
 Implemente uma família por PR: contrato e preset de referência → geometria → materiais → parâmetros e seeds → conectores/LOD → testes e exportação. Comece pelo primeiro gerador desta fase. Aproveite os módulos existentes, especialmente `src/building/terrain.ts`, `geometry.ts` e `parts.ts` quando aplicável, sem alterar contratos legados sem migração.
+
+## Direção especializada: vegetação
+
+Para árvores frondosas, coníferas, arbustos e flores, aplicar [PESQUISA_VEGETACAO.md](PESQUISA_VEGETACAO.md) e [FLORES_VOLUMETRICAS.md](FLORES_VOLUMETRICAS.md). As variantes ornamentais e os controles são detalhados nesses guias, sem multiplicar os itens de acompanhamento das 138 famílias.

@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- Consolidada a pesquisa de vegetação e a proposta de flores volumétricas V5, com fontes, parâmetros, espécies, materiais, experimentos, métricas e diagrama. Expandida a especificação do pomar futuro e integrado o plano ao roadmap. Entrega exclusivamente documental; nenhum algoritmo alterado ou teste de execução novo realizado.
+
 - V4 experimental: quatro presets ornamentais de ipê, estágios de floração, nove parâmetros de variedade, cinco formas de copa, mapas separados de albedo/normal/roughness de casca e atlas de flores. Vento compartilhado com V3; receitas V1–V3 preservadas. Pomares documentados, não implementados. Validação de build e artística pendente.
 
 - V3 experimental de vegetação: substitui copas sólidas por sprays de folhas RGBA em cards curvos, atlas botânico original de quatro variantes, casca procedural, normais de copa, arbustos multihastes e vento parametrizado compartilhado. Mantém receitas V1/V2; permite baixar PNGs. OBJ exporta a pose de repouso, sem MTL/GLB. Validação integral ainda pendente.

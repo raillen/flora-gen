@@ -146,3 +146,7 @@ Destino proposto: `src/core/{seed,geometry,materials,connectors,optimization,val
 
 > Atue como Senior Technical Artist e engenheiro Three.js. Leia AGENTS.md, README.md, ROADMAP.md e todos os documentos desta pasta. Preserve casas e prédios, contratos e testes. Trabalhe em TypeScript estrito. Comece pelo contrato mínimo, PRNG e árvore frondosa P0. Faça um protótipo de alta qualidade, capture múltiplas vistas reais, execute npm test e npm run build e registre métricas e limitações. Reutilize geometria de forma incremental, implemente conectores, LOD e exportação conforme a ficha. Não avance para a família seguinte antes de aprovação visual. Não invente testes executados. Atualize status e documentação a cada entrega.
 
+
+## Especialização de vegetação de alta qualidade
+
+Para árvores, arbustos e flores, aplicar a [pesquisa especializada](PESQUISA_VEGETACAO.md) e o [guia de flores volumétricas](FLORES_VOLUMETRICAS.md). Os orçamentos históricos da tabela são referências para low poly simples; os alvos experimentais ampliados para vegetação HQ estão no guia. Aprovação visual e medições reais vêm antes de reduções agressivas. Preservar a separação entre contratos de domínio e recursos de renderização.

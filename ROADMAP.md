@@ -192,3 +192,14 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 A primeira entrega proposta é a árvore frondosa. A ordem artística das primeiras 25 famílias e as ondas de entrega estão no [índice do catálogo](docs/props/README.md). Marque um item concluído somente após implementação, revisão visual, testes e validação dos formatos de exportação.
 
+### Refinamento de vegetação antes da expansão (proposto V5)
+
+A V4 permanece experimental e a captura de revisão mostra placas florais repetitivas. Referências: [pesquisa consolidada](docs/props/PESQUISA_VEGETACAO.md) e [experimentos de flores volumétricas](docs/props/FLORES_VOLUMETRICAS.md).
+
+- [ ] P0: executar build e testes completos da branch; fixar baseline WebGL real e capturas V4 (carvalho e ipê-amarelo).
+- [ ] P0: melhorar casca, raízes, junções, perfil lenhoso e UVs; avaliar texturas originais e CC0/PBR com iluminação real.
+- [ ] P0: comparar cards menores curvos/recortados e corola tubular 3D, com cachos seedados de profundidade e orientação independentes.
+- [ ] P0: revisar atlas e materiais florais, normal editing, translucidez, espaços negativos, variedade de estágios e parâmetros; aprovar um ipê de referência.
+- [ ] P1: gerar bake de cachos próprios, clouds, LODs, métricas de overdraw e vento GPU ancorado; implementar GLB estático e validar reimportação.
+- [ ] P1: generalizar somente após aprovação para demais ipês, jacarandá, flamboyant, cerejeira e outros perfis do catálogo de pesquisa.
+- [ ] P2: impostores multivista, florestas e pomar futuro (escopo separado, sem frutificação nesta etapa).
