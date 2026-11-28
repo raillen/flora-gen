@@ -9,6 +9,11 @@
 - Organizar a edição em abas e reunir os modelos em um catálogo com seletor de categorias.
 - Adicionar a aba Arquitetura com anexos, balanços, comércio, revestimentos por andar, aberturas, coberturas e acessos externos.
 
+## Estabilização do Flora Gen
+
+- Corrigir a referência a `solid` no gerador de árvores V2, preservando os materiais facetados legados e acrescentando regressão específica.
+- Validar testes, typecheck, build e publicação pelo workflow de Pages; verificar o editor de árvores em navegador com WebGL.
+
 ## Próximos pontos de manutenção
 
 - Disponibilizar Objetos de cena no catálogo quando o gerador dessa categoria estiver implementado.

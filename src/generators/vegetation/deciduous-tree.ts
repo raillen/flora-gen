@@ -8,7 +8,7 @@ import { generateTreeMeshV2 } from './tree-mesh-v2';
 import { generateVegetationV3, deformVegetation } from './vegetation-v3';
 import { generateVegetationV4 } from './vegetation-v4';
 import { generateVegetationV5 } from './vegetation-v5';
-import { createArtMaterial,disposePlantMaterial } from '../../rendering/vegetation-style-material';
+import { disposePlantMaterial } from '../../rendering/vegetation-style-material';
 import { generateCartoonTree } from './cartoon-tree';
 import { generateVegetationV6 } from './vegetation-v6';
 import type { CrownAnchor } from './tree-shape';
@@ -111,9 +111,8 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
     geometry.computeBoundingSphere();
     const material=new Three.MeshStandardMaterial({color:data.color,roughness:0.94,metalness:0,flatShading:true,
       side:data.name==='bark'?Three.FrontSide:Three.DoubleSide});
-    const visual=solid?createArtMaterial(recipe.style,recipe.styleOptions,material,data.name==='bark'):material;
-    if(visual!==material)material.dispose();visual.name=data.name;
-    const mesh=new Three.Mesh(geometry,visual);
+    material.name=data.name;
+    const mesh=new Three.Mesh(geometry,material);
     mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
   }
 }

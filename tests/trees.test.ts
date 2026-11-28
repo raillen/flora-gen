@@ -63,6 +63,21 @@ for(const species of treeSpecies){
     assert.match(results[0]!.obj,/^vt /m);assert.match(results[0]!.obj,/^vn /m);
   });
 }
+test('V2 retains named faceted standard materials for legacy recipes',()=>{
+  const recipe:TreeRecipe={...createTreeRecipe(),generatorVersion:2};
+  const asset=generateDeciduousTree(recipe);
+  try{
+    assert.ok(asset.group.children.length>0);
+    for(const child of asset.group.children){
+      assert.ok(child instanceof Three.Mesh);
+      assert.ok(child.material instanceof Three.MeshStandardMaterial);
+      assert.equal(child.material.name,child.name);
+      assert.equal(child.material.flatShading,true);
+      assert.equal(child.material.side,child.name==='bark'?Three.FrontSide:Three.DoubleSide);
+    }
+  }finally{asset.dispose();}
+});
+
 test('winter and dead trees retain woody skeleton but no foliage',()=>{
   const recipe=createTreeRecipe();
   for(const parameters of [{...recipe.parameters,season:'winter' as const},{...recipe.parameters,health:'dead' as const}]){

@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- Árvores V2: removida referência a variável inexistente na criação de materiais. Preservados materiais facetados, nomes e lados das faces; acrescentada regressão para receitas legadas. Validação de CI e WebGL acompanha a entrega.
+
 - Arbustos V3: perfil orgânico adaptativo/alto detalhe com preenchimento basal e de lacunas, pecíolos, folhas de tesselação adaptativa, sépalas próprias da hortênsia e pigmentação floral. Receitas sem refinamento preservadas; comparação CPU dos seis perfis e testes isolados registrados. Build/WebGL pendentes.
 
 - Arbustos V3 experimentais: seis perfis botânicos e sete políticas de geometria/material; V1 e V2 preservados. Adicionada folhagem híbrida optável em Stylized, Hand Painted e Retro, com atlas RGBA/normal por grupo de galhos e flores no LOD2. Matriz geométrica isolada e prévia dos atlas registradas; build e WebGL pendentes.
