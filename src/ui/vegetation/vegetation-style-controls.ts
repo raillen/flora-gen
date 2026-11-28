@@ -68,6 +68,36 @@ export function bindStyleControls(root: HTMLElement) {
   return { show, read };
 }
 
+function showFieldError(target: HTMLInputElement | HTMLSelectElement, message: string): void {
+  target.setAttribute('aria-invalid', 'true');
+  const errorElement = target.id ? document.getElementById(`error-${target.id}`) : null;
+  if (errorElement) {
+    errorElement.textContent = message;
+    errorElement.hidden = false;
+    target.setAttribute('aria-describedby', errorElement.id);
+  } else {
+    target.title = message;
+  }
+}
+
+function clearFieldError(target: HTMLInputElement | HTMLSelectElement): void {
+  target.removeAttribute('aria-invalid');
+  target.removeAttribute('title');
+  const errorElement = target.id ? document.getElementById(`error-${target.id}`) : null;
+  if (errorElement) {
+    errorElement.textContent = '';
+    errorElement.hidden = true;
+    target.removeAttribute('aria-describedby');
+  }
+}
+
+function formatRangeMessage(input: HTMLInputElement): string {
+  const wholeOnly = input.step !== '' && input.step !== 'any' && Number.isInteger(Number(input.step));
+  const minText = Number(input.min).toLocaleString('pt-BR');
+  const maxText = Number(input.max).toLocaleString('pt-BR');
+  return `Digite um número ${wholeOnly ? 'inteiro ' : ''}entre ${minText} e ${maxText}.`;
+}
+
 /** Live geometry edits coalesce; a material-only slider does not need to wait. */
 export function bindLiveVegetation(
   form: HTMLFormElement,
@@ -100,13 +130,17 @@ export function bindLiveVegetation(
     ) {
       return;
     }
+    if (target instanceof HTMLInputElement && (target.id === 'tree-seed' || target.id === 'shrub-seed')) {
+      target.setCustomValidity(target.value.trim().length > 0 ? '' : 'Informe uma seed não vazia.');
+    }
     if (!target.checkValidity() || (target.type === 'number' && !Number.isFinite(target.valueAsNumber))) {
-      target.setAttribute('aria-invalid', 'true');
-      target.title = target.validationMessage;
+      const message = target instanceof HTMLInputElement && target.type === 'number' && target.min && target.max
+        ? formatRangeMessage(target)
+        : target.validationMessage;
+      showFieldError(target, message);
       return;
     }
-    target.removeAttribute('aria-invalid');
-    target.removeAttribute('title');
+    clearFieldError(target);
     cancel();
     if (target.dataset.styleKey && MATERIAL_ONLY_KEYS.includes(target.dataset.styleKey)) {
       frame = requestAnimationFrame(flush);
@@ -126,9 +160,9 @@ export function bindLiveVegetation(
   return { cancel, flush };
 }
 
-/** Match the building inspector: precise numeric entry and a scrubber for quick edits. */
+/** Match the building inspector: precise numeric entry, Escape/Enter, errors, and scrubber sync. */
 export function bindNumericSliders(form: HTMLFormElement): () => void {
-  const pairs: { number: HTMLInputElement; slider: HTMLInputElement }[] = [];
+  const syncHandlers: (() => void)[] = [];
   for (const numberInput of form.querySelectorAll<HTMLInputElement>('input[type="number"]')) {
     const label = numberInput.closest('label');
     if (!label || !numberInput.min || !numberInput.max) continue;
@@ -138,36 +172,78 @@ export function bindNumericSliders(form: HTMLFormElement): () => void {
     slider.className = 'nature-scrubber';
     slider.setAttribute('aria-label', `${(label.textContent ?? 'Valor').trim()} (controle deslizante)`);
 
-    const syncSlider = () => {
+    const errorElement = document.createElement('p');
+    errorElement.id = `error-${numberInput.id || `field-${syncHandlers.length}`}`;
+    errorElement.className = 'nature-field-error';
+    errorElement.setAttribute('role', 'status');
+    errorElement.setAttribute('aria-live', 'polite');
+    errorElement.hidden = true;
+
+    let committedValue = numberInput.value;
+
+    const updateProgress = () => {
+      const minimum = Number(slider.min);
+      const span = Number(slider.max) - minimum;
+      const progress = span > 0 ? Math.max(0, Math.min(1, (slider.valueAsNumber - minimum) / span)) : 0;
+      slider.style.setProperty('--range-progress', `${progress * 100}%`);
+    };
+
+    const syncSlider = (commitCurrent: boolean) => {
       slider.min = numberInput.min;
       slider.max = numberInput.max;
       slider.step =
         numberInput.step === 'any' || !numberInput.step
           ? String(Number(numberInput.max) - Number(numberInput.min) > 5 ? 0.05 : 0.01)
           : numberInput.step;
-      slider.value = numberInput.value;
+      if (commitCurrent && numberInput.checkValidity() && Number.isFinite(numberInput.valueAsNumber)) {
+        committedValue = numberInput.value;
+        clearFieldError(numberInput);
+      }
+      if (Number.isFinite(numberInput.valueAsNumber)) {
+        slider.value = numberInput.value;
+      }
       slider.disabled = numberInput.disabled;
+      updateProgress();
     };
 
     for (const eventName of ['input', 'change'] as const) {
       slider.addEventListener(eventName, () => {
         numberInput.value = slider.value;
+        committedValue = slider.value;
+        clearFieldError(numberInput);
+        updateProgress();
         numberInput.dispatchEvent(new Event(eventName, { bubbles: true }));
       });
     }
-    numberInput.addEventListener('input', syncSlider);
-    numberInput.addEventListener('change', syncSlider);
-    label.append(slider);
-    pairs.push({ number: numberInput, slider });
-    syncSlider();
+
+    numberInput.addEventListener('input', () => syncSlider(false));
+    numberInput.addEventListener('change', () => syncSlider(true));
+    numberInput.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        numberInput.value = committedValue;
+        clearFieldError(numberInput);
+        syncSlider(true);
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!numberInput.checkValidity() || !Number.isFinite(numberInput.valueAsNumber)) {
+          showFieldError(numberInput, formatRangeMessage(numberInput));
+          return;
+        }
+        committedValue = numberInput.value;
+        clearFieldError(numberInput);
+        numberInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+
+    label.append(slider, errorElement);
+    syncHandlers.push(() => syncSlider(true));
+    syncSlider(true);
   }
 
   return () => {
-    for (const { number, slider } of pairs) {
-      slider.min = number.min;
-      slider.max = number.max;
-      slider.value = number.value;
-      slider.disabled = number.disabled;
-    }
+    for (const sync of syncHandlers) sync();
   };
 }

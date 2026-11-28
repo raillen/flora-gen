@@ -1,6 +1,12 @@
 import type { createTreeViewport } from '../../rendering/vegetation/tree-viewport';
 import { elementById } from '../elements';
 
+export function setNatureStatus(status: HTMLElement, message: string, isError = false): void {
+  status.textContent = message;
+  if (isError) status.dataset.error = 'true';
+  else delete status.dataset.error;
+}
+
 export function requireControl<ElementType extends HTMLElement>(id: string): ElementType {
   return elementById(id) as ElementType;
 }

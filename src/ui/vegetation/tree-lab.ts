@@ -40,6 +40,7 @@ import {
   downloadCanvasPng,
   generateNatureSeed,
   requireControl,
+  setNatureStatus,
 } from './lab-shared';
 import './nature-lab.css';
 import { bindNatureExports } from './nature-exports';
@@ -609,6 +610,7 @@ export function startTreeLab(): void {
       asset.recipe = next;
       recipe = next;
       viewport.redraw();
+      delete status.dataset.error;
       return;
     }
 
@@ -634,14 +636,14 @@ export function startTreeLab(): void {
     const bakedNote =
       generated.flowerStats && 'bakedClusters' in generated.flowerStats ? ` ${generated.flowerStats.bakedClusters} cachos baked.` : '';
     requireControl('nature-style-label').textContent = styleNames[recipe.style];
-    status.textContent = `${styleNames[recipe.style]} · V${recipe.generatorVersion} gerada com seed ${recipe.seed}.${flowerNote}${bakedNote} Geração em ${generationMs.toFixed(0)} ms.`;
+    setNatureStatus(status, `${styleNames[recipe.style]} · V${recipe.generatorVersion} gerada com seed ${recipe.seed}.${flowerNote}${bakedNote} Geração em ${generationMs.toFixed(0)} ms.`);
   }
 
   function submit(): void {
     try {
       render(readTreeRecipeFromControls(recipe, styleControls.read));
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'Não foi possível gerar a árvore.';
+      setNatureStatus(status, error instanceof Error ? error.message : 'Não foi possível gerar a árvore.', true);
     }
   }
 
@@ -701,7 +703,7 @@ export function startTreeLab(): void {
         }),
       );
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'Não foi possível aplicar a florada.';
+      setNatureStatus(status, error instanceof Error ? error.message : 'Não foi possível aplicar a florada.', true);
     }
   });
 
@@ -730,7 +732,7 @@ export function startTreeLab(): void {
   function downloadTexture(kind: 'foliage' | 'bark' | 'flowers' | 'normal' | 'roughness'): void {
     const p = recipe.parameters;
     if ((kind === 'normal' || kind === 'roughness' || kind === 'flowers') && recipe.generatorVersion < 4) {
-      status.textContent = 'Selecione V4 ou posterior para este mapa.';
+      setNatureStatus(status, 'Selecione V4 ou posterior para este mapa.', true);
       return;
     }
     const isBarkKind = kind === 'bark' || kind === 'normal' || kind === 'roughness';
@@ -755,7 +757,7 @@ export function startTreeLab(): void {
               : v4Maps?.albedo ?? createBarkTexture(p);
 
     downloadCanvasPng(canvas, `flora-gen-${recipe.parameters.ornamental ?? recipe.parameters.species}-${kind}.png`, msg => {
-      status.textContent = msg;
+      setNatureStatus(status, msg, true);
     });
   }
 
@@ -832,7 +834,7 @@ export function startTreeLab(): void {
 
   requireControl('tree-focus-flowers').addEventListener('click', () => {
     if (!viewport.focusFlowers()) {
-      status.textContent = 'Gere uma árvore V5 ou posterior em florada para aproximar um cacho.';
+      setNatureStatus(status, 'Gere uma árvore V5 ou posterior em florada para aproximar um cacho.');
     }
   });
 
@@ -860,15 +862,13 @@ export function startTreeLab(): void {
     getAsset: () => asset,
     getRecipe: () => recipe,
     beforeExport: () => live.flush(),
-    onStatus: message => { status.textContent = message; },
+    onStatus: (message, isError) => setNatureStatus(status, message, isError),
   });
   bindRecipeImport(
     requireControl<HTMLInputElement>('tree-import'),
     parseTreeRecipe,
     render,
-    message => {
-      status.textContent = message;
-    },
+    message => setNatureStatus(status, message, true),
   );
 
   const disposeThumbnails = bindPresetThumbnails(

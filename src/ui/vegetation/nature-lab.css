@@ -245,6 +245,12 @@
   pointer-events: none;
 }
 .viewport-feedback:empty { display: none; }
+.viewport-feedback[data-error='true'] {
+  border-color: #d92d20;
+  background: #fef3f2;
+  color: #912018;
+  font-weight: 600;
+}
 
 .nature-export-control { position: relative; }
 .tree-lab .studio-popover {
@@ -756,14 +762,50 @@
 }
 
 .tree-lab .nature-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  padding: 0;
+  height: 5px;
   min-height: 20px;
-  accent-color: var(--accent);
+  padding: 0;
   border: 0;
-  background: transparent;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--range-progress, 0%), #dce0eb var(--range-progress, 0%), #dce0eb 100%);
+  background-size: 100% 5px;
+  background-repeat: no-repeat;
+  background-position: center;
+  cursor: pointer;
+}
+
+.tree-lab .nature-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgb(19 55 50 / 28%);
+}
+
+.tree-lab .nature-scrubber::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgb(19 55 50 / 28%);
 }
 
 .tree-lab .nature-scrubber:disabled {
   opacity: 0.5;
+  cursor: default;
+}
+
+.tree-lab .nature-field-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
 }

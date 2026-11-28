@@ -18,7 +18,7 @@ interface NatureExportOptions {
   getAsset: () => ExportableNatureAsset | undefined;
   getRecipe: () => TreeRecipe | ShrubRecipe;
   beforeExport: () => void;
-  onStatus: (message: string) => void;
+  onStatus: (message: string, isError?: boolean) => void;
 }
 
 export function bindNatureExports(options: NatureExportOptions): void {
@@ -67,7 +67,7 @@ export function bindNatureExports(options: NatureExportOptions): void {
         await exportFile();
         options.onStatus(`Exportação ${format} concluída.`);
       } catch (error) {
-        options.onStatus(error instanceof Error ? error.message : `Falha ao exportar ${format}.`);
+        options.onStatus(error instanceof Error ? error.message : `Falha ao exportar ${format}.`, true);
       } finally {
         button.disabled = false;
         button.removeAttribute('aria-busy');

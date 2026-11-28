@@ -29,6 +29,7 @@ import {
   createNatureInspectorOpenMarkup,
   generateNatureSeed,
   requireControl,
+  setNatureStatus,
 } from './lab-shared';
 import './nature-lab.css';
 import { bindNatureExports } from './nature-exports';
@@ -349,6 +350,7 @@ export function startShrubLab(): void {
       asset.recipe = value;
       recipe = value;
       viewport.redraw();
+      delete status.dataset.error;
       return;
     }
 
@@ -365,14 +367,14 @@ export function startShrubLab(): void {
 
     const modelLabel = value.generatorVersion === 2 ? 'Buxinho V2' : `${shrubNames[value.parameters.type]} V${value.generatorVersion}`;
     const atlasNote = next.sprayAtlas ? ` · ${next.sprayAtlas.cards} sprays · atlas ${next.sprayAtlas.width} px` : '';
-    status.textContent = `${modelLabel} · ${styleNames[value.style]} · ${value.seed}${atlasNote} · geração ${generationMs.toFixed(0)} ms`;
+    setNatureStatus(status, `${modelLabel} · ${styleNames[value.style]} · ${value.seed}${atlasNote} · geração ${generationMs.toFixed(0)} ms`);
   }
 
   function submit(): void {
     try {
       render(readShrubRecipeFromControls(recipe, styleControls.read));
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'Erro ao gerar arbusto.';
+      setNatureStatus(status, error instanceof Error ? error.message : 'Erro ao gerar arbusto.', true);
     }
   }
 
@@ -443,15 +445,13 @@ export function startShrubLab(): void {
     getAsset: () => asset,
     getRecipe: () => recipe,
     beforeExport: () => live.flush(),
-    onStatus: message => { status.textContent = message; },
+    onStatus: (message, isError) => setNatureStatus(status, message, isError),
   });
   bindRecipeImport(
     requireControl<HTMLInputElement>('shrub-import'),
     parseShrubRecipe,
     render,
-    message => {
-      status.textContent = message;
-    },
+    message => setNatureStatus(status, message, true),
   );
 
   const disposeThumbnails = bindPresetThumbnails([
