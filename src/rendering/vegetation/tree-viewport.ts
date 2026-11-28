@@ -6,6 +6,10 @@ import { createEnvironmentTexture } from '../environment';
 import { createStudioLighting } from '../lighting';
 import { applySkyTheme, createSkyDome } from '../sky';
 import { createStageGrid } from '../stage';
+import { createAquaticWater } from './aquatic-water';
+import type { PondSettings } from './aquatic-water';
+import { createAquaticComposition } from './aquatic-composition';
+import type { ShaderMode } from '../../model/settings';
 
 import type { generateAquaticAsset } from '../../generators/vegetation/aquatic-asset';
 
@@ -47,8 +51,9 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   const lighting = createStudioLighting(scene, -0.015);
   lighting.update(45, false);
 
-  const water = new Three.Mesh(new Three.CircleGeometry(.5,64),new Three.MeshStandardMaterial({color:0x76b7ca,transparent:true,opacity:0.25,depthWrite:false,roughness:0.28,side:Three.DoubleSide}));
-  water.rotation.x=-Math.PI/2;water.visible=false;scene.add(water);
+  const water=createAquaticWater();scene.add(water.mesh);
+  const composition=createAquaticComposition();
+  let compositionMode:ShaderMode='standard';
   const grid = createStageGrid(-0.01);
   scene.add(grid);
 
@@ -65,12 +70,12 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   let night = false;
 
   function draw(): void {
-    renderer.render(scene, camera);
+    composition.draw(()=>renderer.render(scene,camera));
     onDraw(renderer.info.render.calls);
   }
 
   function hasActiveAnimation(): boolean {
-    return autoRotate || Boolean(strength && speed && asset && isWindSupported(asset));
+    return autoRotate || water.isAnimated() || composition.isAnimated() || Boolean(strength && speed && asset && isWindSupported(asset));
   }
 
   function startAnimation(): void {
@@ -81,11 +86,13 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
 
   function animate(now: number): void {
     const windActive = Boolean(strength && speed && asset && isWindSupported(asset));
-    if (!windActive && !autoRotate) {
+    if (!windActive && !autoRotate && !water.isAnimated() && !composition.isAnimated()) {
       frameHandle = 0;
       return;
     }
-    elapsed += Math.min(0.05, (now - previousTimestamp) / 1000) * speed;
+    const delta=Math.min(.05,Math.max(0,(now-previousTimestamp)/1000));
+    elapsed += delta * speed;
+    water.update(delta);composition.update(delta);
     previousTimestamp = now;
     if (windActive) asset!.setWind(elapsed, strength, direction);
     controls.autoRotate = autoRotate;
@@ -152,6 +159,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     environment = nextEnvironment;
     applySkyTheme(scene, sky, enabled);
     lighting.update(45, enabled);
+    water.setNight(enabled);composition.setNight(enabled);
     draw();
     return night;
   }
@@ -217,6 +225,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     const oldTarget = controls.target.clone();
     const oldOffset = camera.position.clone().sub(oldTarget);
 
+    composition.clear();
     if (asset) {
       scene.remove(asset.group);
       asset.dispose();
@@ -234,8 +243,10 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     controls.maxDistance = radius * 12;
 
     lighting.frame(sphere.center, Math.max(1.2, radius * 1.6));
-    if(next.recipe.generatorId==='aquatic'){controls.maxPolarAngle=Math.PI*.92;water.scale.set(radius*3.5,radius*3.5,1);}
-    else{controls.maxPolarAngle=Math.PI*.48;water.visible=false;}
+    if(next.recipe.generatorId==='aquatic'){
+      controls.maxPolarAngle=Math.PI*.92;water.setRadius(Math.max(radius,Math.hypot(Math.max(Math.abs(box.min.x),Math.abs(box.max.x)),Math.max(Math.abs(box.min.z),Math.abs(box.max.z))))*1.35);
+      composition.configure(next.group,compositionMode);
+    }else{controls.maxPolarAngle=Math.PI*.48;water.mesh.visible=false;}
 
     if (preserveCamera && previousCenter) {
       const ratio = radius / previousRadius;
@@ -256,7 +267,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   }
 
   function handleContextRestored(): void {
-    requestAnimationFrame(resize);
+    requestAnimationFrame(()=>{resize();startAnimation();});
   }
 
   canvas.addEventListener('webglcontextlost', handleContextLost);
@@ -268,7 +279,9 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
 
   return {
     setAsset,
-    setWaterPreview(enabled:boolean){water.visible=enabled;draw();},
+    setWaterPreview(enabled:boolean){water.mesh.visible=enabled&&asset?.recipe.generatorId==='aquatic';draw();startAnimation();},
+    setPondSettings(settings:PondSettings){water.configure(settings);draw();startAnimation();},
+    setCompositionMode(mode:ShaderMode){compositionMode=mode;water.setStyle(mode);composition.configure(asset?.recipe.generatorId==='aquatic'?asset.group:undefined,mode);draw();startAnimation();},
     view,
     focusFlowers,
     focusWood,
@@ -290,7 +303,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
       environment.dispose();
       sky.mesh.geometry.dispose();
       (sky.mesh.material as Three.Material).dispose();
-      water.geometry.dispose();water.material.dispose();
+      composition.dispose();water.dispose();
       grid.geometry.dispose();
       (grid.material as Three.Material).dispose();
       renderer.dispose();

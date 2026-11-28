@@ -81,3 +81,5 @@
 - Adicionadas regressões para a geometria OBJ e para os parâmetros JSON dos quatro presets originais.
 - Adicionados estados de acessibilidade aos controles e fechamento do inspetor de shaders via Escape. Corrigidos o recorte das seções recolhidas e a sobreposição de controles em telas estreitas.
 - Documentadas as responsabilidades dos módulos, as normas de código e as skills que acompanham o projeto.
+
+- Aquáticas: lagoa procedural com ondas leves, cores e brilho por composição, seis shaders de apresentação compartilhados, controles de agitação/direção/velocidade/escala/transparência e redução de movimento. Exportações preservam materiais originais.

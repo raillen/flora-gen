@@ -10,3 +10,7 @@
 .aquatic-preview.cattail::before,.aquatic-preview.milfoil::before {width:5%;height:75%;top:15%;left:50%;border-radius:80% 0;transform:rotate(-12deg);box-shadow:12px 4px #789b50,-12px 6px #5b8942;}
 .aquatic-preview.cattail::after {content:"";position:absolute;width:10%;height:33%;top:12%;left:45%;background:#765132;border-radius:999px;}
 .aquatic-preview.milfoil::after {content:"";position:absolute;width:45%;height:65%;left:28%;top:15%;background:repeating-linear-gradient(25deg,transparent 0 8px,#80a953 8px 11px,transparent 11px 15px);clip-path:polygon(45% 0,100% 100%,0 100%);}
+
+.aquatic-lab #aquatic-pond-controls { display:grid; gap:.55rem; }
+.aquatic-lab #aquatic-pond-controls input[type=range] { width:100%; accent-color:var(--studio-accent); }
+.aquatic-lab #aquatic-pond-controls button { grid-column:1/-1; }

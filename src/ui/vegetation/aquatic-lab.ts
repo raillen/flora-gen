@@ -9,6 +9,8 @@ import { bindNumericSliders,bindLiveVegetation } from './vegetation-style-contro
 import { bindNatureExports } from './nature-exports';
 import './nature-lab.css';
 import './aquatic-lab.css';
+import { pondDefaults,pondModes } from '../../rendering/vegetation/aquatic-water';
+import { shaderDefinitions } from '../../rendering/shaders';
 
 function cameraButton(id:string,label:string,icon:string,pressed?:boolean):string {
   return '<button id="'+id+'" type="button" class="studio-icon-button" title="'+label+'" aria-label="'+label+'" '+(pressed===undefined?'':'aria-pressed="'+pressed+'"')+'><i class="ph-bold ph-'+icon+'" aria-hidden="true"></i></button>';
@@ -23,7 +25,7 @@ function createMarkup():string {
   return `<div class="tree-lab aquatic-lab"><main class="tree-stage">
     ${createNatureHeaderMarkup()}<canvas id="tree-canvas" tabindex="0" aria-label="Visualização 3D da planta aquática"></canvas>
     <div class="viewport-view-actions">${createNatureCategoryMarkup('aquatic')}
-      <button id="nature-style-open" type="button" class="studio-button"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span>Materiais</span></button>
+      <button id="nature-style-open" type="button" class="studio-button"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span id="aquatic-composition-label">PBR Studio</span></button>
       <button id="nature-night" type="button" class="studio-icon-button" aria-label="Dia ou noite" aria-pressed="false"><i class="ph-bold ph-sun" aria-hidden="true"></i></button>
     </div><div class="viewport-navigation"><div class="viewport-navigation-group" role="toolbar" aria-label="Câmera">
       ${cameraButton('nature-zoom-in','Aproximar','magnifying-glass-plus')}${cameraButton('nature-zoom-out','Afastar','magnifying-glass-minus')}
@@ -49,6 +51,16 @@ function createMarkup():string {
         ${fields}
         ${botanyFields}
         <label>Cor foliar<input id="aquatic-leafColor" type="color"></label><label>Cor floral<input id="aquatic-flowerColor" type="color"></label>
+        <label>Shader da composição<select id="aquatic-composition"> ${pondModes.map(mode=>'<option value="'+mode+'">'+shaderDefinitions[mode].name+'</option>').join('')}</select></label>
+        <fieldset id="aquatic-pond-controls" class="tree-wind"><legend>Lagoa · superfície animada</legend>
+          <label>Agitação <input id="pond-agitation" type="range" min="0" max="1" step=".01" value=".28"></label>
+          <label>Velocidade <input id="pond-speed" type="range" min="0" max="2" step=".05" value=".7"></label>
+          <label>Direção do vento (°) <input id="pond-direction" type="range" min="0" max="360" step="5" value="35"></label>
+          <label>Tamanho relativo <input id="pond-size" type="range" min="1" max="3" step=".05" value="1.25"></label>
+          <label>Opacidade <input id="pond-opacity" type="range" min=".15" max=".9" step=".01" value=".68"></label>
+          <label>Tonalidade (PBR) <input id="pond-tint" type="color" value="#4e9c9c"></label>
+          <button id="pond-reset" type="button">Restaurar lagoa</button>
+        </fieldset>
         <div id="aquatic-views" class="tree-export"><button type="button" id="aquatic-top">Vista superior</button><button type="button" id="aquatic-side">Vista lateral</button><button type="button" id="aquatic-under">Vista submersa</button><button type="button" id="aquatic-quarter">Vista ¾</button></div>
         <div id="aquatic-scene" class="tree-export"><label class="tree-import">Importar receita<input id="aquatic-import" type="file" accept=".json,application/json"></label><p>Água é apenas referência de cena; o modelo exportado conserva o pivô na linha d’água.</p></div>
         <div class="nature-submit"><span class="nature-live">Atualização automática</span><button id="aquatic-restore" type="button">Restaurar</button></div>
@@ -62,8 +74,8 @@ export async function startAquaticLab():Promise<void>{
   organizeNatureInspector(requireControl('nature-inspector'),[
     {name:'Modelos',nodes:[natureNode('aquatic-catalog'),...labelNodes(['seed','lod','version'])]},
     {name:'Geometria',nodes:labelNodes(['spread','height','depth','count','leafSize','curl','botany-rimHeight','botany-veinStrength','botany-variation','botany-rootDensity'])},
-    {name:'Aparência',nodes:labelNodes(['bloom','flowerSize','leafColor','flowerColor','botany-petalLayers','botany-opening','botany-leafRoughness','botany-surfaceRelief'])},
-    {name:'Cena / Exportar',nodes:[natureNode('aquatic-views'),natureNode('aquatic-scene')]},
+    {name:'Aparência',nodes:labelNodes(['composition','bloom','flowerSize','leafColor','flowerColor','botany-petalLayers','botany-opening','botany-leafRoughness','botany-surfaceRelief'])},
+    {name:'Cena / Exportar',nodes:[natureNode('aquatic-pond-controls'),natureNode('aquatic-views'),natureNode('aquatic-scene')]},
   ]);
   const bar=form.querySelector('.nature-submit');if(bar)form.append(bar);
   const syncSliders=bindNumericSliders(form);
@@ -72,7 +84,7 @@ export async function startAquaticLab():Promise<void>{
   let recipe=createAquaticRecipe(),asset:ReturnType<typeof generateAquaticAsset>|undefined;
   let showWater=true;
   const viewport=createTreeViewport(requireControl<HTMLCanvasElement>('tree-canvas'),calls=>{
-    if(asset)requireControl('tree-metrics').textContent=asset.triangles.toLocaleString('pt-BR')+' tris · '+calls+' draws';
+    if(asset){const metrics=requireControl('tree-metrics');const value=asset.triangles.toLocaleString('pt-BR')+' tris · '+calls+' draws';if(metrics.textContent!==value)metrics.textContent=value;}
   });
   function sync():void{
     for(const [key] of aquaticFields)requireControl<HTMLInputElement>(`aquatic-${key}`).value=String(recipe.parameters[key]);
@@ -110,7 +122,7 @@ export async function startAquaticLab():Promise<void>{
       if(JSON.stringify(next)!==JSON.stringify(recipe))render(next);
     }catch(error){status.textContent=error instanceof Error?error.message:'Erro ao gerar planta.';}
   }
-  const live=bindLiveVegetation(form,submit,target=>target.id==='aquatic-import');
+  const live=bindLiveVegetation(form,submit,target=>target.id==='aquatic-import'||target.id==='aquatic-composition'||target.id.startsWith('pond-'));
   for(const button of form.querySelectorAll<HTMLButtonElement>('[data-aquatic]'))button.addEventListener('click',()=>{
     const species=aquaticSpecies.find(value=>value===button.dataset.aquatic);if(species){live.cancel();render(createAquaticRecipe(species,recipe.seed));}
   });
@@ -121,6 +133,26 @@ export async function startAquaticLab():Promise<void>{
   requireControl('aquatic-side').addEventListener('click',()=>viewport.view('side'));
   requireControl('aquatic-under').addEventListener('click',()=>viewport.view('under'));
   requireControl('aquatic-quarter').addEventListener('click',()=>viewport.view('quarter'));
+  const shaderSelect=requireControl<HTMLSelectElement>('aquatic-composition');
+  shaderSelect.value='standard';
+  shaderSelect.addEventListener('change',()=>{
+    const mode=pondModes.find(value=>value===shaderSelect.value);if(!mode)return;
+    viewport.setCompositionMode(mode);requireControl('aquatic-composition-label').textContent=shaderDefinitions[mode].name;
+    requireControl<HTMLInputElement>('pond-tint').disabled=mode!=='standard';
+  });
+  const agitation=requireControl<HTMLInputElement>('pond-agitation'),speed=requireControl<HTMLInputElement>('pond-speed');
+  const direction=requireControl<HTMLInputElement>('pond-direction'),size=requireControl<HTMLInputElement>('pond-size');
+  const opacity=requireControl<HTMLInputElement>('pond-opacity'),tint=requireControl<HTMLInputElement>('pond-tint');
+  function updatePond():void{
+    viewport.setPondSettings({agitation:agitation.valueAsNumber,speed:speed.valueAsNumber,direction:direction.valueAsNumber,size:size.valueAsNumber,opacity:opacity.valueAsNumber,tint:tint.value});
+  }
+  for(const input of [agitation,speed,direction,size,opacity,tint])input.addEventListener('input',updatePond);
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  function resetPond():void{
+    agitation.value=String(reducedMotion.matches?0:pondDefaults.agitation);speed.value=String(pondDefaults.speed);
+    direction.value=String(pondDefaults.direction);size.value=String(pondDefaults.size);opacity.value=String(pondDefaults.opacity);tint.value=pondDefaults.tint;updatePond();
+  }
+  requireControl('pond-reset').addEventListener('click',resetPond);resetPond();
   bindNatureCameraTools(viewport);bindNatureWorkspace();viewport.setGrid(false);
   bindRecipeImport(requireControl<HTMLInputElement>('aquatic-import'),parseAquaticRecipe,next=>{live.cancel();render(next);},message=>{status.textContent=message;});
   bindNatureExports({prefix:'aquatic',title:'Planta aquática',getAsset:()=>asset,getRecipe:()=>recipe,beforeExport:()=>live.flush(),onStatus:message=>{status.textContent=message;}});

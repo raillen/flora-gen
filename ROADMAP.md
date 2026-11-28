@@ -325,3 +325,7 @@ A revisão do código confirmou que todos os estilos partem de volumes opacos de
 - [x] V2 opcional: borda da Victoria, nervuras ramificadas, florada em camadas, receptáculo do lótus, raízes finas do aguapé, mapas normais derivados.
 - [x] Prévia HTML autônoma a partir do build real; vistas superior, lateral e submersa.
 - [ ] Aprovação visual das sete espécies e benchmark no navegador; correnteza e novos perfis depois.
+
+### AQU-02 · Lagoa de apresentação
+
+- Implementados plano segmentado animado por GPU, Fresnel aproximado, seis respostas de composição, controles de cena e pausa em agitação zero. Aguardam validação visual WebGL e medição de frame time. Flutuabilidade, colocação de múltiplas plantas e reflexões reais ficam para uma fase posterior.

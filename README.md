@@ -78,3 +78,7 @@ As espécies, presets e parâmetros dos laboratórios são definidos em [src/mod
 ### Prévia HTML da branch aquática
 
 O workflow `aquatic-ci.yml` gera `aquatic-preview.html` como artefato `flora-gen-aquatic-preview`. A prévia contém o build real do editor e abre localmente, sem servidor. A V2 acrescenta controles botânicos mantendo importação V1.
+
+### Lagoa experimental
+
+A categoria Aquáticas oferece uma superfície de água procedural, com agitação, velocidade, direção, tamanho e transparência ajustáveis na aba Cena / Exportar. O shader da composição fica em Aparência e sincroniza a água e a planta; PBR Studio preserva os materiais originais. Água e materiais de apresentação não integram os arquivos exportados. [Prévia Pages](https://raillen.github.io/flora-gen/preview/aquatic-preview.html).
