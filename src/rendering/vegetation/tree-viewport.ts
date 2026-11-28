@@ -14,6 +14,10 @@ import { createPondInteraction } from './pond-interaction';
 import type { PondInteractionCallbacks } from './pond-interaction';
 import { createAquaticComposition } from './aquatic-composition';
 import type { ShaderMode } from '../../model/settings';
+import { pondEffectsDefaults } from '../../model/assets/pond-settings';
+import type { PondEffects } from '../../model/assets/pond-settings';
+import { createPondReflection } from './pond-reflection';
+import { createPondUniforms,createPondBed,updatePondUniforms } from './pond-effects';
 
 import type { generateAquaticAsset } from '../../generators/vegetation/aquatic-asset';
 
@@ -56,7 +60,11 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   lighting.update(45, false);
 
   const water=createAquaticWater();scene.add(water.mesh);
-  const composition=createAquaticComposition();
+  const pondUniforms=createPondUniforms(),reflection=createPondReflection(),bed=createPondBed(pondUniforms);
+  scene.add(bed.mesh);
+  let pondEffects={...pondEffectsDefaults};
+  let pondDepth=.5;
+  const composition=createAquaticComposition(pondUniforms);
   const aquaticScene=createAquaticScene();scene.add(aquaticScene.root,aquaticScene.marker);
   const pondInteraction=createPondInteraction(canvas,camera,aquaticScene.root);
   let compositionMode:ShaderMode='standard';
@@ -75,14 +83,28 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   let wireframe = false;
   let night = false;
 
-  function draw(): void {
-    aquaticScene.animate(water.sampleHeight);
-    composition.draw(()=>renderer.render(scene,camera));
+  let updatingControls=false;
+  function renderFrame(forceReflection:boolean):void{
+    const frame=water.frame();
+    updatePondUniforms(pondUniforms,frame,pondEffects,night,compositionMode);
+    bed.mesh.visible=frame.visible&&aquaticScene.size>0;
+    bed.frame(frame.radius,pondDepth);
+    aquaticScene.animate(water.sampleHeight,pondEffects.motion);
+    composition.draw(()=>{
+      const reflected=frame.visible&&pondEffects.reflection>0&&reflection.render(renderer,scene,camera,[water.mesh,bed.mesh,aquaticScene.marker,grid,lighting.shadowPlane],pondEffects.quality,forceReflection);
+      water.setReflection(reflection.texture,reflection.matrix,reflected?pondEffects.reflection:0);
+      renderer.render(scene,camera);
+    });
     onDraw(renderer.info.render.calls);
+  }
+  function draw():void{if(!updatingControls)renderFrame(true);}
+  function effectsAnimated():boolean{
+    const frame=water.frame();
+    return frame.visible&&frame.speed>0&&pondEffects.quality!=='off'&&pondEffects.caustics>0;
   }
 
   function hasActiveAnimation(): boolean {
-    return autoRotate || water.isAnimated() || composition.isAnimated() || Boolean(strength && speed && asset && isWindSupported(asset));
+    return autoRotate || water.isAnimated() || effectsAnimated() || composition.isAnimated() || Boolean(strength && speed && asset && isWindSupported(asset));
   }
 
   function startAnimation(): void {
@@ -93,7 +115,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
 
   function animate(now: number): void {
     const windActive = Boolean(strength && speed && asset && isWindSupported(asset));
-    if (!windActive && !autoRotate && !water.isAnimated() && !composition.isAnimated()) {
+    if (!windActive && !autoRotate && !water.isAnimated() && !effectsAnimated() && !composition.isAnimated()) {
       frameHandle = 0;
       return;
     }
@@ -104,8 +126,8 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     if (windActive) asset!.setWind(elapsed, strength, direction);
     controls.autoRotate = autoRotate;
     controls.autoRotateSpeed = 2.15;
-    controls.update();
-    draw();
+    updatingControls=true;try{controls.update();}finally{updatingControls=false;}
+    renderFrame(false);
     frameHandle = requestAnimationFrame(animate);
   }
 
@@ -273,6 +295,8 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     asset=plants.find(plant=>plant.id===selectedId)?.asset;
     if(!asset)return;
     const bounds=new Three.Box3().setFromObject(aquaticScene.root);
+    pondDepth=Math.max(.003,-bounds.min.y+Math.max(.005,(bounds.max.y-bounds.min.y)*.06));
+    lighting.shadowPlane.visible=false;
     const sphere=bounds.getBoundingSphere(new Three.Sphere());
     radius=Math.max(.015,sphere.radius);
     camera.near=Math.max(.0005,radius*.005);camera.far=Math.max(150,radius*20);camera.updateProjectionMatrix();
@@ -311,6 +335,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     previewPondPosition(id:number,x:number,z:number){aquaticScene.move(id,x,z);draw();},
     setWaterPreview(enabled:boolean){water.mesh.visible=enabled&&asset?.recipe.generatorId==='aquatic';draw();startAnimation();},
     setPondSettings(settings:PondSettings){water.configure(settings);draw();startAnimation();},
+    setPondEffects(effects:PondEffects){pondEffects={...effects};water.setCurrent(effects.current,effects.currentDirection);draw();startAnimation();},
     setCompositionMode(mode:ShaderMode){compositionMode=mode;water.setStyle(mode);composition.configure(aquaticScene.size?aquaticScene.root:asset?.recipe.generatorId==='aquatic'?asset.group:undefined,mode);draw();startAnimation();},
     view,
     focusFlowers,
@@ -334,7 +359,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
       environment.dispose();
       sky.mesh.geometry.dispose();
       (sky.mesh.material as Three.Material).dispose();
-      water.dispose();
+      reflection.dispose();bed.dispose();water.dispose();
       grid.geometry.dispose();
       (grid.material as Three.Material).dispose();
       renderer.dispose();

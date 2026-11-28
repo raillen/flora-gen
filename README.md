@@ -90,3 +90,7 @@ Em Modelos, adicione uma cópia, selecione exemplares e altere espécie, seed, p
 ### Edição direta da lagoa
 
 Ative o botão de mão na viewport para entrar em vista superior e selecionar/arrastar um exemplar. Esc cancela o arraste; desative a mão para orbitar. A composição JSON V2 salva água, shader, visibilidade e dia/noite, além das plantas; V1 segue importável. A exportação individual não muda.
+
+### Óptica e dinâmica da lagoa
+
+Em Cena / Exportar: reflexos planares reais, cáusticas procedurais no fundo e nos órgãos submersos, correnteza direcional e deformação orgânica na GPU. Qualidade óptica desligada/leve/equilibrada/alta (0/256/512/1024 px de reflexão, até 15/30/60 atualizações/s). O layout V2 aceita os novos efeitos de forma opcional, mantendo leitura das versões antigas. A geometria exportada não recebe efeitos de cena.

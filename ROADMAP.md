@@ -337,3 +337,7 @@ A revisão do código confirmou que todos os estilos partem de volumes opacos de
 ### AQU-03 · Manipulação direta
 
 - Modo de posicionamento por raycast, arraste no plano XZ, cancelamento por Esc e campos sincronizados. Layout V2 com aparência da lagoa e importação V1. Validação interativa WebGL pendente; próximos reflexos e correnteza.
+
+### AQU-04 · Óptica e dinâmica
+
+- Reflexão planar com câmera espelhada e corte na superfície; alvo reduzido por perfil, sem recursão; cáusticas projetadas proceduralmente; correnteza e flexão de órgãos na GPU, inclinação leve de flutuantes. Testes de matemática, persistência e build. Validação de shaders e custo em WebGL real ainda necessária. Próximas entregas botânicas aguardam revisão.

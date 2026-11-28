@@ -12,8 +12,8 @@ import './aquatic-lab.css';
 import { maximumPondPlants,maximumPondTriangles,parseAquaticLayout } from '../../model/assets/aquatic-layout';
 import type { PondPlant } from '../../rendering/vegetation/aquatic-scene';
 import { downloadFile } from '../../export/download';
-import { pondDefaults,pondModes,createPondAppearance } from '../../model/assets/pond-settings';
-import type { PondAppearance } from '../../model/assets/pond-settings';
+import { pondDefaults,pondModes,createPondAppearance,pondEffectsDefaults,pondQualityLevels } from '../../model/assets/pond-settings';
+import type { PondAppearance,PondEffects } from '../../model/assets/pond-settings';
 import { shaderDefinitions } from '../../rendering/shaders';
 
 function cameraButton(id:string,label:string,icon:string,pressed?:boolean):string {
@@ -77,6 +77,12 @@ function createMarkup():string {
           <label>Tamanho relativo <input id="pond-size" type="range" min="1" max="3" step=".05" value="1.25"></label>
           <label>Opacidade <input id="pond-opacity" type="range" min=".15" max=".9" step=".01" value=".68"></label>
           <label>Tonalidade (PBR) <input id="pond-tint" type="color" value="#4e9c9c"></label>
+          <label>Qualidade óptica<select id="pond-quality"><option value="off">Efeitos ópticos desligados</option><option value="low">Leve · 256 px</option><option value="balanced" selected>Equilibrada · 512 px</option><option value="high">Alta · 1024 px</option></select></label>
+          <label>Reflexos reais<input id="pond-reflection" type="range" min="0" max="1" step=".05" value=".65"></label>
+          <label>Cáusticas subaquáticas<input id="pond-caustics" type="range" min="0" max="1" step=".05" value=".55"></label>
+          <label>Movimento orgânico<input id="pond-motion" type="range" min="0" max="1" step=".05" value=".6"></label>
+          <label>Correnteza<input id="pond-current" type="range" min="0" max="1" step=".05" value=".25"></label>
+          <label>Direção da corrente (°)<input id="pond-current-direction" type="range" min="0" max="360" step="5" value="35"></label>
           <button id="pond-reset" type="button">Restaurar lagoa</button>
         </fieldset>
         <div id="aquatic-views" class="tree-export"><button type="button" id="aquatic-top">Vista superior</button><button type="button" id="aquatic-side">Vista lateral</button><button type="button" id="aquatic-under">Vista submersa</button><button type="button" id="aquatic-quarter">Vista ¾</button></div>
@@ -246,9 +252,15 @@ export async function startAquaticLab():Promise<void>{
   const agitation=requireControl<HTMLInputElement>('pond-agitation'),speed=requireControl<HTMLInputElement>('pond-speed');
   const direction=requireControl<HTMLInputElement>('pond-direction'),size=requireControl<HTMLInputElement>('pond-size');
   const opacity=requireControl<HTMLInputElement>('pond-opacity'),tint=requireControl<HTMLInputElement>('pond-tint');
+  const quality=requireControl<HTMLSelectElement>('pond-quality');
+  const reflect=requireControl<HTMLInputElement>('pond-reflection'),caustics=requireControl<HTMLInputElement>('pond-caustics');
+  const motion=requireControl<HTMLInputElement>('pond-motion'),current=requireControl<HTMLInputElement>('pond-current'),currentDirection=requireControl<HTMLInputElement>('pond-current-direction');
+  function readEffects():PondEffects{return {quality:pondQualityLevels.find(level=>level===quality.value)??'balanced',reflection:reflect.valueAsNumber,caustics:caustics.valueAsNumber,motion:motion.valueAsNumber,current:current.valueAsNumber,currentDirection:currentDirection.valueAsNumber};}
+  function setEffects(effects:PondEffects):void{quality.value=effects.quality;reflect.value=String(effects.reflection);caustics.value=String(effects.caustics);motion.value=String(effects.motion);current.value=String(effects.current);currentDirection.value=String(effects.currentDirection);updateEffects();}
+  function updateEffects():void{viewport.setPondEffects(readEffects());reflect.disabled=quality.value==='off';caustics.disabled=quality.value==='off';}
   function readAppearance():PondAppearance{
     return {water:{agitation:agitation.valueAsNumber,speed:speed.valueAsNumber,direction:direction.valueAsNumber,size:size.valueAsNumber,opacity:opacity.valueAsNumber,tint:tint.value},
-      shader:pondModes.find(mode=>mode===shaderSelect.value)??'standard',visible:showWater,night:requireControl('nature-night').getAttribute('aria-pressed')==='true'};
+      shader:pondModes.find(mode=>mode===shaderSelect.value)??'standard',visible:showWater,night:requireControl('nature-night').getAttribute('aria-pressed')==='true',effects:readEffects()};
   }
   function updatePond():void{viewport.setPondSettings(readAppearance().water);}
   function applyAppearance(appearance:PondAppearance):void{
@@ -258,13 +270,15 @@ export async function startAquaticLab():Promise<void>{
     shaderSelect.value=appearance.shader;shaderSelect.dispatchEvent(new Event('change'));
     showWater=appearance.visible;requireControl('aquatic-water').setAttribute('aria-pressed',String(showWater));viewport.setWaterPreview(showWater);
     requireControl('nature-night').setAttribute('aria-pressed',String(appearance.night));viewport.setNight(appearance.night);
-    updatePond();
+    updatePond();setEffects(appearance.effects??{...pondEffectsDefaults});
   }
+  quality.addEventListener('change',updateEffects);
+  for(const input of [reflect,caustics,motion,current,currentDirection])input.addEventListener('input',updateEffects);
   for(const input of [agitation,speed,direction,size,opacity,tint])input.addEventListener('input',updatePond);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   function resetPond():void{
     agitation.value=String(reducedMotion.matches?0:pondDefaults.agitation);speed.value=String(pondDefaults.speed);
-    direction.value=String(pondDefaults.direction);size.value=String(pondDefaults.size);opacity.value=String(pondDefaults.opacity);tint.value=pondDefaults.tint;updatePond();
+    direction.value=String(pondDefaults.direction);size.value=String(pondDefaults.size);opacity.value=String(pondDefaults.opacity);tint.value=pondDefaults.tint;updatePond();setEffects({...pondEffectsDefaults,...(reducedMotion.matches?{motion:0,current:0,caustics:0}:{})});
   }
   requireControl('pond-reset').addEventListener('click',resetPond);resetPond();
   bindNatureCameraTools(viewport);bindNatureWorkspace();viewport.setGrid(false);

@@ -13,7 +13,8 @@ export function createStudioLighting(scene: Three.Scene, groundY = -0.4) {
   let focusRadius = 18;
   let sunAngle = 45;
   let isNight = false;
-  scene.add(ambientLight, sunLight, sunLight.target, fillLight, createShadowPlane(groundY));
+  const shadowPlane=createShadowPlane(groundY);
+  scene.add(ambientLight, sunLight, sunLight.target, fillLight, shadowPlane);
 
   function update(nextSunAngle: number, nextIsNight: boolean) {
     sunAngle = nextSunAngle;
@@ -48,7 +49,7 @@ export function createStudioLighting(scene: Three.Scene, groundY = -0.4) {
     update(sunAngle, isNight);
   }
 
-  return { update, frame };
+  return { update, frame, shadowPlane };
 }
 
 function createSunLight() {

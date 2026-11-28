@@ -87,3 +87,5 @@
 - Aquáticas: edição independente de exemplares em uma lagoa, composição JSON, limites de segurança geométrica, flutuação vertical de plantas livres, exportação individual sem transformação de cena.
 
 - Aquáticas: manipulação direta da lagoa por raycast, separação de modo câmera/mover, persistência V2 dos parâmetros de água e shader com leitura V1.
+
+- Aquáticas: reflexão planar renderizada, cáusticas procedurais, fundo de lagoa, correnteza direcional, movimento de vegetação na GPU, inclinação de flutuantes e perfis ópticos; efeitos opcionais no JSON V2.
