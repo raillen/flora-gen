@@ -3,14 +3,14 @@ import { flowerDefaultsV5 } from '../../model/assets/tree';
 import type { TreeRecipe } from '../../model/assets/tree';
 import { generateVegetationV4 } from './vegetation-v4';
 
-type Vector = [number,number,number];
-type ReadVector = readonly [number,number,number];
+export type Vector = [number,number,number];
+export type ReadVector = readonly [number,number,number];
 export interface FlowerMesh {
   name:'flowers'|'corollas'|'pedicels';
   positions:number[]; normals:number[]; uvs:number[]; colors:number[]; weights:number[]; indices:number[];
 }
-interface SprayAnchor { base:Vector; angle:number; id:string; inner:boolean; }
-interface FlowerAnchor { id:string; base:Vector; direction:Vector; diameter:number; opening:number; tubeRatio:number; rotation:number; tint:number; bud:boolean; corolla:boolean; }
+export interface SprayAnchor { base:Vector; angle:number; id:string; inner:boolean; }
+export interface FlowerAnchor { id:string; base:Vector; direction:Vector; diameter:number; opening:number; tubeRatio:number; rotation:number; tint:number; bud:boolean; corolla:boolean; }
 const TAU=Math.PI*2,GOLDEN=Math.PI*(3-Math.sqrt(5));
 const add=(a:ReadVector,b:ReadVector):Vector=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const sub=(a:ReadVector,b:ReadVector):Vector=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -19,7 +19,7 @@ const cross=(a:ReadVector,b:ReadVector):Vector=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a
 const unit=(a:ReadVector):Vector=>scale(a,1/Math.max(1e-12,Math.hypot(...a)));
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 const mix=(a:ReadVector,b:ReadVector,t:number):Vector=>add(scale(a,1-t),scale(b,t));
-function batch(name:FlowerMesh['name']):FlowerMesh{return {name,positions:[],normals:[],uvs:[],colors:[],weights:[],indices:[]};}
+export function batch(name:FlowerMesh['name']):FlowerMesh{return {name,positions:[],normals:[],uvs:[],colors:[],weights:[],indices:[]};}
 function vertex(mesh:FlowerMesh,position:Vector,normal:Vector,u:number,v:number,color:Vector,weight:number){
   const index=mesh.positions.length/3;mesh.positions.push(...position);mesh.normals.push(...normal);mesh.uvs.push(u,v);mesh.colors.push(...color);mesh.weights.push(weight);return index;
 }
@@ -41,7 +41,7 @@ const palettes={
   'ipe-purple':[[0.20,0.028,0.24],[0.49,0.12,0.59],[0.87,0.45,0.90]],
   'ipe-white':[[0.49,0.38,0.23],[0.86,0.80,0.64],[1,0.97,0.87]]
 } as const;
-function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
+export function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
   const {diameter,opening,tubeRatio,rotation,tint,bud}=flower,frame=basis(flower.direction,rotation);
   const segments=recipe.lod===0?20:10,rings=recipe.lod===0?4:3,baseRadius=diameter*0.5;
   const length=diameter*0.90*tubeRatio*(bud?0.72:1);
@@ -72,7 +72,7 @@ function corolla(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
 function cardUV(tile:number,u:number,v:number):[number,number]{
   return [(tile%2+0.025+u*0.95)/2,1-(Math.floor(tile/2)+0.975-v*0.95)/2];
 }
-function individualCards(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
+export function individualCards(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe,uvFor=cardUV){
   const frame=basis(flower.direction,flower.rotation),diameter=flower.diameter,width=diameter*(flower.bud?0.42:flower.opening),length=diameter*0.90*flower.tubeRatio*(flower.bud?0.72:1);
   const bend=recipe.parameters.cardBend??flowerDefaultsV5.cardBend;
   const color:Vector=[flower.tint,flower.tint,flower.tint];
@@ -82,7 +82,7 @@ function individualCards(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
     for(let i=0;i<=subdivisions;i++)for(let j=0;j<=subdivisions;j++){
       const u=j/subdivisions,v=i/subdivisions,w=(u-0.5)*width;
       const p=add(add(flower.base,scale(frame.z,length*v)),add(scale(axis,w),scale(normal,diameter*bend*Math.sin(Math.PI*v)*(1-Math.abs(2*u-1)))));
-      const uv=cardUV(flower.bud?3:2,u,v);
+      const uv=uvFor(flower.bud?3:2,u,v);
       const du=diameter*bend*Math.sin(Math.PI*v)*(u<0.5?2:u>0.5?-2:0);
       const dv=diameter*bend*Math.PI*Math.cos(Math.PI*v)*(1-Math.abs(2*u-1));
       const curvedNormal=unit(cross(add(scale(axis,width),scale(normal,du)),add(scale(frame.z,length),scale(normal,dv))));
@@ -98,12 +98,12 @@ function individualCards(mesh:FlowerMesh,flower:FlowerAnchor,recipe:TreeRecipe){
       const cup=diameter*bend*(x*x+y*y)/Math.max(width*width*0.5,1e-8);
       const slope=diameter*bend*2/Math.max(width*width*0.5,1e-8);
       const curvedNormal=unit(add(frame.z,add(scale(frame.x,-x*slope),scale(frame.y,-y*slope))));
-      const uv=cardUV(flower.rotation>Math.PI?1:0,u,v);vertex(mesh,world(flower.base,frame,x,y,length+cup),curvedNormal,...uv,color,0.42);
+      const uv=uvFor(flower.rotation>Math.PI?1:0,u,v);vertex(mesh,world(flower.base,frame,x,y,length+cup),curvedNormal,...uv,color,0.42);
     }
     grid(mesh,start,subdivisions,subdivisions);
   }
 }
-function pedicel(mesh:FlowerMesh,from:Vector,to:Vector,diameter:number){
+export function pedicel(mesh:FlowerMesh,from:Vector,to:Vector,diameter:number){
   const frame=basis(sub(to,from)),start=mesh.positions.length/3,radius=diameter*0.032;
   const color:Vector=[0.22,0.24,0.065];
   for(let row=0;row<=1;row++)for(let side=0;side<=4;side++){
@@ -112,13 +112,13 @@ function pedicel(mesh:FlowerMesh,from:Vector,to:Vector,diameter:number){
   }
   grid(mesh,start,1,4);
 }
-function planCluster(recipe:TreeRecipe,anchor:SprayAnchor):FlowerAnchor[]{
+export function planCluster(recipe:TreeRecipe,anchor:SprayAnchor,force=false):FlowerAnchor[]{
   const p=recipe.parameters,options={...flowerDefaultsV5,...p},stage=p.bloomStage??(p.ornamental?'bloom':'foliage');
   if(p.health==='dead'||stage==='bare'||stage==='foliage')return [];
   const random=createAssetRandom(deriveAssetSeed(recipe.seed,'v5-cluster/'+anchor.id));
   const stageDensity=stage==='buds'?0.72:stage==='fading'?0.42:1;
   const occupancy=(p.flowerDensity??0.85)*stageDensity*(p.health==='dry'?0.6:1)*(anchor.inner?0.55:0.92);
-  if(random()>=occupancy)return [];
+  if(random()>=occupancy&&!force)return [];
   const result:FlowerAnchor[]=[];
   const count=options.flowersPerCluster,spread=options.clusterSpread*(p.form==='shrub'?0.7:1);
   const outward=unit([Math.cos(anchor.angle),0.52,Math.sin(anchor.angle)]),frame=basis(outward,random()*TAU);
