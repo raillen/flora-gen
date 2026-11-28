@@ -137,6 +137,7 @@ export function parseTreeRecipe(value: unknown): TreeRecipe {
     throw new Error('Receita de árvore inválida ou versão não suportada.');
   }
   const p = value.parameters;
+  if(value.style==='cartoon'&&p.form==='shrub')throw new Error('Use o editor independente de arbustos para o estilo cartoon.');
   if (p.form !== undefined && ((value.generatorVersion !== 3 && value.generatorVersion !== 4 && value.generatorVersion !== 5 && value.generatorVersion !== 6 && value.generatorVersion !== 7 && value.generatorVersion !== 8 && value.generatorVersion !== 9 && value.generatorVersion !== 10) || (p.form !== 'tree' && p.form !== 'shrub'))) throw new Error('Forma vegetal incompatível com a receita.');
   const extra:VegetationOptions={};
   const numericOptions = [

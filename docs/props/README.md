@@ -84,3 +84,5 @@ Criar uma árvore frondosa com qualidade de referência, preservando o gerador a
 - [Flores volumétricas](FLORES_VOLUMETRICAS.md): comparação de cards dobrados, corolas 3D e billboard clouds; experimentos V5.
 - [Pomar](POMARES.md): especificação futura, sem frutificação implementada.
 - [Entrega experimental](ENTREGA_ARVORES.md): evidência e limitações das versões V1–V4.
+
+- [Nature Studio: cartoon e arbustos](CARTOON_E_ARBUSTOS.md): referências de jogos, interface e novos contratos.

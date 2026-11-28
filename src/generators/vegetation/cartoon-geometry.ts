@@ -46,7 +46,7 @@ export function blossom(mesh:PlantMesh,center:Vec,normal:Vec,size:number,color:V
 export function surfaceLeaves(mesh:PlantMesh,center:Vec,radii:Vec,count:number,length:number,color:Vec,phase:number){
   for(let i=0;i<count;i++){
     const y=1-2*(i+.5)/count,a=i*GOLDEN+phase,rad=Math.sqrt(Math.max(0,1-y*y)),n:Vec=[rad*Math.cos(a),y,rad*Math.sin(a)];
-    const p=add(center,[radii[0]*n[0]*0.99,radii[1]*n[1]*0.99,radii[2]*n[2]*0.99]);
+    const p=add(center,[radii[0]*n[0]*1.025,radii[1]*n[1]*1.025,radii[2]*n[2]*1.025]);
     const tangent=unit(cross(Math.abs(y)>.9?[1,0,0]:[0,1,0],n));
     leaf(mesh,p,add(tangent,[0,-0.30,0]),n,length*(0.82+0.18*Math.sin(i*3.3+phase)),length*.56,scale(color,0.87+0.20*(0.5+0.5*Math.cos(i*2.7))));
   }
