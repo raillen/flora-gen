@@ -204,7 +204,7 @@ export function createBotanicalShrubRecipe(
   return {
     ...baseRecipe,
     generatorVersion: 3,
-    foliageMode: 'hybrid',
+    foliageMode: supportsShrubSprays(style) ? 'hybrid' : 'individual',
     refinement: { baseFill: shrubBaseFill[type], crownFill: 0.65, detail: 'adaptive' },
     botany: { ...boxwoodDefaults, ...preset.botany },
     parameters: { ...baseRecipe.parameters, ...preset.parameters },

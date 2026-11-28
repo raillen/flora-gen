@@ -3,6 +3,7 @@
 ## Não publicado
 
 - Produto renomeado para **Flora Gen**: identidade visual, títulos, favicon SVG, nomes de arquivos exportados e metadados do pacote atualizados.
+- FG-003 concluído: matriz determinística de receitas legadas (`V1`–`V10` para árvores e `V1`–`V3` para arbustos), cobrindo espécies/tipos, sete estilos, três LODs, ipês e round-trip JSON. A UI agora desativa estilos incompatíveis por versão e oculta/desativa o modo híbrido quando não suportado.
 - HUD superior reorganizado como no PolyCraft: marca e métricas em pílulas separadas, categoria em dropdown, material/iluminação à direita e remoção do menu de ângulos. Focos de cacho/tronco e esqueleto permanecem na toolbar inferior.
 - Incorporado o plano mestre de evolução procedural (`docs/pesquisa/relatorio.md` e `.html`) ao roadmap, com os próximos bounded checks `FG-*` e a decisão explícita sobre dropdown/gaveta lateral. Os 13 SVGs incorporados no HTML foram extraídos para `docs/pesquisa/assets/`, mantendo as imagens do Markdown disponíveis no repositório.
 - Exportação ampliada para **GLB** (geometria, materiais e texturas), **JSON** (receita), **OBJ** e **HTML** com visualizador 3D autônomo. O HTML incorpora o GLB e um viewer bundled, funciona offline e inclui zoom, reenquadramento, rotação, grade, wireframe e modo noturno. `DataTexture` é convertida temporariamente para `Uint8ClampedArray` durante o GLB para compatibilidade com o `GLTFExporter` r128.

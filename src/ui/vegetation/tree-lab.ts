@@ -15,6 +15,7 @@ import {
   woodDefaultsV7,
 } from '../../model/assets/tree';
 import type { OrnamentalPreset, TreeParameters, TreeRecipe, TreeSpecies } from '../../model/assets/tree';
+import { supportsTreeStyle } from '../../model/assets/compatibility';
 import { styleNames, treeStyles } from '../../model/assets/vegetation-style';
 import type { TreeStyle } from '../../model/assets/vegetation-style';
 import { generateBarkPixelsV7 } from '../../rendering/vegetation/bark-v7';
@@ -453,7 +454,11 @@ export function startTreeLab(): void {
   function setControls(value: TreeRecipe): void {
     const p = value.parameters;
     requireControl<HTMLSelectElement>('tree-version').value = String(value.generatorVersion);
-    requireControl<HTMLSelectElement>('tree-art-style').value = value.style;
+    const styleSelect = requireControl<HTMLSelectElement>('tree-art-style');
+    for (const option of styleSelect.options) {
+      option.disabled = !supportsTreeStyle(value.generatorVersion, option.value as TreeStyle, p.form);
+    }
+    styleSelect.value = value.style;
     styleControls.show(value.style, value.styleOptions);
     versionDetails.hidden = value.style !== 'faceted';
     if (value.style === 'faceted') lastStylizedVersion = value.generatorVersion;

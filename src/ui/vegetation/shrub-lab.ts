@@ -10,9 +10,9 @@ import {
   shrubFields,
   shrubNames,
   shrubTypes,
-  supportsShrubSprays,
 } from '../../model/assets/shrub';
 import type { ShrubRecipe } from '../../model/assets/shrub';
+import { supportsShrubFoliageMode, supportsShrubStyle } from '../../model/assets/compatibility';
 import { shrubArtStyles, styleNames } from '../../model/assets/vegetation-style';
 import type { ShrubArtStyle } from '../../model/assets/vegetation-style';
 import { createShrubMaterialProvider } from '../../rendering/vegetation/shrub-v3-material';
@@ -265,9 +265,12 @@ export function startShrubLab(): void {
 
     requireControl<HTMLSelectElement>('shrub-version').value = String(recipe.generatorVersion);
     requireControl('shrub-boxwood').setAttribute('aria-pressed', String(isV2));
-    for (const option of requireControl<HTMLSelectElement>('shrub-style').options) {
+    const styleSelect = requireControl<HTMLSelectElement>('shrub-style');
+    for (const option of styleSelect.options) {
       option.textContent = `${styleNames[option.value as ShrubArtStyle]}${isV2 && option.value !== 'stylized' ? ' (V3)' : ''}`;
+      option.disabled = !supportsShrubStyle(recipe.generatorVersion, option.value as ShrubArtStyle, recipe.parameters.type, recipe.parameters.stage);
     }
+    styleSelect.disabled = !supportsShrubStyle(recipe.generatorVersion, recipe.style, recipe.parameters.type, recipe.parameters.stage);
 
     const boxwoodFieldset = requireControl<HTMLFieldSetElement>('shrub-boxwood-fields');
     boxwoodFieldset.hidden = !isBotanical;
@@ -287,8 +290,11 @@ export function startShrubLab(): void {
     requireControl<HTMLInputElement>('shrub-crownFill').disabled = !recipe.refinement;
     labelFor('shrub-crownFill').hidden = !recipe.refinement;
 
-    labelFor('shrub-foliage-mode').hidden = !isV3 || !supportsShrubSprays(recipe.style);
-    requireControl<HTMLSelectElement>('shrub-foliage-mode').value = recipe.foliageMode ?? 'individual';
+    const canUseHybrid = supportsShrubFoliageMode(recipe.generatorVersion, recipe.style, 'hybrid');
+    labelFor('shrub-foliage-mode').hidden = !canUseHybrid;
+    const foliageModeSelect = requireControl<HTMLSelectElement>('shrub-foliage-mode');
+    foliageModeSelect.disabled = !canUseHybrid;
+    foliageModeSelect.value = recipe.foliageMode ?? 'individual';
     requireControl<HTMLInputElement>('shrub-density').min = isBotanical ? '0' : '0.2';
     requireControl<HTMLInputElement>('shrub-leafSize').min = isBotanical ? '0.012' : '0.04';
 
