@@ -20,7 +20,7 @@ function curveBetween(start:Vec,end:Vec,bend:number):WoodCurve{const delta=sub(e
 export function buildBoxwoodSkeleton(recipe:ShrubRecipe){
   const p=recipe.parameters,o=recipe.boxwood??boxwoodDefaults,random=createAssetRandom(deriveAssetSeed(recipe.seed,'boxwood-layout-v2')),branches:ShrubBranch[]=[],leaves:ShrubLeafAnchor[]=[];
   const phase=random()*Math.PI*2,rx=p.width*.5,rz=p.depth*.5;
-  const clip=(v:Vec):Vec=>{const y=Math.max(p.height*.12,Math.min(p.height*.98,v[1])),maxRadius=Math.sqrt(Math.max(.08,1-((y/p.height-.49)/.56)**2));const r=Math.hypot(v[0]/rx,v[2]/rz),factor=Math.min(1,maxRadius/Math.max(r,.0001));return [v[0]*factor,y,v[2]*factor];};
+  const clip=(v:Vec):Vec=>{const y=Math.max(p.height*.06,Math.min(p.height*.98,v[1])),maxRadius=Math.sqrt(Math.max(.08,1-((y/p.height-.49)/.56)**2));const r=Math.hypot(v[0]/rx,v[2]/rz),factor=Math.min(1,maxRadius/Math.max(r,.0001));return [v[0]*factor,y,v[2]*factor];};
   for(let i=0;i<p.stemCount;i++){
     const angle=phase+i*GOLDEN,root=radial(angle,rx*o.baseSpread*Math.sqrt((i+.5)/p.stemCount),0,rz*o.baseSpread*Math.sqrt((i+.5)/p.stemCount));
     const height=p.height*(.58+.34*((i+.5)/p.stemCount)+.05*(random()-.5)*p.irregularity),spread=.20+.48*(1-(i+.5)/p.stemCount);
@@ -32,11 +32,11 @@ export function buildBoxwoodSkeleton(recipe:ShrubRecipe){
     for(const parent of parents){
       const rng=createAssetRandom(deriveAssetSeed(recipe.seed,parent.id+'-children')),count=level===1?5:level===2?3:2;
       for(let j=0;j<count;j++){
-        const t=.28+.64*(j+.5)/count,start=sample(parent.curve,t),axis=tangent(parent.curve,t),basis=frame(axis),a=j*GOLDEN+rng()*.4;
-        const side=add(scale(basis.right,Math.cos(a)),scale(basis.up,Math.sin(a))),angle=o.branchAngle*Math.PI/180;
+        const t=(level===1?.06:.20)+(level===1?.86:.72)*(j+.5)/count,start=sample(parent.curve,t),axis=tangent(parent.curve,t),basis=frame(axis),a=j*GOLDEN+rng()*.4;
+        const side=add(scale(basis.right,Math.cos(a)),scale(basis.up,Math.sin(a))),angle=(o.branchAngle+(level===1?17:0))*Math.PI/180;
         const outward=unit([start[0]/rx,.24,start[2]/rz]);
-        const direction=unit(add(add(scale(axis,Math.cos(angle)),scale(side,Math.sin(angle))),scale(outward,.40)));
-        const length=Math.min(p.height,p.width,p.depth)*(level===1?.27:level===2?.14:.075)*(.8+.4*rng())*(1+.25*p.irregularity*(rng()-.5));
+        const direction=unit(add(add(scale(axis,Math.cos(angle)),scale(side,Math.sin(angle))),scale(outward,level===1?.66:.40)));
+        const length=Math.min(p.height,p.width,p.depth)*(level===1?.36:level===2?.14:.075)*(.8+.4*rng())*(1+.25*p.irregularity*(rng()-.5));
         const end=clip(add(start,scale(direction,length)));
         if(Math.hypot(...sub(end,start))<length*.18)continue;
         const radius=woodRadius(parent.radius,parent.tipRadius,t)*.56;
@@ -45,9 +45,9 @@ export function buildBoxwoodSkeleton(recipe:ShrubRecipe){
     }
   }
   for(const branch of branches){
-    if(branch.level<Math.max(1,o.branchLevels-1))continue;
+    if(branch.level===0)continue;
     const rng=createAssetRandom(deriveAssetSeed(recipe.seed,branch.id+'-leaves')),length=Math.hypot(...sub(branch.curve[3],branch.curve[0]));
-    const pairs=Math.max(2,Math.min(8,Math.round(length/o.internode))),startPhase=rng()*Math.PI*2;
+    const pairs=Math.max(2,Math.min(branch.level===1?5:8,Math.round(length/o.internode))),startPhase=rng()*Math.PI*2;
     for(let j=0;j<pairs;j++){
       const t=.30+.67*(j+.5)/pairs,position=sample(branch.curve,t),axis=tangent(branch.curve,t),basis=frame(axis),a=startPhase+j*Math.PI*.5;
       const present=rng(),sizeFactor=.78+.44*rng(),tint=.76+.42*rng();
@@ -90,7 +90,7 @@ export function generateBoxwoodV2(recipe:ShrubRecipe){
   if(p.stage!=='bare')for(const [i,leaf] of graph.leaves.entries()){
     // Keep complete opposite pairs in lower LODs. This is sampling, not baked sprays yet.
     if(Math.floor(i/2)%(recipe.lod===0?1:recipe.lod===1?2:4)!==0)continue;
-    appendBoxLeaf(foliage,leaf,scale(leafColor,leaf.tint),o.leafCurl,recipe.lod===0?3:1);
+    appendBoxLeaf(foliage,leaf,scale(leafColor,leaf.tint),o.leafCurl,recipe.lod===0?2:1);
   }
   const meshes=[bark,foliage].filter(m=>m.indices.length);
   let low=Infinity;for(const m of meshes)for(let i=1;i<m.positions.length;i+=3)low=Math.min(low,m.positions[i]!);
