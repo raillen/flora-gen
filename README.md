@@ -81,3 +81,5 @@ Use **Ipê · Florada cheia (baked)** para um preset ornamental mais denso, sem 
 ### Nature Lab V7 (experimental)
 
 Madeira com contrafortes radiais contínuos na base, anéis adaptativos, normais periódicas e UVs por comprimento; galhos com raio limitado pelo pai, torção e perfil de copa irregular. As bifurcações continuam em cascas intersectantes, não em malha fundida. Cascas originais com células deformadas, fissuras, pigmento, líquens e musgo, mapas albedo/normal/roughness/height de 1024². Sete novos parâmetros e botão Tronco e raízes. Height PNG exportável, não desloca geometria. V7 reaproveita bake e vento V6. Pomares continuam planejados. Validação integral e artística pendentes.
+
+O guia de entrega registra as medições isoladas V7 e limitações da prévia. A raiz radial não é uma fusão volumétrica de todos os ramos; o height não é aplicado à geometria.

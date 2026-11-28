@@ -46,6 +46,7 @@ test('V7 bark PBR maps deterministic, distinct by species and responsive to fiss
   const a=generateBarkPixelsV7(oak,128),b=generateBarkPixelsV7(birch,128);
   assert.deepEqual(a,generateBarkPixelsV7(oak,128));assert.notDeepEqual(a.albedo,b.albedo);
   assert.notDeepEqual(a.height,generateBarkPixelsV7({...oak,barkFissures:0},128).height);
+  assert.notDeepEqual(b.height,generateBarkPixelsV7({...birch,barkFissures:0},128).height);
   for(const map of [a.albedo,a.normal,a.roughness,a.height]){
     assert.equal(map.length,128*128*4);for(let i=3;i<map.length;i+=4)assert.equal(map[i],255);
   }

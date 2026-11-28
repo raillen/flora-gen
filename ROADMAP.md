@@ -197,7 +197,7 @@ A primeira entrega proposta é a árvore frondosa. A ordem artística das primei
 A V4 mostrou placas florais repetitivas; V5 introduziu corolas individuais e V6 introduziu bake de cachos. As três continuam experimentais. Referências: [pesquisa consolidada](docs/props/PESQUISA_VEGETACAO.md) e [experimentos de flores volumétricas](docs/props/FLORES_VOLUMETRICAS.md).
 
 - [ ] P0: executar build e testes completos da branch; fixar baseline WebGL real e capturas V4 (carvalho e ipê-amarelo).
-- [ ] P0: validar casca, raízes contínuas, perfil lenhoso e UVs do protótipo V7; fundir bifurcações e avaliar texturas originais e CC0/PBR com iluminação real.
+- [ ] P0: validar casca, raízes contínuas, perfil lenhoso e UVs do protótipo V7 (núcleo isolado verificado); melhorar raízes alongadas, fundir bifurcações e avaliar texturas originais e CC0/PBR com iluminação real.
 - [ ] P0: comparar cards individuais e corola tubular 3D, com cachos seedados de profundidade e orientação independentes (protótipo V5 implementado, geometria e prévia Canvas verificadas isoladamente; WebGL e aprovação artística pendentes).
 - [ ] P0: revisar atlas e materiais florais, normal editing, translucidez, espaços negativos, variedade de estágios e parâmetros; aprovar um ipê de referência.
 - [ ] P1: validar bake de cachos próprios e clouds (protótipo V6 implementado e núcleo verificado isoladamente), medir LODs/overdraw e implementar vento GPU ancorado; implementar GLB estático e validar reimportação.

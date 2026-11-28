@@ -57,11 +57,11 @@ export function generateBarkPixelsV7(p:TreeParameters,size=1024):BarkPixels{
     const grain=noise(u+warp,v,94,22,seed+71),micro=noise(u,v,191,167,seed+79),broad=noise(u,v,7,12,seed+83);
     const lenticel=birch?smooth((noise(u,v,19,176,seed+101)-0.68)*5):0;
     const peeling=birch?smooth((noise(u,v,9,36,seed+109)-0.55)*3):0;
-    const crack=birch?lenticel*0.2:border*fissures*0.45+minor*fissures*0.09;
+    const crack=birch?lenticel*0.2*fissures:border*fissures*0.45+minor*fissures*0.09;
     const plateHeight=birch?0.16*peeling:0.19*plate.tone+0.13*smooth(plate.edge/0.34);
     field[k]=(0.42+plateHeight+0.13*grain+0.035*micro-crack)*profile.depth*relief*age;
     const pigment=(broad-0.5)*28+(plate.tone-0.5)*(birch?9:28)+(grain-0.5)*17+(micro-0.5)*9;
-    const dark=birch?lenticel*112+peeling*12:border*fissures*52+minor*fissures*13;
+    const dark=birch?lenticel*112*fissures+peeling*12:border*fissures*52+minor*fissures*13;
     const mossNoise=noise(u,v,11,8,seed+151)*0.7+noise(u,v,47,35,seed+157)*0.3;
     const mossMask=smooth((mossNoise-(0.79-moss*0.43))*6)*moss;
     const lichenNoise=noise(u,v,33,27,seed+171)*0.75+noise(u,v,93,83,seed+179)*0.25;
