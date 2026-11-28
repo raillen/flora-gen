@@ -2,7 +2,9 @@ import * as Three from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { generateDeciduousTree } from '../generators/vegetation/deciduous-tree';
 
-type TreeAsset=ReturnType<typeof generateDeciduousTree>;
+import type { generateShrubAsset } from '../generators/vegetation/shrub-asset';
+type TreeAsset=ReturnType<typeof generateDeciduousTree>|ReturnType<typeof generateShrubAsset>;
+const windSupported=(asset:TreeAsset)=>asset.recipe.generatorId==='shrub'||asset.recipe.generatorVersion>=3;
 export type TreeView='front'|'side'|'back'|'top'|'quarter';
 
 export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number)=>void){
@@ -27,14 +29,14 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
   let radius=5;
   let frame=0, strength=0, speed=1, direction=0.5, elapsed=0, previous=0;
   function animate(now:number){
-    if(!strength||!speed||!asset||asset.recipe.generatorVersion<3){frame=0;return;}
+    if(!strength||!speed||!asset||!windSupported(asset)){frame=0;return;}
     elapsed+=Math.min(0.05,(now-previous)/1000)*speed;previous=now;
     asset.setWind(elapsed,strength,direction);draw();frame=requestAnimationFrame(animate);
   }
   function setWind(nextStrength:number,nextSpeed:number,nextDirection:number){
     strength=Math.max(0,Math.min(1,nextStrength));speed=Math.max(0,Math.min(3,nextSpeed));direction=nextDirection;
     if(frame)cancelAnimationFrame(frame);frame=0;
-    if(strength&&speed&&asset&&asset.recipe.generatorVersion>=3){previous=performance.now();frame=requestAnimationFrame(animate);}
+    if(strength&&speed&&asset&&windSupported(asset)){previous=performance.now();frame=requestAnimationFrame(animate);}
     else{asset?.setWind(0,0,direction);draw();}
   }
   function draw(){renderer.render(scene,camera);onDraw(renderer.info.render.calls);}
@@ -55,12 +57,12 @@ export function createTreeViewport(canvas:HTMLCanvasElement,onDraw:(calls:number
     target.add(asset.group.position);
     controls.target.copy(target);
     const outward=new Three.Vector3(target.x,0.25,target.z).normalize();
-    camera.position.copy(target).addScaledVector(outward,Math.max(0.85,(asset.recipe.parameters.clusterSpread??0.28)*5));
+    camera.position.copy(target).addScaledVector(outward,Math.max(0.85,('clusterSpread' in asset.recipe.parameters?asset.recipe.parameters.clusterSpread??0.28:0.28)*5));
     controls.minDistance=0.15;controls.update();draw();return true;
   }
   function focusWood(){
     if(!asset)return;
-    const r=asset.recipe.parameters.trunkRadius,h=asset.metadata.dimensions[1];
+    const h=asset.metadata.dimensions[1],r='trunkRadius' in asset.recipe.parameters?asset.recipe.parameters.trunkRadius:Math.max(0.08,h*0.12);
     const target=new Three.Vector3(0,Math.min(h*0.19,r*2.7),0);
     controls.target.copy(target);controls.minDistance=0.12;
     camera.position.copy(target).add(new Three.Vector3(r*5.0,r*2.6,r*5.0));controls.update();draw();

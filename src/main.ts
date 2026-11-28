@@ -133,7 +133,10 @@ function exportWithFeedback(showToast: ShowToast, success: string, failure: stri
   }
 }
 
-if (new URLSearchParams(window.location.search).get('props') === 'trees') {
+const naturePage=new URLSearchParams(window.location.search).get('props');
+if(naturePage==='shrubs'){
+  void import('./ui/shrub-lab').then(({startShrubLab})=>startShrubLab()).catch(error=>{console.error('Erro no editor de arbustos:',error);document.body.textContent='Não foi possível iniciar o editor de arbustos.';});
+} else if (naturePage === 'trees') {
   void import('./ui/tree-lab').then(({ startTreeLab }) => startTreeLab()).catch(error => {
     console.error('Erro no laboratório:', error);
     document.body.textContent = 'Não foi possível iniciar a visualização de árvores. Recarregue ou volte ao editor de edifícios.';
