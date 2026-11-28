@@ -1,5 +1,7 @@
 import { createAssetRandom,deriveAssetSeed } from '../../model/assets/seed';
 import type { TreeRecipe } from '../../model/assets/tree';
+import { styleDetail,styleLeafCoverage } from '../../model/assets/vegetation-style';
+import { applyStyleGeometry } from './style-geometry';
 import { appendOrganicWood } from './wood-v7';
 import { add,scale,linearColor,plantMesh,crownVolume,crownPoint,surfaceLeaves,blossom,GOLDEN } from './cartoon-geometry';
 import type { Vec } from './cartoon-geometry';
@@ -10,7 +12,7 @@ export function generateCartoonTree(recipe:TreeRecipe){
   const profile=p.ornamental?{spread:0.35,top:0.73,lobes:8,vertical:.72}:profiles[p.species];
   const bark=plantMesh('bark'),foliage=plantMesh('foliage'),flowers=plantMesh('flowers');
   const lean=p.curvature*h*.13,top:Vec=[Math.cos(phase)*lean,h*profile.top,Math.sin(phase)*lean];
-  const detail=recipe.lod===0?14:recipe.lod===1?9:5;
+  const detail=styleDetail(recipe.style,recipe.styleOptions,recipe.lod===0?14:recipe.lod===1?9:5,recipe.lod),coverage=styleLeafCoverage(recipe.style,recipe.styleOptions);
   const wood={phase,twist:.22,barkScale:1,flare:.52,rootExposure:p.rootExposure,rootCount:5};
   appendOrganicWood(bark,[[0,0,0],[0,h*.20,0],scale(top,.65),top],r,r*.13,detail*2,detail*2,wood);
   const woodColor=linearColor(p.species==='birch'?'#c6b99a':'#aa7447');
@@ -31,7 +33,7 @@ export function generateCartoonTree(recipe:TreeRecipe){
     if(visible&&leafDensity>0&&(!p.ornamental||!bloom||leafDensity>.92)){
       const leafRadii:Vec=scale(radii,.65+.35*leafDensity);
       crownVolume(foliage,center,leafRadii,leafColor,a,.75,detail);
-      if(recipe.lod!==2)surfaceLeaves(foliage,center,leafRadii,Math.round((recipe.lod===0?104:30)*leafDensity),size*.44*(p.leafScale??1),leafColor,a,.75);
+      if(recipe.lod!==2)surfaceLeaves(foliage,center,leafRadii,Math.round((recipe.lod===0?104:30)*leafDensity*coverage),size*.44*(p.leafScale??1),leafColor,a,.75);
     }
     if(bloom&&flowerDensity>0){
       // Flower masses use the same sculpted silhouette, with independent petal geometry on their surface.
@@ -41,5 +43,5 @@ export function generateCartoonTree(recipe:TreeRecipe){
     }
   }
   for(let i=0;i<bark.colors.length;i++)bark.colors[i]=bark.colors[i]!*woodColor[i%3]!;
-  return {meshes:[bark,foliage,flowers].filter(m=>m.indices.length),flowerStats:undefined,flowerFocus:undefined};
+  return {meshes:applyStyleGeometry([bark,foliage,flowers].filter(m=>m.indices.length),recipe.style,recipe.styleOptions,recipe.lod),flowerStats:undefined,flowerFocus:undefined};
 }

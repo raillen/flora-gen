@@ -8,6 +8,7 @@ import { generateTreeMeshV2 } from './tree-mesh-v2';
 import { generateVegetationV3, deformVegetation } from './vegetation-v3';
 import { generateVegetationV4 } from './vegetation-v4';
 import { generateVegetationV5 } from './vegetation-v5';
+import { createArtMaterial,disposePlantMaterial } from '../../rendering/vegetation-style-material';
 import { generateCartoonTree } from './cartoon-tree';
 import { generateVegetationV6 } from './vegetation-v6';
 import type { CrownAnchor } from './tree-shape';
@@ -110,8 +111,9 @@ function populateTreeV2(group:Three.Group,recipe:TreeRecipe){
     geometry.computeBoundingSphere();
     const material=new Three.MeshStandardMaterial({color:data.color,roughness:0.94,metalness:0,flatShading:true,
       side:data.name==='bark'?Three.FrontSide:Three.DoubleSide});
-    material.name=data.name;
-    const mesh=new Three.Mesh(geometry,material);
+    const visual=solid?createArtMaterial(recipe.style,recipe.styleOptions,material,data.name==='bark'):material;
+    if(visual!==material)material.dispose();visual.name=data.name;
+    const mesh=new Three.Mesh(geometry,visual);
     mesh.name=data.name;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
   }
 }
@@ -133,7 +135,7 @@ export function populateTreeV3(group:Three.Group,recipe:TreeRecipe,createTexture
     const foliage=data.name==='foliage'||data.name==='flowers';
     const corolla=data.name==='corollas',stem=data.name==='pedicels';
     // The browser owns texture creation; Node tests can generate geometry without Canvas.
-    const solid=recipe.style==='cartoon';
+    const solid=recipe.style!=='faceted';
     const map=solid||corolla||stem?undefined:createTexture?.(data.name as 'bark'|'foliage'|'flowers');
     const material=new Three.MeshStandardMaterial({map:map??null,vertexColors:true,color:solid||map||corolla||stem?'#ffffff':foliage?'#729a54':'#79583c',
       roughness:solid?0.88:corolla?0.78:0.92,metalness:0,side:foliage||corolla?Three.DoubleSide:Three.FrontSide,alphaTest:foliage&&map?0.4:0,transparent:false});
@@ -173,7 +175,7 @@ export function generateDeciduousTree(input:TreeRecipe,createTexture?:Vegetation
   const group=new Three.Group();group.name='Deciduous_'+p.species;
   if(recipe.generatorVersion===1)populateLegacyTree(group,recipe);
   else if(recipe.generatorVersion===2)populateTreeV2(group,recipe);
-  const v5=recipe.style==='cartoon'?generateCartoonTree(recipe):recipe.generatorVersion>=6?generateVegetationV6(recipe):recipe.generatorVersion===5?generateVegetationV5(recipe):undefined;
+  const v5=recipe.style!=='faceted'?generateCartoonTree(recipe):recipe.generatorVersion>=6?generateVegetationV6(recipe):recipe.generatorVersion===5?generateVegetationV5(recipe):undefined;
   const windMeshes=recipe.generatorVersion>=3?populateTreeV3(group,recipe,createTexture,v5):[];
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds=new Three.Box3().setFromObject(group);
@@ -192,6 +194,6 @@ export function generateDeciduousTree(input:TreeRecipe,createTexture?:Vegetation
   return {group,metadata,triangles,recipe,flowerStats:v5?.flowerStats,flowerFocus:v5?.flowerFocus,setWind(time:number,strength:number,direction:number){
     for(const mesh of windMeshes){const position=mesh.geometry.getAttribute('position');deformVegetation(mesh.rest,mesh.weights,mesh.live,dimensions.y,time,strength,direction);position.needsUpdate=true;}
   },dispose(){
-    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){if(material instanceof Three.MeshStandardMaterial){for(const texture of new Set([material.map,material.bumpMap,material.normalMap,material.roughnessMap]))texture?.dispose();}material.dispose();}}});
+    group.traverse(object=>{if(object instanceof Three.Mesh){object.geometry.dispose();for(const material of [object.material].flat()){disposePlantMaterial(material);}}});
   }};
 }

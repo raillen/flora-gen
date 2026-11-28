@@ -1,3 +1,5 @@
+import { treeStyles,parseStyleOptions } from './vegetation-style';
+import type { TreeStyle,StyleOptions } from './vegetation-style';
 export const treeSpecies = ['oak', 'willow', 'maple', 'birch'] as const;
 export const treeSeasons = ['spring', 'summer', 'autumn', 'winter'] as const;
 export const treeAges = ['young', 'adult', 'old'] as const;
@@ -86,7 +88,8 @@ export interface TreeRecipe {
   generatorId: 'deciduous-tree';
   generatorVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   category: 'vegetation';
-  style: 'faceted' | 'cartoon';
+  style: TreeStyle;
+  styleOptions?:StyleOptions;
   seed: string;
   lod: AssetLod;
   parameters: TreeParameters;
@@ -131,13 +134,13 @@ function isBounded(value: unknown, minimum: number, maximum: number): value is n
 }
 export function parseTreeRecipe(value: unknown): TreeRecipe {
   if (!isRecord(value) || value.generatorId !== 'deciduous-tree' || (value.generatorVersion !== 1 && value.generatorVersion !== 2 && value.generatorVersion !== 3 && value.generatorVersion !== 4 && value.generatorVersion !== 5 && value.generatorVersion !== 6 && value.generatorVersion !== 7 && value.generatorVersion !== 8 && value.generatorVersion !== 9 && value.generatorVersion !== 10) ||
-      value.category !== 'vegetation' || (value.style !== 'faceted' && !(value.style==='cartoon'&&value.generatorVersion===10)) ||
+      value.category !== 'vegetation' || (!isOption(value.style,treeStyles)||(value.style!=='faceted'&&value.generatorVersion!==10)) ||
       typeof value.seed !== 'string' || !value.seed.trim() || value.seed.length > 128 ||
       (value.lod !== 0 && value.lod !== 1 && value.lod !== 2) || !isRecord(value.parameters)) {
     throw new Error('Receita de árvore inválida ou versão não suportada.');
   }
   const p = value.parameters;
-  if(value.style==='cartoon'&&p.form==='shrub')throw new Error('Use o editor independente de arbustos para o estilo cartoon.');
+  if(value.style!=='faceted'&&p.form==='shrub')throw new Error('Use o editor independente de arbustos para o estilo cartoon.');
   if (p.form !== undefined && ((value.generatorVersion !== 3 && value.generatorVersion !== 4 && value.generatorVersion !== 5 && value.generatorVersion !== 6 && value.generatorVersion !== 7 && value.generatorVersion !== 8 && value.generatorVersion !== 9 && value.generatorVersion !== 10) || (p.form !== 'tree' && p.form !== 'shrub'))) throw new Error('Forma vegetal incompatível com a receita.');
   const extra:VegetationOptions={};
   const numericOptions = [
@@ -208,7 +211,8 @@ export function parseTreeRecipe(value: unknown): TreeRecipe {
       !isBounded(p.rootExposure, 0, 1)) {
     throw new Error('Parâmetros de árvore fora dos limites.');
   }
-  return {generatorId:'deciduous-tree', generatorVersion:value.generatorVersion, category:'vegetation', style:value.style,
+  const styleOptions=parseStyleOptions(value.style,value.styleOptions);
+  return {generatorId:'deciduous-tree', generatorVersion:value.generatorVersion, category:'vegetation', style:value.style,...(styleOptions===undefined?{}:{styleOptions}),
     seed:value.seed, lod:value.lod, parameters:{...extra,...(p.form===undefined?{}:{form:p.form}),species:p.species, season:p.season, age:p.age, health:p.health,
       height:p.height,trunkRadius:p.trunkRadius,curvature:p.curvature,crownWidth:p.crownWidth,density:p.density,rootExposure:p.rootExposure}};
 }

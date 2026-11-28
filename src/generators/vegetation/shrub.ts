@@ -1,6 +1,8 @@
 import { createAssetRandom,deriveAssetSeed } from '../../model/assets/seed';
 import { parseShrubRecipe } from '../../model/assets/shrub';
 import type { ShrubRecipe } from '../../model/assets/shrub';
+import { styleDetail,styleLeafCoverage } from '../../model/assets/vegetation-style';
+import { applyStyleGeometry } from './style-geometry';
 import { appendOrganicWood } from './wood-v7';
 import { plantMesh,linearColor,crownVolume,crownPoint,surfaceLeaves,blossom,GOLDEN,add,scale } from './cartoon-geometry';
 import type { Vec } from './cartoon-geometry';
@@ -8,7 +10,7 @@ export function generateShrubGeometry(input:ShrubRecipe){
   const recipe=parseShrubRecipe(input),p=recipe.parameters,rng=createAssetRandom(deriveAssetSeed(recipe.seed,'shrub-v1'));
   const bark=plantMesh('bark'),foliage=plantMesh('foliage'),flowers=plantMesh('flowers');
   const leafColor=linearColor(p.leafColor),flowerColor=linearColor(p.flowerColor),woodColor=linearColor('#846344');
-  const detail=recipe.lod===0?12:recipe.lod===1?8:4,cartoon=recipe.style==='cartoon',phase=rng()*Math.PI*2;
+  const detail=styleDetail(recipe.style,recipe.styleOptions,recipe.lod===0?12:recipe.lod===1?8:4,recipe.lod),cartoon=recipe.style!=='stylized',phase=rng()*Math.PI*2,coverage=styleLeafCoverage(recipe.style,recipe.styleOptions);
   const count=Math.max(3,Math.round(p.stemCount*(recipe.lod===2?.65:1)));
   for(let i=0;i<count;i++){
     const angle=phase+i*GOLDEN,ring=i===0?0:.55+.34*rng();
@@ -22,7 +24,7 @@ export function generateShrubGeometry(input:ShrubRecipe){
     const radii:Vec=[rx,ry,rz];
     const lobeIrregularity=cartoon?p.irregularity*.7:Math.min(1,p.irregularity+.35);
     crownVolume(foliage,center,radii,leafColor,angle,lobeIrregularity,detail);
-    if(recipe.lod!==2)surfaceLeaves(foliage,center,radii,Math.round((cartoon?78:110)*p.density*(recipe.lod===1?.45:1)),p.leafSize,leafColor,angle,lobeIrregularity);
+    if(recipe.lod!==2)surfaceLeaves(foliage,center,radii,Math.round((cartoon?78:110)*coverage*p.density*(recipe.lod===1?.45:1)),p.leafSize,leafColor,angle,lobeIrregularity);
     if(p.stage==='bloom'){
       const flowersPer=Math.round((recipe.lod===0?12:recipe.lod===1?6:3)*p.flowerDensity);
       for(let j=0;j<flowersPer;j++){
@@ -36,5 +38,5 @@ export function generateShrubGeometry(input:ShrubRecipe){
   const meshes=[bark,foliage,flowers].filter(m=>m.indices.length);
   let low=Infinity;for(const m of meshes)for(let i=1;i<m.positions.length;i+=3)low=Math.min(low,m.positions[i]!);
   for(const m of meshes)for(let i=1;i<m.positions.length;i+=3)m.positions[i]=m.positions[i]!-low;
-  return meshes;
+  return applyStyleGeometry(meshes,recipe.style,recipe.styleOptions,recipe.lod);
 }
