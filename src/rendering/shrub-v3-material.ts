@@ -1,5 +1,6 @@
 import * as Three from 'three';
 import type { ShrubRecipe } from '../model/assets/shrub';
+import type { SprayAtlas } from '../generators/vegetation/shrub-spray';
 import { styleValue } from '../model/assets/vegetation-style';
 import { createArtMaterial } from './vegetation-style-material';
 import { configureBoxwoodLeafMaterial } from './boxwood-material';
@@ -18,8 +19,14 @@ export function shrubLeafPixels(recipe:ShrubRecipe){
   }
   return {pixels,size};
 }
-export function createShrubV3Material(recipe:ShrubRecipe,name:string){
+export function createShrubV3Material(recipe:ShrubRecipe,name:string,sprayAtlas?:SprayAtlas){
   const base=new Three.MeshStandardMaterial({vertexColors:true,color:0xffffff,side:name==='bark'?Three.FrontSide:Three.DoubleSide,roughness:.88,metalness:0});
+  if(sprayAtlas&&name==='foliage'){
+    const texture=(data:Uint8Array)=>{const map=new Three.DataTexture(data,sprayAtlas.width,sprayAtlas.height,Three.RGBAFormat);map.minFilter=map.magFilter=recipe.style==='retro-ps1'?Three.NearestFilter:Three.LinearFilter;map.generateMipmaps=false;map.needsUpdate=true;return map;};
+    base.map=texture(sprayAtlas.albedo);base.alphaTest=.45;base.transparent=false;base.depthWrite=true;
+    if(recipe.style!=='retro-ps1'){base.normalMap=texture(sprayAtlas.normal);base.normalScale.set(.65,.65);}
+    base.roughness=recipe.style==='stylized'?1-(recipe.botany?.leafGloss??.35)*.65:.92;return base;
+  }
   if(recipe.style==='stylized'&&name==='foliage'){configureBoxwoodLeafMaterial(base,recipe.botany?.leafGloss??.35);return base;}
   if((recipe.style==='hand-painted'||recipe.style==='retro-ps1')&&name==='foliage'){
     const {pixels,size}=shrubLeafPixels(recipe),map=new Three.DataTexture(pixels,size,size,Three.RGBAFormat);

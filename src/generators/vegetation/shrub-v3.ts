@@ -1,7 +1,9 @@
 import { createAssetRandom,deriveAssetSeed } from '../../model/assets/seed';
 import { styleValue } from '../../model/assets/vegetation-style';
 import { applyStyleGeometry } from './style-geometry';
-import { boxwoodDefaults } from '../../model/assets/shrub';
+import { bakeShrubSprays } from './shrub-spray';
+import type { SprayAtlas } from './shrub-spray';
+import { boxwoodDefaults,supportsShrubSprays } from '../../model/assets/shrub';
 import type { ShrubRecipe } from '../../model/assets/shrub';
 import { plantMesh,linearColor,add,scale,GOLDEN } from './cartoon-geometry';
 import type { PlantMesh,Vec } from './cartoon-geometry';
@@ -140,7 +142,47 @@ function addFlowerClusters(recipe:ShrubRecipe,branches:ShrubBranch[],bark:PlantM
     }
   }
 }
-export function generateBotanicalShrubV3(recipe:ShrubRecipe){
+
+/** At distance keep the support skeleton and project its fine branches and leaves together. */
+function generateHybridShrub(recipe:ShrubRecipe,graph:ReturnType<typeof buildShrubSkeletonV3>){
+  const p=recipe.parameters,o=recipe.botany??boxwoodDefaults,bark=plantMesh('bark'),flowers=plantMesh('flowers');
+  const woodColor=linearColor(p.type==='hydrangea'?'#7e8350':'#8b7350'),leafColor=linearColor(p.leafColor);
+  const groups=new Map<string,{axis:Vec;parts:PlantMesh[];wood:PlantMesh;leaves:PlantMesh}>(),owners=new Map<string,string>(),retained:ShrubBranch[]=[];
+  const groupLevel=recipe.lod===1?1:0;
+  const supportLevel=recipe.lod===1||p.type==='azalea'&&p.stage==='bloom'?1:0;
+  for(const branch of graph.branches){
+    const owner=branch.level<=groupLevel?branch.id:owners.get(branch.parentId!)??branch.id;owners.set(branch.id,owner);
+    if(!groups.has(owner)){
+      const wood=plantMesh('bark'),leaves=plantMesh('foliage');
+      groups.set(owner,{axis:sub(branch.curve[3],branch.curve[0]),parts:[wood,leaves],wood,leaves});
+    }
+    const keep=branch.level<=supportLevel;
+    if(keep)retained.push(branch);
+    const target=keep?bark:groups.get(owner)!.wood;
+    const start=target.colors.length;
+    appendOrganicWood(target,branch.curve,branch.radius,branch.tipRadius,keep?2:1,4,{phase:branch.level,twist:.06,barkScale:5,flare:0,rootExposure:0,rootCount:0});
+    if(!keep)for(let i=start;i<target.colors.length;i++)target.colors[i]=target.colors[i]!*woodColor[i%3]!;
+  }
+  for(const leaf of graph.leaves){
+    const owner=owners.get(leaf.branchId);if(!owner)continue;
+    appendBotanicalLeaf(groups.get(owner)!.leaves,leaf,scale(leafColor,leaf.tint),o.leafCurl,p.type==='hydrangea'?4:2,p.type==='hydrangea');
+  }
+  addFlowerClusters(recipe,retained,bark,flowers);
+  for(let i=0;i<bark.colors.length;i++)bark.colors[i]=bark.colors[i]!*woodColor[i%3]!;
+  const retro=recipe.style==='retro-ps1',painted=recipe.style==='hand-painted';
+  const baked=bakeShrubSprays([...groups.values()],{tileSize:retro?styleValue(recipe.style,recipe.styleOptions,'textureSize',64):recipe.lod===1?128:64,
+    paletteSteps:retro?styleValue(recipe.style,recipe.styleOptions,'paletteSteps',12):undefined,
+    brushStrength:painted?styleValue(recipe.style,recipe.styleOptions,'brushStrength',.55):undefined,
+    brushScale:painted?styleValue(recipe.style,recipe.styleOptions,'brushScale',3):undefined});
+  const meshes=[bark,...(baked?[baked.mesh]:[]),flowers].filter(mesh=>mesh.indices.length);
+  // Ground alignment is based on retained wood, not the padded corners of an alpha card.
+  let ground=Infinity;for(let i=1;i<bark.positions.length;i+=3)ground=Math.min(ground,bark.positions[i]!);
+  for(const mesh of meshes)for(let i=1;i<mesh.positions.length;i+=3)mesh.positions[i]=mesh.positions[i]!-ground;
+  return {meshes,graph,retainedBranches:retained.length,sprayAtlas:baked?.atlas};
+}
+
+export function generateBotanicalShrubV3(recipe:ShrubRecipe):{meshes:PlantMesh[];graph:ReturnType<typeof buildShrubSkeletonV3>;retainedBranches:number;sprayAtlas?:SprayAtlas}{
+  if(recipe.foliageMode==='hybrid'&&recipe.lod>0&&recipe.parameters.stage!=='bare'&&recipe.parameters.density>0&&supportsShrubSprays(recipe.style))return generateHybridShrub(recipe,buildShrubSkeletonV3(recipe));
   const graph=buildShrubSkeletonV3(recipe),p=recipe.parameters,o=recipe.botany??boxwoodDefaults,bark=plantMesh('bark'),foliage=plantMesh('foliage'),flowers=plantMesh('flowers');
   const style=recipe.style,cartoon=style==='cartoon',low=style==='low-poly',cards=style==='hand-painted'||style==='retro-ps1';
   const detail=cartoon?styleValue(style,recipe.styleOptions,'detail',14):low?styleValue(style,recipe.styleOptions,'facets',5):6;

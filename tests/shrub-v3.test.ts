@@ -26,3 +26,22 @@ test('style and LOD do not change the underlying graph; zero density removes lea
   assert.equal(parseShrubRecipe(createBoxwoodRecipe()).generatorVersion,2);
   assert.throws(()=>parseShrubRecipe({...recipe,botany:{...recipe.botany,branchLevels:9}}));
 });
+
+test('hybrid LODs bake branch groups and retain a much smaller geometry',()=>{
+  const base=createBotanicalShrubRecipe('round','PC-SPRAY-TEST','stylized');
+  for(const lod of [1,2] as const){
+    const recipe={...base,lod},hybrid=generateBotanicalShrubV3(recipe),individual=generateBotanicalShrubV3({...recipe,foliageMode:'individual'});
+    assert.ok(hybrid.sprayAtlas);assert.ok(hybrid.sprayAtlas.width<=2048);
+    assert.equal(hybrid.sprayAtlas.albedo.length,hybrid.sprayAtlas.width*hybrid.sprayAtlas.height*4);
+    const foliage=hybrid.meshes.find(m=>m.name==='foliage');assert.ok(foliage);
+    assert.equal(foliage.indices.length/3,hybrid.sprayAtlas.cards*2);
+    assert.ok(foliage.uvs.every(v=>v>=0&&v<=1));
+    assert.ok(hybrid.sprayAtlas.albedo.some((v,i)=>i%4===3&&v===255));
+    assert.ok(hybrid.sprayAtlas.albedo.some((v,i)=>i%4===3&&v===0));
+    assert.ok(hybrid.meshes.reduce((n,m)=>n+m.indices.length,0)<individual.meshes.reduce((n,m)=>n+m.indices.length,0));
+    assert.deepEqual(hybrid,generateBotanicalShrubV3(recipe));
+  }
+  assert.equal(generateBotanicalShrubV3({...base,lod:0}).sprayAtlas,undefined);
+  assert.equal(generateBotanicalShrubV3({...base,style:'voxel',lod:1}).sprayAtlas,undefined);
+  assert.throws(()=>parseShrubRecipe({...base,foliageMode:'unknown'}));
+});
