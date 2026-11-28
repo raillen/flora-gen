@@ -20,7 +20,21 @@ export const flowerDefaultsV5 = {
   clusterDepth:0.8,bloomOpening:0.86,tubeRatio:1,petalRuffle:0.10,cardBend:0.16
 } as const;
 export const woodDefaultsV7={rootFlare:0.65,rootCount:6,woodTwist:0.35,branchVariation:0.65,barkScale:1.4,barkFissures:0.75,lichen:0.15} as const;
+export const fusionDefaultsV8={rootLength:3.2,junctionBlend:0.55,woodResolution:88} as const;
+export const crownDefaultsV9={crownFill:0.65,crownLobes:5,crownDepth:1,crownGap:0.30} as const;
+export const materialDefaultsV10={barkFibers:0.65,barkWeathering:0.45,leafTransmission:0.30,flowerTransmission:0.45} as const;
 export interface VegetationOptions {
+  rootLength?:number;
+  junctionBlend?:number;
+  woodResolution?:number;
+  crownFill?:number;
+  crownLobes?:number;
+  crownDepth?:number;
+  crownGap?:number;
+  barkFibers?:number;
+  barkWeathering?:number;
+  leafTransmission?:number;
+  flowerTransmission?:number;
   rootFlare?:number;
   rootCount?:number;
   woodTwist?:number;
@@ -70,7 +84,7 @@ export interface TreeParameters extends VegetationOptions {
 }
 export interface TreeRecipe {
   generatorId: 'deciduous-tree';
-  generatorVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  generatorVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   category: 'vegetation';
   style: 'faceted';
   seed: string;
@@ -103,7 +117,7 @@ export const treePresets: Readonly<Record<TreeSpecies, TreeParameters>> = {
   birch: {species:'birch',season:'summer',age:'adult',height:6.1,trunkRadius:0.17,curvature:0.15,crownWidth:0.63,density:0.65,rootExposure:0.25,health:'healthy'}
 };
 export function createTreeRecipe(species: TreeSpecies = 'oak', seed = 'PC-OAK-001'): TreeRecipe {
-  return {generatorId:'deciduous-tree', generatorVersion:7, category:'vegetation', style:'faceted', seed, lod:0, parameters:{...treePresets[species]}};
+  return {generatorId:'deciduous-tree', generatorVersion:10, category:'vegetation', style:'faceted', seed, lod:0, parameters:{...treePresets[species]}};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -116,14 +130,14 @@ function isBounded(value: unknown, minimum: number, maximum: number): value is n
   return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum;
 }
 export function parseTreeRecipe(value: unknown): TreeRecipe {
-  if (!isRecord(value) || value.generatorId !== 'deciduous-tree' || (value.generatorVersion !== 1 && value.generatorVersion !== 2 && value.generatorVersion !== 3 && value.generatorVersion !== 4 && value.generatorVersion !== 5 && value.generatorVersion !== 6 && value.generatorVersion !== 7) ||
+  if (!isRecord(value) || value.generatorId !== 'deciduous-tree' || (value.generatorVersion !== 1 && value.generatorVersion !== 2 && value.generatorVersion !== 3 && value.generatorVersion !== 4 && value.generatorVersion !== 5 && value.generatorVersion !== 6 && value.generatorVersion !== 7 && value.generatorVersion !== 8 && value.generatorVersion !== 9 && value.generatorVersion !== 10) ||
       value.category !== 'vegetation' || value.style !== 'faceted' ||
       typeof value.seed !== 'string' || !value.seed.trim() || value.seed.length > 128 ||
       (value.lod !== 0 && value.lod !== 1 && value.lod !== 2) || !isRecord(value.parameters)) {
     throw new Error('Receita de árvore inválida ou versão não suportada.');
   }
   const p = value.parameters;
-  if (p.form !== undefined && ((value.generatorVersion !== 3 && value.generatorVersion !== 4 && value.generatorVersion !== 5 && value.generatorVersion !== 6 && value.generatorVersion !== 7) || (p.form !== 'tree' && p.form !== 'shrub'))) throw new Error('Forma vegetal incompatível com a receita.');
+  if (p.form !== undefined && ((value.generatorVersion !== 3 && value.generatorVersion !== 4 && value.generatorVersion !== 5 && value.generatorVersion !== 6 && value.generatorVersion !== 7 && value.generatorVersion !== 8 && value.generatorVersion !== 9 && value.generatorVersion !== 10) || (p.form !== 'tree' && p.form !== 'shrub'))) throw new Error('Forma vegetal incompatível com a receita.');
   const extra:VegetationOptions={};
   const numericOptions = [
     ['branchStart',0.15,0.70],['branchSpread',0.55,1.5],['asymmetry',0,1],
@@ -158,7 +172,18 @@ export function parseTreeRecipe(value: unknown): TreeRecipe {
   const woodOptions=[['rootFlare',0,1.4],['rootCount',3,9],['woodTwist',0,1],['branchVariation',0,1],['barkScale',0.5,3],['barkFissures',0,1],['lichen',0,1]] as const;
   for(const [key,min,max] of woodOptions){
     if(p[key]!==undefined){
-      if(value.generatorVersion!==7||!isBounded(p[key],min,max)||(key==='rootCount'&&!Number.isInteger(p[key])))throw new Error('Parâmetro lenhoso V7 inválido: '+key);
+      if(value.generatorVersion<7||!isBounded(p[key],min,max)||(key==='rootCount'&&!Number.isInteger(p[key])))throw new Error('Parâmetro lenhoso V7 inválido: '+key);
+      extra[key]=p[key];
+    }
+  }
+  const laterOptions=[
+    ['rootLength',8,1,6],['junctionBlend',8,0,1],['woodResolution',8,48,112],
+    ['crownFill',9,0,1],['crownLobes',9,2,9],['crownDepth',9,0.55,1.5],['crownGap',9,0,1],
+    ['barkFibers',10,0,1],['barkWeathering',10,0,1],['leafTransmission',10,0,1],['flowerTransmission',10,0,1]
+  ] as const;
+  for(const [key,version,min,max] of laterOptions){
+    if(p[key]!==undefined){
+      if(value.generatorVersion<version||!isBounded(p[key],min,max)||((key==='woodResolution'||key==='crownLobes')&&!Number.isInteger(p[key])))throw new Error('Parâmetro incompatível: '+key);
       extra[key]=p[key];
     }
   }

@@ -1,6 +1,8 @@
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
+import { appendFusedWood } from './wood-v8';
+import type { ImplicitBranch } from './wood-v8';
 import { appendOrganicWood, woodRadius } from './wood-v7';
-import { vegetationDefaults, woodDefaultsV7 } from '../../model/assets/tree';
+import { vegetationDefaults, woodDefaultsV7, fusionDefaultsV8, crownDefaultsV9 } from '../../model/assets/tree';
 import type { TreeRecipe } from '../../model/assets/tree';
 
 type Vec = [number,number,number];
@@ -79,7 +81,10 @@ export interface BotanicalAnchorObserver {
 /** The optional observer is used by V5 only; legacy V4 calls retain their output. */
 export function generateVegetationV4(recipe:TreeRecipe,observer?:BotanicalAnchorObserver):VegetationMeshV4[]{
   const p=recipe.parameters,options={...vegetationDefaults,...p},isIpe=!!p.ornamental;
-  const organic=recipe.generatorVersion===7,wood={...woodDefaultsV7,...p};
+  const organic=recipe.generatorVersion>=7,wood={...woodDefaultsV7,...p};
+  const fused=recipe.generatorVersion>=8&&recipe.lod!==2, fusion={...fusionDefaultsV8,...p};
+  const shaped=recipe.generatorVersion>=9,crown={...crownDefaultsV9,...p};
+  const implicit:ImplicitBranch[]=[];
   const ipes={spread:0.37,rise:0.16,start:0.36,end:0.80,drop:0.02,leaf:0.85};
   const q=isIpe?ipes:profiles[p.species],lod=recipe.lod,shrub=p.form==='shrub';
   const shape=options.crownShape,spreadFactor=shape==='columnar'?0.62:shape==='spreading'?1.34:shape==='open'?1.12:shape==='rounded'?1.08:1;
@@ -102,7 +107,22 @@ export function generateVegetationV4(recipe:TreeRecipe,observer?:BotanicalAnchor
     if(!organic){tube(m,c,r0,r1,rings,sides,flare,angle);return;}
     appendOrganicWood(m,c,r0,r1,root?(lod===0?26:lod===1?16:10):rings,root?(lod===0?48:lod===1?32:24):sides,{phase:angle,twist:wood.woodTwist,barkScale:wood.barkScale,flare:root?wood.rootFlare:flare,rootExposure:root?p.rootExposure:0,rootCount:root?wood.rootCount:0});
   }
-  if(!shrub)woodTube(bark,trunk,r,r*0.045,lod===0?20:lod===1?11:6,lod===0?14:lod===1?9:6,0.25+p.rootExposure*0.32,phase,true);
+  if(!shrub){
+    if(fused){
+      implicit.push({curve:trunk,baseRadius:r,tipRadius:r*0.045,flare:wood.rootFlare});
+      if(p.rootExposure>0)for(let i=0;i<wood.rootCount;i++){
+        const rng=random('v8-root-'+i),angle=phase+i*TAU/wood.rootCount+(rng()-0.5)*0.4;
+        const length=r*(1+fusion.rootLength*p.rootExposure)*(0.8+rng()*0.4);
+        const rootRadius=r*(0.28+0.12*rng())*Math.sqrt(p.rootExposure);
+        const end=polar(angle,length,rootRadius*0.1);
+        implicit.push({curve:[[0,r*0.68,0],polar(angle-0.22,r*0.9,r*0.40),polar(angle+0.18,length*0.62,rootRadius*0.38),end],baseRadius:rootRadius,tipRadius:rootRadius*0.10,flare:0.12});
+        if(lod===0&&i%2===0){
+          const fork=polar(angle+0.18,length*0.57,rootRadius*0.32),tip=add(fork,polar(angle+0.72,length*0.42,-rootRadius*0.18));
+          implicit.push({curve:[fork,mix(fork,tip,0.3),mix(fork,tip,0.72),tip],baseRadius:rootRadius*0.43,tipRadius:rootRadius*0.08,flare:0});
+        }
+      }
+    }else woodTube(bark,trunk,r,r*0.045,lod===0?20:lod===1?11:6,lod===0?14:lod===1?9:6,0.25+p.rootExposure*0.32,phase,true);
+  }
   if(!organic&&!shrub&&p.rootExposure>0&&lod!==2){
     for(let i=0;i<6;i++){const a=phase+i*TAU/6,rr=random('root-'+i),length=r*(2.1+2.9*p.rootExposure)*(0.8+rr()*0.4);
       const start:Vec=[0,r*0.68,0],end=polar(a,length,r*0.015);
@@ -136,15 +156,18 @@ export function generateVegetationV4(recipe:TreeRecipe,observer?:BotanicalAnchor
   for(let i=0;i<count;i++){
     const rng=random('v3-limb-'+i),fraction=i/(count-1),t=options.branchStart+(Math.max(options.branchStart+0.13,q.end)-options.branchStart)*fraction,a=phase+i*GOLDEN+(rng()-0.5)*(organic?0.65+wood.branchVariation*0.9:0.65);
     const variability=organic?1+wood.branchVariation*0.29*Math.sin(i*2.15+phase):1;
+    const lobes=shaped?0.86+0.20*Math.cos(crown.crownLobes*(a-phase)+fraction*1.8):1;
+    const envelope=shaped&&!shrub?(p.species==='birch'?0.94-0.30*fraction:shape==='spreading'?1.12-0.42*fraction:0.77+0.36*Math.sin(Math.PI*fraction)):1;
     const start=shrub?polar(a,r*0.21,r*0.11):sample(trunk,t);
-    const extent=h*(shrub?0.52:q.spread)*p.crownWidth*(shrub?1.07-0.43*i/(count-1)+rng()*0.22:1.25-0.57*t)*(0.84+rng()*0.33)*options.branchSpread*spreadFactor*(1+options.asymmetry*0.35*Math.sin(a-phase))*variability*(organic&&!shrub?0.83+0.27*Math.sin(Math.PI*fraction):1);
-    const rise=h*(shrub?0.24+0.52*i/(count-1):q.rise)*(0.75+rng()*0.42)*riseFactor*(organic?1+wood.branchVariation*0.35*Math.cos(i*1.92+phase):1),drop=shrub?0:q.drop*h;
+    const extent=h*(shrub?0.52:q.spread)*p.crownWidth*(shrub?1.07-0.43*i/(count-1)+rng()*0.22:1.25-0.57*t)*(0.84+rng()*0.33)*options.branchSpread*spreadFactor*(1+options.asymmetry*0.35*Math.sin(a-phase))*variability*(organic&&!shrub?0.83+0.27*Math.sin(Math.PI*fraction):1)*lobes*envelope;
+    const rise=h*(shrub?0.24+0.52*i/(count-1):q.rise)*(0.75+rng()*0.42)*riseFactor*(organic?1+wood.branchVariation*0.35*Math.cos(i*1.92+phase):1)*(shaped?crown.crownDepth:1),drop=shrub?0:q.drop*h;
     const end=add(start,polar(a,extent,rise-drop*0.25));
     const curl=organic?wood.branchVariation*0.48*Math.sin(i*3.1+phase):0;
     const limb:Curve=[start,add(start,polar(a-0.17+curl,extent*0.19,rise*0.64)),add(start,polar(a+0.11-curl,extent*0.67,rise+drop*0.12)),end];
     const legacyRadius=r*(shrub?0.63:0.47-0.25*t);
     const br=organic&&!shrub?Math.min(legacyRadius*1.25,woodRadius(r,r*0.045,t)*0.62):legacyRadius;
-    woodTube(bark,limb,br,br*0.09,lod===0?(organic?15:11):lod===1?6:3,lod===0?(organic?14:10):lod===1?7:5,organic?0.28:0.19,a);
+    if(fused)implicit.push({curve:limb,baseRadius:br,tipRadius:br*0.09,flare:0.28});
+    else woodTube(bark,limb,br,br*0.09,lod===0?(organic?15:11):lod===1?6:3,lod===0?(organic?14:10):lod===1?7:5,organic?0.28:0.19,a);
     const leafSize=h*(shrub?0.44:0.25)*q.leaf*p.crownWidth*(lod===2?1.2:1);
     spray(end,a,leafSize,'end-'+i);
     const secondary=lod===0?4:lod===1?3:2;
@@ -156,6 +179,13 @@ export function generateVegetationV4(recipe:TreeRecipe,observer?:BotanicalAnchor
       const twigRadius=organic?Math.min(br*(0.45-0.17*f),woodRadius(br,br*0.09,f)*0.58):br*(0.45-0.17*f);
       woodTube(bark,twig,twigRadius,Math.min(br*0.025,twigRadius*0.3),lod===0?(organic?8:6):lod===1?3:2,lod===0?(organic?9:7):lod===1?5:4,organic?0.12:0,angle);
       spray(e,angle,leafSize*(0.83+sr()*0.30),'spray-'+i+'-'+slot);
+      if(shaped&&lod!==2&&random('v9-fill-'+i+'-'+slot)()<crown.crownFill){
+        const extraBase=sample(twig,0.62),extraAngle=angle+(slot%2?0.73:-0.73),extraLength=len*(0.24+0.24*crown.crownFill);
+        const extraEnd=add(extraBase,polar(extraAngle,extraLength,up*0.48-drop*0.21));
+        const extraRadius=Math.min(twigRadius*0.30,woodRadius(twigRadius,br*0.025,0.62)*0.48);
+        woodTube(bark,[extraBase,mix(extraBase,extraEnd,0.30),mix(extraBase,extraEnd,0.73),extraEnd],extraRadius,extraRadius*0.15,3,5,0,extraAngle);
+        spray(extraEnd,extraAngle,leafSize*0.72,'fill-'+i+'-'+slot,true);
+      }
       if(lod===0){
         for(let k=0;k<2;k++){
           const t2=0.48+k*0.31,b=sample(twig,t2),aa=angle+(k===0?-0.91:0.91),l=len*0.31,ee=add(b,polar(aa,l,up*0.36-drop*0.3));
@@ -167,6 +197,7 @@ export function generateVegetationV4(recipe:TreeRecipe,observer?:BotanicalAnchor
     }
   }
   if(!shrub)for(let i=0;i<(organic&&isIpe?3:6);i++)spray(sample(trunk,0.82+i*0.034),phase+i*GOLDEN,h*0.25*p.crownWidth,'top-'+i,true);
+  if(fused)appendFusedWood(bark,implicit,lod===0?fusion.woodResolution:Math.max(32,Math.round(fusion.woodResolution*0.62)),r*fusion.junctionBlend*0.42,wood.barkScale);
   const result=[bark,foliage,flowers].filter(m=>m.indices.length);
   let low=Infinity;for(const m of observer?[bark]:result)for(let i=1;i<m.positions.length;i+=3)low=Math.min(low,m.positions[i]!);
   observer?.ground(low);

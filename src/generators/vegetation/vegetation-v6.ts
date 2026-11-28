@@ -86,10 +86,16 @@ export function generateVegetationV6(recipe:TreeRecipe){
   const flowerAnchors:FlowerAnchor[]=[];
   let clusterCount=0,corollaCount=0,bakedClusters=0;
   const useBake=mode==='baked'||mode==='hybrid'&&recipe.lod>0;
+  const accepted:Vector[]=[];
   if(hasFlowers)for(const spray of anchors){
     const rng=createAssetRandom(deriveAssetSeed(recipe.seed,'v6-placement/'+spray.id));
     const chance=(p.flowerDensity??0.85)*(stage==='buds'?0.72:stage==='fading'?0.42:1)*(p.health==='dry'?0.6:1)*(spray.inner?0.55:0.92);
     if(rng()>=chance)continue;
+    if(recipe.generatorVersion>=9){
+      const distance=(p.clusterSpread??0.28)*(p.crownGap??0.30)*1.8;
+      if(accepted.some(base=>Math.hypot(...sub(base,spray.base))<distance))continue;
+      accepted.push(spray.base);
+    }
     const variant=Math.floor(rng()*templates.length),template=templates[variant]!;
     clusterCount++;
     for(const local of template.flowers){
