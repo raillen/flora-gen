@@ -12,12 +12,15 @@ export function linearColor(hex:string):Vec{
   return [channel(n>>16&255),channel(n>>8&255),channel(n&255)];
 }
 function vertex(mesh:PlantMesh,p:Vec,n:Vec,u:number,v:number,c:Vec,w:number){const id=mesh.positions.length/3;mesh.positions.push(...p);mesh.normals.push(...n);mesh.uvs.push(u,v);mesh.colors.push(...c);mesh.weights.push(w);return id;}
+export function crownPoint(center:Vec,radii:Vec,theta:number,a:number,phase:number,irregularity:number):Vec{
+  const ripple=1+irregularity*Math.sin(theta)**2*(0.10*Math.cos(5*a+phase+theta)+0.065*Math.sin(9*a-phase+theta*3));
+  return add(center,[radii[0]*Math.sin(theta)*Math.cos(a)*ripple,radii[1]*Math.cos(theta),radii[2]*Math.sin(theta)*Math.sin(a)*ripple]);
+}
 /** Closed rounded lobed volume, no flat cards. Color follows height for readable cartoon masses. */
 export function crownVolume(mesh:PlantMesh,center:Vec,radii:Vec,color:Vec,phase:number,irregularity:number,detail:number){
   const rings=detail,segments=detail*2,start=mesh.positions.length/3;
   function surface(theta:number,a:number):Vec{
-    const ripple=1+irregularity*Math.sin(theta)**2*(0.10*Math.cos(5*a+phase+theta)+0.065*Math.sin(9*a-phase+theta*3));
-    return add(center,[radii[0]*Math.sin(theta)*Math.cos(a)*ripple,radii[1]*Math.cos(theta),radii[2]*Math.sin(theta)*Math.sin(a)*ripple]);
+    return crownPoint(center,radii,theta,a,phase,irregularity);
   }
   const top=vertex(mesh,surface(0,0),[0,1,0],0.5,1,scale(color,1.15),0.28);
   for(let i=1;i<rings;i++)for(let j=0;j<=segments;j++){
@@ -34,20 +37,34 @@ export function crownVolume(mesh:PlantMesh,center:Vec,radii:Vec,color:Vec,phase:
 /** Curved leaf/petal: center ridge and tapered pointed perimeter, separate from the crown surface. */
 export function leaf(mesh:PlantMesh,base:Vec,direction:Vec,normal:Vec,length:number,width:number,color:Vec,bend=0.16){
   const d=unit(direction),side=unit(cross(d,normal)),up=unit(cross(side,d)),start=mesh.positions.length/3;
-  const pts:Vec[]=[base,add(base,add(scale(d,length*0.45),scale(side,-width*0.5))),add(base,add(scale(d,length*0.51),scale(up,length*bend))),add(base,add(scale(d,length*0.45),scale(side,width*0.5))),add(base,add(scale(d,length),scale(up,-length*bend*0.28)))];
-  for(let i=0;i<pts.length;i++)vertex(mesh,pts[i]!,up,[0.5,0,0.5,1,0.5][i]!,[0,0.5,0.5,0.5,1][i]!,scale(color,i===2?1.10:0.94),i===0?0:0.7);
-  mesh.indices.push(start,start+2,start+1,start,start+3,start+2,start+1,start+2,start+4,start+2,start+3,start+4);
+  vertex(mesh,base,up,.5,0,scale(color,.87),0);
+  for(const [t,breadth] of [[.28,.78],[.62,1],[.84,.64]] as const){
+    for(const u of [-1,0,1]){
+      const ridge=length*bend*Math.sin(Math.PI*t)*(1-.72*Math.abs(u));
+      const pos=add(base,add(scale(d,length*t),add(scale(side,width*.5*breadth*u),scale(up,ridge))));
+      const normal=unit(add(up,scale(side,-u*bend*.8)));
+      vertex(mesh,pos,normal,(u+1)/2,t,scale(color,u===0?1.11:.94),t*.65);
+    }
+  }
+  const tip=vertex(mesh,add(base,add(scale(d,length),scale(up,-length*bend*.20))),up,.5,1,color,.70);
+  mesh.indices.push(start,start+2,start+1,start,start+3,start+2);
+  for(let row=0;row<2;row++)for(let col=0;col<2;col++){
+    const a=start+1+row*3+col,b=a+3;mesh.indices.push(a,a+1,b,a+1,b+1,b);
+  }
+  mesh.indices.push(start+7,start+8,tip,start+8,start+9,tip);
 }
 export function blossom(mesh:PlantMesh,center:Vec,normal:Vec,size:number,color:Vec,lobes=5){
   const n=unit(normal),right=unit(cross(Math.abs(n[1])>.9?[1,0,0]:[0,1,0],n)),up=cross(n,right);
   for(let j=0;j<lobes;j++){const a=j*Math.PI*2/lobes;leaf(mesh,center,add(scale(right,Math.cos(a)),scale(up,Math.sin(a))),n,size*0.55,size*0.43,color,0.20);}
   crownVolume(mesh,add(center,scale(n,size*0.04)),[size*.12,size*.10,size*.12],linearColor('#e9b64d'),0,0,4);
 }
-export function surfaceLeaves(mesh:PlantMesh,center:Vec,radii:Vec,count:number,length:number,color:Vec,phase:number){
+export function surfaceLeaves(mesh:PlantMesh,center:Vec,radii:Vec,count:number,length:number,color:Vec,phase:number,irregularity:number){
   for(let i=0;i<count;i++){
     const y=1-2*(i+.5)/count,a=i*GOLDEN+phase,rad=Math.sqrt(Math.max(0,1-y*y)),n:Vec=[rad*Math.cos(a),y,rad*Math.sin(a)];
-    const p=add(center,[radii[0]*n[0]*1.025,radii[1]*n[1]*1.025,radii[2]*n[2]*1.025]);
-    const tangent=unit(cross(Math.abs(y)>.9?[1,0,0]:[0,1,0],n));
-    leaf(mesh,p,add(tangent,[0,-0.30,0]),n,length*(0.82+0.18*Math.sin(i*3.3+phase)),length*.56,scale(color,0.87+0.20*(0.5+0.5*Math.cos(i*2.7))));
+    const normal=unit([n[0]/radii[0],n[1]/radii[1],n[2]/radii[2]]);
+    const p=add(crownPoint(center,radii,Math.acos(y),a,phase,irregularity),scale(normal,length*.035));
+    const tangent=unit(cross(Math.abs(y)>.9?[1,0,0]:[0,1,0],normal));
+    const down=cross(tangent,normal),orientation=add(scale(down,.85),scale(tangent,.58*Math.sin(i*2.1)));
+    leaf(mesh,p,orientation,normal,length*(0.82+0.18*Math.sin(i*3.3+phase)),length*.64,scale(color,0.77+0.35*(0.5+0.5*Math.cos(i*2.7))),.24);
   }
 }

@@ -18,3 +18,5 @@ Contrato independente, sem controles de altura da primeira ramificação, tronco
 Comparar modelos de perto e em cena com edifícios, silhueta e escala, LODs, vento, teclado, exportação/importação. Refinar formas florais por espécie, folhas e madeira; GLB para preservar cores. Pomares permanecem planejados.
 
 Os controles de casca/atlas/união ficam ocultos no Cartoon. Parâmetros da copa, abertura dos ramos, assimetria, densidade e fase afetam o gerador simplificado. O estágio de botão é estilizado por escala e densidade, não por corola fechada. Controles técnicos do estilo anterior ficam em seções recolhíveis. Não há migração automática de arbustos legados.
+
+Refinamento visual inicial: folhas com três seções e nervura central, ancoradas na superfície lobada exata, cobertura maior; arbustos com hastes baixas e folhagem próxima ao solo. A forma ainda é simplificada; não há aprovação artística.

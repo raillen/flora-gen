@@ -1,7 +1,7 @@
 import { createAssetRandom,deriveAssetSeed } from '../../model/assets/seed';
 import type { TreeRecipe } from '../../model/assets/tree';
 import { appendOrganicWood } from './wood-v7';
-import { add,scale,linearColor,plantMesh,crownVolume,surfaceLeaves,blossom,GOLDEN } from './cartoon-geometry';
+import { add,scale,linearColor,plantMesh,crownVolume,crownPoint,surfaceLeaves,blossom,GOLDEN } from './cartoon-geometry';
 import type { Vec } from './cartoon-geometry';
 const profiles={oak:{spread:0.28,top:0.70,lobes:7,vertical:0.87},willow:{spread:0.35,top:0.75,lobes:9,vertical:1.18},maple:{spread:0.29,top:0.72,lobes:6,vertical:0.85},birch:{spread:0.19,top:0.78,lobes:5,vertical:1.25}} as const;
 export function generateCartoonTree(recipe:TreeRecipe){
@@ -10,7 +10,7 @@ export function generateCartoonTree(recipe:TreeRecipe){
   const profile=p.ornamental?{spread:0.35,top:0.73,lobes:8,vertical:.72}:profiles[p.species];
   const bark=plantMesh('bark'),foliage=plantMesh('foliage'),flowers=plantMesh('flowers');
   const lean=p.curvature*h*.13,top:Vec=[Math.cos(phase)*lean,h*profile.top,Math.sin(phase)*lean];
-  const detail=recipe.lod===0?10:recipe.lod===1?7:5;
+  const detail=recipe.lod===0?14:recipe.lod===1?9:5;
   const wood={phase,twist:.22,barkScale:1,flare:.52,rootExposure:p.rootExposure,rootCount:5};
   appendOrganicWood(bark,[[0,0,0],[0,h*.20,0],scale(top,.65),top],r,r*.13,detail*2,detail*2,wood);
   const woodColor=linearColor(p.species==='birch'?'#c6b99a':'#aa7447');
@@ -31,13 +31,13 @@ export function generateCartoonTree(recipe:TreeRecipe){
     if(visible&&leafDensity>0&&(!p.ornamental||!bloom||leafDensity>.92)){
       const leafRadii:Vec=scale(radii,.65+.35*leafDensity);
       crownVolume(foliage,center,leafRadii,leafColor,a,.75,detail);
-      if(recipe.lod!==2)surfaceLeaves(foliage,center,leafRadii,Math.round((recipe.lod===0?36:12)*leafDensity),size*.35*(p.leafScale??1),leafColor,a);
+      if(recipe.lod!==2)surfaceLeaves(foliage,center,leafRadii,Math.round((recipe.lod===0?104:30)*leafDensity),size*.44*(p.leafScale??1),leafColor,a,.75);
     }
     if(bloom&&flowerDensity>0){
       // Flower masses use the same sculpted silhouette, with independent petal geometry on their surface.
       if(p.ornamental&&stage==='bloom'&&flowerDensity>.55)crownVolume(flowers,center,scale(radii,.75+.25*flowerDensity),bloomColor,a,.85,detail);
       const n=Math.round((recipe.lod===0?42:recipe.lod===1?18:7)*flowerDensity*(stage==='buds'?.55:stage==='fading'?.40:1));
-      for(let j=0;j<n;j++){const y=1-2*(j+.5)/n,angle=j*GOLDEN+a,radial=Math.sqrt(1-y*y),normal:Vec=[Math.cos(angle)*radial,y,Math.sin(angle)*radial];const spot=add(center,[radii[0]*normal[0],radii[1]*normal[1],radii[2]*normal[2]]);blossom(flowers,spot,normal,size*.32*(p.flowerScale??1)*(stage==='buds'?.45:1),bloomColor);}
+      for(let j=0;j<n;j++){const y=1-2*(j+.5)/n,angle=j*GOLDEN+a,radial=Math.sqrt(1-y*y),normal:Vec=[Math.cos(angle)*radial,y,Math.sin(angle)*radial];const spot=add(crownPoint(center,radii,Math.acos(y),angle,a,.85),scale(normal,size*.025));blossom(flowers,spot,normal,size*.32*(p.flowerScale??1)*(stage==='buds'?.45:1),bloomColor);}
     }
   }
   for(let i=0;i<bark.colors.length;i++)bark.colors[i]=bark.colors[i]!*woodColor[i%3]!;

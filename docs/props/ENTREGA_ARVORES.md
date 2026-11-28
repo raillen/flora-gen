@@ -149,3 +149,5 @@ O preset da prévia tem exposição 0,30, por isso registra 29.194 triângulos e
 ## Nature Studio: UI, arbustos e cartoon
 
 A UI foi reorganizada no stack TypeScript/CSS existente, com abas acessíveis reaproveitando o binding do inspetor principal. A separação de arbustos é por contrato, rota e geometria; o adaptador de buffers e o viewport são compartilhados. Receitas legadas de arbusto não são migradas automaticamente. Cartoon Cozy de árvores V10 utiliza volumes lobados e folhas/pétalas geométricas com cores de vértice, não troca de shader da V10 original. Os modelos são protótipos originais, não cópias de jogos. Os controles técnicos de casca, fusão e atlas não se aplicam ao novo estilo. OBJ estático não garante cores/materiais. Não há aprovação visual, build integral ou hospedagem nesta entrega.
+
+A primeira inspeção da prévia Canvas mostrou copas esféricas pouco recobertas e arbustos com hastes longas aparentes. A revisão aumenta a amostragem da copa, gera folhas com três seções, ancora folhas e flores na superfície lobada e baixa o centro das copas dos arbustos.
