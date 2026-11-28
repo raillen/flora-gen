@@ -1,5 +1,12 @@
 # Roadmap
 
+## Aquáticas (branch experimental)
+
+- AQU-01: sete perfis V1, contrato de receita, malhas por órgão, texturas, UI e exportação.
+- AQU-02: validação visual WebGL, testes de exportação e orçamento por espécie.
+- AQU-03: nervuras inferiores ramificadas, rizomas, botões e sementes, correnteza e transições de LOD.
+- AQU-04: Pistia, Salvinia, sagitária e plantas de aquário; distribuição em manchas e integração ao futuro Hub.
+
 ## Entregue
 
 - Separar o protótipo HTML em módulos TypeScript para estado, geração, renderização, controles e exportação.

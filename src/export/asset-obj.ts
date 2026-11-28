@@ -1,3 +1,4 @@
+import type { AquaticRecipe } from '../model/assets/aquatic';
 import type { Group } from 'three';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import type { ShrubRecipe } from '../model/assets/shrub';
@@ -8,7 +9,7 @@ export function serializeAssetObject(group: Group): string {
   return new OBJExporter().parse(group);
 }
 
-export function serializeAssetRecipe(recipe: TreeRecipe | ShrubRecipe): string {
+export function serializeAssetRecipe(recipe: TreeRecipe | ShrubRecipe | AquaticRecipe): string {
   return `${JSON.stringify(recipe, null, 2)}\n`;
 }
 

@@ -4,6 +4,10 @@ Estúdio no navegador para gerar vegetação procedural em 3D: árvores e arbust
 
 O editor de casas e edifícios está desativado como produto. O código em [src/building](src/building/) permanece como referência técnica e não é carregado pela aplicação.
 
+## Plantas aquáticas (V1 experimental)
+
+Abra `?props=aquatic` ou selecione **Aquáticas** no seletor de categorias. Sete presets, seed, LOD0–2, controles dimensionais, florada, materiais e exportação OBJ/GLB/JSON/HTML. Pivô na linha d’água; a água da prévia não é exportada. Consulte [pesquisa e escopo](docs/props/AQUATICAS.md).
+
 ## Rodar localmente
 
 Use Node.js 20.19 ou superior na série 20, ou Node.js 22.12 ou superior na série 22 em diante. A visualização precisa de um navegador com WebGL.

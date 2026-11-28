@@ -15,7 +15,7 @@ export function createNatureHeaderMarkup(): string {
   </div>`;
 }
 
-export function createNatureCategoryMarkup(activeCategory: 'trees' | 'shrubs'): string {
+export function createNatureCategoryMarkup(activeCategory: 'trees' | 'shrubs' | 'aquatic'): string {
   const treesSelected = activeCategory === 'trees' ? ' selected' : '';
   const shrubsSelected = activeCategory === 'shrubs' ? ' selected' : '';
   return `<label class="nature-category-control">
@@ -23,6 +23,7 @@ export function createNatureCategoryMarkup(activeCategory: 'trees' | 'shrubs'): 
     <select id="nature-category-select" aria-label="Categoria de vegetação">
       <option value="trees"${treesSelected}>Árvores</option>
       <option value="shrubs"${shrubsSelected}>Arbustos</option>
+      <option value="aquatic"${activeCategory === 'aquatic' ? ' selected' : ''}>Aquáticas</option>
     </select>
     <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
   </label>`;
@@ -129,7 +130,7 @@ export function bindNatureWorkspace(): void {
     document.querySelector<HTMLButtonElement>('#nature-tab-2')?.click();
   });
   categorySelect.addEventListener('change', () => {
-    window.location.assign(categorySelect.value === 'shrubs' ? '?props=shrubs' : './');
+    window.location.assign(categorySelect.value === 'trees' ? './' : '?props=' + categorySelect.value);
   });
 
   document.addEventListener('click', event => {

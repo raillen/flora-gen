@@ -9,7 +9,12 @@ import '@phosphor-icons/web/bold/style.css';
 import './styles.css';
 
 const natureCategory = new URLSearchParams(window.location.search).get('props');
-if (natureCategory === 'shrubs') {
+if (natureCategory === 'aquatic') {
+  void import('./ui/vegetation/aquatic-lab').then(({ startAquaticLab }) => startAquaticLab()).catch(error => {
+    console.error('Erro no editor aquático:', error);
+    document.body.textContent = 'Não foi possível iniciar o editor de plantas aquáticas.';
+  });
+} else if (natureCategory === 'shrubs') {
   void import('./ui/vegetation/shrub-lab').then(({ startShrubLab }) => startShrubLab()).catch(error => {
     console.error('Erro no editor de arbustos:', error);
     document.body.textContent = 'Não foi possível iniciar o editor de arbustos. Recarregue a página.';

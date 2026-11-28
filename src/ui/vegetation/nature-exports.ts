@@ -1,3 +1,4 @@
+import type { AquaticRecipe } from '../../model/assets/aquatic';
 import type { Group } from 'three';
 import { downloadFile } from '../../export/download';
 import { serializeAssetObject, serializeAssetRecipe } from '../../export/asset-obj';
@@ -13,10 +14,10 @@ interface ExportableNatureAsset {
 }
 
 interface NatureExportOptions {
-  prefix: 'tree' | 'shrub';
+  prefix: 'tree' | 'shrub' | 'aquatic';
   title: string;
   getAsset: () => ExportableNatureAsset | undefined;
-  getRecipe: () => TreeRecipe | ShrubRecipe;
+  getRecipe: () => TreeRecipe | ShrubRecipe | AquaticRecipe;
   beforeExport: () => void;
   onStatus: (message: string) => void;
 }

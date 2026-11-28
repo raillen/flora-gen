@@ -1,5 +1,9 @@
 # Changelog
 
+## Aquáticas V1 (experimental)
+
+- Nova categoria com sete perfis, parâmetros, materiais originais, LODs, exportação e plano d’água de prévia. Testes e workflow próprios; evidência visual e benchmark pendentes.
+
 ## Não publicado
 
 - Produto renomeado para **Flora Gen**: identidade visual, títulos, favicon SVG, nomes de arquivos exportados e metadados do pacote atualizados.

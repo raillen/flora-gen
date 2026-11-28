@@ -7,7 +7,9 @@ import { createStudioLighting } from '../lighting';
 import { applySkyTheme, createSkyDome } from '../sky';
 import { createStageGrid } from '../stage';
 
-type VegetationAsset = ReturnType<typeof generateDeciduousTree> | ReturnType<typeof generateShrubAsset>;
+import type { generateAquaticAsset } from '../../generators/vegetation/aquatic-asset';
+
+type VegetationAsset = ReturnType<typeof generateAquaticAsset> | ReturnType<typeof generateDeciduousTree> | ReturnType<typeof generateShrubAsset>;
 export type TreeView = 'front' | 'side' | 'back' | 'top' | 'quarter';
 
 const isWindSupported = (asset: VegetationAsset): boolean =>
@@ -44,6 +46,8 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   const lighting = createStudioLighting(scene, -0.015);
   lighting.update(45, false);
 
+  const water = new Three.Mesh(new Three.PlaneGeometry(1,1),new Three.MeshStandardMaterial({color:0x76b7ca,transparent:true,opacity:0.25,depthWrite:false,roughness:0.28,side:Three.DoubleSide}));
+  water.rotation.x=-Math.PI/2;water.visible=false;scene.add(water);
   const grid = createStageGrid(-0.01);
   scene.add(grid);
 
@@ -228,6 +232,8 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     controls.maxDistance = radius * 12;
 
     lighting.frame(sphere.center, Math.max(1.2, radius * 1.6));
+    if(next.recipe.generatorId==='aquatic'){controls.maxPolarAngle=Math.PI*.92;water.scale.set(radius*3.5,radius*3.5,1);}
+    else{controls.maxPolarAngle=Math.PI*.48;water.visible=false;}
 
     if (preserveCamera && previousCenter) {
       const ratio = radius / previousRadius;
@@ -260,6 +266,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
 
   return {
     setAsset,
+    setWaterPreview(enabled:boolean){water.visible=enabled;draw();},
     view,
     focusFlowers,
     focusWood,
@@ -281,6 +288,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
       environment.dispose();
       sky.mesh.geometry.dispose();
       (sky.mesh.material as Three.Material).dispose();
+      water.geometry.dispose();water.material.dispose();
       grid.geometry.dispose();
       (grid.material as Three.Material).dispose();
       renderer.dispose();
