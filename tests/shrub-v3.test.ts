@@ -56,3 +56,21 @@ test('flowering hybrid LOD2 preserves color in the atlas without full flower geo
     assert.ok(result.meshes.reduce((n,m)=>n+m.indices.length/3,0)<=500);
   }
 });
+
+test('optional refinement preserves historical recipes and reduces closeup geometry',()=>{
+  for(const type of shrubTypes){
+    const recipe=createBotanicalShrubRecipe(type,'PC-CLOSEUP-TEST','stylized');
+    const legacy={...recipe,refinement:undefined};
+    assert.equal(parseShrubRecipe(legacy).refinement,undefined);
+    assert.deepEqual(parseShrubRecipe(recipe),recipe);
+    const refined=generateBotanicalShrubV3(recipe),previous=generateBotanicalShrubV3(legacy);
+    assert.ok(refined.graph.leaves.length>0);
+    assert.ok(refined.meshes.reduce((n,m)=>n+m.indices.length,0)<previous.meshes.reduce((n,m)=>n+m.indices.length,0));
+    assert.deepEqual(refined,generateBotanicalShrubV3(recipe));
+    assert.deepEqual(buildShrubSkeletonV3(recipe),buildShrubSkeletonV3({...recipe,lod:2,style:'toon'}));
+  }
+  const recipe=createBotanicalShrubRecipe();
+  assert.throws(()=>parseShrubRecipe({...recipe,refinement:{baseFill:2,detail:'adaptive'}}));
+  const withoutLeaves=generateBotanicalShrubV3({...recipe,parameters:{...recipe.parameters,density:0}});
+  assert.deepEqual(withoutLeaves.meshes.map(m=>m.name),['bark']);
+});

@@ -27,6 +27,18 @@ export function createShrubV3Material(recipe:ShrubRecipe,name:string,sprayAtlas?
     if(recipe.style!=='retro-ps1'){base.normalMap=texture(sprayAtlas.normal);base.normalScale.set(.65,.65);}
     base.roughness=recipe.style==='stylized'?1-(recipe.botany?.leafGloss??.35)*.65:.92;return base;
   }
+  if(recipe.refinement&&name==='flowers'&&(recipe.style==='stylized'||recipe.style==='hand-painted'||recipe.style==='retro-ps1')){
+    const retro=recipe.style==='retro-ps1',size=retro?styleValue(recipe.style,recipe.styleOptions,'textureSize',64):128,bytes=new Uint8Array(size*size*4);
+    const strength=recipe.style==='hand-painted'?styleValue(recipe.style,recipe.styleOptions,'brushStrength',.55):.28;
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const u=(x+.5)/size,v=(y+.5)/size,vein=Math.exp(-Math.pow((u-.5)/.045,2));
+      const fibers=.5+.5*Math.sin(u*97+Math.sin(v*17)*2),throat=recipe.parameters.type==='azalea'?.76+.24*Math.min(1,v*2.5):.85+.15*v;
+      let tone=Math.max(.25,Math.min(1,throat+strength*(.06*vein-.08*fibers)));
+      if(retro){const steps=styleValue(recipe.style,recipe.styleOptions,'paletteSteps',12)-1;tone=Math.round(tone*steps)/steps;}
+      const at=(y*size+x)*4;bytes[at]=bytes[at+1]=bytes[at+2]=Math.round(tone*255);bytes[at+3]=255;
+    }
+    const map=new Three.DataTexture(bytes,size,size,Three.RGBAFormat);map.minFilter=map.magFilter=retro?Three.NearestFilter:Three.LinearFilter;map.needsUpdate=true;base.map=map;base.roughness=.77;return base;
+  }
   if(recipe.style==='stylized'&&name==='foliage'){configureBoxwoodLeafMaterial(base,recipe.botany?.leafGloss??.35);return base;}
   if((recipe.style==='hand-painted'||recipe.style==='retro-ps1')&&name==='foliage'){
     const {pixels,size}=shrubLeafPixels(recipe),map=new Three.DataTexture(pixels,size,size,Three.RGBAFormat);
