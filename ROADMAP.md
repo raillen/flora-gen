@@ -265,3 +265,5 @@ Estado em 28/11/2026: sete estilos por categoria e edição automática presente
 #### Pesquisa de arbustos V2 (detalhamento de NAT-12)
 
 A revisão do código confirmou que todos os estilos partem de volumes opacos de copa e que Stylized denso é adaptado ao material Cartoon. Priorizar [SHR-01 a SHR-08](docs/props/PESQUISA_ARBUSTOS.md#plano-de-implementação-e-aceitação): esqueleto multicaules, folhas reais/sprays, perfis de azaleia e hortênsia, representações e materiais específicos por estilo, LOD e vento. O buxinho Stylized deve ser aprovado sem massas opacas de copa. Preservar V1, não introduzir pomar. Nenhum item novo implementado. Consulte a [biblioteca HTML](docs/pesquisa/index.html).
+
+**Arbustos V2:** SHR-01 a SHR-04 parcialmente implementados no Buxinho Stylized: contrato versionado, grafo, folhas e mapas PBR. Prévia Canvas validada isoladamente, sem build real. Custo acima dos alvos e copa ainda aberta; priorizar distribuição de base, atlas de sprays e LOD por grupos antes de outras espécies/estilos. SHR-05 a SHR-08 continuam abertos.

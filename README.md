@@ -107,3 +107,7 @@ Na edição de vegetação, use os sliders ou os campos numéricos. Não há bot
 ### Biblioteca de pesquisa
 
 Abra [docs/pesquisa/index.html](docs/pesquisa/index.html) no navegador após baixar o arquivo ou clonar o projeto. Reúne os guias Markdown, diagramas, fontes e backlog em modo claro. [Pesquisa de arbustos V2](docs/props/PESQUISA_ARBUSTOS.md): grafo multicaules, folhas e flores ancoradas, políticas por estilo. A biblioteca é uma fotografia documental; os Markdown continuam fontes canônicas. Fotografias externas requerem internet. Não houve alteração do motor.
+
+### Buxinho V2 experimental
+
+No editor de arbustos, o Buxinho V2 usa grafo multicaules e folhas curvas ancoradas, sem copa opaca. Sete controles próprios, edição automática, modo esqueleto e material foliar com mapas de nervuras. V1 preservada; demais espécies e estilos continuam V1. Consulte [pesquisa e evidências](docs/props/PESQUISA_ARBUSTOS.md#primeira-entrega-experimental-buxinho-v2). Build/WebGL e aprovação artística pendentes.

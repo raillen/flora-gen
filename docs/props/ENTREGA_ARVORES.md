@@ -167,3 +167,7 @@ Esta atualização é documental, não uma nova execução dos testes. A avalia�
 ### Pesquisa de arbustos V2
 
 Diagnóstico estático do código e proposta de solução em [PESQUISA_ARBUSTOS.md](PESQUISA_ARBUSTOS.md). Biblioteca de pesquisa [HTML](../pesquisa/index.html). Nenhum novo teste de execução ou aprovação artística; a alteração é documental.
+
+### Buxinho V2 experimental
+
+A primeira entrega e os ensaios da prévia Canvas estão detalhados em [PESQUISA_ARBUSTOS.md](PESQUISA_ARBUSTOS.md#primeira-entrega-experimental-buxinho-v2). Não houve validação integral do editor Three.js.

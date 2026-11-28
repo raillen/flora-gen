@@ -112,3 +112,25 @@ Aprovar primeiro um buxinho Stylized de referência e a azaleia, em quatro vista
 ## Referências fotográficas e artísticas
 
 As páginas de NC State acima incluem fotografias com autores e licenças individuais. Consultar as condições antes de reutilizar em texturas. Imagens da Wikimedia Commons na biblioteca são referência visual, não modelos ou atlas do projeto. [Buxinho: Wouter Hagens, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:Buxus_sempervirens_B.jpg); [Azaleia: Fanghong, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:RhododendronSimsiiFlowers.jpg); [Hortênsia: Pancrat, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:Hydrangea_macrophylla_fleurs.jpg). Referências de jogos: [Animal Crossing](https://animalcrossing.nintendo.com/new-horizons/explore/), [Palia](https://palia.com/news/dev-update-6), [Tiny Glade](https://store.steampowered.com/app/2198150/Tiny_Glade/), [Wind Waker](https://iwataasks.nintendo.com/interviews/wiiu/wind-waker/0/0/). Estudar silhueta e textura; não copiar assets.
+
+## Primeira entrega experimental: Buxinho V2
+
+Implementação inicial de SHR-01 a SHR-04, sem aprovação artística ou conclusão dos critérios de aceite. Contrato V2 opt-in para perfil arredondado Stylized denso sem florada; V1 e os demais estilos continuam disponíveis. O laboratório abre no Buxinho V2 e permite comparar com V1. Não houve migração de receitas. Selecionar outro estilo na V2 retorna ao perfil V1; outros estilos ainda não foram reconstruídos sobre o novo grafo.
+
+O módulo `boxwood-v2.ts` gera um grafo multicaules por regras hierárquicas, curvas cúbicas, limites de envelope e raios condicionados ao pai; não implementa Space Colonization completo nem pipe model de baixo para cima. Cada folha tem ID, branchId, posição paramétrica, orientação, dimensões e pigmento. Filotaxia em pares opostos com orientação alternada. Folhas curvas com UV próprias, sem crownVolume opaco. Os LODs mantêm os ramos que suportam as folhas, reduzindo seções e amostragem de pares; ainda não utilizam atlas de sprays. O material `boxwood-material.ts` cria albedo neutro multiplicador, normal e roughness de 128² por UV, com nervura central e laterais. Não há transmissão física, pecíolos independentes ou bake de galhos ainda.
+
+Sete parâmetros: branchLevels (1–3), branchAngle (20–75°), baseSpread (0,05–0,45), internode (0,015–0,09 m), leafWidthRatio (0,35–0,85), leafCurl (0–1), leafGloss (0–1). Densidade permite zero; folha mínima 0,012 m na V2. Interface de edição automática, catálogo, seletor de versão, modo esqueleto e controles específicos. Flores ocultas na V2, pois azaleias e hortênsias continuam V1. Vento CPU reaproveitado; sem implementação nova de gramíneas ou pomar.
+
+### Evidência da prévia independente
+
+A prévia HTML foi adaptada da anterior, com tradução local da lógica do novo módulo para JavaScript e dependências antigas, sem comparação byte a byte com a branch. Chromium Canvas via set_content, não WebGL. Seed PC-BOXWOOD-002, dimensões nominais 0,9 × 1,15 × 1,05 m, 9 hastes, 3 níveis, folha 0,055 m, densidade 0,94. Captura final: 458 segmentos, 2.308 folhas lógicas, altura medida 0,94 m. A revisão inicial baixou a ramificação, acrescentou folhas nos ramos primários e reduziu a tesselação foliar. Os mapas PBR foram adicionados depois da captura e não são representados na prévia.
+
+| LOD | Triângulos na prévia | Alvo inicial |
+|---|---:|---:|
+| 0 | 29.888 | 2.000–8.000 |
+| 1 | 12.448 | 500–2.000 |
+| 2 | 9.784 | 100–500 |
+
+Modo esqueleto: 11.424 triângulos. Ensaios locais: três LODs com atributos finitos e índices válidos; determinismo da geração padrão; densidade zero deixa apenas madeira; seleção V1/V2 e mudança automática de três para dois níveis (15.288 triângulos), sem erro JS observado. Testes Node de contrato/grafo/geometria/mapas adicionados na branch, mas não executados no repositório. O terminal não resolve GitHub; dependências, npm test/build e WebGL do aplicativo seguem pendentes. Não é benchmark de FPS.
+
+**Avaliação:** folhas reconhecíveis e ausência de massas opacas, porém copa aberta, base ainda muito exposta, aparência facetada na prévia e custo excessivo. O próximo refinamento deve melhorar a distribuição próxima ao chão e implementar sprays de ramos com bake RGBA/normal e LOD por grupos; não avançar para outros estilos ou espécies sem validar visualmente. SHR-01 a SHR-04 parcialmente implementados; SHR-05 a SHR-08 ainda abertos.
