@@ -679,6 +679,25 @@
   .tree-lab .nature-inspector-open,
   .tree-lab .nature-inspector-close { display: inline-flex; }
   #nature-inspector-open { color: #fff; border-color: var(--studio-ink); background: var(--studio-ink); }
+  .tree-lab .nature-panel,
+  .tree-lab .tree-wind { grid-template-columns: 1fr; }
+  .tree-lab aside button,
+  .tree-lab aside input,
+  .tree-lab aside select { min-height: 2.75rem; }
+}
+
+@media (max-width: 400px) {
+  .tree-lab .nature-brand strong { display: none; }
+  .tree-lab .view-style-button { display: none; }
+  .tree-lab .viewport-navigation-group .studio-icon-button {
+    width: 2.15rem;
+    min-height: 2.15rem;
+  }
+  .viewport-navigation-group .toolbar-divider { display: none; }
+  .viewport-model-actions .studio-button { width: 2.75rem; padding: 0; }
+  .viewport-model-actions .studio-button span { display: none; }
+  .viewport-model-actions .studio-button .ph-caret-down { display: none; }
+  .tree-lab .tree-metrics { font-size: 0.62rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
 
 .nature-advanced {
@@ -808,4 +827,15 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-lab *,
+  .tree-lab *::before,
+  .tree-lab *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

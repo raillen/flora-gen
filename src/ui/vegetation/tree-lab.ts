@@ -151,7 +151,7 @@ function createTreeLabMarkup(): string {
       <p id="nature-controls-help" class="sr-only">Use as setas para orbitar, Shift e setas para deslocar, mais e menos para ajustar o zoom.</p>
       <div class="viewport-view-actions">
         ${createNatureCategoryMarkup('trees')}
-        <button id="nature-style-open" type="button" class="studio-button view-style-button" aria-controls="nature-inspector" aria-expanded="false"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span id="nature-style-label">Stylized HQ</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></button>
+        <button id="nature-style-open" type="button" class="studio-button view-style-button" aria-label="Abrir aparência e estilo" aria-controls="nature-inspector" aria-expanded="false"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span id="nature-style-label">Stylized HQ</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></button>
         <button id="nature-night" type="button" class="studio-icon-button" aria-label="Alternar dia e noite" title="Alternar dia e noite" aria-pressed="false"><i class="ph-bold ph-sun" aria-hidden="true"></i></button>
       </div>
       <div class="viewport-navigation">
@@ -171,9 +171,9 @@ function createTreeLabMarkup(): string {
         <span class="viewport-gesture-hint"><i class="ph ph-mouse" aria-hidden="true"></i> Esq: Orbitar · Dir/Shift: Pan · Scroll: Zoom</span>
       </div>
       <div class="viewport-model-actions">
-        <button id="tree-random" type="button" class="studio-button"><i class="ph-bold ph-shuffle" aria-hidden="true"></i><span>Aleatório</span></button>
+        <button id="tree-random" type="button" class="studio-button" aria-label="Aleatório"><i class="ph-bold ph-shuffle" aria-hidden="true"></i><span>Aleatório</span></button>
         <div class="nature-export-control">
-          <button id="nature-export-open" type="button" class="studio-button studio-button-primary" aria-controls="nature-export-options" aria-expanded="false"><i class="ph-bold ph-download-simple" aria-hidden="true"></i><span>Exportar</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></button>
+          <button id="nature-export-open" type="button" class="studio-button studio-button-primary" aria-label="Exportar" aria-controls="nature-export-options" aria-expanded="false"><i class="ph-bold ph-download-simple" aria-hidden="true"></i><span>Exportar</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></button>
           <div id="nature-export-options" class="studio-popover nature-export-options" role="group" aria-label="Formatos de exportação" hidden>
             <button id="tree-glb" type="button"><strong>GLB</strong><span>Modelo com materiais e texturas</span></button>
             <button id="tree-obj" type="button"><strong>OBJ</strong><span>Geometria, UVs e normais</span></button>

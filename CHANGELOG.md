@@ -3,6 +3,7 @@
 ## Não publicado
 
 - Produto renomeado para **Flora Gen**: identidade visual, títulos, favicon SVG, nomes de arquivos exportados e metadados do pacote atualizados.
+- FG-011 concluído: layout a 320 px sem overflow, HUD compacto (ícones e rótulos acessíveis), alvos de toque de 44 px, gaveta lateral em uma coluna, navegação por teclado no canvas (`setas`, `Shift+setas`, `+`/`-`, `Home`) e `prefers-reduced-motion`; Lighthouse 100 em acessibilidade e boas práticas.
 - FG-009 e FG-010 concluídos: entradas numéricas suportam `Enter` (aplicar imediato) e `Esc` (restaurar último valor válido), exibem mensagens inline via `aria-describedby`, sincronizam sliders com barra de progresso e mantêm o último modelo 3D válido em erros ou importações inválidas.
 - FG-008 e FG-004 concluídos: os cards do catálogo geram miniaturas 3D reais em proporção 16:9 sob demanda e armazenam em cache local; baseline WebGL verificado para Carvalho, Ipê-amarelo, Buxinho V2, Azaleia e Hortênsia sem erros de console.
 - FG-003 concluído: matriz determinística de receitas legadas (`V1`–`V10` para árvores e `V1`–`V3` para arbustos), cobrindo espécies/tipos, sete estilos, três LODs, ipês e round-trip JSON. A UI agora desativa estilos incompatíveis por versão e oculta/desativa o modo híbrido quando não suportado.

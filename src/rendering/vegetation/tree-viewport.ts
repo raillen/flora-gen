@@ -251,6 +251,55 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     requestAnimationFrame(resize);
   }
 
+  function handleCanvasKeyDown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      zoom(0.85);
+      return;
+    }
+    if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      zoom(1.18);
+      return;
+    }
+    if (event.key === '0' || event.key === 'Home') {
+      event.preventDefault();
+      view('quarter');
+      return;
+    }
+
+    const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] as const;
+    if (!arrows.includes(event.key as typeof arrows[number])) return;
+    event.preventDefault();
+
+    if (event.shiftKey) {
+      const offset = camera.position.clone().sub(controls.target);
+      const panStep = Math.max(0.08, offset.length() * 0.05);
+      const horizontal = event.key === 'ArrowLeft' ? -panStep : event.key === 'ArrowRight' ? panStep : 0;
+      const vertical = event.key === 'ArrowUp' ? panStep : event.key === 'ArrowDown' ? -panStep : 0;
+      const right = new Three.Vector3().setFromMatrixColumn(camera.matrix, 0).multiplyScalar(horizontal);
+      const up = new Three.Vector3().setFromMatrixColumn(camera.matrix, 1).multiplyScalar(vertical);
+      controls.target.add(right).add(up);
+      camera.position.add(right).add(up);
+      controls.update();
+      draw();
+      return;
+    }
+
+    const offset = camera.position.clone().sub(controls.target);
+    const spherical = new Three.Spherical().setFromVector3(offset);
+    if (event.key === 'ArrowLeft') spherical.theta -= 0.12;
+    else if (event.key === 'ArrowRight') spherical.theta += 0.12;
+    else if (event.key === 'ArrowUp') spherical.phi = Math.max(0.12, spherical.phi - 0.1);
+    else if (event.key === 'ArrowDown') spherical.phi = Math.min(Math.PI * 0.48, spherical.phi + 0.1);
+    offset.setFromSpherical(spherical);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+    draw();
+  }
+
+  canvas.addEventListener('keydown', handleCanvasKeyDown);
   canvas.addEventListener('webglcontextlost', handleContextLost);
   canvas.addEventListener('webglcontextrestored', handleContextRestored);
   controls.addEventListener('change', draw);
@@ -274,6 +323,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     dispose() {
       if (frameHandle) cancelAnimationFrame(frameHandle);
       observer.disconnect();
+      canvas.removeEventListener('keydown', handleCanvasKeyDown);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       controls.dispose();

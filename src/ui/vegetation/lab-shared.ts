@@ -13,7 +13,7 @@ export function requireControl<ElementType extends HTMLElement>(id: string): Ele
 
 export function createNatureHeaderMarkup(): string {
   return `<div class="viewport-identity">
-    <a class="nature-brand" href="./">
+    <a class="nature-brand" href="./" aria-label="Flora Gen">
       <span class="nature-brand-mark"><img src="/favicon.svg" width="24" height="24" alt=""></span>
       <strong>Flora <span>Gen</span></strong>
     </a>
@@ -35,7 +35,7 @@ export function createNatureCategoryMarkup(activeCategory: 'trees' | 'shrubs'): 
 }
 
 export function createNatureInspectorOpenMarkup(): string {
-  return `<button id="nature-inspector-open" type="button" class="studio-button nature-inspector-open" aria-controls="nature-inspector" aria-expanded="false">
+  return `<button id="nature-inspector-open" type="button" class="studio-button nature-inspector-open" aria-label="Personalizar" aria-controls="nature-inspector" aria-expanded="false">
     <i class="ph-bold ph-sliders-horizontal" aria-hidden="true"></i><span>Personalizar</span>
   </button>`;
 }

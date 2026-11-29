@@ -25,6 +25,7 @@
 - [x] FG-008: cards de modelos com thumbnails 3D reais 16:9 (WebGL sob demanda via `IntersectionObserver` + cache em `localStorage`).
 - [x] FG-004: baseline WebGL exercitado nas cinco espécies de referência (Carvalho `31.296 tris`, Ipê-amarelo `111.540 tris`, Buxinho V2 `30.136 tris`, Azaleia `10.504 tris`, Hortênsia `14.184 tris`) em vista ¾ com zero erros de console.
 - [x] FG-009 e FG-010: controles exatos com Enter/Esc, mensagens de erro com `aria-describedby` + `aria-invalid`, sliders sincronizados com progresso visual e preservação do último modelo válido em entradas ou importações inválidas.
+- [x] FG-011: regressões a 320 px sem overflow horizontal, HUD compacto, alvos de toque de 44 px, gaveta lateral e navegação móvel; Lighthouse de acessibilidade e boas práticas em 100.
 - [x] Recuperar o viewport após perda de contexto WebGL e exibir o tempo de geração no status.
 - [x] Validar árvores e arbustos em navegador real com WebGL, incluindo navegação, câmera, restauração e console sem erros.
 - [ ] Aprovar a publicação pelo workflow de Pages.
@@ -35,7 +36,6 @@ O [relatório mestre](docs/pesquisa/relatorio.md) e sua [versão HTML](docs/pesq
 
 Próximos bounded checks, em ordem:
 
-- **P0 — FG-011**: regressões mobile/acessibilidade a 320 px.
 - **P0 — FG-013**: aprovação artística dos sete estilos por categoria.
 - **P1 — FG-014/FG-015/FG-016/FG-017**: schema/migrações, sub-seeds, `PlantGraph` e adapters dos geradores legados.
 - **P1 — FG-039/FG-056**: paletas sem rebuild estrutural e instrumentação p50/p95 por estágio.
