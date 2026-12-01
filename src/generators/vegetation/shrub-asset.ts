@@ -19,7 +19,7 @@ const toVectorTuple = (vector: Three.Vector3): VectorTuple => [vector.x, vector.
 
 function defaultDisposeMaterial(material: Three.Material): void {
   if (material instanceof Three.MeshStandardMaterial) {
-    for (const texture of new Set([material.map, material.bumpMap, material.normalMap, material.roughnessMap])) {
+    for (const texture of new Set([material.map, material.bumpMap, material.normalMap, material.roughnessMap, material.aoMap])) {
       texture?.dispose();
     }
   }

@@ -102,7 +102,7 @@ function toVectorTuple(vector: Three.Vector3): VectorTuple {
 
 function disposeMaterialResources(material: Three.Material): void {
   if (material instanceof Three.MeshStandardMaterial) {
-    for (const texture of new Set([material.map, material.bumpMap, material.normalMap, material.roughnessMap])) {
+    for (const texture of new Set([material.map, material.bumpMap, material.normalMap, material.roughnessMap, material.aoMap])) {
       texture?.dispose();
     }
   }
@@ -180,7 +180,19 @@ interface WindMesh {
   weights: Float32Array;
 }
 
-export type VegetationTextureKind = 'bark' | 'foliage' | 'flowers' | 'normal' | 'roughness' | 'flowerNormal';
+export type VegetationTextureKind =
+  | 'bark'
+  | 'foliage'
+  | 'flowers'
+  | 'normal'
+  | 'roughness'
+  | 'barkAo'
+  | 'foliageNormal'
+  | 'foliageRoughness'
+  | 'foliageAo'
+  | 'flowerNormal'
+  | 'flowerRoughness'
+  | 'flowerAo';
 export type VegetationTextureFactory = (kind: VegetationTextureKind) => Three.Texture | undefined;
 
 type TreeMeshPayload =
@@ -189,8 +201,8 @@ type TreeMeshPayload =
   | ReturnType<typeof generateCartoonTree>;
 
 function applyVegetationBacklighting(material: Three.MeshStandardMaterial, transmission: number): void {
-  // Art-directed thin-surface backlighting. Not a physical subsurface or shadow transmission model.
-  material.emissiveIntensity *= 0.30;
+  // Art-directed thin-surface backlighting and soft foliage rim scatter.
+  material.emissiveIntensity *= 0.22;
   material.onBeforeCompile = shader => {
     shader.uniforms.vegetationTransmission = { value: transmission };
     shader.fragmentShader = `uniform float vegetationTransmission;\n${shader.fragmentShader}`;
@@ -198,12 +210,14 @@ function applyVegetationBacklighting(material: Three.MeshStandardMaterial, trans
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
-        float transmitted = max(0.0, dot(-normal, directionalLights[0].direction));
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * transmitted * vegetationTransmission * 0.25;
+        vec3 viewDirSss = normalize(vViewPosition);
+        float backScatter = pow(clamp(dot(-viewDirSss, directionalLights[0].direction), 0.0, 1.0), 2.2);
+        float wrapLight = max(0.0, dot(-normal, directionalLights[0].direction)) * 0.55 + 0.12;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * (wrapLight + backScatter * 0.85) * vegetationTransmission * 0.42;
       #endif`,
     );
   };
-  material.customProgramCacheKey = () => 'polycraft-vegetation-transmission-v10';
+  material.customProgramCacheKey = () => `flora-vegetation-transmission-v11-${transmission.toFixed(2)}`;
 }
 
 export function populateTreeV3(
@@ -222,7 +236,9 @@ export function populateTreeV3(
     const live = rest.slice();
     geometry.setAttribute('position', new Three.BufferAttribute(live, 3).setUsage(Three.DynamicDrawUsage));
     geometry.setAttribute('normal', new Three.Float32BufferAttribute(data.normals, 3));
-    geometry.setAttribute('uv', new Three.Float32BufferAttribute(data.uvs, 2));
+    const uvAttr = new Three.Float32BufferAttribute(data.uvs, 2);
+    geometry.setAttribute('uv', uvAttr);
+    geometry.setAttribute('uv2', uvAttr);
     geometry.setAttribute('color', new Three.Float32BufferAttribute(data.colors, 3));
     geometry.setIndex(data.indices);
     geometry.computeBoundingBox();
@@ -231,46 +247,96 @@ export function populateTreeV3(
     const isFoliageCard = data.name === 'foliage' || data.name === 'flowers';
     const isCorolla = data.name === 'corollas';
     const isPedicel = data.name === 'pedicels';
-    // The browser owns texture creation; Node tests can generate geometry without Canvas.
     const isSolidStyle = recipe.style !== 'faceted';
     const map = isSolidStyle || isCorolla || isPedicel ? undefined : createTexture?.(data.name as 'bark' | 'foliage' | 'flowers');
+    const customRoughness = recipe.parameters.surfaceRoughness;
+
+    let baseColor = isSolidStyle || map || isCorolla || isPedicel ? '#ffffff' : isFoliageCard ? '#5d8a3f' : '#6c513b';
+    let useVertexColors = true;
+    if (isSolidStyle) {
+      if (data.name === 'bark' && recipe.parameters.barkColor) {
+        baseColor = recipe.parameters.barkColor;
+        useVertexColors = false;
+      } else if (data.name === 'foliage' && recipe.parameters.leafColor) {
+        baseColor = recipe.parameters.leafColor;
+        useVertexColors = false;
+      } else if ((data.name === 'flowers' || isCorolla) && recipe.parameters.flowerColor) {
+        baseColor = recipe.parameters.flowerColor;
+        useVertexColors = false;
+      }
+    } else if (isCorolla && recipe.parameters.flowerColor) {
+      baseColor = recipe.parameters.flowerColor;
+      useVertexColors = false;
+    }
+
     const material = new Three.MeshStandardMaterial({
       map: map ?? null,
-      vertexColors: true,
-      color: isSolidStyle || map || isCorolla || isPedicel ? '#ffffff' : isFoliageCard ? '#729a54' : '#79583c',
-      roughness: isSolidStyle ? 0.88 : isCorolla ? 0.78 : 0.92,
+      vertexColors: useVertexColors,
+      color: baseColor,
+      roughness: customRoughness ?? (isSolidStyle ? 0.82 : isCorolla ? 0.64 : isFoliageCard ? 0.70 : 0.90),
       metalness: 0,
+      envMapIntensity: isFoliageCard ? 0.16 : isCorolla ? 0.26 : 0.22,
       side: isFoliageCard || isCorolla ? Three.DoubleSide : Three.FrontSide,
-      alphaTest: isFoliageCard && map ? 0.4 : 0,
+      alphaTest: isFoliageCard && map ? 0.42 : 0,
       transparent: false,
     });
 
-    if (!isFoliageCard && map) {
+    if (!isFoliageCard && !isCorolla && !isPedicel && map) {
       if (recipe.generatorVersion >= 4) {
         material.normalMap = createTexture?.('normal') ?? null;
+        material.normalScale.set(1.15, 1.15);
         material.roughnessMap = createTexture?.('roughness') ?? null;
-        material.roughness = 1;
+        const barkAo = createTexture?.('barkAo');
+        if (barkAo) {
+          material.aoMap = barkAo;
+          material.aoMapIntensity = 0.72;
+        }
+        material.roughness = customRoughness ?? 0.96;
       } else {
         material.bumpMap = map;
         material.bumpScale = 0.07;
       }
     }
-    if (recipe.generatorVersion >= 6 && data.name === 'flowers' && map) {
+    if (data.name === 'foliage' && map && !isSolidStyle) {
+      const foliageNormal = createTexture?.('foliageNormal');
+      if (foliageNormal) {
+        material.normalMap = foliageNormal;
+        material.normalScale.set(0.85, 0.85);
+      }
+      const foliageRough = createTexture?.('foliageRoughness');
+      if (foliageRough) {
+        material.roughnessMap = foliageRough;
+        material.roughness = customRoughness ?? 0.86;
+      }
+      const foliageAo = createTexture?.('foliageAo');
+      if (foliageAo) {
+        material.aoMap = foliageAo;
+        material.aoMapIntensity = 0.52;
+      }
+    }
+    if (recipe.generatorVersion >= 4 && data.name === 'flowers' && map && !isSolidStyle) {
       material.normalMap = createTexture?.('flowerNormal') ?? null;
-      material.normalScale.set(0.8, 0.8);
-      material.roughness = 0.83;
+      material.normalScale.set(0.85, 0.85);
+      const flowerRough = createTexture?.('flowerRoughness');
+      if (flowerRough) material.roughnessMap = flowerRough;
+      const flowerAo = createTexture?.('flowerAo');
+      if (flowerAo) {
+        material.aoMap = flowerAo;
+        material.aoMapIntensity = 0.48;
+      }
+      material.roughness = customRoughness ?? 0.68;
     }
     if (isCorolla) {
-      material.emissive.set('#7b5741');
-      material.emissiveIntensity = 0.035;
+      material.emissive.set('#6e553d');
+      material.emissiveIntensity = 0.03;
     }
     if (isFoliageCard && !isSolidStyle) {
-      material.emissive.set(data.name === 'flowers' ? '#b59a87' : '#496634');
-      material.emissiveIntensity = data.name === 'flowers' ? 0.07 : 0.13;
+      material.emissive.set(data.name === 'flowers' ? '#8c7554' : '#2d471d');
+      material.emissiveIntensity = data.name === 'flowers' ? 0.04 : 0.05;
     }
     if (!isSolidStyle && recipe.generatorVersion >= 10 && (isFoliageCard || isCorolla)) {
       const amount =
-        data.name === 'foliage' ? (recipe.parameters.leafTransmission ?? 0.30) : (recipe.parameters.flowerTransmission ?? 0.45);
+        data.name === 'foliage' ? (recipe.parameters.leafTransmission ?? 0.34) : (recipe.parameters.flowerTransmission ?? 0.48);
       applyVegetationBacklighting(material, amount);
     }
 

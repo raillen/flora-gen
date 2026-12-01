@@ -29,10 +29,10 @@ Casas e edifícios não fazem parte do produto. O gerador em [src/building](src/
 
 A página inicial abre as **árvores**. Use `?props=shrubs` para abrir os arbustos.
 
-- **Árvores**: carvalho, salgueiro, bordo, bétula e quatro presets ornamentais de ipê (amarelo, rosa, roxo e branco). Suporta geradores versionados `V1`–`V10`, sete estilos visuais (`Stylized HQ`, `Cartoon Cozy`, `Low Poly Faceted`, `Hand Painted`, `Toon Fantasy`, `Voxel`, `Retro PS1`), `LOD0`–`LOD2`, vento parametrizado, exportação de mapas PNG, malha estática GLB/OBJ, receitas JSON importáveis e apresentação HTML interativa.
-- **Arbustos**: seis hábitos (`Arredondado`, `Rasteiro`, `Vertical`, `Cerca viva`, `Azaleia`, `Hortênsia`), geradores `V1`–`V3` (além do `Buxinho V2`), modo esqueleto, sete estilos visuais, folhagem híbrida com sprays baked nos LODs distantes e exportação GLB/OBJ/JSON e apresentação HTML interativa.
+- **Árvores**: carvalho, salgueiro, bordo, bétula e quatro presets ornamentais de ipê (amarelo, rosa, roxo e branco). Suporta geradores versionados `V1`–`V10`, sete estilos visuais (`PBR Estúdio`, `Cartoon Cozy`, `Low-Poly Facetado`, `Pintado à Mão`, `Toon Fantasia`, `Voxel`, `Retrô PS1`), `LOD0`–`LOD2`, cores botânicas personalizadas, rugosidade/translucidez, vento parametrizado, **Estúdio de Materiais PBR** com 5 canais (`Albedo`, `Normal`, `Roughness`, `AO`, `Height`) e upload de texturas próprias, exportação de todos os materiais em **ZIP**, malha estática GLB/OBJ, receitas JSON importáveis e apresentação HTML interativa.
+- **Arbustos**: seis hábitos (`Arredondado`, `Rasteiro`, `Vertical`, `Cerca viva`, `Azaleia`, `Hortênsia`), geradores `V1`–`V3` (além do `Buxinho V2`), casca lenhosa PBR nas hastes, folhas nervuradas com translucidez, modo esqueleto, sete estilos visuais, folhagem híbrida nos LODs distantes, **Estúdio de Materiais PBR** e exportação GLB/OBJ/JSON/ZIP/HTML.
 
-Ambos os laboratórios têm abas de inspetor, catálogo visual com miniaturas 3D reais 16:9, ferramentas de câmera (aproximar, afastar, reenquadrar, girar), alternância de grade, wireframe e modo noturno, **Restaurar** e **Nova seed**. A interface segue o workspace do PolyCraft: canvas em tela cheia, marca e métricas separadas no topo esquerdo, dropdown de categorias e material/iluminação no topo direito, toolbar de câmera/foco flutuante, ações de exportação/aleatoriedade no canto inferior e inspetor lateral no desktop/tablet ou gaveta vinda da direita no mobile. O menu de ângulos foi removido; cachos, tronco/raízes e esqueleto ficam na toolbar. A cena reutiliza o céu com fog, o environment map, a iluminação de estúdio e a grade do antigo editor PolyCraft. Campos fora dos limites são sinalizados com mensagem inline, aceitam `Enter`/`Esc` e preservam o último modelo 3D válido. No mobile, o HUD compacta em ícones de 44 px, a gaveta usa uma coluna e o canvas aceita `setas`, `Shift+setas`, `+`/`-` e `Home`.
+Ambos os laboratórios seguem um fluxo de estúdio inspirado no PropCraft: canvas em tela cheia com iluminação de estúdio PMREM (`RoomEnvironment`) e 4 cenários selecionáveis (`Claro`, `Escuro`, `Ardósia`, `Ateliê`), histórico **Desfazer/Refazer** (`Ctrl+Z`/`Ctrl+Y`), trava por parâmetro ao usar **Aleatório**, popover unificado de **Shader e Cenário** no topo direito, botão direto para o **Estúdio de Materiais**, modal **Arquivo e Exportação** e inspetor reorganizado em 4 abas (`Modelos`, `Geometria`, `Copa & Flora`, `Aparência`). Campos fora dos limites são sinalizados com mensagem inline, aceitam `Enter`/`Esc` e preservam o último modelo 3D válido. No mobile, o HUD compacta em ícones acessíveis, a gaveta abre pela direita e o canvas aceita `setas`, `Shift+setas`, `+`/`-`, `F` e `Home`.
 
 Os detalhes técnicos, métricas isoladas e limitações atuais de cada versão e estilo estão em [Entrega experimental](docs/props/ENTREGA_ARVORES.md), [Cartoon e arbustos](docs/props/CARTOON_E_ARBUSTOS.md) e [Pesquisa de arbustos](docs/props/PESQUISA_ARBUSTOS.md). O estado de aprovação e as pendências ficam no [roadmap](ROADMAP.md).
 
@@ -41,14 +41,14 @@ Os detalhes técnicos, métricas isoladas e limitações atuais de cada versão 
 | Área | Caminho | Responsabilidade |
 | --- | --- | --- |
 | Ponto de entrada e estilos globais | [src/main.ts](src/main.ts), [index.html](index.html), [src/styles.css](src/styles.css) | Roteamento entre árvores e arbustos; composição da sessão |
-| Domínio e contratos | [src/model](src/model/), [src/model/assets](src/model/assets/) | Parâmetros, presets, catálogo, PRNG determinístico, validação e contratos de receitas |
+| Domínio e contratos | [src/model](src/model/), [src/model/assets](src/model/assets/) | Parâmetros, presets, histórico Undo/Redo, travas de parâmetro, PRNG determinístico, validação e contratos de receitas |
 | Núcleo geométrico e ruído | [src/core](src/core/) | Matemática vetorial, curvas Bézier cúbicas, buffers de malha, alinhamento ao solo e ruído periódico |
 | Referência de edifícios | [src/building](src/building/) | Geometria de casas e edifícios, mantida apenas como referência técnica |
 | Geração de vegetação | [src/generators/vegetation](src/generators/vegetation/) | Grafos botânicos, madeira, copas, flores, estilos geométricos, bake de sprays e adaptadores Three.js |
-| Cena, materiais e renderização | [src/rendering](src/rendering/), [src/rendering/vegetation](src/rendering/vegetation/) | Viewport, câmera, iluminação, shaders, mapas procedurais PBR/Canvas e materiais |
-| Interface e controles | [src/ui](src/ui/), [src/ui/vegetation](src/ui/vegetation/) | Painéis, abas, controles numéricos e laboratórios de árvores e arbustos |
-| Exportação | [src/export](src/export/) | GLB, OBJ, receita JSON, apresentação HTML autônoma e downloads |
-| Testes automatizados | [tests](tests/) | Regressões geométricas, contratos, determinismo e fronteiras arquiteturais |
+| Cena, materiais e renderização | [src/rendering](src/rendering/), [src/rendering/vegetation](src/rendering/vegetation/) | Viewport, câmera, iluminação PMREM e 4 cenários de estúdio, motor PBR 5-canais (`pbr-engine.ts`), overrides customizados (`material-overrides.ts`) e shaders |
+| Interface e controles | [src/ui](src/ui/), [src/ui/vegetation](src/ui/vegetation/) | Inspetor de 4 abas, Estúdio de Materiais PBR (`material-studio.ts`), central de arquivos (`archive-modal.ts`) e laboratórios de árvores e arbustos |
+| Exportação | [src/export](src/export/) | GLB, OBJ, receita JSON, apresentação HTML autônoma, empacotador ZIP determinístico (`zip.ts`) e downloads |
+| Testes automatizados | [tests](tests/) | Regressões geométricas, motor PBR, ZIP, histórico, contratos, determinismo e fronteiras arquiteturais |
 
 ### Direção das dependências
 

@@ -33,6 +33,9 @@ export interface ShrubParameters {
   flowerSize: number;
   flowerColor: string;
   leafColor: string;
+  barkColor?: string;
+  surfaceRoughness?: number;
+  foliageTranslucency?: number;
   stage: ShrubStage;
 }
 
@@ -129,28 +132,28 @@ const shrubPresetVariations: Record<ShrubType, Partial<ShrubParameters>> = {
 
 const botanicalPresetsV3: Record<ShrubType, { parameters: Partial<ShrubParameters>; botany: Partial<BoxwoodOptions> }> = {
   round: {
-    parameters: { height: 0.9, width: 1.15, depth: 1.05, stemCount: 9, leafSize: 0.055, density: 0.94, leafColor: '#648e38' },
+    parameters: { height: 0.92, width: 1.18, depth: 1.08, stemCount: 9, leafSize: 0.072, density: 0.96, leafColor: '#4a7b2f' },
     botany: { branchLevels: 3 },
   },
   spreading: {
-    parameters: { height: 0.42, width: 1.9, depth: 1.4, stemCount: 8, leafSize: 0.065, leafColor: '#5c844a' },
-    botany: { branchAngle: 68, baseSpread: 0.34, branchLevels: 2, internode: 0.045, leafWidthRatio: 0.38 },
+    parameters: { height: 0.44, width: 1.9, depth: 1.4, stemCount: 8, leafSize: 0.078, leafColor: '#477636' },
+    botany: { branchAngle: 68, baseSpread: 0.34, branchLevels: 2, internode: 0.045, leafWidthRatio: 0.44 },
   },
   upright: {
-    parameters: { height: 1.6, width: 0.8, depth: 0.78, stemCount: 8, leafSize: 0.085, leafColor: '#54813d' },
-    botany: { branchAngle: 27, branchLevels: 2, internode: 0.05, leafWidthRatio: 0.46 },
+    parameters: { height: 1.6, width: 0.82, depth: 0.8, stemCount: 8, leafSize: 0.095, leafColor: '#3f702d' },
+    botany: { branchAngle: 27, branchLevels: 2, internode: 0.05, leafWidthRatio: 0.50 },
   },
   hedge: {
-    parameters: { height: 1.1, width: 2, depth: 0.75, stemCount: 12, leafSize: 0.07, density: 1, leafColor: '#5f893f' },
+    parameters: { height: 1.1, width: 2, depth: 0.78, stemCount: 12, leafSize: 0.084, density: 1, leafColor: '#46742e' },
     botany: { branchAngle: 55, baseSpread: 0.28, branchLevels: 3, internode: 0.04 },
   },
   azalea: {
-    parameters: { height: 0.85, width: 1.4, depth: 1.25, stemCount: 8, leafSize: 0.072, leafColor: '#547c3e', flowerSize: 0.10, flowerDensity: 0.8 },
-    botany: { branchLevels: 2, branchAngle: 55, internode: 0.045, leafWidthRatio: 0.46 },
+    parameters: { height: 0.88, width: 1.4, depth: 1.25, stemCount: 8, leafSize: 0.085, leafColor: '#3e6b2c', flowerSize: 0.115, flowerDensity: 0.85 },
+    botany: { branchLevels: 2, branchAngle: 55, internode: 0.045, leafWidthRatio: 0.50 },
   },
   hydrangea: {
-    parameters: { height: 1.05, width: 1.35, depth: 1.3, stemCount: 9, leafSize: 0.16, leafColor: '#54834b', flowerSize: 0.22, flowerDensity: 0.8 },
-    botany: { branchLevels: 2, branchAngle: 36, internode: 0.085, leafWidthRatio: 0.80, leafCurl: 0.55 },
+    parameters: { height: 1.05, width: 1.35, depth: 1.3, stemCount: 9, leafSize: 0.175, leafColor: '#3f7236', flowerSize: 0.23, flowerDensity: 0.85 },
+    botany: { branchLevels: 2, branchAngle: 36, internode: 0.085, leafWidthRatio: 0.82, leafCurl: 0.55 },
   },
 };
 
@@ -240,6 +243,25 @@ function parseShrubParameters(rawParameters: Record<string, unknown>, generatorV
       throw new Error(`Parâmetro de arbusto inválido: ${key}`);
     }
     parsed[key] = rawValue;
+  }
+
+  if (rawParameters.barkColor !== undefined) {
+    if (!isHexColor(rawParameters.barkColor)) {
+      throw new Error('Cor da casca inválida.');
+    }
+    parsed.barkColor = rawParameters.barkColor;
+  }
+  if (rawParameters.surfaceRoughness !== undefined) {
+    if (!isBoundedNumber(rawParameters.surfaceRoughness, 0.15, 1)) {
+      throw new Error('Rugosidade da superfície inválida.');
+    }
+    parsed.surfaceRoughness = rawParameters.surfaceRoughness;
+  }
+  if (rawParameters.foliageTranslucency !== undefined) {
+    if (!isBoundedNumber(rawParameters.foliageTranslucency, 0, 1)) {
+      throw new Error('Translucidez foliar inválida.');
+    }
+    parsed.foliageTranslucency = rawParameters.foliageTranslucency;
   }
 
   return parsed;

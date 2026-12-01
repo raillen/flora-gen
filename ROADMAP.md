@@ -28,6 +28,9 @@
 - [x] FG-011: regressões a 320 px sem overflow horizontal, HUD compacto, alvos de toque de 44 px, gaveta lateral e navegação móvel; Lighthouse de acessibilidade e boas práticas em 100.
 - [x] Recuperar o viewport após perda de contexto WebGL e exibir o tempo de geração no status.
 - [x] Validar árvores e arbustos em navegador real com WebGL, incluindo navegação, câmera, restauração e console sem erros.
+- [x] Recriar o motor de texturas e materiais PBR (`pbr-engine.ts` + `material-overrides.ts`) com geração determinística e cache LRU de 5 canais (`Albedo`, `Normal`, `Roughness`, `AO`, `Height`) para casca, folhagem, flores e estilo Pintado à Mão, com suporte a upload de texturas próprias ao vivo (viewport e GLB) e exportação em lote `.zip`.
+- [x] Alinhar fluxo de shaders, iluminação PMREM (`RoomEnvironment`), 4 cenários de estúdio, histórico Undo/Redo, travas por parâmetro, modal **Estúdio de Materiais**, modal **Arquivo e Exportação** e inspetor reorganizado em 4 abas (`Modelos`, `Geometria`, `Copa & Flora`, `Aparência`) à referência do PropCraft.
+- [x] Refinar raízes de contraforte das árvores, preenchimento e casca PBR dos arbustos, renderização sob demanda (`requestRender`) e eliminação de vazamento de `aoMap` no descarte GPU.
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural

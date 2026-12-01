@@ -1,6 +1,7 @@
 import {
   isAssetLod,
   isBoundedNumber,
+  isHexColor,
   isOption,
   isRecord,
   isValidSeed,
@@ -129,6 +130,10 @@ export interface VegetationOptions {
   flowerScale?: number;
   barkRelief?: number;
   moss?: number;
+  leafColor?: string;
+  barkColor?: string;
+  flowerColor?: string;
+  surfaceRoughness?: number;
 }
 
 export interface TreeParameters extends VegetationOptions {
@@ -271,6 +276,7 @@ const VEGETATION_OPTION_CONSTRAINTS: readonly OptionConstraint[] = [
   { key: 'barkWeathering', minimumVersion: 10, minimum: 0, maximum: 1, errorPrefix: 'Parâmetro incompatível' },
   { key: 'leafTransmission', minimumVersion: 10, minimum: 0, maximum: 1, errorPrefix: 'Parâmetro incompatível' },
   { key: 'flowerTransmission', minimumVersion: 10, minimum: 0, maximum: 1, errorPrefix: 'Parâmetro incompatível' },
+  { key: 'surfaceRoughness', minimumVersion: 1, minimum: 0.15, maximum: 1, errorPrefix: 'Parâmetro de superfície inválido' },
 ];
 
 function isTreeGeneratorVersion(value: unknown): value is TreeGeneratorVersion {
@@ -326,6 +332,15 @@ function parseVegetationOptions(
       throw new Error('Formato de copa inválido.');
     }
     options.crownShape = rawParameters.crownShape;
+  }
+
+  for (const colorKey of ['leafColor', 'barkColor', 'flowerColor'] as const) {
+    const rawColor = rawParameters[colorKey];
+    if (rawColor === undefined) continue;
+    if (!isHexColor(rawColor)) {
+      throw new Error(`Cor personalizada inválida: ${colorKey}`);
+    }
+    options[colorKey] = rawColor;
   }
 
   return options;

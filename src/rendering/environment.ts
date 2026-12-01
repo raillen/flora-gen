@@ -1,5 +1,35 @@
 import * as Three from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { requireDrawingContext } from './drawing-context';
+
+export interface StudioEnvironmentHandle {
+  texture: Three.Texture;
+  dispose(): void;
+}
+
+/**
+ * Generates a physically calibrated PMREM studio environment using Three.js RoomEnvironment.
+ * Provides crisp, balanced PBR specular reflections and subtle bounce light for foliage and bark.
+ */
+export function createStudioPmremEnvironment(renderer: Three.WebGLRenderer): StudioEnvironmentHandle {
+  const pmrem = new Three.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const room = new RoomEnvironment();
+  const target = pmrem.fromScene(room, 0.04);
+  room.traverse(object => {
+    if (!(object instanceof Three.Mesh)) return;
+    object.geometry.dispose();
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const mat of materials) mat.dispose();
+  });
+  pmrem.dispose();
+  return {
+    texture: target.texture,
+    dispose() {
+      target.dispose();
+    },
+  };
+}
 
 export function createEnvironmentTexture(isNight: boolean) {
   const size = 128;
@@ -14,21 +44,17 @@ export function createEnvironmentTexture(isNight: boolean) {
     const context = requireDrawingContext(canvas);
 
     if (faceIndex === 2) {
-
       context.fillStyle = skyTop;
       context.fillRect(0, 0, size, size);
-
       const glow = context.createRadialGradient(size * 0.65, size * 0.35, 4, size * 0.65, size * 0.35, size * 0.45);
       glow.addColorStop(0, isNight ? 'rgba(147,197,253,0.45)' : 'rgba(255,255,245,0.95)');
       glow.addColorStop(1, 'rgba(255,255,255,0)');
       context.fillStyle = glow;
       context.fillRect(0, 0, size, size);
     } else if (faceIndex === 3) {
-
       context.fillStyle = ground;
       context.fillRect(0, 0, size, size);
     } else {
-
       const gradient = context.createLinearGradient(0, 0, 0, size);
       gradient.addColorStop(0, skyTop);
       gradient.addColorStop(0.52, skyMid);

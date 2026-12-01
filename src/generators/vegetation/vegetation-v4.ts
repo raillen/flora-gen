@@ -46,33 +46,23 @@ function appendImplicitRootBranches(
   rootExposure: number,
   rootCount: number,
   rootLengthScale: number,
-  lod: number,
+  _lod: number,
   random: (id: string) => () => number,
 ): void {
   if (rootExposure <= 0) return;
   for (let i = 0; i < rootCount; i++) {
     const rng = random(`v8-root-${i}`);
-    const angle = phase + (i * TAU) / rootCount + (rng() - 0.5) * 0.4;
-    const length = radius * (1.4 + rootLengthScale * (0.45 + 0.55 * rootExposure)) * (0.8 + rng() * 0.4);
-    const rootRadius = radius * (0.34 + 0.13 * rng()) * Math.sqrt(rootExposure);
-    const end = polarPoint(angle, length, rootRadius * 0.28);
+    const angle = phase + (i * TAU) / rootCount + (rng() - 0.5) * 0.40;
+    const length = radius * (0.72 + rootLengthScale * (0.20 + 0.28 * rootExposure)) * (0.85 + rng() * 0.26);
+    const rootRadius = radius * (0.44 + 0.10 * rng()) * Math.sqrt(rootExposure);
+    const end = polarPoint(angle, length, 0.005);
     const rootCurve: CubicBezierCurve = [
-      [0, radius * 0.68, 0],
-      polarPoint(angle - 0.22, radius * 0.9, radius * 0.55),
-      polarPoint(angle + 0.18, length * 0.62, rootRadius * 0.80),
+      [0, radius * 0.92, 0],
+      polarPoint(angle - 0.10, radius * 0.52, radius * 0.50),
+      polarPoint(angle + 0.08, length * 0.72, rootRadius * 0.24),
       end,
     ];
-    implicit.push({ curve: rootCurve, baseRadius: rootRadius, tipRadius: rootRadius * 0.10, flare: 0.12 });
-    if (lod === 0 && i % 2 === 0) {
-      const fork = sampleCubicBezier(rootCurve, 0.65);
-      const tip = addVectors(fork, polarPoint(angle + 0.72, length * 0.42, -rootRadius * 0.18));
-      implicit.push({
-        curve: [fork, mixVectors(fork, tip, 0.3), mixVectors(fork, tip, 0.72), tip],
-        baseRadius: rootRadius * 0.43,
-        tipRadius: rootRadius * 0.08,
-        flare: 0,
-      });
-    }
+    implicit.push({ curve: rootCurve, baseRadius: rootRadius, tipRadius: rootRadius * 0.14, flare: 0.22 });
   }
 }
 

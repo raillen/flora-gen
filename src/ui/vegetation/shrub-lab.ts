@@ -1,4 +1,7 @@
+import * as Three from 'three';
+import { downloadBlob } from '../../export/download';
 import { generateShrubAsset } from '../../generators/vegetation/shrub-asset';
+import { createParameterLockStore, createRecipeHistory } from '../../model/assets/history';
 import {
   boxwoodDefaults,
   boxwoodFields,
@@ -9,16 +12,37 @@ import {
   shrubBaseFill,
   shrubFields,
   shrubNames,
+  shrubStages,
+  shrubStyles,
   shrubTypes,
+  supportsShrubSprays,
 } from '../../model/assets/shrub';
-import type { ShrubRecipe, ShrubType } from '../../model/assets/shrub';
+import type {
+  BoxwoodOptions,
+  ShrubFoliageMode,
+  ShrubGeneratorVersion,
+  ShrubRecipe,
+  ShrubStage,
+  ShrubStyle,
+  ShrubType,
+} from '../../model/assets/shrub';
 import { supportsShrubFoliageMode, supportsShrubStyle } from '../../model/assets/compatibility';
-import { shrubArtStyles, styleNames } from '../../model/assets/vegetation-style';
-import type { ShrubArtStyle } from '../../model/assets/vegetation-style';
-import { createShrubMaterialProvider } from '../../rendering/vegetation/shrub-v3-material';
+import { styleNames } from '../../model/assets/vegetation-style';
+import {
+  buildMaterialsZipBundle,
+  createPbrTexturePack,
+  MATERIAL_SLOT_META,
+  MaterialOverrideManager,
+  pixelChannelToCanvas,
+} from '../../rendering/vegetation/material-overrides';
+import type { MaterialSlotId, ProceduralSlotPack, StudioMaterialSnapshot } from '../../rendering/vegetation/material-overrides';
+import { createShrubMaterialProvider, createShrubPbrBundle } from '../../rendering/vegetation/shrub-v3-material';
+import type { ShrubPbrBundle } from '../../rendering/vegetation/shrub-v3-material';
 import { createTreeViewport } from '../../rendering/vegetation/tree-viewport';
 import { materialOnlyEdit, refreshArtMaterials } from '../../rendering/vegetation/vegetation-style-material';
+import { createArchiveModal } from './archive-modal';
 import {
+  attachParameterLocks,
   bindNatureCameraTools,
   bindNatureWorkspace,
   bindRecipeImport,
@@ -27,418 +51,903 @@ import {
   createNatureInspectorBackdropMarkup,
   createNatureInspectorCloseMarkup,
   createNatureInspectorOpenMarkup,
+  createShaderPopoverMarkup,
+  formatMeshEstimateKb,
   generateNatureSeed,
   requireControl,
   setNatureStatus,
+  syncShaderPopoverSelection,
 } from './lab-shared';
-import './nature-lab.css';
+import type { ShaderOptionItem } from './lab-shared';
+import { createMaterialStudioModal } from './material-studio';
 import { bindNatureExports } from './nature-exports';
-import { labelFor, natureNode, organizeNatureInspector } from './nature-inspector';
+import { organizeNatureInspector } from './nature-inspector';
 import { bindPresetThumbnails } from './preset-thumbnails';
-import { bindLiveVegetation, bindNumericSliders, bindStyleControls, styleOptionsMarkup } from './vegetation-style-controls';
+import { bindLiveVegetation, bindNumericSliders, bindStyleControls } from './vegetation-style-controls';
+
+type ShrubAsset = ReturnType<typeof generateShrubAsset>;
+
+const SHRUB_SHADER_ITEMS: readonly ShaderOptionItem[] = [
+  { value: 'stylized', label: 'PBR Estúdio', description: 'Casca lenhosa PBR, folhas nervuradas e translucidez' },
+  { value: 'cartoon', label: 'Cartoon Cozy', description: 'Massas foliares suaves e silhueta estilizada' },
+  { value: 'low-poly', label: 'Low-Poly Facetado', description: 'Planos geométricos nítidos em sombreamento flat' },
+  { value: 'hand-painted', label: 'Pintado à Mão', description: 'Pinceladas orgânicas com textura de tela' },
+  { value: 'toon', label: 'Toon Fantasia', description: 'Faixas cel-shaded com alto contraste' },
+  { value: 'voxel', label: 'Voxel', description: 'Arbusto em blocos cúbicos quantizados' },
+  { value: 'retro-ps1', label: 'Retrô PS1', description: 'Grade clássica de vértices e dithering' },
+];
+
+const SHRUB_LEAF_SWATCHES = ['#4a7b2f', '#3d6b28', '#5c8c38', '#6e9a45', '#4c7554', '#859c36'] as const;
+const SHRUB_BARK_SWATCHES = ['#5a4332', '#473628', '#6d5742', '#7a624b', '#3f342b'] as const;
+const SHRUB_FLOWER_SWATCHES = ['#e4669c', '#829bdf', '#f2c249', '#f6f2eb', '#b774db', '#e85d5d'] as const;
+
+const SHRUB_PRESET_CARDS = [
+  ['round', 'Arredondado'],
+  ['boxwood-v2', 'Buxinho V2'],
+  ['spreading', 'Rasteiro'],
+  ['upright', 'Vertical'],
+  ['hedge', 'Cerca viva'],
+  ['azalea', 'Azaleia'],
+  ['hydrangea', 'Hortênsia'],
+] as const;
+
+function getShrubStyleDisplayLabel(style: ShrubStyle): string {
+  return style === 'stylized' ? 'PBR Estúdio' : styleNames[style];
+}
+
+function getShrubTitle(recipe: ShrubRecipe): string {
+  if (recipe.generatorVersion === 2) return 'Buxinho V2';
+  return shrubNames[recipe.parameters.type];
+}
+
+function shrubArtSvg(id: string): string {
+  const leaf = id === 'azalea' ? '#3e6b2c' : id === 'hydrangea' ? '#3f7236' : '#4a7b2f';
+  const accent = id === 'azalea' ? '#e4669c' : id === 'hydrangea' ? '#829bdf' : '#6aa142';
+  const bloom =
+    id === 'azalea' || id === 'hydrangea'
+      ? `<circle cx="48" cy="34" r="5" fill="${accent}"/><circle cx="64" cy="28" r="6" fill="${accent}"/><circle cx="74" cy="40" r="5" fill="${accent}"/>`
+      : '';
+  return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+    <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+    <ellipse cx="60" cy="46" rx="28" ry="18" fill="${leaf}"/>
+    <ellipse cx="52" cy="38" rx="18" ry="14" fill="#639640"/>
+    <ellipse cx="70" cy="40" rx="16" ry="13" fill="#548636"/>
+    ${bloom}
+  </svg>`;
+}
+
+function createNumberField(
+  id: string,
+  label: string,
+  min: number,
+  max: number,
+  step: number,
+  value: number,
+  lockKey: string,
+): string {
+  return `<label class="param-row">
+    <span class="param-label">${label}</span>
+    <input id="${id}" data-lock-key="${lockKey}" type="number" min="${min}" max="${max}" step="${step}" value="${value}">
+  </label>`;
+}
 
 function createShrubLabMarkup(): string {
-  const catalogCards = shrubTypes
-    .map(
-      type =>
-        `<button type="button" data-shrub="${type}" class="nature-preset"><span class="nature-preset-art ${type}" aria-hidden="true"></span>${shrubNames[type]}</button>`,
-    )
-    .join('');
+  const catalogButtons = SHRUB_PRESET_CARDS.map(
+    ([id, name]) =>
+      `<button type="button" class="nature-preset-card" data-model="${id}">${shrubArtSvg(id)}<span>${name}</span></button>`,
+  ).join('');
 
-  const dimensionFields = shrubFields
-    .map(
-      ([key, label, minimum, maximum]) =>
-        `<label>${label}<input id="shrub-${key}" type="number" min="${minimum}" max="${maximum}" step="${key === 'stemCount' ? 1 : 'any'}" required></label>`,
-    )
-    .join('');
+  const renderSwatches = (group: string, colors: readonly string[]) =>
+    colors
+      .map(
+        hex =>
+          `<button type="button" class="color-swatch-chip" data-swatch-group="${group}" data-swatch-color="${hex}" style="background:${hex};" title="${hex}" aria-label="Selecionar cor ${hex}"></button>`,
+      )
+      .join('');
 
-  const botanyInputs = boxwoodFields
-    .map(
-      ([key, label, minimum, maximum, defaultValue]) =>
-        `<label>${label}<input id="shrub-${key}" type="number" min="${minimum}" max="${maximum}" step="${key === 'branchLevels' ? 1 : 'any'}" value="${defaultValue}" required></label>`,
-    )
-    .join('');
-
-  return `<div class="tree-lab">
-    <main class="tree-stage">
-      ${createNatureHeaderMarkup()}
-      <canvas id="tree-canvas" tabindex="0" aria-label="Visualização 3D do arbusto" aria-describedby="nature-controls-help"></canvas>
-      <p id="nature-controls-help" class="sr-only">Use as setas para orbitar, Shift e setas para deslocar, mais e menos para ajustar o zoom.</p>
-      <div class="viewport-view-actions">
-        ${createNatureCategoryMarkup('shrubs')}
-        <button id="nature-style-open" type="button" class="studio-button view-style-button" aria-label="Abrir aparência e estilo" aria-controls="nature-inspector" aria-expanded="false"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span id="nature-style-label">Stylized HQ</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></button>
-        <button id="nature-night" type="button" class="studio-icon-button" aria-label="Alternar dia e noite" title="Alternar dia e noite" aria-pressed="false"><i class="ph-bold ph-sun" aria-hidden="true"></i></button>
-      </div>
-      <div class="viewport-navigation">
-        <div class="viewport-navigation-group" role="toolbar" aria-label="Câmera e esqueleto">
-          <button id="nature-zoom-in" type="button" class="studio-icon-button" title="Aproximar" aria-label="Aproximar"><i class="ph-bold ph-magnifying-glass-plus" aria-hidden="true"></i></button>
-          <button id="nature-zoom-out" type="button" class="studio-icon-button" title="Afastar" aria-label="Afastar"><i class="ph-bold ph-magnifying-glass-minus" aria-hidden="true"></i></button>
-          <span class="toolbar-divider" aria-hidden="true"></span>
-          <button id="nature-camera-reset" type="button" class="studio-icon-button" title="Reenquadrar" aria-label="Reenquadrar"><i class="ph-bold ph-arrows-in-cardinal" aria-hidden="true"></i></button>
-          <button id="nature-auto-rotate" type="button" class="studio-icon-button" title="Rotação automática" aria-label="Rotação automática" aria-pressed="false"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i></button>
-          <span class="toolbar-divider" aria-hidden="true"></span>
-          <button id="nature-grid" type="button" class="studio-icon-button" title="Mostrar ou ocultar grade" aria-label="Mostrar ou ocultar grade" aria-pressed="true"><i class="ph-bold ph-grid-four" aria-hidden="true"></i></button>
-          <button id="nature-wireframe" type="button" class="studio-icon-button" title="Wireframe" aria-label="Wireframe" aria-pressed="false"><i class="ph-bold ph-polygon" aria-hidden="true"></i></button>
-          <span class="toolbar-divider" aria-hidden="true"></span>
-          <button id="shrub-skeleton" type="button" class="studio-icon-button" title="Esqueleto" aria-label="Esqueleto" aria-pressed="false"><i class="ph-bold ph-bone" aria-hidden="true"></i></button>
+  return `<main class="tree-lab">
+    <section class="tree-stage">
+      <div class="viewport-hud">
+        ${createNatureHeaderMarkup()}
+        <div class="viewport-controls">
+          ${createNatureCategoryMarkup('shrubs')}
+          ${createShaderPopoverMarkup('PBR Estúdio', SHRUB_SHADER_ITEMS)}
+          ${createNatureInspectorOpenMarkup()}
         </div>
-        <span class="viewport-gesture-hint"><i class="ph ph-mouse" aria-hidden="true"></i> Esq: Orbitar · Dir/Shift: Pan · Scroll: Zoom</span>
       </div>
-      <div class="viewport-model-actions">
-        <button id="shrub-random" type="button" class="studio-button" aria-label="Aleatório"><i class="ph-bold ph-shuffle" aria-hidden="true"></i><span>Aleatório</span></button>
-        <div class="nature-export-control">
-          <button id="nature-export-open" type="button" class="studio-button studio-button-primary" aria-label="Exportar" aria-controls="nature-export-options" aria-expanded="false"><i class="ph-bold ph-download-simple" aria-hidden="true"></i><span>Exportar</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i></button>
-          <div id="nature-export-options" class="studio-popover nature-export-options" role="group" aria-label="Formatos de exportação" hidden>
-            <button id="shrub-glb" type="button"><strong>GLB</strong><span>Modelo com materiais e texturas</span></button>
-            <button id="shrub-obj" type="button"><strong>OBJ</strong><span>Geometria, UVs e normais</span></button>
-            <button id="shrub-json" type="button"><strong>JSON</strong><span>Receita editável do modelo</span></button>
-            <button id="shrub-html" type="button"><strong>HTML</strong><span>Apresentação 3D interativa</span></button>
+
+      <p id="shrub-status" class="tree-status-toast" role="status" aria-live="polite" hidden></p>
+
+      <canvas id="shrub-canvas" tabindex="0" aria-label="Visualização 3D interativa do arbusto"></canvas>
+
+      <div class="viewport-dock">
+        <div class="viewport-toolbar" role="toolbar" aria-label="Ferramentas de câmera e inspeção">
+          <button id="nature-zoom-in" type="button" class="viewport-tool" title="Aproximar (+)" aria-label="Aproximar"><i class="ph-bold ph-magnifying-glass-plus" aria-hidden="true"></i></button>
+          <button id="nature-zoom-out" type="button" class="viewport-tool" title="Afastar (-)" aria-label="Afastar"><i class="ph-bold ph-magnifying-glass-minus" aria-hidden="true"></i></button>
+          <button id="nature-camera-reset" type="button" class="viewport-tool" title="Enquadrar (F)" aria-label="Enquadrar câmera"><i class="ph-bold ph-corners-out" aria-hidden="true"></i></button>
+          <span class="toolbar-sep" aria-hidden="true"></span>
+          <button id="nature-auto-rotate" type="button" class="viewport-tool" aria-pressed="false" title="Girar automaticamente" aria-label="Girar automaticamente"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i></button>
+          <button id="nature-grid" type="button" class="viewport-tool" aria-pressed="true" title="Mostrar/ocultar grade" aria-label="Grade do estúdio"><i class="ph-bold ph-grid-four" aria-hidden="true"></i></button>
+          <button id="nature-wireframe" type="button" class="viewport-tool" aria-pressed="false" title="Modo wireframe" aria-label="Wireframe"><i class="ph-bold ph-polygon" aria-hidden="true"></i></button>
+          <span class="toolbar-sep" aria-hidden="true"></span>
+          <button id="shrub-skeleton" type="button" class="viewport-tool" aria-pressed="false" title="Inspecionar esqueleto de hastes" aria-label="Inspecionar esqueleto"><i class="ph-bold ph-bone" aria-hidden="true"></i></button>
+        </div>
+
+        <div class="viewport-actions">
+          <button id="shrub-randomize" type="button" class="studio-button" title="Gerar variação aleatória nos parâmetros destravados">
+            <i class="ph-bold ph-shuffle" aria-hidden="true"></i><span>Aleatório</span>
+          </button>
+          <button id="nature-materials-open" type="button" class="studio-button studio-materials-button" title="Abrir Estúdio de Materiais PBR">
+            <i class="ph-bold ph-swatches" aria-hidden="true"></i><span>Materiais</span>
+          </button>
+          <div class="export-menu">
+            <button id="nature-export-open" type="button" class="studio-button studio-button-primary" aria-expanded="false" aria-controls="nature-export-options">
+              <i class="ph-bold ph-folder-simple-arrow-down" aria-hidden="true"></i><span>Arquivo</span><i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </button>
+            <div id="nature-export-options" class="export-dropdown" hidden>
+              <button id="shrub-glb" type="button"><i class="ph-bold ph-cube" aria-hidden="true"></i>Exportar GLB 2.0 (.glb)</button>
+              <button id="shrub-obj" type="button"><i class="ph-bold ph-export" aria-hidden="true"></i>Exportar OBJ (.obj)</button>
+              <button id="shrub-json" type="button"><i class="ph-bold ph-code" aria-hidden="true"></i>Salvar Receita (.json)</button>
+              <button id="shrub-html" type="button"><i class="ph-bold ph-globe" aria-hidden="true"></i>Viewer 3D (.html)</button>
+              <div class="dropdown-divider"></div>
+              <button type="button" data-menu-action="material-studio"><i class="ph-bold ph-swatches" aria-hidden="true"></i>Estúdio de Materiais PBR…</button>
+              <button id="shrub-download-all-materials" type="button"><i class="ph-bold ph-file-zip" aria-hidden="true"></i>Baixar todos os materiais (.zip)</button>
+              <button type="button" data-menu-action="archive-modal"><i class="ph-bold ph-folder-open" aria-hidden="true"></i>Central de arquivos e importar…</button>
+            </div>
           </div>
         </div>
-        ${createNatureInspectorOpenMarkup()}
       </div>
-      <p id="tree-status" class="viewport-feedback" role="status" aria-live="polite"></p>
-    </main>
+    </section>
+
     ${createNatureInspectorBackdropMarkup()}
-    <aside id="nature-inspector" aria-labelledby="nature-inspector-title">
-      <div class="nature-heading">
-        <div><span>VEGETAÇÃO / ARBUSTOS</span><h1 id="nature-inspector-title">Inspetor de arbustos</h1><p>Modelos independentes, com hastes, folhagem e florada.</p></div>
-        ${createNatureInspectorCloseMarkup()}
-      </div>
-      <form id="shrub-form">
-        <div id="shrub-catalog" class="nature-catalog">
-          <button type="button" id="shrub-boxwood" class="nature-preset">
-            <span class="nature-preset-art round" aria-hidden="true"></span>Buxinho V2
+    <aside id="nature-inspector" class="tree-panel" aria-label="Personalização de arbustos">
+      <div class="nature-inspector-head">
+        <div class="nature-head-copy">
+          <p class="nature-eyebrow">FLORA GEN · ARBUSTOS</p>
+          <h1>Personalização</h1>
+          <p id="shrub-active-subtitle" class="nature-subtitle">Arredondado · PBR Estúdio</p>
+        </div>
+        <div class="nature-head-actions">
+          <button id="shrub-reset" type="button" class="inspector-reset-btn" title="Restaurar preset padrão">
+            <i class="ph-bold ph-arrow-counter-clockwise" aria-hidden="true"></i><span>Restaurar</span>
           </button>
-          ${catalogCards}
+          ${createNatureInspectorCloseMarkup()}
         </div>
-        <label>Gerador
-          <select id="shrub-version">
-            <option value="1">V1 · legado</option>
-            <option value="2">V2 · Buxinho</option>
-            <option value="3">V3 · Botânico</option>
-          </select>
-        </label>
-        <label>Estilo<select id="shrub-style">${styleOptionsMarkup(shrubArtStyles)}</select></label>
-        <label>Seed<input id="shrub-seed" required maxlength="128"></label>
-        <label>Folhagem
-          <select id="shrub-foliage-mode">
-            <option value="individual">Folhas individuais</option>
-            <option value="hybrid">Híbrida · sprays nos LODs</option>
-          </select>
-        </label>
-        <label>LOD<select id="shrub-lod"><option value="0">LOD0</option><option value="1">LOD1</option><option value="2">LOD2</option></select></label>
-        ${dimensionFields}
-        <label>Estágio<select id="shrub-stage"><option value="foliage">Folhagem</option><option value="bloom">Florada</option><option value="bare">Sem folhas</option></select></label>
-        <label>Cor da folha<input id="shrub-leafColor" type="color"></label>
-        <label>Cor floral<input id="shrub-flowerColor" type="color"></label>
-        <fieldset id="shrub-boxwood-fields" class="tree-wind"><legend>Arquitetura · botânica</legend>${botanyInputs}</fieldset>
-        <fieldset id="shrub-refinement-fields" class="tree-wind"><legend>Acabamento · orgânico</legend>
-          <label>Perfil
-            <select id="shrub-refinement">
-              <option value="legacy">Original V3</option>
-              <option value="adaptive">Orgânico adaptativo</option>
-              <option value="high">Orgânico alto detalhe</option>
-            </select>
-          </label>
-          <label>Preenchimento inferior<input id="shrub-baseFill" type="number" min="0" max="1" step="0.05" value="0.75" required></label>
-          <label>Preenchimento de lacunas<input id="shrub-crownFill" type="number" min="0" max="1" step="0.05" value="0.65" required></label>
-        </fieldset>
-        <fieldset id="shrub-style-options" class="tree-wind"></fieldset>
-        <fieldset id="shrub-wind" class="tree-wind"><legend>Vento</legend>
-          <label>Intensidade<input id="shrub-strength" type="range" min="0" max="1" step="0.05" value="0.35"></label>
-          <label>Velocidade<input id="shrub-speed" type="range" min="0.2" max="2.5" step="0.1" value="1"></label>
-          <label>Direção (°)<input id="shrub-direction" type="range" min="0" max="360" step="5" value="30"></label>
-        </fieldset>
-        <div class="nature-submit">
-          <span class="nature-live">Atualização automática</span>
-          <button type="button" id="shrub-restore">Restaurar</button>
-        </div>
-      </form>
-      <div id="shrub-exports" class="tree-export">
-        <label class="tree-import">Importar receita<input id="shrub-import" type="file" accept=".json,application/json"></label>
       </div>
+
+      <form id="shrub-form" class="tree-form">
+        <!-- TAB 0: MODELOS -->
+        <div id="shrub-tab-models-group" class="tab-content-stack">
+          <div id="shrub-catalog" class="nature-catalog" role="group" aria-label="Modelos de arbustos">${catalogButtons}</div>
+
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Semente e Qualidade (LOD)</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="seed-row">
+                <label class="param-compact">
+                  <span>Semente (Seed)</span>
+                  <input id="shrub-seed" type="text" value="PC-SHRUB-003" maxlength="64">
+                </label>
+                <button id="shrub-seed-dice" type="button" class="seed-dice-btn" title="Nova seed aleatória" aria-label="Gerar nova seed">
+                  <i class="ph-bold ph-dice-five" aria-hidden="true"></i>
+                </button>
+              </div>
+              <label class="param-compact">
+                <span>Nível de detalhe (LOD)</span>
+                <select id="shrub-lod">
+                  <option value="0">LOD 0 · Alto detalhe</option>
+                  <option value="1">LOD 1 · Balanceado</option>
+                  <option value="2">LOD 2 · Leve (distância)</option>
+                </select>
+              </label>
+              <details class="nature-sub-details">
+                <summary>Avançado · Versão do motor</summary>
+                <div class="nature-sub-body">
+                  <label class="param-compact">
+                    <span>Gerador</span>
+                    <select id="shrub-version">
+                      <option value="3" selected>V3 · Botânico PBR</option>
+                      <option value="2">V2 · Buxinho multicaules</option>
+                      <option value="1">V1 · Clássico leve</option>
+                    </select>
+                  </label>
+                  <select id="shrub-type" hidden>
+                    ${shrubTypes.map(type => `<option value="${type}">${shrubNames[type]}</option>`).join('')}
+                  </select>
+                  <select id="shrub-style" hidden>
+                    ${shrubStyles.map(style => `<option value="${style}">${getShrubStyleDisplayLabel(style)}</option>`).join('')}
+                  </select>
+                </div>
+              </details>
+            </div>
+          </details>
+        </div>
+
+        <!-- TAB 1: GEOMETRIA -->
+        <div id="shrub-tab-geometry-group" class="tab-content-stack">
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Dimensões e Hastes</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              ${createNumberField('shrub-height', 'Altura (m)', 0.25, 3, 0.05, 0.92, 'height')}
+              ${createNumberField('shrub-width', 'Largura (m)', 0.3, 4, 0.05, 1.18, 'width')}
+              ${createNumberField('shrub-depth', 'Profundidade (m)', 0.3, 4, 0.05, 1.08, 'depth')}
+              ${createNumberField('shrub-stemCount', 'Quantidade de hastes', 3, 16, 1, 9, 'stemCount')}
+              ${createNumberField('shrub-irregularity', 'Irregularidade', 0, 1, 0.05, 0.4, 'irregularity')}
+            </div>
+          </details>
+
+          <details id="shrub-botany-card" class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Ramificação Botânica</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              ${createNumberField('shrub-box-branchLevels', 'Níveis de ramificação', 1, 3, 1, 3, 'branchLevels')}
+              ${createNumberField('shrub-box-branchAngle', 'Abertura dos ramos (°)', 20, 75, 1, 48, 'branchAngle')}
+              ${createNumberField('shrub-box-baseSpread', 'Dispersão basal', 0.05, 0.45, 0.02, 0.19, 'baseSpread')}
+              ${createNumberField('shrub-box-internode', 'Entrenó (m)', 0.015, 0.09, 0.005, 0.035, 'internode')}
+              ${createNumberField('shrub-baseFill', 'Preenchimento basal', 0, 1, 0.05, 0.75, 'baseFill')}
+            </div>
+          </details>
+        </div>
+
+        <!-- TAB 2: COPA & FLORA -->
+        <div id="shrub-tab-canopy-group" class="tab-content-stack">
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Folhagem e Volume</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              ${createNumberField('shrub-density', 'Densidade de folhas', 0, 1, 0.04, 0.96, 'density')}
+              ${createNumberField('shrub-leafSize', 'Tamanho da folha (m)', 0.015, 0.35, 0.005, 0.072, 'leafSize')}
+              ${createNumberField('shrub-box-leafWidthRatio', 'Largura relativa da folha', 0.35, 0.85, 0.02, 0.57, 'leafWidthRatio')}
+              ${createNumberField('shrub-box-leafCurl', 'Curvatura foliar', 0, 1, 0.05, 0.4, 'leafCurl')}
+              ${createNumberField('shrub-crownFill', 'Preenchimento da copa', 0, 1, 0.05, 0.65, 'crownFill')}
+              <div class="two-col-selects">
+                <label class="param-compact">
+                  <span>Folhagem LOD</span>
+                  <select id="shrub-foliage-mode">
+                    <option value="hybrid">Híbrida (Sprays)</option>
+                    <option value="individual">Folhas 3D</option>
+                  </select>
+                </label>
+                <label class="param-compact">
+                  <span>Tesselação</span>
+                  <select id="shrub-detail">
+                    <option value="adaptive">Adaptativa</option>
+                    <option value="high">Alta</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </details>
+
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Floração</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <label class="param-compact">
+                <span>Estágio</span>
+                <select id="shrub-stage">
+                  <option value="foliage">Folhagem</option>
+                  <option value="bloom">Floração</option>
+                  <option value="bare">Sem folhas</option>
+                </select>
+              </label>
+              ${createNumberField('shrub-flowerDensity', 'Densidade floral', 0, 1, 0.05, 0.6, 'flowerDensity')}
+              ${createNumberField('shrub-flowerSize', 'Tamanho floral (m)', 0.04, 0.3, 0.01, 0.12, 'flowerSize')}
+            </div>
+          </details>
+
+          <details class="nature-card">
+            <summary class="nature-card-head">
+              <span>Simulação de Vento</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              ${createNumberField('shrub-wind-strength', 'Força do vento', 0, 1, 0.05, 0, 'windStrength')}
+              ${createNumberField('shrub-wind-speed', 'Velocidade', 0, 3, 0.1, 1, 'windSpeed')}
+              ${createNumberField('shrub-wind-direction', 'Direção (rad)', 0, 6.28, 0.1, 0.5, 'windDirection')}
+            </div>
+          </details>
+        </div>
+
+        <!-- TAB 3: APARÊNCIA -->
+        <div id="shrub-tab-appearance-group" class="tab-content-stack">
+          <div class="material-studio-launcher">
+            <div class="ms-launcher-head">
+              <div>
+                <strong>Estúdio de Materiais PBR</strong>
+                <p>Visualize Albedo, Normal, Roughness, AO e Height, envie suas próprias texturas ou baixe tudo em ZIP.</p>
+              </div>
+            </div>
+            <div id="shrub-material-thumbs" class="ms-launcher-thumbs"></div>
+            <div class="ms-launcher-actions">
+              <button id="shrub-open-material-studio" type="button" class="flora-btn-primary">
+                <i class="ph-bold ph-swatches" aria-hidden="true"></i>Abrir Estúdio de Materiais
+              </button>
+              <button id="shrub-quick-zip" type="button" class="flora-btn-secondary" title="Baixar todos os mapas PBR em ZIP">
+                <i class="ph-bold ph-file-zip" aria-hidden="true"></i>ZIP
+              </button>
+            </div>
+          </div>
+
+          <fieldset id="shrub-style-options" class="tree-group" hidden></fieldset>
+
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Cores Botânicas</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="shrub-leaf-color">Folhagem</label>
+                  <div class="color-input-group">
+                    <input id="shrub-leaf-color" type="color" value="#4a7b2f">
+                  </div>
+                </div>
+                <div class="color-swatch-row">${renderSwatches('leaf', SHRUB_LEAF_SWATCHES)}</div>
+              </div>
+
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="shrub-bark-color">Casca / Hastes</label>
+                  <div class="color-input-group">
+                    <input id="shrub-bark-color" type="color" value="#5a4332">
+                    <button id="shrub-bark-color-clear" type="button" class="color-reset-btn">Natural</button>
+                  </div>
+                </div>
+                <div class="color-swatch-row">${renderSwatches('bark', SHRUB_BARK_SWATCHES)}</div>
+              </div>
+
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="shrub-flower-color">Flores</label>
+                  <div class="color-input-group">
+                    <input id="shrub-flower-color" type="color" value="#e4669c">
+                  </div>
+                </div>
+                <div class="color-swatch-row">${renderSwatches('flower', SHRUB_FLOWER_SWATCHES)}</div>
+              </div>
+            </div>
+          </details>
+
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Superfície e Brilho</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              ${createNumberField('shrub-box-leafGloss', 'Brilho acetinado da folha', 0, 1, 0.05, 0.35, 'leafGloss')}
+              ${createNumberField('shrub-surfaceRoughness', 'Rugosidade global', 0.15, 1, 0.02, 0.58, 'surfaceRoughness')}
+              ${createNumberField('shrub-foliageTranslucency', 'Translucidez foliar', 0, 1, 0.05, 0.34, 'foliageTranslucency')}
+            </div>
+          </details>
+        </div>
+
+        <input id="shrub-import" type="file" accept="application/json" hidden>
+      </form>
     </aside>
-  </div>`;
+  </main>`;
 }
 
-function readShrubRecipeFromControls(
-  currentRecipe: ShrubRecipe,
-  readStyleOptions: () => ReturnType<ReturnType<typeof bindStyleControls>['read']>,
-): ShrubRecipe {
-  const numeric = Object.fromEntries(
-    shrubFields.map(([key]) => [key, requireControl<HTMLInputElement>(`shrub-${key}`).valueAsNumber]),
-  );
-  const refinementMode = requireControl<HTMLSelectElement>('shrub-refinement').value;
-  const refinement =
-    currentRecipe.generatorVersion === 3 && refinementMode !== 'legacy'
-      ? {
-          detail: refinementMode,
-          baseFill: requireControl<HTMLInputElement>('shrub-baseFill').valueAsNumber,
-          crownFill: requireControl<HTMLInputElement>('shrub-crownFill').valueAsNumber,
-        }
-      : undefined;
+export function mountShrubLab(root: HTMLElement): void {
+  root.innerHTML = createShrubLabMarkup();
 
-  const branchingBlock =
-    currentRecipe.generatorVersion >= 2
-      ? {
-          [currentRecipe.generatorVersion === 3 ? 'botany' : 'boxwood']: Object.fromEntries(
-            boxwoodFields.map(([key]) => [key, requireControl<HTMLInputElement>(`shrub-${key}`).valueAsNumber]),
-          ),
-        }
-      : {};
-
-  return parseShrubRecipe({
-    ...currentRecipe,
-    refinement,
-    ...(currentRecipe.generatorVersion === 3
-      ? { foliageMode: requireControl<HTMLSelectElement>('shrub-foliage-mode').value }
-      : {}),
-    ...branchingBlock,
-    style: requireControl<HTMLSelectElement>('shrub-style').value,
-    styleOptions: readStyleOptions(),
-    seed: requireControl<HTMLInputElement>('shrub-seed').value,
-    lod: Number(requireControl<HTMLSelectElement>('shrub-lod').value),
-    parameters: {
-      ...currentRecipe.parameters,
-      ...numeric,
-      stage: requireControl<HTMLSelectElement>('shrub-stage').value,
-      leafColor: requireControl<HTMLInputElement>('shrub-leafColor').value,
-      flowerColor: requireControl<HTMLInputElement>('shrub-flowerColor').value,
-    },
-  });
-}
-
-export function startShrubLab(): void {
-  document.title = 'Flora Gen · Arbustos';
-  document.body.innerHTML = createShrubLabMarkup();
-
+  const canvas = requireControl<HTMLCanvasElement>('shrub-canvas');
   const form = requireControl<HTMLFormElement>('shrub-form');
-  const status = requireControl('tree-status');
-  const labelNodes = (keys: readonly string[]) => keys.map(key => labelFor(`shrub-${key}`));
+  const status = requireControl<HTMLElement>('shrub-status');
+  const metrics = requireControl<HTMLElement>('tree-metrics');
+  const activeSubtitle = requireControl<HTMLElement>('shrub-active-subtitle');
+  const catalog = requireControl<HTMLElement>('shrub-catalog');
+  const inspector = requireControl<HTMLElement>('nature-inspector');
+  const styleOptionsRoot = requireControl<HTMLFieldSetElement>('shrub-style-options');
+  const styleLabel = inspector.ownerDocument.querySelector<HTMLElement>('[data-style-label]')!;
+  const materialThumbsEl = requireControl<HTMLElement>('shrub-material-thumbs');
+  const skeletonButton = requireControl<HTMLButtonElement>('shrub-skeleton');
 
-  organizeNatureInspector(form.parentElement!, [
-    { name: 'Modelos', nodes: [natureNode('shrub-catalog'), ...labelNodes(['version', 'style', 'seed', 'lod', 'foliage-mode'])] },
-    {
-      name: 'Geometria',
-      nodes: [...labelNodes(shrubFields.slice(0, 7).map(field => field[0])), natureNode('shrub-boxwood-fields'), natureNode('shrub-refinement-fields')],
-    },
-    {
-      name: 'Aparência',
-      nodes: [...labelNodes(['stage', 'leafColor', 'flowerColor', 'flowerDensity', 'flowerSize']), natureNode('shrub-style-options')],
-    },
-    { name: 'Cena / Exportar', nodes: [natureNode('shrub-wind'), natureNode('shrub-exports')] },
+  organizeNatureInspector(inspector, [
+    { name: 'Modelos', icon: 'ph-plant', nodes: [requireControl('shrub-tab-models-group')] },
+    { name: 'Geometria', icon: 'ph-cube', nodes: [requireControl('shrub-tab-geometry-group')] },
+    { name: 'Copa & Flora', icon: 'ph-flower-lotus', nodes: [requireControl('shrub-tab-canopy-group')] },
+    { name: 'Aparência', icon: 'ph-palette', nodes: [requireControl('shrub-tab-appearance-group')] },
   ]);
 
-  const styleControls = bindStyleControls(natureNode('shrub-style-options'));
+  const versionSelect = requireControl<HTMLSelectElement>('shrub-version');
+  const typeSelect = requireControl<HTMLSelectElement>('shrub-type');
+  const styleSelect = requireControl<HTMLSelectElement>('shrub-style');
+  const stageSelect = requireControl<HTMLSelectElement>('shrub-stage');
+  const foliageModeSelect = requireControl<HTMLSelectElement>('shrub-foliage-mode');
+  const detailSelect = requireControl<HTMLSelectElement>('shrub-detail');
+  const lodSelect = requireControl<HTMLSelectElement>('shrub-lod');
+  const seedInput = requireControl<HTMLInputElement>('shrub-seed');
+  const leafColorInput = requireControl<HTMLInputElement>('shrub-leaf-color');
+  const barkColorInput = requireControl<HTMLInputElement>('shrub-bark-color');
+  const flowerColorInput = requireControl<HTMLInputElement>('shrub-flower-color');
+
+  const numberControl = (id: string) => requireControl<HTMLInputElement>(id);
+  const styleControls = bindStyleControls(styleOptionsRoot);
   const syncSliders = bindNumericSliders(form);
-  const submitBar = form.querySelector('.nature-submit');
-  if (submitBar) form.append(submitBar);
+  const locks = createParameterLockStore();
+  attachParameterLocks(form, locks);
 
-  let recipe = createBotanicalShrubRecipe();
-  let asset: ReturnType<typeof generateShrubAsset> | undefined;
-  let isSkeletonOnly = false;
   const materialProvider = createShrubMaterialProvider();
+  const overrides = new MaterialOverrideManager();
 
-  const viewport = createTreeViewport(requireControl<HTMLCanvasElement>('tree-canvas'), calls => {
-    if (asset) {
-      const metrics = requireControl('tree-metrics');
-      metrics.textContent = `${asset.triangles.toLocaleString('pt-BR')} tris · ${asset.group.children.length} meshes`;
-      metrics.title = `${calls} chamadas · ${asset.metadata.dimensions[1].toFixed(2)} m`;
-    }
+  let recipe = createBotanicalShrubRecipe('round', 'PC-SHRUB-003', 'stylized');
+  let asset: ShrubAsset | undefined;
+  let currentBundle: ShrubPbrBundle | undefined;
+  let currentPacks: Partial<Record<MaterialSlotId, ProceduralSlotPack>> = {};
+  let skeletonOnly = false;
+  let hasCustomBarkColor = false;
+
+  const history = createRecipeHistory<ShrubRecipe>(recipe);
+
+  const viewport = createTreeViewport(canvas, () => {
+    if (!asset) return;
+    const meshCount = asset.metadata.materialSlots.length;
+    const triText = Math.round(asset.triangles).toLocaleString('pt-BR');
+    const sizeText = formatMeshEstimateKb(asset.triangles);
+    metrics.textContent = `${triText} tris · ${meshCount} ${meshCount === 1 ? 'malha' : 'malhas'} · ${sizeText}`;
   });
+
+  function disposeCurrentPacks(): void {
+    for (const pack of Object.values(currentPacks)) pack?.dispose();
+    currentPacks = {};
+  }
 
   function applySkeletonVisibility(): void {
-    if (asset) {
-      asset.group.children.forEach(child => {
-        child.visible = !isSkeletonOnly || child.name === 'bark';
-      });
-      viewport.redraw();
-    }
-    requireControl('shrub-skeleton').setAttribute('aria-pressed', String(isSkeletonOnly));
-  }
-
-  function syncControls(): void {
-    requireControl('nature-style-label').textContent = styleNames[recipe.style];
-    const isV2 = recipe.generatorVersion === 2;
-    const isV3 = recipe.generatorVersion === 3;
-    const isBotanical = isV2 || isV3;
-    const isFlowering = recipe.parameters.type === 'azalea' || recipe.parameters.type === 'hydrangea';
-
-    requireControl<HTMLSelectElement>('shrub-version').value = String(recipe.generatorVersion);
-    requireControl('shrub-boxwood').setAttribute('aria-pressed', String(isV2));
-    const styleSelect = requireControl<HTMLSelectElement>('shrub-style');
-    for (const option of styleSelect.options) {
-      option.textContent = `${styleNames[option.value as ShrubArtStyle]}${isV2 && option.value !== 'stylized' ? ' (V3)' : ''}`;
-      option.disabled = !supportsShrubStyle(recipe.generatorVersion, option.value as ShrubArtStyle, recipe.parameters.type, recipe.parameters.stage);
-    }
-    styleSelect.disabled = !supportsShrubStyle(recipe.generatorVersion, recipe.style, recipe.parameters.type, recipe.parameters.stage);
-
-    const boxwoodFieldset = requireControl<HTMLFieldSetElement>('shrub-boxwood-fields');
-    boxwoodFieldset.hidden = !isBotanical;
-    boxwoodFieldset.disabled = !isBotanical;
-    for (const [key] of boxwoodFields) {
-      requireControl<HTMLInputElement>(`shrub-${key}`).value = String((recipe.botany ?? recipe.boxwood)?.[key] ?? boxwoodDefaults[key]);
-    }
-
-    const refinementFieldset = requireControl<HTMLFieldSetElement>('shrub-refinement-fields');
-    refinementFieldset.hidden = !isV3;
-    refinementFieldset.disabled = !isV3;
-    requireControl<HTMLSelectElement>('shrub-refinement').value = recipe.refinement?.detail ?? 'legacy';
-    requireControl<HTMLInputElement>('shrub-baseFill').value = String(recipe.refinement?.baseFill ?? shrubBaseFill[recipe.parameters.type]);
-    requireControl<HTMLInputElement>('shrub-baseFill').disabled = !recipe.refinement;
-    labelFor('shrub-baseFill').hidden = !recipe.refinement;
-    requireControl<HTMLInputElement>('shrub-crownFill').value = String(recipe.refinement?.crownFill ?? 0.65);
-    requireControl<HTMLInputElement>('shrub-crownFill').disabled = !recipe.refinement;
-    labelFor('shrub-crownFill').hidden = !recipe.refinement;
-
-    const canUseHybrid = supportsShrubFoliageMode(recipe.generatorVersion, recipe.style, 'hybrid');
-    labelFor('shrub-foliage-mode').hidden = !canUseHybrid;
-    const foliageModeSelect = requireControl<HTMLSelectElement>('shrub-foliage-mode');
-    foliageModeSelect.disabled = !canUseHybrid;
-    foliageModeSelect.value = recipe.foliageMode ?? 'individual';
-    requireControl<HTMLInputElement>('shrub-density').min = isBotanical ? '0' : '0.2';
-    requireControl<HTMLInputElement>('shrub-leafSize').min = isBotanical ? '0.012' : '0.04';
-
-    for (const key of ['flowerColor', 'flowerSize', 'flowerDensity']) {
-      labelFor(`shrub-${key}`).hidden = isV2 || (isV3 && !isFlowering);
-    }
-    requireControl<HTMLSelectElement>('shrub-stage').querySelector<HTMLOptionElement>('option[value=bloom]')!.disabled =
-      isV2 || (isV3 && !isFlowering);
-
-    styleControls.show(recipe.style, recipe.styleOptions ?? (recipe.style === 'cartoon' ? { detail: 12 } : undefined));
-    labelFor('shrub-leafSize').hidden = !isBotanical && (recipe.style === 'voxel' || recipe.style === 'low-poly');
-    labelFor('shrub-leafCurl').hidden = isV3 && ['low-poly', 'voxel', 'hand-painted', 'retro-ps1'].includes(recipe.style);
-    labelFor('shrub-leafGloss').hidden = isV3 && !['cartoon', 'stylized'].includes(recipe.style);
-
-    const windFieldset = requireControl<HTMLFieldSetElement>('shrub-wind');
-    windFieldset.disabled = isV3 && recipe.style === 'voxel';
-    windFieldset.title = isV3 && recipe.style === 'voxel' ? 'Vento desativado para preservar os blocos.' : '';
-
-    for (const [key] of shrubFields) {
-      requireControl<HTMLInputElement>(`shrub-${key}`).value = String(recipe.parameters[key]);
-    }
-    for (const key of ['stage', 'leafColor', 'flowerColor'] as const) {
-      requireControl<HTMLInputElement>(`shrub-${key}`).value = recipe.parameters[key];
-    }
-    requireControl<HTMLInputElement>('shrub-seed').value = recipe.seed;
-    requireControl<HTMLSelectElement>('shrub-style').value = recipe.style;
-    requireControl<HTMLSelectElement>('shrub-lod').value = String(recipe.lod);
-    for (const button of form.querySelectorAll<HTMLButtonElement>('[data-shrub]')) {
-      button.setAttribute('aria-pressed', String(!isV2 && button.dataset.shrub === recipe.parameters.type));
-    }
-    syncSliders();
-  }
-
-  function updateWind(): void {
-    if (recipe.generatorVersion === 3 && recipe.style === 'voxel') {
-      viewport.setWind(0, 1, 0);
-      return;
-    }
-    viewport.setWind(
-      Number(requireControl<HTMLInputElement>('shrub-strength').value),
-      Number(requireControl<HTMLInputElement>('shrub-speed').value),
-      (Number(requireControl<HTMLInputElement>('shrub-direction').value) * Math.PI) / 180,
-    );
-  }
-
-  function render(value: ShrubRecipe): void {
-    live.cancel();
-    if (asset && JSON.stringify(recipe) === JSON.stringify(value)) return;
-    if (asset && value.generatorVersion === 1 && materialOnlyEdit(recipe, value)) {
-      refreshArtMaterials(asset.group, value.style, value.styleOptions);
-      asset.recipe = value;
-      recipe = value;
-      viewport.redraw();
-      delete status.dataset.error;
-      return;
-    }
-
-    const startedAt = performance.now();
-    const next = generateShrubAsset(value, materialProvider);
-    const generationMs = performance.now() - startedAt;
-    const preserveCamera = Boolean(asset) && recipe.parameters.type === value.parameters.type;
-    asset = next;
-    recipe = value;
-    viewport.setAsset(next, preserveCamera);
-    syncControls();
-    updateWind();
-    applySkeletonVisibility();
-
-    const modelLabel = value.generatorVersion === 2 ? 'Buxinho V2' : `${shrubNames[value.parameters.type]} V${value.generatorVersion}`;
-    const atlasNote = next.sprayAtlas ? ` · ${next.sprayAtlas.cards} sprays · atlas ${next.sprayAtlas.width} px` : '';
-    setNatureStatus(status, `${modelLabel} · ${styleNames[value.style]} · ${value.seed}${atlasNote} · geração ${generationMs.toFixed(0)} ms`);
-  }
-
-  function submit(): void {
-    try {
-      render(readShrubRecipeFromControls(recipe, styleControls.read));
-    } catch (error) {
-      setNatureStatus(status, error instanceof Error ? error.message : 'Erro ao gerar arbusto.', true);
-    }
-  }
-
-  const live = bindLiveVegetation(form, submit, target =>
-    ['shrub-version', 'shrub-style', 'shrub-strength', 'shrub-speed', 'shrub-direction', 'shrub-import'].includes(target.id),
-  );
-
-  requireControl('shrub-boxwood').addEventListener('click', () => render(createBoxwoodRecipe(recipe.seed)));
-  requireControl('shrub-version').addEventListener('change', () => {
-    const version = requireControl<HTMLSelectElement>('shrub-version').value;
-    if (version === '2') render(createBoxwoodRecipe(recipe.seed));
-    else if (version === '3') render(createBotanicalShrubRecipe(recipe.parameters.type, recipe.seed, recipe.style));
-    else render(createShrubRecipe(recipe.parameters.type, recipe.seed, recipe.style));
-  });
-  requireControl('shrub-skeleton').addEventListener('click', () => {
-    isSkeletonOnly = !isSkeletonOnly;
-    applySkeletonVisibility();
-  });
-  requireControl<HTMLSelectElement>('shrub-style').addEventListener('change', () => {
-    const style = requireControl<HTMLSelectElement>('shrub-style').value as ShrubArtStyle;
-    if (recipe.generatorVersion === 2 && style !== 'stylized') {
-      render(createBotanicalShrubRecipe('round', recipe.seed, style));
-      return;
-    }
-    styleControls.show(style, undefined, true);
-    submit();
-  });
-  for (const button of form.querySelectorAll<HTMLButtonElement>('[data-shrub]')) {
-    button.addEventListener('click', () => {
-      const type = shrubTypes.find(entry => entry === button.dataset.shrub);
-      if (!type) return;
-      const base =
-        recipe.generatorVersion === 1
-          ? createShrubRecipe(type, recipe.seed, recipe.style)
-          : createBotanicalShrubRecipe(type, recipe.seed, recipe.style);
-      render({
-        ...base,
-        ...(recipe.styleOptions ? { styleOptions: recipe.styleOptions } : {}),
-        ...(recipe.generatorVersion === 3 && recipe.foliageMode ? { foliageMode: recipe.foliageMode } : {}),
-      });
+    asset?.group.traverse(object => {
+      if (!(object instanceof Three.Mesh)) return;
+      object.visible = !skeletonOnly || object.name === 'bark';
     });
   }
 
-  for (const id of ['strength', 'speed', 'direction']) {
-    requireControl(`shrub-${id}`).addEventListener('input', updateWind);
+  function getActiveMaterialSnapshots(): StudioMaterialSnapshot[] {
+    const slots: StudioMaterialSnapshot[] = [];
+    const seen = new Set<MaterialSlotId>();
+    const liveBySlot = new Map<MaterialSlotId, Three.MeshStandardMaterial>();
+
+    asset?.group.traverse(object => {
+      if (!(object instanceof Three.Mesh)) return;
+      const mat = Array.isArray(object.material) ? object.material[0] : object.material;
+      const name = object.name.toLowerCase();
+      let slotId: MaterialSlotId | undefined;
+      if (name.includes('bark')) slotId = 'bark';
+      else if (name.includes('foliage')) slotId = 'foliage';
+      else if (name.includes('flower')) slotId = 'flowers';
+      if (slotId && !seen.has(slotId)) {
+        seen.add(slotId);
+        if (mat instanceof Three.MeshStandardMaterial) liveBySlot.set(slotId, mat);
+      }
+    });
+
+    if (seen.size === 0) {
+      seen.add('bark');
+      seen.add('foliage');
+    }
+
+    for (const slotId of seen) {
+      const pixels =
+        slotId === 'bark'
+          ? currentBundle?.bark
+          : slotId === 'foliage'
+            ? currentBundle?.foliage
+            : currentBundle?.flowers;
+      slots.push({
+        slotId,
+        meta: MATERIAL_SLOT_META[slotId],
+        pixels,
+        liveMaterial: liveBySlot.get(slotId),
+      });
+    }
+    return slots;
   }
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    requireControl<HTMLInputElement>('shrub-strength').value = '0';
+
+  function renderMaterialLauncherThumbs(): void {
+    const slots = getActiveMaterialSnapshots();
+    materialThumbsEl.innerHTML = '';
+    for (const slot of slots) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ms-mini-slot';
+      const custom = overrides.getState(slot.slotId).customChannels.albedo;
+      let thumbSrc = '';
+      if (custom) thumbSrc = custom.previewDataUrl;
+      else if (slot.pixels) thumbSrc = pixelChannelToCanvas(slot.pixels, 'albedo').toDataURL('image/png');
+      btn.innerHTML = `
+        <span class="ms-mini-swatch">${thumbSrc ? `<img src="${thumbSrc}" alt="">` : ''}</span>
+        <span class="ms-mini-name">${slot.meta.label.split(' ')[0]}</span>
+      `;
+      btn.addEventListener('click', () => materialStudio.open(slot.slotId));
+      materialThumbsEl.appendChild(btn);
+    }
   }
-  requireControl('shrub-random').addEventListener('click', () => {
-    requireControl<HTMLInputElement>('shrub-seed').value = generateNatureSeed('FL-S');
-    submit();
+
+  const materialStudio = createMaterialStudioModal({
+    getAssetSlug: () => `flora-gen-shrub-${recipe.parameters.type}`,
+    getAssetTitle: () => `${getShrubTitle(recipe)} · ${getShrubStyleDisplayLabel(recipe.style)}`,
+    getSlots: getActiveMaterialSnapshots,
+    overrides,
+    onApplyLive: () => {
+      if (!asset) return;
+      overrides.applyToGroup(asset.group, currentPacks);
+      renderMaterialLauncherThumbs();
+      viewport.redraw();
+    },
+    onResolutionChange: () => {
+      render(recipe, true, false);
+    },
+    onNotify: (msg, isErr) => setNatureStatus(status, msg, isErr),
+  });
+
+  async function downloadAllMaterialsZip(): Promise<void> {
+    try {
+      setNatureStatus(status, 'Gerando pacote ZIP de materiais PBR…');
+      const zip = await buildMaterialsZipBundle(
+        `flora-gen-shrub-${recipe.parameters.type}`,
+        getActiveMaterialSnapshots(),
+        overrides,
+      );
+      const name = `flora-gen-shrub-${recipe.parameters.type}-materiais-pbr.zip`;
+      downloadBlob(name, new Blob([zip.buffer as ArrayBuffer], { type: 'application/zip' }));
+      setNatureStatus(status, `Pacote PBR salvo (${name}).`);
+    } catch (error) {
+      setNatureStatus(status, error instanceof Error ? error.message : 'Falha ao gerar ZIP.', true);
+    }
+  }
+
+  const archiveModal = createArchiveModal({
+    onExportGlb: () => requireControl<HTMLButtonElement>('shrub-glb').click(),
+    onExportObj: () => requireControl<HTMLButtonElement>('shrub-obj').click(),
+    onExportJson: () => requireControl<HTMLButtonElement>('shrub-json').click(),
+    onExportHtml: () => requireControl<HTMLButtonElement>('shrub-html').click(),
+    onOpenMaterialStudio: () => materialStudio.open(),
+    onDownloadAllMaterialsZip: () => void downloadAllMaterialsZip(),
+    onTriggerImportFile: () => requireControl<HTMLInputElement>('shrub-import').click(),
+    onImportJsonText: text => {
+      try {
+        const parsed = parseShrubRecipe(JSON.parse(text) as unknown);
+        render(parsed, false, true);
+        setNatureStatus(status, 'Receita JSON importada com sucesso.');
+      } catch (error) {
+        setNatureStatus(status, error instanceof Error ? error.message : 'JSON de receita inválido.', true);
+      }
+    },
+  });
+
+  const workspace = bindNatureWorkspace({
+    viewport,
+    onSelectShader: styleValue => {
+      const nextStyle = styleValue as ShrubStyle;
+      const version = recipe.generatorVersion === 2 && nextStyle !== 'stylized' ? 3 : recipe.generatorVersion;
+      const nextRecipe = parseShrubRecipe({
+        ...recipe,
+        generatorVersion: version,
+        style: nextStyle,
+        foliageMode: version === 3 ? (supportsShrubSprays(nextStyle) ? recipe.foliageMode ?? 'hybrid' : 'individual') : undefined,
+        botany: version === 3 ? (recipe.botany ?? recipe.boxwood ?? { ...boxwoodDefaults }) : undefined,
+        boxwood: version === 2 ? (recipe.boxwood ?? { ...boxwoodDefaults }) : undefined,
+      });
+      render(nextRecipe, true, true);
+    },
+    onUndo: () => {
+      const prev = history.undo();
+      if (!prev) return;
+      render(prev, true, false);
+      setNatureStatus(status, 'Alteração desfeita.');
+    },
+    onRedo: () => {
+      const next = history.redo();
+      if (!next) return;
+      render(next, true, false);
+      setNatureStatus(status, 'Alteração refeita.');
+    },
+    onOpenMaterialStudio: () => materialStudio.open(),
+    onOpenArchiveModal: () => archiveModal.open(),
+  });
+
+  function applyWindFromControls(): void {
+    viewport.setWind(
+      Number(numberControl('shrub-wind-strength').value),
+      Number(numberControl('shrub-wind-speed').value),
+      Number(numberControl('shrub-wind-direction').value),
+    );
+  }
+
+  function syncForm(current: ShrubRecipe): void {
+    const p = current.parameters;
+    const version = current.generatorVersion;
+    versionSelect.value = String(version);
+    typeSelect.value = p.type;
+    styleSelect.value = current.style;
+    stageSelect.value = p.stage;
+    lodSelect.value = String(current.lod);
+    seedInput.value = current.seed;
+    leafColorInput.value = p.leafColor;
+    flowerColorInput.value = p.flowerColor;
+    hasCustomBarkColor = Boolean(p.barkColor);
+    if (p.barkColor) barkColorInput.value = p.barkColor;
+
+    for (const [key] of shrubFields) {
+      const input = document.getElementById(`shrub-${key}`) as HTMLInputElement | null;
+      if (input) input.value = String(p[key]);
+    }
+
+    const bot = current.botany ?? current.boxwood ?? boxwoodDefaults;
+    for (const [key] of boxwoodFields) {
+      const input = document.getElementById(`shrub-box-${key}`) as HTMLInputElement | null;
+      if (input) input.value = String(bot[key]);
+    }
+
+    numberControl('shrub-baseFill').value = String(current.refinement?.baseFill ?? shrubBaseFill[p.type]);
+    numberControl('shrub-crownFill').value = String(current.refinement?.crownFill ?? 0.65);
+    detailSelect.value = current.refinement?.detail ?? 'adaptive';
+    foliageModeSelect.value = current.foliageMode ?? (supportsShrubSprays(current.style) ? 'hybrid' : 'individual');
+    foliageModeSelect.disabled = !supportsShrubFoliageMode(version, current.style, 'hybrid');
+
+    numberControl('shrub-surfaceRoughness').value = String(p.surfaceRoughness ?? 0.58);
+    numberControl('shrub-foliageTranslucency').value = String(p.foliageTranslucency ?? 0.34);
+
+    // Disable bloom option on V3 non-flowering species gracefully
+    const bloomOpt = stageSelect.querySelector<HTMLOptionElement>('option[value="bloom"]');
+    if (bloomOpt) {
+      bloomOpt.disabled = version === 3 && p.type !== 'azalea' && p.type !== 'hydrangea';
+    }
+
+    styleControls.show(current.style, current.styleOptions);
+    styleLabel.textContent = getShrubStyleDisplayLabel(current.style);
+    activeSubtitle.textContent = `${getShrubTitle(current)} · ${getShrubStyleDisplayLabel(current.style)}`;
+
+    const disabledStyles = new Set<string>();
+    for (const style of shrubStyles) {
+      if (!supportsShrubStyle(version, style, p.type, p.stage)) {
+        disabledStyles.add(style);
+      }
+    }
+    syncShaderPopoverSelection(current.style, disabledStyles);
+
+    const activeModel = version === 2 ? 'boxwood-v2' : p.type;
+    for (const button of catalog.querySelectorAll<HTMLButtonElement>('[data-model]')) {
+      const isSelected = button.dataset.model === activeModel;
+      button.classList.toggle('is-active', isSelected);
+      button.setAttribute('aria-pressed', String(isSelected));
+    }
+
+    syncSliders();
+  }
+
+  function readRecipe(): ShrubRecipe {
+    const version = Number(versionSelect.value) as ShrubGeneratorVersion;
+    const type = typeSelect.value as ShrubType;
+    const style = (version === 2 ? 'stylized' : styleSelect.value) as ShrubStyle;
+    let stage = stageSelect.value as ShrubStage;
+    if (version === 3 && stage === 'bloom' && type !== 'azalea' && type !== 'hydrangea') {
+      stage = 'foliage';
+    }
+    if (version === 2 && stage === 'bloom') {
+      stage = 'foliage';
+    }
+
+    const bot = { ...boxwoodDefaults };
+    for (const [key] of boxwoodFields) {
+      const input = document.getElementById(`shrub-box-${key}`) as HTMLInputElement | null;
+      if (input) {
+        bot[key] = key === 'branchLevels' ? Math.round(Number(input.value)) : Number(input.value);
+      }
+    }
+
+    const density = Number(numberControl('shrub-density').value);
+    const leafSize = Number(numberControl('shrub-leafSize').value);
+
+    const parameters = {
+      type: version === 2 ? 'round' : type,
+      height: Number(numberControl('shrub-height').value),
+      width: Number(numberControl('shrub-width').value),
+      depth: Number(numberControl('shrub-depth').value),
+      stemCount: Math.round(Number(numberControl('shrub-stemCount').value)),
+      density: version === 1 ? Math.max(0.2, density) : density,
+      leafSize: version === 1 ? Math.max(0.04, leafSize) : leafSize,
+      irregularity: Number(numberControl('shrub-irregularity').value),
+      flowerDensity: Number(numberControl('shrub-flowerDensity').value),
+      flowerSize: Number(numberControl('shrub-flowerSize').value),
+      flowerColor: flowerColorInput.value,
+      leafColor: leafColorInput.value,
+      ...(hasCustomBarkColor ? { barkColor: barkColorInput.value } : {}),
+      surfaceRoughness: Number(numberControl('shrub-surfaceRoughness').value),
+      foliageTranslucency: Number(numberControl('shrub-foliageTranslucency').value),
+      stage,
+    };
+
+    const foliageMode: ShrubFoliageMode | undefined =
+      version === 3
+        ? supportsShrubFoliageMode(version, style, 'hybrid')
+          ? (foliageModeSelect.value as ShrubFoliageMode)
+          : 'individual'
+        : undefined;
+
+    return parseShrubRecipe({
+      generatorId: 'shrub',
+      generatorVersion: version,
+      ...(version === 2 ? { boxwood: bot as BoxwoodOptions } : {}),
+      ...(version === 3
+        ? {
+            botany: bot as BoxwoodOptions,
+            foliageMode,
+            refinement: {
+              baseFill: Number(numberControl('shrub-baseFill').value),
+              crownFill: Number(numberControl('shrub-crownFill').value),
+              detail: detailSelect.value as 'adaptive' | 'high',
+            },
+          }
+        : {}),
+      category: 'vegetation',
+      style,
+      styleOptions: styleControls.read(),
+      seed: seedInput.value.trim() || 'PC-SHRUB-003',
+      lod: Number(lodSelect.value) as 0 | 1 | 2,
+      parameters,
+    });
+  }
+
+  function render(target: ShrubRecipe, preserveCamera = false, pushHistory = true): void {
+    try {
+      const validated = parseShrubRecipe(target);
+      if (asset && materialOnlyEdit(recipe, validated)) {
+        recipe = validated;
+        refreshArtMaterials(asset.group, recipe.style, recipe.styleOptions);
+        overrides.applyToGroup(asset.group, currentPacks);
+        syncForm(recipe);
+        if (pushHistory) history.push(recipe);
+        workspace.updateHistoryButtons(history.canUndo(), history.canRedo());
+        viewport.redraw();
+        return;
+      }
+
+      const next = generateShrubAsset(validated, materialProvider);
+      const bundle = createShrubPbrBundle(validated, overrides.getResolution());
+
+      disposeCurrentPacks();
+      currentBundle = bundle;
+      currentPacks = {
+        bark: createPbrTexturePack('bark', bundle.bark, true),
+        foliage: createPbrTexturePack('foliage', bundle.foliage, false),
+        flowers: createPbrTexturePack('flowers', bundle.flowers, false),
+      };
+
+      overrides.applyToGroup(next.group, currentPacks);
+
+      recipe = validated;
+      asset = next;
+      applySkeletonVisibility();
+      viewport.setAsset(next, preserveCamera);
+      syncForm(recipe);
+      renderMaterialLauncherThumbs();
+      if (materialStudio.isOpen()) materialStudio.refresh();
+
+      if (pushHistory) history.push(recipe);
+      workspace.updateHistoryButtons(history.canUndo(), history.canRedo());
+    } catch (error) {
+      setNatureStatus(status, error instanceof Error ? error.message : 'Parâmetros de arbusto inválidos.', true);
+    }
+  }
+
+  const live = bindLiveVegetation(
+    form,
+    () => {
+      try {
+        render(readRecipe(), true, true);
+      } catch (error) {
+        setNatureStatus(status, error instanceof Error ? error.message : 'Parâmetros inválidos.', true);
+      }
+    },
+    target => target.id.startsWith('shrub-wind-'),
+  );
+
+  for (const id of ['shrub-wind-strength', 'shrub-wind-speed', 'shrub-wind-direction']) {
+    const input = numberControl(id);
+    input.addEventListener('input', applyWindFromControls);
+    input.addEventListener('change', applyWindFromControls);
+  }
+
+  barkColorInput.addEventListener('input', () => {
+    hasCustomBarkColor = true;
+  });
+
+  requireControl<HTMLButtonElement>('shrub-bark-color-clear').addEventListener('click', () => {
+    hasCustomBarkColor = false;
+    render(readRecipe(), true, true);
+  });
+
+  form.addEventListener('click', event => {
+    const swatch = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-swatch-group]');
+    if (!swatch) return;
+    const hex = swatch.dataset.swatchColor!;
+    const group = swatch.dataset.swatchGroup;
+    if (group === 'leaf') leafColorInput.value = hex;
+    else if (group === 'bark') {
+      hasCustomBarkColor = true;
+      barkColorInput.value = hex;
+    } else if (group === 'flower') flowerColorInput.value = hex;
+    render(readRecipe(), true, true);
+  });
+
+  catalog.addEventListener('click', event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-model]');
+    const selection = button?.dataset.model;
+    if (!selection) return;
+    hasCustomBarkColor = false;
+    if (selection === 'boxwood-v2') {
+      render(createBoxwoodRecipe(recipe.seed), false, true);
+      return;
+    }
+    const type = selection as ShrubType;
+    const nextStyle = recipe.generatorVersion === 2 ? 'stylized' : recipe.style;
+    const next = createBotanicalShrubRecipe(type, recipe.seed, nextStyle);
+    render(next, false, true);
+  });
+
+  requireControl<HTMLButtonElement>('shrub-seed-dice').addEventListener('click', () => {
+    seedInput.value = generateNatureSeed('SHRUB');
+    render(readRecipe(), true, true);
+  });
+
+  requireControl<HTMLButtonElement>('shrub-randomize').addEventListener('click', () => {
+    const rand = (min: number, max: number, decimals = 2) =>
+      Number((min + Math.random() * (max - min)).toFixed(decimals));
+    const p = recipe.parameters;
+    const nextRecipe: ShrubRecipe = {
+      ...recipe,
+      seed: generateNatureSeed('SHRUB'),
+      parameters: {
+        ...p,
+        height: locks.isLocked('height') ? p.height : rand(0.45, 1.65, 2),
+        width: locks.isLocked('width') ? p.width : rand(0.8, 2.0, 2),
+        depth: locks.isLocked('depth') ? p.depth : rand(0.75, 1.65, 2),
+        stemCount: locks.isLocked('stemCount') ? p.stemCount : Math.round(rand(5, 13, 0)),
+        density: locks.isLocked('density') ? p.density : rand(0.7, 1, 2),
+        irregularity: locks.isLocked('irregularity') ? p.irregularity : rand(0.15, 0.72, 2),
+      },
+    };
+    render(nextRecipe, true, true);
+  });
+
+  requireControl<HTMLButtonElement>('shrub-reset').addEventListener('click', () => {
+    hasCustomBarkColor = false;
+    overrides.resetAll();
+    locks.clear();
+    for (const btn of form.querySelectorAll<HTMLButtonElement>('.param-lock-btn.is-locked')) {
+      btn.classList.remove('is-locked');
+      btn.setAttribute('aria-pressed', 'false');
+      const icon = btn.querySelector('i');
+      if (icon) icon.className = 'ph-bold ph-lock-simple-open';
+    }
+    render(createBotanicalShrubRecipe('round', 'PC-SHRUB-003', 'stylized'), false, true);
+    setNatureStatus(status, 'Parâmetros e materiais restaurados.');
   });
 
   bindNatureCameraTools(viewport);
-  bindNatureWorkspace();
-  requireControl('shrub-restore').addEventListener('click', () => {
-    const restored = recipe.generatorVersion === 2
-      ? createBoxwoodRecipe(recipe.seed)
-      : recipe.generatorVersion === 1
-        ? createShrubRecipe(recipe.parameters.type, recipe.seed, recipe.style)
-        : createBotanicalShrubRecipe(recipe.parameters.type, recipe.seed, recipe.style);
-    render(restored);
+  skeletonButton.addEventListener('click', () => {
+    skeletonOnly = !skeletonOnly;
+    skeletonButton.setAttribute('aria-pressed', String(skeletonOnly));
+    applySkeletonVisibility();
+    viewport.redraw();
   });
+
+  requireControl<HTMLButtonElement>('shrub-open-material-studio').addEventListener('click', () => materialStudio.open());
+  requireControl<HTMLButtonElement>('shrub-quick-zip').addEventListener('click', () => void downloadAllMaterialsZip());
+  requireControl<HTMLButtonElement>('shrub-download-all-materials').addEventListener('click', () => void downloadAllMaterialsZip());
+
   bindNatureExports({
     prefix: 'shrub',
     title: 'Arbusto',
@@ -450,32 +959,51 @@ export function startShrubLab(): void {
   bindRecipeImport(
     requireControl<HTMLInputElement>('shrub-import'),
     parseShrubRecipe,
-    render,
+    imported => {
+      render(imported, false, true);
+      setNatureStatus(status, 'Receita JSON importada.');
+    },
     message => setNatureStatus(status, message, true),
   );
 
-  const disposeThumbnails = bindPresetThumbnails([
-    {
-      key: 'shrub:boxwood-v2',
-      button: requireControl<HTMLButtonElement>('shrub-boxwood'),
-      generate: () => generateShrubAsset({ ...createBoxwoodRecipe('THUMB-BOXWOOD'), lod: 1 }, materialProvider),
-    },
-    ...[...form.querySelectorAll<HTMLButtonElement>('[data-shrub]')].map(button => {
-      const type = button.dataset.shrub as ShrubType;
+  const disposeThumbnails = bindPresetThumbnails(
+    [...catalog.querySelectorAll<HTMLButtonElement>('[data-model]')].map(button => {
+      const modelKey = button.dataset.model!;
+      const previewRecipe: ShrubRecipe =
+        modelKey === 'boxwood-v2'
+          ? { ...createBoxwoodRecipe(`THUMB-${modelKey}`), lod: 1 }
+          : { ...createBotanicalShrubRecipe(modelKey as ShrubType, `THUMB-${modelKey}`, 'stylized'), lod: 1 };
       return {
-        key: `shrub:${type}`,
+        key: `shrub:${modelKey}`,
         button,
-        generate: () => generateShrubAsset({ ...createBotanicalShrubRecipe(type, `THUMB-${type}`), lod: 1 }, materialProvider),
+        generate: () => generateShrubAsset(previewRecipe, materialProvider),
       };
     }),
-  ]);
+  );
 
-  window.addEventListener('pagehide', event => {
-    if (!event.persisted) {
-      disposeThumbnails();
-      viewport.dispose();
-    }
-  }, { once: true });
+  void shrubStages;
+  void createShrubRecipe;
 
-  render(recipe);
+  window.addEventListener(
+    'pagehide',
+    event => {
+      if (!event.persisted) {
+        disposeThumbnails();
+        disposeCurrentPacks();
+        overrides.dispose();
+        materialStudio.dispose();
+        archiveModal.dispose();
+        viewport.dispose();
+      }
+    },
+    { once: true },
+  );
+
+  render(recipe, false, false);
+  history.reset(recipe);
+  workspace.updateHistoryButtons(false, false);
+}
+
+export function startShrubLab(): void {
+  mountShrubLab(document.body);
 }

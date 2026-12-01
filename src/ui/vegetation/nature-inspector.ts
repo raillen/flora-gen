@@ -2,6 +2,7 @@ import { bindInspectorTabs } from '../inspector-tabs';
 
 export interface InspectorSection {
   name: string;
+  icon?: string;
   nodes: HTMLElement[];
 }
 
@@ -15,7 +16,7 @@ export function organizeNatureInspector(root: HTMLElement, sections: readonly In
   if (!form) throw new Error('Inspetor sem formulário.');
   form.before(navigation);
 
-  sections.forEach(({ name, nodes }, index) => {
+  sections.forEach(({ name, icon, nodes }, index) => {
     const panelId = `nature-panel-${index}`;
     const button = document.createElement('button');
     button.type = 'button';
@@ -24,7 +25,11 @@ export function organizeNatureInspector(root: HTMLElement, sections: readonly In
     button.setAttribute('aria-controls', panelId);
     button.setAttribute('aria-selected', String(index === 0));
     button.tabIndex = index === 0 ? 0 : -1;
-    button.textContent = name;
+    if (icon) {
+      button.innerHTML = `<i class="ph-bold ${icon}" aria-hidden="true"></i><span>${name}</span>`;
+    } else {
+      button.textContent = name;
+    }
     navigation.append(button);
 
     const panel = document.createElement('section');
@@ -34,7 +39,6 @@ export function organizeNatureInspector(root: HTMLElement, sections: readonly In
     panel.className = 'nature-panel';
     panel.hidden = index !== 0;
 
-    // Keep controls belonging to the same form in that form even when tabbed.
     form.append(panel);
     for (const node of nodes) {
       panel.append(node);

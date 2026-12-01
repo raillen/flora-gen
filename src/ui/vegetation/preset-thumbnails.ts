@@ -3,7 +3,7 @@ import { createEnvironmentTexture } from '../../rendering/environment';
 import { createStudioLighting } from '../../rendering/lighting';
 import { createStageGrid } from '../../rendering/stage';
 
-const CACHE_PREFIX = 'flora-gen:preset-thumbnail:v1:';
+const CACHE_PREFIX = 'flora-gen:preset-thumbnail:v2:';
 const THUMBNAIL_WIDTH = 320;
 const THUMBNAIL_HEIGHT = 180;
 const memoryCache = new Map<string, string>();
@@ -34,7 +34,7 @@ export function bindPresetThumbnails(tasks: readonly PresetThumbnailTask[]): () 
       if (!task || queued.has(task.key)) continue;
       queued.add(task.key);
       queue.push(task);
-      void processQueue();
+      window.setTimeout(() => void processQueue(), 90);
     }
   }, { rootMargin: '120px' });
 
@@ -70,7 +70,7 @@ export function bindPresetThumbnails(tasks: readonly PresetThumbnailTask[]): () 
           const placeholder = task.button.querySelector<HTMLElement>('.nature-preset-placeholder');
           if (placeholder && !task.button.querySelector('.nature-preset-art')) placeholder.textContent = 'Prévia indisponível';
         }
-        await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+        await new Promise<void>(resolve => window.setTimeout(resolve, 24));
       }
     } finally {
       renderer?.dispose();
