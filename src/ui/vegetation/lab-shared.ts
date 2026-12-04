@@ -43,14 +43,34 @@ export function createNatureHeaderMarkup(): string {
   </div>`;
 }
 
-export function createNatureCategoryMarkup(activeCategory: 'trees' | 'shrubs'): string {
-  const treesSelected = activeCategory === 'trees' ? ' selected' : '';
-  const shrubsSelected = activeCategory === 'shrubs' ? ' selected' : '';
+export type StudioCategoryOption =
+  | 'trees'
+  | 'shrubs'
+  | 'aquatic'
+  | 'flowers'
+  | 'grasses'
+  | 'wild-flora'
+  | 'rocks';
+
+const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
+  ['trees', 'Árvores (34)'],
+  ['shrubs', 'Arbustos (7)'],
+  ['aquatic', 'Aquáticas (7)'],
+  ['flowers', 'Flores Botânicas (5)'],
+  ['grasses', 'Gramíneas (5)'],
+  ['wild-flora', 'Flora Silvestre (9)'],
+  ['rocks', 'Pedras e Rochas (5)'],
+];
+
+export function createNatureCategoryMarkup(activeCategory: StudioCategoryOption): string {
+  const optionsHtml = STUDIO_CATEGORY_OPTIONS.map(([value, label]) => {
+    const selected = activeCategory === value ? ' selected' : '';
+    return `<option value="${value}"${selected}>${label}</option>`;
+  }).join('');
   return `<label class="nature-category-control">
-    <span class="sr-only">Categoria de vegetação</span>
-    <select id="nature-category-select" aria-label="Categoria de vegetação">
-      <option value="trees"${treesSelected}>Árvores</option>
-      <option value="shrubs"${shrubsSelected}>Arbustos</option>
+    <span class="sr-only">Categoria de assets</span>
+    <select id="nature-category-select" aria-label="Categoria de assets">
+      ${optionsHtml}
     </select>
     <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
   </label>`;
@@ -312,7 +332,8 @@ export function bindNatureWorkspace(options: WorkspaceBindingOptions): {
   backdrop.addEventListener('click', () => setInspectorOpen(false));
 
   categorySelect.addEventListener('change', () => {
-    window.location.assign(categorySelect.value === 'shrubs' ? '?props=shrubs' : './');
+    const next = categorySelect.value;
+    window.location.assign(next === 'trees' ? './' : `?props=${encodeURIComponent(next)}`);
   });
 
   document.addEventListener('click', event => {

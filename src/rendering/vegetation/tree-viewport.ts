@@ -1,17 +1,37 @@
 import * as Three from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { NaturePropAsset } from '../../generators/props/nature-prop-mesh';
+import type { generateAquaticAsset } from '../../generators/vegetation/aquatic-asset';
 import type { generateDeciduousTree } from '../../generators/vegetation/deciduous-tree';
 import type { generateShrubAsset } from '../../generators/vegetation/shrub-asset';
+import { pondEffectsDefaults } from '../../model/assets/pond-settings';
+import type { PondEffects } from '../../model/assets/pond-settings';
+import type { ShaderMode } from '../../model/settings';
 import { createStudioPmremEnvironment } from '../environment';
 import { createSkyDome } from '../sky';
 import { getStudioBackdropPreset } from '../studio-presets';
 import type { StudioBackdropId } from '../studio-presets';
+import { createAquaticComposition } from './aquatic-composition';
+import { createAquaticScene } from './aquatic-scene';
+import type { PondPlant } from './aquatic-scene';
+import { createAquaticWater } from './aquatic-water';
+import type { PondSettings } from './aquatic-water';
+import { createPondBed, createPondUniforms, updatePondUniforms } from './pond-effects';
+import { createPondInteraction } from './pond-interaction';
+import type { PondInteractionCallbacks } from './pond-interaction';
+import { createPondReflection } from './pond-reflection';
 
-type VegetationAsset = ReturnType<typeof generateDeciduousTree> | ReturnType<typeof generateShrubAsset>;
-export type TreeView = 'front' | 'side' | 'back' | 'top' | 'quarter';
+type VegetationAsset =
+  | ReturnType<typeof generateAquaticAsset>
+  | ReturnType<typeof generateDeciduousTree>
+  | ReturnType<typeof generateShrubAsset>
+  | NaturePropAsset;
+export type TreeView = 'front' | 'side' | 'back' | 'top' | 'quarter' | 'under';
 
 const isWindSupported = (asset: VegetationAsset): boolean =>
-  asset.recipe.generatorId === 'shrub' || asset.recipe.generatorVersion >= 3;
+  asset.recipe.generatorId === 'shrub'
+  || asset.recipe.generatorId === 'nature-prop'
+  || (asset.recipe.generatorId === 'deciduous-tree' && asset.recipe.generatorVersion >= 3);
 
 const VIEW_DIRECTION_VECTORS: Record<TreeView, Three.Vector3> = {
   front: new Three.Vector3(0, 0.14, 1),
@@ -19,6 +39,7 @@ const VIEW_DIRECTION_VECTORS: Record<TreeView, Three.Vector3> = {
   back: new Three.Vector3(0, 0.14, -1),
   top: new Three.Vector3(0, 1, 0.001),
   quarter: new Three.Vector3(1, 0.56, 1),
+  under: new Three.Vector3(1, -0.85, 1),
 };
 
 function detectSoftwareWebGL(renderer: Three.WebGLRenderer): boolean {
@@ -109,10 +130,25 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   grid.position.y = -0.008;
   scene.add(grid);
 
+  const water = createAquaticWater();
+  scene.add(water.mesh);
+  const pondUniforms = createPondUniforms();
+  const reflection = createPondReflection();
+  const bed = createPondBed(pondUniforms);
+  scene.add(bed.mesh);
+  let pondEffects: PondEffects = { ...pondEffectsDefaults };
+  let pondDepth = 0.5;
+  const composition = createAquaticComposition(pondUniforms);
+  const aquaticScene = createAquaticScene();
+  scene.add(aquaticScene.root, aquaticScene.marker);
+  const pondInteraction = createPondInteraction(canvas, camera, aquaticScene.root);
+  let compositionMode: ShaderMode = 'standard';
+
   let asset: VegetationAsset | undefined;
   let radius = 5;
   let frameHandle = 0;
   let pendingRenderHandle = 0;
+  let softwareTimer = 0;
   let strength = 0;
   let speed = 1;
   let direction = 0.5;
@@ -122,6 +158,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   let wireframe = false;
   let gridVisible = true;
   let studioPresetId: StudioBackdropId = 'studio-light';
+  let updatingControls = false;
 
   function rebuildGrid(majorHex: string, minorHex: string): void {
     scene.remove(grid);
@@ -144,50 +181,112 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     scene.background = new Three.Color(preset.skyHorizon);
     scene.fog = new Three.FogExp2(preset.fogColor, preset.fogDensity);
 
+    const aquaticLightScale = aquaticScene.size > 0 || asset?.recipe.generatorId === 'aquatic' ? 0.56 : 1;
     keyLight.color.set(preset.keyColor);
-    keyLight.intensity = preset.keyIntensity;
+    keyLight.intensity = preset.keyIntensity * aquaticLightScale;
     hemiLight.color.set(preset.hemiSkyColor);
     hemiLight.groundColor.set(preset.hemiGroundColor);
-    hemiLight.intensity = preset.hemiIntensity;
+    hemiLight.intensity = preset.hemiIntensity * aquaticLightScale;
     rimLight.color.set(preset.rimColor);
-    rimLight.intensity = preset.rimIntensity;
+    rimLight.intensity = preset.rimIntensity * aquaticLightScale;
     ambientLight.color.set(preset.ambientColor);
-    ambientLight.intensity = preset.ambientIntensity;
+    ambientLight.intensity = preset.ambientIntensity * aquaticLightScale;
 
     shadowPlaneMaterial.opacity = preset.shadowOpacity;
     contactShadow.material.opacity = preset.contactShadowOpacity;
     renderer.toneMappingExposure = preset.exposure;
 
     rebuildGrid(preset.gridMajor, preset.gridMinor);
+    const isDark = presetId === 'studio-dark';
+    water.setNight(isDark);
+    composition.setNight(isDark);
     requestRender();
     return studioPresetId;
   }
 
-  function drawImmediate(): void {
-    pendingRenderHandle = 0;
-    renderer.render(scene, camera);
+  function renderFrame(forceReflection: boolean): void {
+    const isDark = studioPresetId === 'studio-dark';
+    const frame = water.frame();
+    updatePondUniforms(pondUniforms, frame, pondEffects, isDark, compositionMode);
+    bed.mesh.visible = frame.visible && aquaticScene.size > 0;
+    bed.frame(frame.radius, pondDepth);
+    aquaticScene.animate(water.sampleHeight, pondEffects.motion);
+    composition.draw(() => {
+      const reflected =
+        frame.visible
+        && pondEffects.reflection > 0
+        && reflection.render(
+          renderer,
+          scene,
+          camera,
+          [water.mesh, bed.mesh, aquaticScene.marker, grid, shadowPlane, contactShadow.mesh],
+          pondEffects.quality,
+          forceReflection,
+        );
+      water.setReflection(reflection.texture, reflection.matrix, reflected ? pondEffects.reflection : 0);
+      renderer.render(scene, camera);
+    });
     onDraw(renderer.info.render.calls);
   }
 
+  function drawImmediate(): void {
+    pendingRenderHandle = 0;
+    if (updatingControls) return;
+    renderFrame(true);
+  }
+
   function requestRender(): void {
-    if (frameHandle || pendingRenderHandle) return;
+    if (updatingControls || frameHandle || pendingRenderHandle || softwareTimer) return;
     pendingRenderHandle = requestAnimationFrame(drawImmediate);
   }
 
   function afterDraw(next: () => void): void {
     if (isSoftwareGl) {
-      window.setTimeout(next, 16);
+      const gl = renderer.getContext();
+      if (gl instanceof WebGL2RenderingContext) {
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          const state = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
+          if (state === gl.UNSIGNALED) {
+            softwareTimer = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            softwareTimer = window.setTimeout(() => {
+              softwareTimer = 0;
+              next();
+            }, 80);
+          }
+        };
+        softwareTimer = window.setTimeout(poll, 5);
+      } else {
+        softwareTimer = window.setTimeout(() => {
+          softwareTimer = 0;
+          next();
+        }, 80);
+      }
     } else {
       frameHandle = requestAnimationFrame(next);
     }
   }
 
+  function effectsAnimated(): boolean {
+    const frame = water.frame();
+    return frame.visible && frame.speed > 0 && pondEffects.quality !== 'off' && pondEffects.caustics > 0;
+  }
+
   function hasActiveAnimation(): boolean {
-    return autoRotate || Boolean(strength && speed && asset && isWindSupported(asset));
+    return (
+      autoRotate
+      || water.isAnimated()
+      || effectsAnimated()
+      || composition.isAnimated()
+      || Boolean(strength && speed && asset && isWindSupported(asset))
+    );
   }
 
   function startAnimation(): void {
-    if (frameHandle || !hasActiveAnimation()) return;
+    if (frameHandle || softwareTimer || !hasActiveAnimation()) return;
     previousTimestamp = performance.now();
     frameHandle = requestAnimationFrame(animate);
   }
@@ -195,16 +294,24 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   function animate(now: number): void {
     frameHandle = 0;
     const windActive = Boolean(strength && speed && asset && isWindSupported(asset));
-    if (!windActive && !autoRotate) {
+    if (!windActive && !autoRotate && !water.isAnimated() && !effectsAnimated() && !composition.isAnimated()) {
       return;
     }
-    elapsed += Math.min(0.05, Math.max(0.001, (now - previousTimestamp) / 1000)) * speed;
+    const delta = Math.min(0.05, Math.max(0.001, (now - previousTimestamp) / 1000));
+    elapsed += delta * speed;
+    water.update(delta);
+    composition.update(delta);
     previousTimestamp = now;
     if (windActive) asset!.setWind(elapsed, strength, direction);
     controls.autoRotate = autoRotate;
     controls.autoRotateSpeed = 2.0;
-    controls.update();
-    drawImmediate();
+    updatingControls = true;
+    try {
+      controls.update();
+    } finally {
+      updatingControls = false;
+    }
+    renderFrame(false);
     afterDraw(() => {
       if (hasActiveAnimation()) animate(performance.now());
     });
@@ -219,7 +326,9 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
       return;
     }
     if (frameHandle) cancelAnimationFrame(frameHandle);
+    if (softwareTimer) window.clearTimeout(softwareTimer);
     frameHandle = 0;
+    softwareTimer = 0;
     controls.autoRotate = false;
     asset?.setWind(0, 0, direction);
     requestRender();
@@ -234,7 +343,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   }
 
   function applyWireframe(): void {
-    asset?.group.traverse(object => {
+    (aquaticScene.size ? aquaticScene.root : asset?.group)?.traverse(object => {
       if (!(object instanceof Three.Mesh)) return;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
@@ -274,9 +383,9 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
 
   function view(directionName: TreeView): void {
     if (asset) {
-      const box = new Three.Box3().setFromObject(asset.group);
+      const box = new Three.Box3().setFromObject(aquaticScene.size ? aquaticScene.root : asset.group);
       controls.target.copy(box.getCenter(new Three.Vector3()));
-      controls.minDistance = radius * 0.35;
+      controls.minDistance = radius * (aquaticScene.size ? 0.12 : 0.35);
     }
     const fov = Three.MathUtils.degToRad(camera.fov);
     const distance = (radius / Math.sin(fov / 2)) * Math.max(1, 1 / camera.aspect) * 1.12;
@@ -345,6 +454,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     const oldTarget = controls.target.clone();
     const oldOffset = camera.position.clone().sub(oldTarget);
 
+    composition.clear();
     if (asset) {
       scene.remove(asset.group);
       asset.dispose();
@@ -356,12 +466,31 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     const box = new Three.Box3().setFromObject(next.group);
     const sphere = box.getBoundingSphere(new Three.Sphere());
     const size = box.getSize(new Three.Vector3());
-    radius = Math.max(0.5, sphere.radius);
+    const isAquatic = next.recipe.generatorId === 'aquatic';
+    radius = Math.max(isAquatic ? 0.015 : 0.5, sphere.radius);
+    camera.near = isAquatic ? Math.max(0.0005, radius * 0.005) : 0.05;
+    camera.updateProjectionMatrix();
     controls.target.copy(sphere.center);
     controls.minDistance = radius * 0.35;
     controls.maxDistance = radius * 12;
 
+    shadowPlane.visible = !isAquatic;
+    contactShadow.mesh.visible = !isAquatic;
     frameLights(sphere.center, Math.max(1.2, radius * 1.65), Math.max(size.x, size.z));
+
+    if (isAquatic) {
+      controls.maxPolarAngle = Math.PI * 0.92;
+      water.setRadius(
+        Math.max(
+          radius,
+          Math.hypot(Math.max(Math.abs(box.min.x), Math.abs(box.max.x)), Math.max(Math.abs(box.min.z), Math.abs(box.max.z))),
+        ) * 1.35,
+      );
+      composition.configure(next.group, compositionMode);
+    } else {
+      controls.maxPolarAngle = Math.PI * 0.485;
+      water.mesh.visible = false;
+    }
 
     if (preserveCamera && previousCenter) {
       const ratio = radius / previousRadius;
@@ -375,16 +504,53 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     setWind(strength, speed, direction);
   }
 
+  function setAquaticScene(plants: readonly PondPlant[], selectedId: number, reframe = false): void {
+    composition.clear();
+    aquaticScene.sync(plants, selectedId);
+    asset = plants.find(plant => plant.id === selectedId)?.asset;
+    if (!asset) return;
+    const bounds = new Three.Box3().setFromObject(aquaticScene.root);
+    pondDepth = Math.max(0.003, -bounds.min.y + Math.max(0.005, (bounds.max.y - bounds.min.y) * 0.06));
+    shadowPlane.visible = false;
+    contactShadow.mesh.visible = false;
+    const sphere = bounds.getBoundingSphere(new Three.Sphere());
+    const size = bounds.getSize(new Three.Vector3());
+    radius = Math.max(0.015, sphere.radius);
+    camera.near = Math.max(0.0005, radius * 0.005);
+    camera.far = Math.max(180, radius * 20);
+    camera.updateProjectionMatrix();
+    controls.minDistance = radius * 0.12;
+    controls.maxDistance = radius * 15;
+    controls.maxPolarAngle = Math.PI * 0.92;
+    frameLights(sphere.center, Math.max(0.5, radius * 1.6), Math.max(size.x, size.z));
+    const horizontal = Math.hypot(
+      Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
+      Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)),
+    );
+    water.setRadius(Math.max(0.015, horizontal, radius * 0.7) * 1.25);
+    applyWireframe();
+    composition.configure(aquaticScene.root, compositionMode);
+    applyStudioPreset(studioPresetId);
+    if (reframe) view('quarter');
+    else requestRender();
+    startAnimation();
+  }
+
   function handleContextLost(event: Event): void {
     event.preventDefault();
     if (frameHandle) cancelAnimationFrame(frameHandle);
     if (pendingRenderHandle) cancelAnimationFrame(pendingRenderHandle);
+    if (softwareTimer) window.clearTimeout(softwareTimer);
     frameHandle = 0;
     pendingRenderHandle = 0;
+    softwareTimer = 0;
   }
 
   function handleContextRestored(): void {
-    requestAnimationFrame(resize);
+    requestAnimationFrame(() => {
+      resize();
+      startAnimation();
+    });
   }
 
   function handleCanvasKeyDown(event: KeyboardEvent): void {
@@ -446,6 +612,49 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
 
   return {
     setAsset,
+    setAquaticScene,
+    selectAquaticPlant(id: number) {
+      aquaticScene.select(id);
+      requestRender();
+    },
+    configurePondInteraction(callbacks: PondInteractionCallbacks) {
+      pondInteraction.configure(callbacks);
+    },
+    setPondEditing(enabled: boolean) {
+      pondInteraction.setEnabled(enabled);
+      controls.enabled = !enabled;
+      if (enabled) setAutoRotate(false);
+    },
+    previewPondPosition(id: number, x: number, z: number) {
+      aquaticScene.move(id, x, z);
+      requestRender();
+    },
+    setWaterPreview(enabled: boolean) {
+      water.mesh.visible = enabled && asset?.recipe.generatorId === 'aquatic';
+      requestRender();
+      startAnimation();
+    },
+    setPondSettings(settings: PondSettings) {
+      water.configure(settings);
+      requestRender();
+      startAnimation();
+    },
+    setPondEffects(effects: PondEffects) {
+      pondEffects = { ...effects };
+      water.setCurrent(effects.current, effects.currentDirection);
+      requestRender();
+      startAnimation();
+    },
+    setCompositionMode(mode: ShaderMode) {
+      compositionMode = mode;
+      water.setStyle(mode);
+      composition.configure(
+        aquaticScene.size ? aquaticScene.root : asset?.recipe.generatorId === 'aquatic' ? asset.group : undefined,
+        mode,
+      );
+      requestRender();
+      startAnimation();
+    },
     view,
     focusFlowers,
     focusWood,
@@ -462,15 +671,25 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     dispose() {
       if (frameHandle) cancelAnimationFrame(frameHandle);
       if (pendingRenderHandle) cancelAnimationFrame(pendingRenderHandle);
+      if (softwareTimer) window.clearTimeout(softwareTimer);
       observer.disconnect();
       canvas.removeEventListener('keydown', handleCanvasKeyDown);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+      pondInteraction.dispose();
       controls.dispose();
-      asset?.dispose();
+      composition.dispose();
+      if (aquaticScene.size) aquaticScene.dispose();
+      else {
+        asset?.dispose();
+        aquaticScene.dispose();
+      }
       studioEnv.dispose();
       sky.mesh.geometry.dispose();
       (sky.mesh.material as Three.Material).dispose();
+      reflection.dispose();
+      bed.dispose();
+      water.dispose();
       grid.geometry.dispose();
       for (const m of [grid.material].flat()) m.dispose();
       shadowPlane.geometry.dispose();

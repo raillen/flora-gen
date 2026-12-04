@@ -6,7 +6,7 @@ import { test } from 'node:test';
 // esperado não existe. Esta checagem estática cobre os ids literais; ids
 // montados por template (campos numéricos e vento) são verificados pelos testes
 // de geração que exercitam os mesmos arrays de campos.
-const sources = ['tree-lab.ts', 'shrub-lab.ts', 'lab-shared.ts'].map(file =>
+const sources = ['tree-lab.ts', 'shrub-lab.ts', 'aquatic-lab.ts', 'lab-shared.ts'].map(file =>
   readFileSync(new URL(`../src/ui/vegetation/${file}`, import.meta.url), 'utf8'),
 );
 

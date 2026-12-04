@@ -3,7 +3,7 @@ import { createZipArchive } from '../../export/zip';
 import type { ZipEntry } from '../../export/zip';
 import type { PbrChannelKey, PbrPixelSet } from './pbr-engine';
 
-export type MaterialSlotId = 'bark' | 'foliage' | 'flowers' | 'corollas';
+export type MaterialSlotId = 'bark' | 'foliage' | 'flowers' | 'corollas' | 'surface' | 'soil' | 'petals';
 
 export interface MaterialChannelMetadata {
   readonly key: PbrChannelKey;
@@ -94,6 +94,27 @@ export const MATERIAL_SLOT_META: Record<MaterialSlotId, MaterialSlotMeta> = {
     isTileable: false,
     usesAlpha: false,
   },
+  surface: {
+    id: 'surface',
+    label: 'Superfície Principal',
+    description: 'Material estrutural principal do prop (rocha, madeira, metal, cerâmica ou alvenaria).',
+    isTileable: true,
+    usesAlpha: false,
+  },
+  soil: {
+    id: 'soil',
+    label: 'Base e Substrato',
+    description: 'Terra, substrato, argamassa, base de apoio ou acabamento secundário do prop.',
+    isTileable: true,
+    usesAlpha: false,
+  },
+  petals: {
+    id: 'petals',
+    label: 'Pétalas e Destaques',
+    description: 'Pétalas botânicas, luminárias, vidro, água ou elementos de acento do prop.',
+    isTileable: true,
+    usesAlpha: false,
+  },
 };
 
 export interface MaterialSlotAdjustments {
@@ -128,14 +149,15 @@ export interface ProceduralSlotPack {
 }
 
 export function defaultSlotAdjustments(slotId: MaterialSlotId): MaterialSlotAdjustments {
+  const isRoughBase = slotId === 'bark' || slotId === 'soil' || slotId === 'surface';
   return {
     tintColor: '#ffffff',
-    roughness: slotId === 'bark' ? 0.92 : slotId === 'foliage' ? 0.62 : 0.56,
+    roughness: slotId === 'bark' || slotId === 'soil' ? 0.92 : slotId === 'surface' ? 0.78 : slotId === 'foliage' ? 0.62 : 0.56,
     metalness: 0,
-    normalScale: slotId === 'bark' ? 1.15 : 0.85,
+    normalScale: isRoughBase ? 1.05 : 0.85,
     repeat: 1,
-    aoIntensity: slotId === 'bark' ? 0.72 : 0.55,
-    translucency: slotId === 'bark' ? 0 : slotId === 'foliage' ? 0.35 : 0.45,
+    aoIntensity: isRoughBase ? 0.68 : 0.55,
+    translucency: isRoughBase ? 0 : slotId === 'foliage' ? 0.35 : 0.45,
   };
 }
 
@@ -483,6 +505,9 @@ export class MaterialOverrideManager {
 
 export function resolveMeshSlotId(meshName: string): MaterialSlotId | undefined {
   const lower = meshName.toLowerCase();
+  if (lower === 'surface') return 'surface';
+  if (lower === 'soil') return 'soil';
+  if (lower === 'petals') return 'petals';
   if (lower.includes('bark') || lower.includes('wood') || lower.includes('trunk')) return 'bark';
   if (lower.includes('corolla')) return 'corollas';
   if (lower.includes('flower') || lower.includes('petal') || lower.includes('bloom')) return 'flowers';

@@ -1,0 +1,251 @@
+.aquatic-lab .aquatic-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem;
+  text-align: center;
+}
+
+.aquatic-lab .aquatic-card strong {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--fg-text);
+  line-height: 1.2;
+}
+
+.aquatic-lab .aquatic-card small {
+  font-size: 0.66rem;
+  color: var(--fg-text-muted);
+  font-style: italic;
+  line-height: 1.15;
+}
+
+.aquatic-preview {
+  display: block;
+  width: 100%;
+  height: 60px;
+  border-radius: 7px;
+  background: radial-gradient(circle at 50% 62%, #d8f1ef 0%, #99cdd3 62%, #689fb2 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.aquatic-preview::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 56%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #a0bc57, #59853b 78%);
+}
+
+.aquatic-preview.victoria::before {
+  border: 4px solid #859e47;
+  box-shadow: 0 3px 2px #80513f, inset 0 0 0 2px #bdcf83;
+}
+
+.aquatic-preview.nymphaea::before {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 58% 100%, 50% 48%, 42% 100%, 0 100%);
+}
+
+.aquatic-preview.lotus::after,
+.aquatic-preview.nymphaea::after,
+.aquatic-preview.hyacinth::after {
+  content: "";
+  position: absolute;
+  left: 56%;
+  top: 13%;
+  width: 27%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#f5d4df 0deg 20deg, #dfa0b7 20deg 36deg);
+  box-shadow: inset 0 0 0 0.35rem #f2c0d1;
+}
+
+.aquatic-preview.hyacinth::after {
+  background: repeating-conic-gradient(#c9afea 0deg 35deg, #9471cd 35deg 60deg);
+}
+
+.aquatic-preview.duckweed::before {
+  width: 14%;
+  height: 16%;
+  box-shadow:
+    1.8rem 1rem #91b54b,
+    2.2rem -0.6rem #8dad43,
+    -0.8rem 1.4rem #a5bd4b,
+    3.6rem 0.4rem #85a73b,
+    1rem -1rem #a5bd4b;
+}
+
+.aquatic-preview.cattail::before,
+.aquatic-preview.milfoil::before {
+  width: 5%;
+  height: 75%;
+  top: 15%;
+  left: 50%;
+  border-radius: 80% 0;
+  transform: rotate(-12deg);
+  box-shadow: 12px 4px #789b50, -12px 6px #5b8942;
+}
+
+.aquatic-preview.cattail::after {
+  content: "";
+  position: absolute;
+  width: 10%;
+  height: 33%;
+  top: 12%;
+  left: 45%;
+  background: #765132;
+  border-radius: 999px;
+}
+
+.aquatic-preview.milfoil::after {
+  content: "";
+  position: absolute;
+  width: 45%;
+  height: 65%;
+  left: 28%;
+  top: 15%;
+  background: repeating-linear-gradient(25deg, transparent 0 8px, #80a953 8px 11px, transparent 11px 15px);
+  clip-path: polygon(45% 0, 100% 100%, 0 100%);
+}
+
+.aquatic-lab .aquatic-fieldset {
+  display: grid;
+  gap: 0.65rem;
+  border: 1px solid var(--fg-border);
+  border-radius: var(--fg-radius-md);
+  padding: 0.78rem 0.85rem;
+  margin: 0;
+  background: var(--fg-surface-muted);
+}
+
+.aquatic-lab .aquatic-fieldset legend {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-text-muted);
+  padding: 0 0.35rem;
+}
+
+.aquatic-lab .aquatic-fieldset label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--fg-text);
+}
+
+.aquatic-lab .aquatic-fieldset input[type="range"] {
+  width: 100%;
+  accent-color: var(--fg-accent);
+}
+
+.aquatic-lab .aquatic-fieldset select,
+.aquatic-lab .aquatic-fieldset input[type="number"],
+.aquatic-lab .aquatic-fields-stack select,
+.aquatic-lab .aquatic-fields-stack input {
+  width: 100%;
+  border: 1px solid var(--fg-border);
+  border-radius: var(--fg-radius-sm);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+  padding: 0.42rem 0.58rem;
+  font-size: 0.8rem;
+}
+
+.aquatic-lab .pond-exemplar-actions,
+.aquatic-lab .pond-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.aquatic-lab .pond-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.68rem;
+  border-radius: var(--fg-radius-sm);
+  border: 1px solid var(--fg-border-strong);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.aquatic-lab .pond-btn:hover:not(:disabled) {
+  background: var(--fg-surface-hover);
+  border-color: var(--fg-accent);
+  color: var(--fg-accent);
+}
+
+.aquatic-lab .pond-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.aquatic-lab .pond-file-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.aquatic-lab .pond-file-btn input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.aquatic-lab .pond-hint {
+  font-size: 0.73rem;
+  line-height: 1.4;
+  color: var(--fg-text-muted);
+  margin: 0;
+}
+
+.aquatic-lab #tree-canvas {
+  touch-action: none;
+}
+
+.aquatic-lab #pond-edit-mode[aria-pressed="true"],
+.aquatic-lab #aquatic-water[aria-pressed="true"] {
+  color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+}
+
+.aquatic-lab .aquatic-fields-stack {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.72rem 0.8rem;
+  border: 1px solid var(--fg-border);
+  border-radius: var(--fg-radius-md);
+  background: var(--fg-surface-muted);
+}
+
+.aquatic-lab .aquatic-fields-stack label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--fg-text);
+}
+
+.aquatic-lab .aquatic-species-summary {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--fg-text-muted);
+  background: var(--fg-surface-muted);
+  border: 1px solid var(--fg-border);
+  border-radius: var(--fg-radius-sm);
+  padding: 0.58rem 0.72rem;
+  margin: 0;
+}

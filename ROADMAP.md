@@ -33,6 +33,8 @@
 - [x] Refinar raízes de contraforte das árvores, preenchimento e casca PBR dos arbustos, renderização sob demanda (`requestRender`) e eliminação de vazamento de `aoMap` no descarte GPU.
 - [x] Implementar as 14 árvores P0 e P1 do catálogo de vegetação: 4 coníferas (`Pinheiro`, `Abeto`, `Cipreste`, `Araucária` em `conifer-tree.ts`), 2 palmeiras (`Palmeira`, `Coqueiro` em `palm-tree.ts`) e 8 ornamentais floridas (`Jacarandá-mimoso`, `Flamboyant`, `Cerejeira`, `Quaresmeira`, `Manacá-da-serra` tricolor, `Magnólia`, `Paineira` barriguda e `Acácia`), com atlas PBR 5-canais dedicados, suporte aos 7 estilos artísticos, LOD 0–2 e filtros por família no catálogo (22 árvores no total).
 - [x] Implementar as 12 árvores P2 monumentais, especiais e de pomar (catálogo expandido para 34 árvores): conífera gigante `Sequoia` (`conifer-tree.ts`), 5 especiais (`Baobá` barrigudo, `Figueira` com raízes aéreas descendentes, `Eucalipto` com casca descamante e folhas pendentes, `Jatobá` e `Bonsai` em vaso cerâmico esmaltado via `bonsai-tree.ts`) e 6 frutíferas (`Macieira`, `Laranjeira`, `Limoeiro`, `Mangueira`, `Jabuticabeira` cauliflora no tronco e `Pessegueiro` com frutos 3D paramétricos em `orchard-fruits.ts`), com novos padrões PBR 5-canais, filtros de 7 famílias no catálogo e regressões em `tests/trees-p2-orchard.test.ts`.
+- [x] Consolidar o escopo exclusivo em **flora e natureza orgânica** (65 modelos em 6 categorias: `Árvores (34)`, `Arbustos (7)`, `Flores Botânicas (5)`, `Gramíneas (5)`, `Flora Silvestre (9)` e `Pedras e Rochas Naturais (5)`), com geradores puros em `src/generators/props/` (`flower-generator.ts`, `grass-generator.ts`, `wild-flora-generator.ts`, `rock-generator.ts`), motor PBR 5-canais em `src/rendering/props/prop-pbr.ts`, 7 estilos visuais, LOD 0–2, miniaturas 3D reais, exportação GLB/OBJ/JSON/HTML/ZIP e regressões em `tests/nature-props.test.ts`. Props artificiais/urbanos (vasos, cercas, muros, vias, pisos, postes, recipientes e mobiliário urbano) removidos do catálogo por decisão de produto.
+- [x] Integrar a branch `feat/aquatic-plants` ao fluxo principal (`?props=aquatic`, elevando o catálogo orgânico para 72 modelos em 7 categorias): 7 espécies aquáticas (`Vitória-régia`, `Nenúfar`, `Lótus`, `Aguapé`, `Lentilha-d’água`, `Taboa`, `Pinheirinho-d’água`) com botânica V1/V2 e atlas originais em `src/assets/aquatic/`, composição de múltiplos exemplares com arraste e flutuação sincronizada, superfície de lagoa procedural com reflexos planares, cáusticas subaquáticas, correnteza, vista submersa, 6 shaders de composição, persistência de lagoa JSON e 4 suítes de testes (`aquatic.test.ts`, `aquatic-layout.test.ts`, `aquatic-water.test.ts`, `pond-optics.test.ts`). Referência em [AQUATICAS.md](docs/props/AQUATICAS.md).
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural
@@ -76,67 +78,32 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [ ] Conectores e superfícies de suporte para compor assets em cena.
 - [ ] Baseline visual, testes de geometria, LOD, desempenho e exportação.
 
-### P0 — Essencial (18)
+### P0 — Essencial (escopo Flora & Orgânicos concluído)
 
-[Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
+[Instruções por gerador](docs/props/P0_ESSENCIAIS.md) — **Decisão de escopo**: o Flora Gen mantém apenas elementos de flora e natureza orgânica; itens artificiais/arquitetônicos (vasos, cercas, muros, portões, calçadas, ruas, escadas, rampas, pisos, plataformas e postes) estão fora do catálogo do produto.
 
-- [ ] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos e acabamento, 12 ornamentais floridas e seis estilos adicionais; núcleo geométrico, testes, build e WebGL verificados; revisão artística pendente)
+- [x] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos, 12 ornamentais floridas, 6 frutíferas, 5 especiais e 7 estilos)
 - [x] Coníferas (`Pinheiro`, `Abeto`, `Cipreste`, `Araucária` e `Sequoia`, com `conifer-tree.ts`, atlas PBR de agulhas/escamas, 7 estilos e LOD 0–2)
-- [ ] Arbustos (gerador independente V1, seis presets e sete estilos experimentais; testes, build e WebGL verificados; revisão artística pendente)
-- [ ] Flores
-- [ ] Gramíneas
-- [ ] Pedras
-- [ ] Cercas vivas
-- [ ] Vasos e jardineiras
-- [ ] Cercas
-- [ ] Muros
-- [ ] Portões
-- [ ] Calçadas
-- [ ] Ruas
-- [ ] Escadas
-- [ ] Rampas
-- [ ] Pisos modulares
-- [ ] Plataformas
-- [ ] Postes de iluminação
+- [x] Arbustos (geradores V1–V3, 7 presets botânicos incluindo `Cerca viva`, 7 estilos e LOD 0–2)
+- [x] Flores (`?props=flowers` — `Margarida`, `Tulipa`, `Girassol`, `Rosa`, `Lírio` em `flower-generator.ts`)
+- [x] Gramíneas (`?props=grasses` — `Grama de Jardim`, `Capim-Alto`, `Tufo Seco`, `Capim-dos-Pampas`, `Junco / Taboa` em `grass-generator.ts`)
+- [x] Pedras naturais (`?props=rocks` — `Rocha de Campo`, `Seixos de Jardim`, `Rocha Estratificada`, `Afloramento Musgoso`, `Pedra de Rio` em `rock-generator.ts`)
+- [x] Cercas vivas (cobertas pelo preset botânico `Cerca viva` em `?props=shrubs`)
 
-### P1 — Alta reutilização (34)
+### P1 — Alta reutilização (10/10 itens de Flora & Orgânicos concluídos)
 
-[Instruções por gerador](docs/props/P1_ALTA.md)
+[Instruções por gerador](docs/props/P1_ALTA.md) — Mobiliário urbano e utilitários/recipientes artificiais ficam fora do escopo do Flora Gen.
 
-- [ ] Bancos
-- [ ] Lixeiras
-- [ ] Placas
-- [ ] Hidrantes
-- [ ] Caixas de correio
-- [ ] Floreiras
-- [ ] Balizadores
-- [ ] Bicicletários
-- [ ] Pontos de ônibus
-- [ ] Fontes decorativas
-- [ ] Quiosques
-- [ ] Toldos
-- [ ] Caixas
-- [ ] Barris
-- [ ] Baús
-- [ ] Sacos
-- [ ] Cestos
-- [ ] Garrafas
-- [ ] Potes e frascos
-- [ ] Paletes
-- [ ] Contêineres
-- [ ] Baldes
-- [ ] Cordas e correntes
-- [ ] Carrinhos de mão
-- [ ] Cogumelos
-- [ ] Samambaias
-- [ ] Cactos
+- [x] Cogumelos (`?props=wild-flora` — `Cogumelos` em `wild-flora-generator.ts`)
+- [x] Samambaias (`?props=wild-flora` — `Samambaia` em `wild-flora-generator.ts`)
+- [x] Cactos (`?props=wild-flora` — `Cacto Saguaro` em `wild-flora-generator.ts`)
 - [x] Palmeiras (`Palmeira` e `Coqueiro` em `palm-tree.ts`, estipe anelado, palmito/cocos 3D, frondes pinadas PBR, 7 estilos e LOD 0–2)
-- [ ] Trepadeiras
-- [ ] Troncos caídos
-- [ ] Tocos
-- [ ] Galhos
-- [ ] Folhas caídas
-- [ ] Plantas aquáticas
+- [x] Trepadeiras (`?props=wild-flora` — `Trepadeira` em `wild-flora-generator.ts`)
+- [x] Troncos caídos (`?props=wild-flora` — `Tronco Caído` em `wild-flora-generator.ts`)
+- [x] Tocos (`?props=wild-flora` — `Toco com Raízes` em `wild-flora-generator.ts`)
+- [x] Galhos (`?props=wild-flora` — `Galho Caído` em `wild-flora-generator.ts`)
+- [x] Folhas caídas (`?props=wild-flora` — `Folhas Caídas` em `wild-flora-generator.ts`)
+- [x] Plantas aquáticas (`?props=aquatic` — laboratório dedicado com 7 espécies V1/V2, lagoa animada com reflexos/cáusticas/correnteza e compositor multi-exemplares em `aquatic-asset.ts` e `aquatic-lab.ts`, além de `Vitória-Régia / Lótus` em `?props=wild-flora`)
 
 ### P2 — Temáticos (51)
 

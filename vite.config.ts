@@ -41,6 +41,16 @@ function standalonePresentation(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [standalonePresentation()],
+  ...(process.env.FLORA_STANDALONE === '1'
+    ? {
+        build: {
+          outDir: 'dist-standalone',
+          assetsInlineLimit: () => true,
+          cssCodeSplit: false,
+          rollupOptions: { output: { inlineDynamicImports: true } },
+        },
+      }
+    : {}),
   server: { port: 5177 },
   preview: { port: 5177 },
   css: {
