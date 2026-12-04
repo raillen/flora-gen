@@ -15,7 +15,7 @@ npm run dev
 
 Abra `http://localhost:5177`. A página inicial é o laboratório de árvores. Use `?props=shrubs` para abrir os arbustos. O botão esquerdo orbita, Shift ou o botão direito desloca e a roda aproxima. Em telas de toque, arraste com um dedo para orbitar e use dois dedos para aproximar ou deslocar.
 
-`npm test` roda as regressões de geração, arquitetura, matriz de receitas legadas e formatos de exportação. `npm run build` executa a checagem estrita de tipos (`tsc --noEmit`) e gera o site estático em `dist/`. Use `npm run preview` para verificar esse build pelo navegador. A aplicação carrega Three.js, estilos, fontes e ícones do próprio build.
+`npm test` roda as regressões de geração, arquitetura, matriz de receitas legadas e formatos de exportação. `npm run build` executa a checagem estrita de tipos (`tsc --noEmit`) e gera o site estático em `dist/`. Use `npm run preview` para verificar esse build pelo navegador. A aplicação carrega Three.js, estilos, fontes e ícones do próprio build. O script `scripts/verify-all-models.ts` (`node --import tsx scripts/verify-all-models.ts`) gera cada um dos 72 modelos do catálogo uma vez e confirma que todos produzem geometria com triângulos.
 
 ## Publicação do Flora Gen
 
@@ -50,7 +50,7 @@ Os detalhes técnicos, métricas isoladas e limitações atuais de cada versão 
 | Cena, materiais e renderização | [src/rendering](src/rendering/), [src/rendering/vegetation](src/rendering/vegetation/), [src/rendering/props](src/rendering/props/) | Viewport, câmera, iluminação PMREM e 4 cenários de estúdio, motor PBR 5-canais (`pbr-engine.ts` e `prop-pbr.ts`), overrides customizados (`material-overrides.ts`) e shaders |
 | Interface e controles | [src/ui](src/ui/), [src/ui/vegetation](src/ui/vegetation/), [src/ui/props](src/ui/props/) | Inspetor de 4 abas, Estúdio de Materiais PBR (`material-studio.ts`), central de arquivos (`archive-modal.ts`), laboratórios de árvores/arbustos e estúdio orgânico (`prop-lab.ts`) |
 | Exportação | [src/export](src/export/) | GLB, OBJ, receita JSON, apresentação HTML autônoma, empacotador ZIP determinístico (`zip.ts`) e downloads |
-| Testes automatizados | [tests](tests/) | Regressões geométricas (`nature-props.test.ts`), motor PBR, ZIP, histórico, contratos, determinismo e fronteiras arquiteturais |
+| Testes automatizados | [tests](tests/) | Regressões geométricas (`nature-props.test.ts`, `import-integrity.test.ts`), motor PBR, ZIP, histórico, contratos, determinismo e fronteiras arquiteturais |
 
 ### Direção das dependências
 
