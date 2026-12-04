@@ -39,6 +39,24 @@ export const vegetationSpeciesProfiles: Record<TreeSpecies, VegetationSpeciesPro
   willow: { spread: 0.39, rise: 0.14, start: 0.35, end: 0.76, drop: 0.28, leaf: 0.84 },
   maple: { spread: 0.30, rise: 0.21, start: 0.36, end: 0.85, drop: 0.025, leaf: 1.03 },
   birch: { spread: 0.20, rise: 0.24, start: 0.36, end: 0.91, drop: 0.06, leaf: 0.78 },
+  pine: { spread: 0.28, rise: 0.12, start: 0.44, end: 0.92, drop: 0.02, leaf: 0.86 },
+  spruce: { spread: 0.24, rise: 0.09, start: 0.18, end: 0.95, drop: 0.09, leaf: 0.82 },
+  cypress: { spread: 0.12, rise: 0.28, start: 0.18, end: 0.95, drop: 0.0, leaf: 0.76 },
+  araucaria: { spread: 0.34, rise: 0.14, start: 0.60, end: 0.96, drop: 0.0, leaf: 0.80 },
+  palm: { spread: 0.30, rise: 0.12, start: 0.78, end: 0.96, drop: 0.16, leaf: 0.92 },
+  coconut: { spread: 0.34, rise: 0.10, start: 0.78, end: 0.96, drop: 0.22, leaf: 0.96 },
+  sequoia: { spread: 0.24, rise: 0.10, start: 0.40, end: 0.95, drop: 0.06, leaf: 0.86 },
+  baobab: { spread: 0.38, rise: 0.15, start: 0.68, end: 0.94, drop: 0.01, leaf: 0.74 },
+  banyan: { spread: 0.46, rise: 0.14, start: 0.34, end: 0.80, drop: 0.03, leaf: 1.04 },
+  eucalyptus: { spread: 0.26, rise: 0.24, start: 0.44, end: 0.92, drop: 0.16, leaf: 0.80 },
+  jatoba: { spread: 0.38, rise: 0.18, start: 0.42, end: 0.84, drop: 0.015, leaf: 1.04 },
+  bonsai: { spread: 0.40, rise: 0.10, start: 0.36, end: 0.84, drop: 0.02, leaf: 0.78 },
+  apple: { spread: 0.33, rise: 0.18, start: 0.34, end: 0.82, drop: 0.02, leaf: 0.94 },
+  orange: { spread: 0.28, rise: 0.19, start: 0.30, end: 0.84, drop: 0.015, leaf: 0.98 },
+  lemon: { spread: 0.29, rise: 0.18, start: 0.30, end: 0.84, drop: 0.025, leaf: 0.90 },
+  mango: { spread: 0.38, rise: 0.17, start: 0.38, end: 0.84, drop: 0.035, leaf: 1.06 },
+  jabuticaba: { spread: 0.30, rise: 0.20, start: 0.34, end: 0.84, drop: 0.02, leaf: 0.88 },
+  peach: { spread: 0.34, rise: 0.19, start: 0.34, end: 0.82, drop: 0.04, leaf: 0.90 },
 };
 
 export function appendLegacyWoodTube(
@@ -143,27 +161,34 @@ export function appendFoliageCard(
   const column = tile % 2;
   const row = Math.floor(tile / 2);
 
-  // Two-by-two curved quads; the lower midpoint stays attached to the twig.
+  // Two-by-two gracefully arched 3D shoot card with transverse V-cupping; lower midpoint stays anchored to twig.
   for (let i = 0; i <= 2; i++) {
     for (let j = 0; j <= 2; j++) {
       const u = j / 2;
       const v = i / 2;
+      // Longitudinal arch lifts mid-shoot and softly droops the tip under gravity
+      const longArch = length * (0.14 * Math.sin(Math.PI * v) - 0.08 * v * v);
+      // Transverse V-cupping turns flat plates into volumetric shoots visible from grazing angles
+      const crossCup = width * 0.09 * (1 - Math.abs(2 * u - 1)) * (0.4 + 0.6 * Math.sin(Math.PI * v));
+      const spreadScale = 0.78 + 0.26 * Math.sin(Math.PI * v);
       const point = addVectors(
         addVectors(base, scaleVector(forward, length * v)),
         addVectors(
-          scaleVector(axis, width * (u - 0.5) * (0.7 + 0.3 * Math.sin(Math.PI * v))),
-          scaleVector(normal, length * 0.09 * Math.sin(Math.PI * v) * (1 - Math.abs(2 * u - 1))),
+          scaleVector(axis, width * (u - 0.5) * spreadScale),
+          scaleVector(normal, longArch + crossCup),
         ),
       );
-      const outward = normalizeVector(addVectors(subtractVectors(point, canopyCenter), [0, length * 0.7, 0]), 1e-10);
-      const editedNormal = normalizeVector(addVectors(scaleVector(outward, 0.85), scaleVector(normal, 0.15)), 1e-10);
+      const outward = normalizeVector(addVectors(subtractVectors(point, canopyCenter), [0, length * 0.75, 0]), 1e-10);
+      const editedNormal = normalizeVector(addVectors(scaleVector(outward, 0.80), scaleVector(normal, 0.20)), 1e-10);
+      // Subtle root-to-tip botanical self-shading along the shoot
+      const localTint = Math.min(1.04, tint * (0.90 + 0.14 * v));
       appendMeshVertex(
         mesh,
         point,
         editedNormal,
-        (column + 0.018 + u * 0.964) / 2,
-        1 - (row + 0.982 - v * 0.964) / 2,
-        [tint, tint, tint],
+        (column + 0.028 + u * 0.944) / 2,
+        1 - (row + 0.972 - v * 0.944) / 2,
+        [localTint, localTint, localTint],
         v * v,
       );
     }

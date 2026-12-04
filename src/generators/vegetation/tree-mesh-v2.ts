@@ -15,6 +15,7 @@ import {
 } from '../../core/geometry/vector';
 import type { Vector3Tuple } from '../../core/geometry/vector';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
+import type { TreeSpecies } from '../../model/assets/tree';
 
 // Pure geometry: no DOM, Three.js or GPU dependency. All dimensions are in metres.
 export type Vec = Vector3Tuple;
@@ -31,7 +32,7 @@ export interface TreeMeshInput {
   seed: string;
   lod: 0 | 1 | 2;
   parameters: {
-    species: 'oak' | 'willow' | 'maple' | 'birch';
+    species: TreeSpecies;
     season: 'spring' | 'summer' | 'autumn' | 'winter';
     age: 'young' | 'adult' | 'old';
     health: 'healthy' | 'dry' | 'dead';
@@ -189,12 +190,43 @@ function appendFoldedLeaf(mesh: MeshData, base: Vec, direction: Vec, length: num
   mesh.indices.push(index, index + 1, index + 4, index + 1, index + 2, index + 4, index + 2, index + 3, index + 4, index + 3, index, index + 4);
 }
 
-const speciesProfiles = {
+const speciesProfiles: Record<
+  TreeSpecies,
+  {
+    spread: number;
+    rise: number;
+    start: number;
+    end: number;
+    crownY: number;
+    lobes: number;
+    leaf: number;
+    droop: number;
+    bark: string;
+  }
+> = {
   oak: { spread: 0.29, rise: 0.18, start: 0.41, end: 0.78, crownY: 0.77, lobes: 0.29, leaf: 0.56, droop: 0.02, bark: '#79523b' },
   willow: { spread: 0.32, rise: 0.15, start: 0.41, end: 0.74, crownY: 1.55, lobes: 0.23, leaf: 0.19, droop: 0.23, bark: '#786148' },
   maple: { spread: 0.25, rise: 0.23, start: 0.39, end: 0.83, crownY: 0.82, lobes: 0.27, leaf: 0.70, droop: 0.01, bark: '#80604b' },
   birch: { spread: 0.17, rise: 0.24, start: 0.43, end: 0.88, crownY: 1.23, lobes: 0.18, leaf: 0.42, droop: 0.045, bark: '#c6bca6' },
-} as const;
+  pine: { spread: 0.22, rise: 0.14, start: 0.44, end: 0.88, crownY: 0.64, lobes: 0.22, leaf: 0.48, droop: 0.04, bark: '#87553b' },
+  spruce: { spread: 0.20, rise: 0.12, start: 0.22, end: 0.90, crownY: 0.95, lobes: 0.16, leaf: 0.42, droop: 0.08, bark: '#6a4d3a' },
+  cypress: { spread: 0.11, rise: 0.26, start: 0.24, end: 0.92, crownY: 1.35, lobes: 0.12, leaf: 0.36, droop: 0.01, bark: '#685645' },
+  araucaria: { spread: 0.28, rise: 0.16, start: 0.66, end: 0.94, crownY: 0.48, lobes: 0.18, leaf: 0.44, droop: 0.01, bark: '#6d5948' },
+  palm: { spread: 0.26, rise: 0.14, start: 0.80, end: 0.96, crownY: 0.52, lobes: 0.16, leaf: 0.32, droop: 0.16, bark: '#826b56' },
+  coconut: { spread: 0.28, rise: 0.12, start: 0.82, end: 0.97, crownY: 0.56, lobes: 0.16, leaf: 0.30, droop: 0.22, bark: '#8a725a' },
+  sequoia: { spread: 0.19, rise: 0.12, start: 0.36, end: 0.92, crownY: 0.96, lobes: 0.16, leaf: 0.42, droop: 0.05, bark: '#8c442a' },
+  baobab: { spread: 0.28, rise: 0.14, start: 0.64, end: 0.90, crownY: 0.58, lobes: 0.20, leaf: 0.44, droop: 0.01, bark: '#8f8478' },
+  banyan: { spread: 0.36, rise: 0.14, start: 0.34, end: 0.78, crownY: 0.66, lobes: 0.26, leaf: 0.58, droop: 0.03, bark: '#7c7062' },
+  eucalyptus: { spread: 0.20, rise: 0.24, start: 0.44, end: 0.90, crownY: 1.18, lobes: 0.20, leaf: 0.36, droop: 0.12, bark: '#b8b2a2' },
+  jatoba: { spread: 0.31, rise: 0.18, start: 0.40, end: 0.82, crownY: 0.76, lobes: 0.27, leaf: 0.56, droop: 0.01, bark: '#655143' },
+  bonsai: { spread: 0.34, rise: 0.10, start: 0.38, end: 0.82, crownY: 0.52, lobes: 0.22, leaf: 0.42, droop: 0.02, bark: '#6d5b4c' },
+  apple: { spread: 0.28, rise: 0.18, start: 0.36, end: 0.82, crownY: 0.82, lobes: 0.26, leaf: 0.52, droop: 0.02, bark: '#6f5542' },
+  orange: { spread: 0.24, rise: 0.18, start: 0.32, end: 0.84, crownY: 0.90, lobes: 0.24, leaf: 0.54, droop: 0.01, bark: '#6c5a47' },
+  lemon: { spread: 0.25, rise: 0.17, start: 0.32, end: 0.84, crownY: 0.86, lobes: 0.23, leaf: 0.50, droop: 0.02, bark: '#6d5e4a' },
+  mango: { spread: 0.31, rise: 0.17, start: 0.38, end: 0.82, crownY: 0.78, lobes: 0.28, leaf: 0.56, droop: 0.03, bark: '#685240' },
+  jabuticaba: { spread: 0.26, rise: 0.19, start: 0.34, end: 0.84, crownY: 0.86, lobes: 0.24, leaf: 0.46, droop: 0.02, bark: '#9c7c66' },
+  peach: { spread: 0.29, rise: 0.19, start: 0.35, end: 0.82, crownY: 0.80, lobes: 0.25, leaf: 0.48, droop: 0.03, bark: '#6b4c3d' },
+};
 
 const seasonalPalettes = {
   spring: ['#5b8846', '#7ca750', '#a5bf68'],

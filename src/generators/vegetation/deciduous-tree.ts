@@ -269,15 +269,28 @@ export function populateTreeV3(
       useVertexColors = false;
     }
 
+    const pedicelRoughness =
+      recipe.parameters.species === 'jabuticaba'
+        ? 0.16
+        : recipe.parameters.species === 'peach'
+          ? 0.64
+          : recipe.parameters.species === 'apple'
+              || recipe.parameters.species === 'orange'
+              || recipe.parameters.species === 'lemon'
+              || recipe.parameters.species === 'mango'
+              || recipe.parameters.species === 'bonsai'
+            ? 0.34
+            : 0.44;
+
     const material = new Three.MeshStandardMaterial({
       map: map ?? null,
       vertexColors: useVertexColors,
       color: baseColor,
-      roughness: customRoughness ?? (isSolidStyle ? 0.82 : isCorolla ? 0.64 : isFoliageCard ? 0.70 : 0.90),
+      roughness: customRoughness ?? (isSolidStyle ? 0.82 : isPedicel ? pedicelRoughness : isCorolla ? 0.60 : isFoliageCard ? 0.68 : 0.90),
       metalness: 0,
-      envMapIntensity: isFoliageCard ? 0.16 : isCorolla ? 0.26 : 0.22,
+      envMapIntensity: isPedicel ? (recipe.parameters.species === 'peach' ? 0.20 : recipe.parameters.species === 'jabuticaba' ? 0.55 : 0.34) : data.name === 'flowers' ? 0.20 : isFoliageCard ? 0.14 : isCorolla ? 0.24 : 0.22,
       side: isFoliageCard || isCorolla ? Three.DoubleSide : Three.FrontSide,
-      alphaTest: isFoliageCard && map ? 0.42 : 0,
+      alphaTest: isFoliageCard && map ? (data.name === 'flowers' ? 0.45 : 0.36) : 0,
       transparent: false,
     });
 
@@ -301,42 +314,42 @@ export function populateTreeV3(
       const foliageNormal = createTexture?.('foliageNormal');
       if (foliageNormal) {
         material.normalMap = foliageNormal;
-        material.normalScale.set(0.85, 0.85);
+        material.normalScale.set(0.60, 0.60);
       }
       const foliageRough = createTexture?.('foliageRoughness');
       if (foliageRough) {
         material.roughnessMap = foliageRough;
-        material.roughness = customRoughness ?? 0.86;
+        material.roughness = customRoughness ?? 0.92;
       }
       const foliageAo = createTexture?.('foliageAo');
       if (foliageAo) {
         material.aoMap = foliageAo;
-        material.aoMapIntensity = 0.52;
+        material.aoMapIntensity = 0.48;
       }
     }
     if (recipe.generatorVersion >= 4 && data.name === 'flowers' && map && !isSolidStyle) {
       material.normalMap = createTexture?.('flowerNormal') ?? null;
-      material.normalScale.set(0.85, 0.85);
+      material.normalScale.set(0.75, 0.75);
       const flowerRough = createTexture?.('flowerRoughness');
       if (flowerRough) material.roughnessMap = flowerRough;
       const flowerAo = createTexture?.('flowerAo');
       if (flowerAo) {
         material.aoMap = flowerAo;
-        material.aoMapIntensity = 0.48;
+        material.aoMapIntensity = 0.42;
       }
-      material.roughness = customRoughness ?? 0.68;
+      material.roughness = customRoughness ?? 0.62;
     }
     if (isCorolla) {
-      material.emissive.set('#6e553d');
-      material.emissiveIntensity = 0.03;
+      material.emissive.set('#000000');
+      material.emissiveIntensity = 0;
     }
     if (isFoliageCard && !isSolidStyle) {
-      material.emissive.set(data.name === 'flowers' ? '#8c7554' : '#2d471d');
-      material.emissiveIntensity = data.name === 'flowers' ? 0.04 : 0.05;
+      material.emissive.set(data.name === 'flowers' ? '#000000' : '#2d471d');
+      material.emissiveIntensity = data.name === 'flowers' ? 0 : 0.05;
     }
     if (!isSolidStyle && recipe.generatorVersion >= 10 && (isFoliageCard || isCorolla)) {
       const amount =
-        data.name === 'foliage' ? (recipe.parameters.leafTransmission ?? 0.34) : (recipe.parameters.flowerTransmission ?? 0.48);
+        data.name === 'foliage' ? (recipe.parameters.leafTransmission ?? 0.34) : (recipe.parameters.flowerTransmission ?? 0.56);
       applyVegetationBacklighting(material, amount);
     }
 

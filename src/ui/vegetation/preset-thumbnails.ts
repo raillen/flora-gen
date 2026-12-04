@@ -3,7 +3,7 @@ import { createEnvironmentTexture } from '../../rendering/environment';
 import { createStudioLighting } from '../../rendering/lighting';
 import { createStageGrid } from '../../rendering/stage';
 
-const CACHE_PREFIX = 'flora-gen:preset-thumbnail:v2:';
+const CACHE_PREFIX = 'flora-gen:preset-thumbnail:v9:';
 const THUMBNAIL_WIDTH = 320;
 const THUMBNAIL_HEIGHT = 180;
 const memoryCache = new Map<string, string>();

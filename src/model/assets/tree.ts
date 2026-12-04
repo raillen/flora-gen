@@ -12,18 +12,78 @@ import type { StyleOptions, TreeStyle } from './vegetation-style';
 
 export type { AssetConnector, AssetLod, AssetMetadata, VectorTuple };
 
-export const treeSpecies = ['oak', 'willow', 'maple', 'birch'] as const;
+export const treeSpecies = [
+  'oak',
+  'willow',
+  'maple',
+  'birch',
+  'pine',
+  'spruce',
+  'cypress',
+  'araucaria',
+  'sequoia',
+  'palm',
+  'coconut',
+  'baobab',
+  'banyan',
+  'eucalyptus',
+  'jatoba',
+  'bonsai',
+  'apple',
+  'orange',
+  'lemon',
+  'mango',
+  'jabuticaba',
+  'peach',
+] as const;
+export const coniferSpecies = ['pine', 'spruce', 'cypress', 'araucaria', 'sequoia'] as const;
+export const palmSpecies = ['palm', 'coconut'] as const;
+export const specialTreeSpecies = ['baobab', 'banyan', 'eucalyptus', 'jatoba', 'bonsai'] as const;
+export const orchardSpecies = ['apple', 'orange', 'lemon', 'mango', 'jabuticaba', 'peach'] as const;
 export const treeSeasons = ['spring', 'summer', 'autumn', 'winter'] as const;
 export const treeAges = ['young', 'adult', 'old'] as const;
 export const treeHealthStates = ['healthy', 'dry', 'dead'] as const;
 
 export type TreeSpecies = typeof treeSpecies[number];
+export type ConiferSpecies = typeof coniferSpecies[number];
+export type PalmSpecies = typeof palmSpecies[number];
+export type SpecialTreeSpecies = typeof specialTreeSpecies[number];
+export type OrchardSpecies = typeof orchardSpecies[number];
 export type TreeSeason = typeof treeSeasons[number];
 export type TreeAge = typeof treeAges[number];
 export type TreeHealth = typeof treeHealthStates[number];
 export type TreeGeneratorVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
-export const ornamentalPresets = ['ipe-yellow', 'ipe-pink', 'ipe-purple', 'ipe-white'] as const;
+export function isConiferSpecies(species: TreeSpecies): species is ConiferSpecies {
+  return (coniferSpecies as readonly string[]).includes(species);
+}
+
+export function isPalmSpecies(species: TreeSpecies): species is PalmSpecies {
+  return (palmSpecies as readonly string[]).includes(species);
+}
+
+export function isSpecialTreeSpecies(species: TreeSpecies): species is SpecialTreeSpecies {
+  return (specialTreeSpecies as readonly string[]).includes(species);
+}
+
+export function isOrchardSpecies(species: TreeSpecies): species is OrchardSpecies {
+  return (orchardSpecies as readonly string[]).includes(species);
+}
+
+export const ornamentalPresets = [
+  'ipe-yellow',
+  'ipe-pink',
+  'ipe-purple',
+  'ipe-white',
+  'jacaranda',
+  'flamboyant',
+  'cherry',
+  'quaresmeira',
+  'manaca',
+  'magnolia',
+  'paineira',
+  'acacia',
+] as const;
 export const bloomStages = ['foliage', 'buds', 'bloom', 'fading', 'bare'] as const;
 export const crownShapes = ['natural', 'rounded', 'columnar', 'open', 'spreading'] as const;
 export const flowerModels = ['cards', 'corolla', 'hybrid', 'baked'] as const;
@@ -208,6 +268,222 @@ export const treePresets: Readonly<Record<TreeSpecies, TreeParameters>> = {
     crownWidth: 0.63,
     density: 0.65,
     rootExposure: 0.25,
+    health: 'healthy',
+  },
+  pine: {
+    species: 'pine',
+    season: 'summer',
+    age: 'adult',
+    height: 7.4,
+    trunkRadius: 0.27,
+    curvature: 0.12,
+    crownWidth: 0.92,
+    density: 0.84,
+    rootExposure: 0.42,
+    health: 'healthy',
+  },
+  spruce: {
+    species: 'spruce',
+    season: 'summer',
+    age: 'adult',
+    height: 8.2,
+    trunkRadius: 0.26,
+    curvature: 0.05,
+    crownWidth: 0.78,
+    density: 0.92,
+    rootExposure: 0.30,
+    health: 'healthy',
+  },
+  cypress: {
+    species: 'cypress',
+    season: 'summer',
+    age: 'adult',
+    height: 7.8,
+    trunkRadius: 0.21,
+    curvature: 0.04,
+    crownWidth: 0.50,
+    density: 0.94,
+    rootExposure: 0.22,
+    health: 'healthy',
+  },
+  araucaria: {
+    species: 'araucaria',
+    season: 'summer',
+    age: 'adult',
+    height: 9.2,
+    trunkRadius: 0.30,
+    curvature: 0.06,
+    crownWidth: 1.06,
+    density: 0.84,
+    rootExposure: 0.35,
+    health: 'healthy',
+  },
+  palm: {
+    species: 'palm',
+    season: 'summer',
+    age: 'adult',
+    height: 8.4,
+    trunkRadius: 0.23,
+    curvature: 0.18,
+    crownWidth: 0.96,
+    density: 0.86,
+    rootExposure: 0.28,
+    health: 'healthy',
+  },
+  coconut: {
+    species: 'coconut',
+    season: 'summer',
+    age: 'adult',
+    height: 7.6,
+    trunkRadius: 0.22,
+    curvature: 0.68,
+    crownWidth: 1.06,
+    density: 0.84,
+    rootExposure: 0.36,
+    health: 'healthy',
+  },
+  sequoia: {
+    species: 'sequoia',
+    season: 'summer',
+    age: 'old',
+    height: 11.8,
+    trunkRadius: 0.56,
+    curvature: 0.04,
+    crownWidth: 0.84,
+    density: 0.92,
+    rootExposure: 0.64,
+    health: 'healthy',
+  },
+  baobab: {
+    species: 'baobab',
+    season: 'summer',
+    age: 'old',
+    height: 9.8,
+    trunkRadius: 0.68,
+    curvature: 0.06,
+    crownWidth: 1.06,
+    density: 0.74,
+    rootExposure: 0.45,
+    health: 'healthy',
+  },
+  banyan: {
+    species: 'banyan',
+    season: 'summer',
+    age: 'old',
+    height: 8.4,
+    trunkRadius: 0.50,
+    curvature: 0.14,
+    crownWidth: 1.46,
+    density: 0.92,
+    rootExposure: 0.84,
+    health: 'healthy',
+  },
+  eucalyptus: {
+    species: 'eucalyptus',
+    season: 'summer',
+    age: 'adult',
+    height: 10.8,
+    trunkRadius: 0.28,
+    curvature: 0.22,
+    crownWidth: 0.84,
+    density: 0.76,
+    rootExposure: 0.32,
+    health: 'healthy',
+  },
+  jatoba: {
+    species: 'jatoba',
+    season: 'summer',
+    age: 'old',
+    height: 8.8,
+    trunkRadius: 0.50,
+    curvature: 0.12,
+    crownWidth: 1.22,
+    density: 0.90,
+    rootExposure: 0.82,
+    health: 'healthy',
+  },
+  bonsai: {
+    species: 'bonsai',
+    season: 'summer',
+    age: 'old',
+    height: 1.8,
+    trunkRadius: 0.18,
+    curvature: 0.74,
+    crownWidth: 1.32,
+    density: 0.92,
+    rootExposure: 0.78,
+    health: 'healthy',
+  },
+  apple: {
+    species: 'apple',
+    season: 'summer',
+    age: 'adult',
+    height: 5.0,
+    trunkRadius: 0.24,
+    curvature: 0.20,
+    crownWidth: 1.12,
+    density: 0.88,
+    rootExposure: 0.36,
+    health: 'healthy',
+  },
+  orange: {
+    species: 'orange',
+    season: 'summer',
+    age: 'adult',
+    height: 4.6,
+    trunkRadius: 0.21,
+    curvature: 0.14,
+    crownWidth: 1.00,
+    density: 0.92,
+    rootExposure: 0.28,
+    health: 'healthy',
+  },
+  lemon: {
+    species: 'lemon',
+    season: 'summer',
+    age: 'adult',
+    height: 4.2,
+    trunkRadius: 0.18,
+    curvature: 0.18,
+    crownWidth: 0.96,
+    density: 0.86,
+    rootExposure: 0.26,
+    health: 'healthy',
+  },
+  mango: {
+    species: 'mango',
+    season: 'summer',
+    age: 'adult',
+    height: 7.2,
+    trunkRadius: 0.36,
+    curvature: 0.16,
+    crownWidth: 1.24,
+    density: 0.92,
+    rootExposure: 0.48,
+    health: 'healthy',
+  },
+  jabuticaba: {
+    species: 'jabuticaba',
+    season: 'summer',
+    age: 'adult',
+    height: 5.4,
+    trunkRadius: 0.26,
+    curvature: 0.24,
+    crownWidth: 1.04,
+    density: 0.88,
+    rootExposure: 0.38,
+    health: 'healthy',
+  },
+  peach: {
+    species: 'peach',
+    season: 'summer',
+    age: 'adult',
+    height: 4.8,
+    trunkRadius: 0.22,
+    curvature: 0.22,
+    crownWidth: 1.08,
+    density: 0.84,
+    rootExposure: 0.30,
     health: 'healthy',
   },
 };

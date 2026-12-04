@@ -91,40 +91,412 @@ const TREE_SHADER_ITEMS: readonly ShaderOptionItem[] = [
   { value: 'retro-ps1', label: 'Retrô PS1', description: 'Vértices em grade e textura com dithering clássico' },
 ];
 
-const MODEL_CARDS = [
-  ['oak', 'Carvalho'],
-  ['willow', 'Salgueiro'],
-  ['maple', 'Bordo'],
-  ['birch', 'Bétula'],
-  ['ipe-yellow', 'Ipê-amarelo'],
-  ['ipe-pink', 'Ipê-rosa'],
-  ['ipe-purple', 'Ipê-roxo'],
-  ['ipe-white', 'Ipê-branco'],
-] as const;
+type TreeCatalogFamily = 'all' | 'deciduous' | 'ornamental' | 'conifer' | 'palm' | 'special' | 'orchard';
+
+interface ModelCardEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly family: Exclude<TreeCatalogFamily, 'all'>;
+}
+
+const CATALOG_FILTERS: readonly { id: TreeCatalogFamily; label: string }[] = [
+  { id: 'all', label: 'Todas' },
+  { id: 'deciduous', label: 'Frondosas' },
+  { id: 'ornamental', label: 'Floridas' },
+  { id: 'conifer', label: 'Coníferas' },
+  { id: 'palm', label: 'Palmeiras' },
+  { id: 'special', label: 'Especiais' },
+  { id: 'orchard', label: 'Frutíferas' },
+];
+
+const MODEL_CARDS: readonly ModelCardEntry[] = [
+  { id: 'oak', name: 'Carvalho', family: 'deciduous' },
+  { id: 'willow', name: 'Salgueiro', family: 'deciduous' },
+  { id: 'maple', name: 'Bordo', family: 'deciduous' },
+  { id: 'birch', name: 'Bétula', family: 'deciduous' },
+  { id: 'ipe-yellow', name: 'Ipê-amarelo', family: 'ornamental' },
+  { id: 'ipe-pink', name: 'Ipê-rosa', family: 'ornamental' },
+  { id: 'ipe-purple', name: 'Ipê-roxo', family: 'ornamental' },
+  { id: 'ipe-white', name: 'Ipê-branco', family: 'ornamental' },
+  { id: 'jacaranda', name: 'Jacarandá', family: 'ornamental' },
+  { id: 'flamboyant', name: 'Flamboyant', family: 'ornamental' },
+  { id: 'cherry', name: 'Cerejeira', family: 'ornamental' },
+  { id: 'quaresmeira', name: 'Quaresmeira', family: 'ornamental' },
+  { id: 'manaca', name: 'Manacá', family: 'ornamental' },
+  { id: 'magnolia', name: 'Magnólia', family: 'ornamental' },
+  { id: 'paineira', name: 'Paineira', family: 'ornamental' },
+  { id: 'acacia', name: 'Acácia', family: 'ornamental' },
+  { id: 'pine', name: 'Pinheiro', family: 'conifer' },
+  { id: 'spruce', name: 'Abeto', family: 'conifer' },
+  { id: 'cypress', name: 'Cipreste', family: 'conifer' },
+  { id: 'araucaria', name: 'Araucária', family: 'conifer' },
+  { id: 'sequoia', name: 'Sequoia', family: 'conifer' },
+  { id: 'palm', name: 'Palmeira', family: 'palm' },
+  { id: 'coconut', name: 'Coqueiro', family: 'palm' },
+  { id: 'baobab', name: 'Baobá', family: 'special' },
+  { id: 'banyan', name: 'Figueira', family: 'special' },
+  { id: 'eucalyptus', name: 'Eucalipto', family: 'special' },
+  { id: 'jatoba', name: 'Jatobá', family: 'special' },
+  { id: 'bonsai', name: 'Bonsai', family: 'special' },
+  { id: 'apple', name: 'Macieira', family: 'orchard' },
+  { id: 'orange', name: 'Laranjeira', family: 'orchard' },
+  { id: 'lemon', name: 'Limoeiro', family: 'orchard' },
+  { id: 'mango', name: 'Mangueira', family: 'orchard' },
+  { id: 'jabuticaba', name: 'Jabuticabeira', family: 'orchard' },
+  { id: 'peach', name: 'Pessegueiro', family: 'orchard' },
+];
 
 const LEAF_SWATCHES = ['#3b6b28', '#528534', '#6fa03b', '#96a83a', '#c96f24', '#b8351e'] as const;
 const BARK_SWATCHES = ['#544030', '#44362c', '#6b5c4d', '#7c654d', '#d8d0c1', '#38302b'] as const;
-const FLOWER_SWATCHES = ['#f2c21a', '#e86ea5', '#9c58cc', '#f7f3e8', '#f08249', '#e34b62'] as const;
+const FLOWER_SWATCHES = ['#f5c400', '#f03e8e', '#9c42d8', '#faf8f2', '#f08249', '#e34b62'] as const;
+
+const ORNAMENTAL_PRESET_TUNING: Record<
+  OrnamentalPreset,
+  {
+    height: number;
+    trunkRadius: number;
+    curvature: number;
+    crownShape: CrownShape;
+    crownWidth: number;
+    density: number;
+    branchStart: number;
+    branchSpread: number;
+    rootExposure: number;
+    rootFlare?: number;
+    leafDensity: number;
+    flowerDensity: number;
+    flowerScale: number;
+    flowerDiameter: number;
+    flowersPerCluster: number;
+    clusterSpread: number;
+    tubeRatio?: number;
+    bloomOpening?: number;
+    crownFill: number;
+    crownLobes: number;
+    crownDepth: number;
+    crownGap: number;
+  }
+> = {
+  'ipe-yellow': {
+    height: 6.8, trunkRadius: 0.28, curvature: 0.14, crownShape: 'rounded', crownWidth: 1.2,
+    density: 0.96, branchStart: 0.45, branchSpread: 1.18, rootExposure: 0.36,
+    leafDensity: 0, flowerDensity: 1, flowerScale: 1.38, flowerDiameter: 0.15,
+    flowersPerCluster: 14, clusterSpread: 0.4, crownFill: 0.96, crownLobes: 6, crownDepth: 1.16, crownGap: 0.08,
+  },
+  'ipe-pink': {
+    height: 6.8, trunkRadius: 0.28, curvature: 0.14, crownShape: 'rounded', crownWidth: 1.2,
+    density: 0.96, branchStart: 0.45, branchSpread: 1.18, rootExposure: 0.36,
+    leafDensity: 0, flowerDensity: 1, flowerScale: 1.38, flowerDiameter: 0.15,
+    flowersPerCluster: 14, clusterSpread: 0.4, crownFill: 0.96, crownLobes: 6, crownDepth: 1.16, crownGap: 0.08,
+  },
+  'ipe-purple': {
+    height: 6.8, trunkRadius: 0.28, curvature: 0.14, crownShape: 'rounded', crownWidth: 1.2,
+    density: 0.96, branchStart: 0.45, branchSpread: 1.18, rootExposure: 0.36,
+    leafDensity: 0, flowerDensity: 1, flowerScale: 1.38, flowerDiameter: 0.15,
+    flowersPerCluster: 14, clusterSpread: 0.4, crownFill: 0.96, crownLobes: 6, crownDepth: 1.16, crownGap: 0.08,
+  },
+  'ipe-white': {
+    height: 6.6, trunkRadius: 0.27, curvature: 0.16, crownShape: 'rounded', crownWidth: 1.18,
+    density: 0.96, branchStart: 0.44, branchSpread: 1.16, rootExposure: 0.36,
+    leafDensity: 0, flowerDensity: 1, flowerScale: 1.36, flowerDiameter: 0.15,
+    flowersPerCluster: 14, clusterSpread: 0.4, crownFill: 0.95, crownLobes: 6, crownDepth: 1.15, crownGap: 0.08,
+  },
+  jacaranda: {
+    height: 7.2, trunkRadius: 0.28, curvature: 0.18, crownShape: 'spreading', crownWidth: 1.24,
+    density: 0.94, branchStart: 0.42, branchSpread: 1.24, rootExposure: 0.42,
+    leafDensity: 0.38, flowerDensity: 1, flowerScale: 1.28, flowerDiameter: 0.13,
+    flowersPerCluster: 14, clusterSpread: 0.42, crownFill: 0.92, crownLobes: 6, crownDepth: 1.12, crownGap: 0.1,
+  },
+  flamboyant: {
+    height: 6.8, trunkRadius: 0.34, curvature: 0.14, crownShape: 'spreading', crownWidth: 1.32,
+    density: 0.95, branchStart: 0.48, branchSpread: 1.28, rootExposure: 0.74, rootFlare: 0.95,
+    leafDensity: 0.48, flowerDensity: 1, flowerScale: 1.24, flowerDiameter: 0.14,
+    flowersPerCluster: 14, clusterSpread: 0.38, crownFill: 0.94, crownLobes: 7, crownDepth: 0.88, crownGap: 0.09,
+  },
+  cherry: {
+    height: 5.6, trunkRadius: 0.24, curvature: 0.22, crownShape: 'rounded', crownWidth: 1.16,
+    density: 0.96, branchStart: 0.40, branchSpread: 1.16, rootExposure: 0.4,
+    leafDensity: 0.12, flowerDensity: 1, flowerScale: 1.24, flowerDiameter: 0.12,
+    flowersPerCluster: 14, clusterSpread: 0.36, tubeRatio: 0.58, bloomOpening: 1.12,
+    crownFill: 0.95, crownLobes: 6, crownDepth: 1.06, crownGap: 0.09,
+  },
+  quaresmeira: {
+    height: 5.6, trunkRadius: 0.23, curvature: 0.16, crownShape: 'rounded', crownWidth: 1.06,
+    density: 0.94, branchStart: 0.34, branchSpread: 1.1, rootExposure: 0.35,
+    leafDensity: 0.9, flowerDensity: 0.96, flowerScale: 1.22, flowerDiameter: 0.13,
+    flowersPerCluster: 12, clusterSpread: 0.34, crownFill: 0.92, crownLobes: 5, crownDepth: 1.12, crownGap: 0.1,
+  },
+  manaca: {
+    height: 5.0, trunkRadius: 0.21, curvature: 0.16, crownShape: 'rounded', crownWidth: 1.02,
+    density: 0.95, branchStart: 0.36, branchSpread: 1.08, rootExposure: 0.34,
+    leafDensity: 0.82, flowerDensity: 1, flowerScale: 1.22, flowerDiameter: 0.13,
+    flowersPerCluster: 14, clusterSpread: 0.35, crownFill: 0.94, crownLobes: 5, crownDepth: 1.1, crownGap: 0.09,
+  },
+  magnolia: {
+    height: 5.8, trunkRadius: 0.24, curvature: 0.15, crownShape: 'open', crownWidth: 1.08,
+    density: 0.9, branchStart: 0.36, branchSpread: 1.12, rootExposure: 0.38,
+    leafDensity: 0.34, flowerDensity: 0.92, flowerScale: 1.34, flowerDiameter: 0.19,
+    flowersPerCluster: 9, clusterSpread: 0.32, tubeRatio: 1.15, bloomOpening: 0.74,
+    crownFill: 0.88, crownLobes: 5, crownDepth: 1.12, crownGap: 0.14,
+  },
+  paineira: {
+    height: 8.0, trunkRadius: 0.46, curvature: 0.08, crownShape: 'spreading', crownWidth: 1.2,
+    density: 0.94, branchStart: 0.56, branchSpread: 1.22, rootExposure: 0.72, rootFlare: 0.92,
+    leafDensity: 0.36, flowerDensity: 0.96, flowerScale: 1.22, flowerDiameter: 0.15,
+    flowersPerCluster: 12, clusterSpread: 0.36, crownFill: 0.92, crownLobes: 6, crownDepth: 1.0, crownGap: 0.1,
+  },
+  acacia: {
+    height: 6.2, trunkRadius: 0.25, curvature: 0.18, crownShape: 'spreading', crownWidth: 1.32,
+    density: 0.94, branchStart: 0.38, branchSpread: 1.24, rootExposure: 0.45,
+    leafDensity: 0.58, flowerDensity: 1, flowerScale: 1.28, flowerDiameter: 0.11,
+    flowersPerCluster: 16, clusterSpread: 0.38, crownFill: 0.92, crownLobes: 6, crownDepth: 0.96, crownGap: 0.1,
+  },
+};
+
+function createOrnamentalPresetParameters(ornamental: OrnamentalPreset, generatorVersion: TreeGeneratorVersion): TreeParameters {
+  const tuning = ORNAMENTAL_PRESET_TUNING[ornamental];
+  return {
+    ...treePresets.oak,
+    ornamental,
+    bloomStage: 'bloom',
+    crownShape: tuning.crownShape,
+    height: tuning.height,
+    trunkRadius: tuning.trunkRadius,
+    curvature: tuning.curvature,
+    crownWidth: tuning.crownWidth,
+    density: tuning.density,
+    branchStart: tuning.branchStart,
+    branchSpread: tuning.branchSpread,
+    rootExposure: tuning.rootExposure,
+    flowerDensity: tuning.flowerDensity,
+    flowerScale: tuning.flowerScale,
+    leafDensity: tuning.leafDensity,
+    ...(generatorVersion >= 5
+      ? {
+          flowerModel: generatorVersion >= 6 ? 'baked' : 'hybrid',
+          flowerDiameter: tuning.flowerDiameter,
+          flowersPerCluster: tuning.flowersPerCluster,
+          clusterSpread: tuning.clusterSpread,
+          ...(tuning.tubeRatio !== undefined ? { tubeRatio: tuning.tubeRatio } : {}),
+          ...(tuning.bloomOpening !== undefined ? { bloomOpening: tuning.bloomOpening } : {}),
+        }
+      : {}),
+    ...(generatorVersion >= 7 && tuning.rootFlare !== undefined ? { rootFlare: tuning.rootFlare } : {}),
+    ...(generatorVersion >= 9
+      ? {
+          crownFill: tuning.crownFill,
+          crownLobes: tuning.crownLobes,
+          crownDepth: tuning.crownDepth,
+          crownGap: tuning.crownGap,
+        }
+      : {}),
+  };
+}
+
+const SPECIES_V4_TUNING: Partial<
+  Record<
+    TreeSpecies,
+    {
+      branchStart?: number;
+      branchSpread?: number;
+      crownShape?: CrownShape;
+      rootFlare?: number;
+      leafDensity?: number;
+      leafScale?: number;
+    }
+  >
+> = {
+  sequoia: { branchStart: 0.42, branchSpread: 0.96, crownShape: 'natural', rootFlare: 0.55 },
+  baobab: { branchStart: 0.66, branchSpread: 1.06, crownShape: 'spreading', rootFlare: 0.28, leafDensity: 0.76 },
+  banyan: { branchStart: 0.46, branchSpread: 1.32, crownShape: 'spreading', rootFlare: 0.78, leafDensity: 0.94 },
+  eucalyptus: { branchStart: 0.48, branchSpread: 0.86, crownShape: 'columnar', leafDensity: 0.82 },
+  jatoba: { branchStart: 0.44, branchSpread: 1.16, crownShape: 'rounded', rootFlare: 0.92, leafDensity: 0.96 },
+  bonsai: { branchStart: 0.40, branchSpread: 1.08, crownShape: 'natural', rootFlare: 0.32, leafDensity: 1.0 },
+  apple: { branchStart: 0.32, branchSpread: 1.06, crownShape: 'rounded', leafDensity: 0.92 },
+  orange: { branchStart: 0.32, branchSpread: 1.0, crownShape: 'rounded', leafDensity: 0.95 },
+  lemon: { branchStart: 0.30, branchSpread: 1.02, crownShape: 'rounded', leafDensity: 0.92 },
+  mango: { branchStart: 0.36, branchSpread: 1.14, crownShape: 'rounded', leafDensity: 0.98 },
+  jabuticaba: { branchStart: 0.34, branchSpread: 1.0, crownShape: 'rounded', leafDensity: 0.92 },
+  peach: { branchStart: 0.30, branchSpread: 1.08, crownShape: 'open', leafDensity: 0.88 },
+};
+
+function createSpeciesPresetParameters(species: TreeSpecies, generatorVersion: TreeGeneratorVersion): TreeParameters {
+  const base = { ...treePresets[species] };
+  const tuning = SPECIES_V4_TUNING[species];
+  if (!tuning || generatorVersion < 4) return base;
+  return {
+    ...base,
+    ...(tuning.branchStart !== undefined ? { branchStart: tuning.branchStart } : {}),
+    ...(tuning.branchSpread !== undefined ? { branchSpread: tuning.branchSpread } : {}),
+    ...(tuning.crownShape !== undefined ? { crownShape: tuning.crownShape } : {}),
+    ...(tuning.leafDensity !== undefined ? { leafDensity: tuning.leafDensity } : {}),
+    ...(tuning.leafScale !== undefined ? { leafScale: tuning.leafScale } : {}),
+    ...(generatorVersion >= 7 && tuning.rootFlare !== undefined ? { rootFlare: tuning.rootFlare } : {}),
+  };
+}
 
 function modelArtSvg(id: string): string {
-  const canopies: Record<string, [string, string]> = {
+  if (id === 'spruce') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M57 64 L59 50 L61 50 L63 64 Z" fill="#594333"/>
+      <polygon points="60,8 42,30 78,30" fill="#2d5a3c"/>
+      <polygon points="60,18 37,43 83,43" fill="#244b32"/>
+      <polygon points="60,30 33,56 87,56" fill="#1e3f2a"/>
+    </svg>`;
+  }
+  if (id === 'sequoia') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M53 64 L56 34 L64 34 L67 64 Z" fill="#8b3f24"/>
+      <polygon points="60,6 44,24 76,24" fill="#2d5e32"/>
+      <polygon points="60,14 40,34 80,34" fill="#255029"/>
+      <polygon points="60,24 37,44 83,44" fill="#1e4423"/>
+    </svg>`;
+  }
+  if (id === 'pine') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M56 64 L58 34 L62 34 L64 64 Z" fill="#774b36"/>
+      <ellipse cx="47" cy="34" rx="16" ry="8" fill="#2e5638"/>
+      <ellipse cx="73" cy="30" rx="15" ry="8" fill="#366642"/>
+      <ellipse cx="60" cy="20" rx="20" ry="10" fill="#3f7349"/>
+    </svg>`;
+  }
+  if (id === 'cypress') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <rect x="58" y="54" width="4" height="10" fill="#5e4b3c"/>
+      <path d="M60 6 C50 22 49 46 54 58 L66 58 C71 46 70 22 60 6 Z" fill="#2a5235"/>
+      <path d="M60 10 C55 24 55 44 58 56 L63 56 C66 44 65 24 60 10 Z" fill="#3a6b44"/>
+    </svg>`;
+  }
+  if (id === 'araucaria') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M57 64 L58.5 22 L61.5 22 L63 64 Z" fill="#635143"/>
+      <path d="M60 32 Q44 33 38 24 M60 32 Q76 33 82 24 M60 22 Q48 22 44 15 M60 22 Q72 22 76 15" stroke="#5c493b" stroke-width="2.2" fill="none"/>
+      <ellipse cx="38" cy="23" rx="11" ry="4.5" fill="#2b5532"/>
+      <ellipse cx="82" cy="23" rx="11" ry="4.5" fill="#2b5532"/>
+      <ellipse cx="46" cy="15" rx="10" ry="4" fill="#396c40"/>
+      <ellipse cx="74" cy="15" rx="10" ry="4" fill="#396c40"/>
+      <ellipse cx="60" cy="12" rx="12" ry="4.5" fill="#427a48"/>
+    </svg>`;
+  }
+  if (id === 'palm' || id === 'coconut') {
+    const curve = id === 'coconut' ? 'M55 64 Q53 42 63 22 L66 23 Q58 43 60 64 Z' : 'M57 64 Q58 42 59 22 L62 22 Q62 42 63 64 Z';
+    const cx = id === 'coconut' ? 64 : 60;
+    const coconuts = id === 'coconut'
+      ? `<circle cx="${cx - 3}" cy="26" r="2.6" fill="#6f4f28"/><circle cx="${cx + 2}" cy="27" r="2.6" fill="#5e4320"/>`
+      : `<rect x="${cx - 2.2}" y="21" width="4.4" height="7" rx="2" fill="#4f8334"/>`;
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="${curve}" fill="#7c6652"/>
+      <path d="M${cx} 22 Q${cx - 18} 12 ${cx - 28} 28 M${cx} 22 Q${cx + 18} 12 ${cx + 28} 28 M${cx} 22 Q${cx - 14} 6 ${cx - 20} 16 M${cx} 22 Q${cx + 14} 6 ${cx + 20} 16 M${cx} 22 Q${cx} 6 ${cx - 6} 8" stroke="#3c7a30" stroke-width="4" stroke-linecap="round" fill="none"/>
+      ${coconuts}
+    </svg>`;
+  }
+  if (id === 'baobab') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M48 64 C44 48 46 34 52 26 L68 26 C74 34 76 48 72 64 Z" fill="#928474"/>
+      <path d="M54 27 L42 18 M66 27 L78 18 M60 26 L60 15" stroke="#857768" stroke-width="3.2" stroke-linecap="round"/>
+      <ellipse cx="42" cy="17" rx="11" ry="6" fill="#4f7c34"/>
+      <ellipse cx="78" cy="17" rx="11" ry="6" fill="#4f7c34"/>
+      <ellipse cx="60" cy="13" rx="14" ry="6.5" fill="#689844"/>
+    </svg>`;
+  }
+  if (id === 'banyan') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M55 64 L57 36 L63 36 L65 64 Z" fill="#776a5c"/>
+      <path d="M41 38 L39 64 M48 40 L47 64 M72 40 L73 64 M80 38 L82 64" stroke="#7c7062" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="42" cy="30" rx="18" ry="12" fill="#2e5e2e"/>
+      <ellipse cx="78" cy="30" rx="18" ry="12" fill="#2e5e2e"/>
+      <ellipse cx="60" cy="22" rx="22" ry="13" fill="#447c3c"/>
+    </svg>`;
+  }
+  if (id === 'bonsai') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M40 53 L80 53 L76 63 L44 63 Z" fill="#2e5266"/>
+      <rect x="38" y="51" width="44" height="3.5" rx="1.5" fill="#436e85"/>
+      <path d="M58 51 C50 42 68 35 60 22" stroke="#6c523c" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+      <ellipse cx="45" cy="36" rx="13" ry="5.5" fill="#326634"/>
+      <ellipse cx="74" cy="31" rx="12" ry="5" fill="#3b753b"/>
+      <ellipse cx="60" cy="20" rx="16" ry="6.5" fill="#478743"/>
+    </svg>`;
+  }
+  if (id === 'eucalyptus') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M57 64 L58.5 26 L61.5 26 L63 64 Z" fill="#c7c3ae"/>
+      <ellipse cx="50" cy="28" rx="10" ry="13" fill="#45786c"/>
+      <ellipse cx="70" cy="26" rx="10" ry="12" fill="#4f8779"/>
+      <ellipse cx="60" cy="18" rx="12" ry="12" fill="#639e8e"/>
+    </svg>`;
+  }
+  const fruitDots: Record<string, { color: string; onTrunk?: boolean }> = {
+    apple: { color: '#d4242c' },
+    orange: { color: '#f58216' },
+    lemon: { color: '#f2d922' },
+    mango: { color: '#eb9a24' },
+    jabuticaba: { color: '#38154d', onTrunk: true },
+    peach: { color: '#f27858' },
+  };
+  const canopies: Record<string, [string, string, string?]> = {
     oak: ['#3d702c', '#5b923e'],
     willow: ['#4f7c3c', '#74a052'],
     maple: ['#b84c24', '#e0892c'],
     birch: ['#588c3a', '#87b852'],
+    jatoba: ['#2c5c28', '#467f3a'],
+    apple: ['#3a6e2b', '#56903d'],
+    orange: ['#2b6124', '#428034'],
+    lemon: ['#326b26', '#4d8c38'],
+    mango: ['#2b5e27', '#447d38'],
+    jabuticaba: ['#356b2a', '#528a3e'],
+    peach: ['#3e722e', '#5d9442'],
     'ipe-yellow': ['#d99b18', '#f5ce38'],
-    'ipe-pink': ['#c95389', '#ef91bc'],
+    'ipe-pink': ['#c92472', '#ff5ea8'],
     'ipe-purple': ['#7c46a8', '#b57ae0'],
     'ipe-white': ['#d8d0bc', '#f8f5ec'],
+    jacaranda: ['#5b52b8', '#988ef0'],
+    flamboyant: ['#c72d18', '#ff5c2b'],
+    cherry: ['#e68eb0', '#ffd0e2'],
+    quaresmeira: ['#5a2499', '#9448e0'],
+    manaca: ['#6a30ad', '#f7f4fb', '#eb6eb8'],
+    magnolia: ['#e5d6dc', '#fff6f9'],
+    paineira: ['#c94c8a', '#f79ac6'],
+    acacia: ['#d6a61a', '#ffe052'],
   };
-  const [deep, light] = canopies[id] ?? ['#3d702c', '#5b923e'];
-  const trunk = id === 'birch' ? '#dcd5c6' : '#5e4736';
+  const [deep, light, accent] = canopies[id] ?? ['#3d702c', '#5b923e'];
+  const trunk =
+    id === 'birch'
+      ? '#dcd5c6'
+      : id === 'paineira'
+        ? '#6c7262'
+        : id === 'jabuticaba'
+          ? '#b08468'
+          : '#5e4736';
+  const trunkPath =
+    id === 'paineira'
+      ? 'M55 64 C52 54 53 45 57 38 L63 38 C67 45 68 54 65 64 Z'
+      : id === 'jatoba'
+        ? 'M53 64 L56 38 L64 38 L67 64 Z'
+        : 'M56 64 L58 40 L62 40 L64 64 Z';
+  const fruitMeta = fruitDots[id];
+  const fruitsMarkup = fruitMeta
+    ? fruitMeta.onTrunk
+      ? `<circle cx="57" cy="48" r="2.2" fill="${fruitMeta.color}"/><circle cx="63" cy="52" r="2.2" fill="${fruitMeta.color}"/><circle cx="58" cy="57" r="2.1" fill="${fruitMeta.color}"/><circle cx="62" cy="44" r="2.0" fill="${fruitMeta.color}"/>`
+      : `<circle cx="46" cy="34" r="2.8" fill="${fruitMeta.color}"/><circle cx="61" cy="24" r="2.8" fill="${fruitMeta.color}"/><circle cx="72" cy="33" r="2.8" fill="${fruitMeta.color}"/><circle cx="54" cy="36" r="2.5" fill="${fruitMeta.color}"/><circle cx="67" cy="22" r="2.4" fill="${fruitMeta.color}"/>`
+    : '';
   return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
     <rect width="120" height="72" rx="8" fill="#eef3f8"/>
-    <path d="M56 64 L58 40 L62 40 L64 64 Z" fill="${trunk}"/>
+    <path d="${trunkPath}" fill="${trunk}"/>
     <circle cx="46" cy="34" r="14" fill="${deep}"/>
-    <circle cx="74" cy="34" r="13" fill="${deep}"/>
+    <circle cx="74" cy="34" r="13" fill="${accent ?? deep}"/>
     <circle cx="60" cy="24" r="16" fill="${light}"/>
+    ${fruitsMarkup}
   </svg>`;
 }
 
@@ -134,8 +506,8 @@ function getTreeStyleDisplayLabel(style: TreeStyle): string {
 
 function getTreeModelTitle(recipe: TreeRecipe): string {
   const key = recipe.parameters.ornamental ?? recipe.parameters.species;
-  const entry = MODEL_CARDS.find(([id]) => id === key);
-  return entry ? entry[1] : 'Carvalho';
+  const entry = MODEL_CARDS.find(card => card.id === key);
+  return entry ? entry.name : 'Carvalho';
 }
 
 function createNumberField(
@@ -154,9 +526,14 @@ function createNumberField(
 }
 
 function createTreeLabMarkup(): string {
+  const filterButtons = CATALOG_FILTERS.map(
+    (filter, index) =>
+      `<button type="button" class="catalog-filter-btn${index === 0 ? ' is-active' : ''}" data-catalog-filter="${filter.id}" aria-pressed="${index === 0 ? 'true' : 'false'}">${filter.label}</button>`,
+  ).join('');
+
   const catalogButtons = MODEL_CARDS.map(
-    ([id, name]) =>
-      `<button type="button" class="nature-preset-card" data-model="${id}">${modelArtSvg(id)}<span>${name}</span></button>`,
+    card =>
+      `<button type="button" class="nature-preset-card" data-model="${card.id}" data-family="${card.family}">${modelArtSvg(card.id)}<span>${card.name}</span></button>`,
   ).join('');
 
   const renderSwatches = (group: string, colors: readonly string[]) =>
@@ -241,6 +618,7 @@ function createTreeLabMarkup(): string {
       <form id="tree-form" class="tree-form">
         <!-- TAB 0: MODELOS -->
         <div id="tree-tab-models-group" class="tab-content-stack">
+          <div id="tree-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar árvores por família">${filterButtons}</div>
           <div id="tree-catalog" class="nature-catalog" role="group" aria-label="Modelos de árvores">${catalogButtons}</div>
 
           <details class="nature-card" open>
@@ -299,6 +677,24 @@ function createTreeLabMarkup(): string {
                     <option value="willow">Salgueiro</option>
                     <option value="maple">Bordo</option>
                     <option value="birch">Bétula</option>
+                    <option value="pine">Pinheiro</option>
+                    <option value="spruce">Abeto</option>
+                    <option value="cypress">Cipreste</option>
+                    <option value="araucaria">Araucária</option>
+                    <option value="sequoia">Sequoia</option>
+                    <option value="palm">Palmeira</option>
+                    <option value="coconut">Coqueiro</option>
+                    <option value="baobab">Baobá</option>
+                    <option value="banyan">Figueira</option>
+                    <option value="eucalyptus">Eucalipto</option>
+                    <option value="jatoba">Jatobá</option>
+                    <option value="bonsai">Bonsai</option>
+                    <option value="apple">Macieira</option>
+                    <option value="orange">Laranjeira</option>
+                    <option value="lemon">Limoeiro</option>
+                    <option value="mango">Mangueira</option>
+                    <option value="jabuticaba">Jabuticabeira</option>
+                    <option value="peach">Pessegueiro</option>
                   </select>
                   <select id="tree-ornamental" hidden>
                     <option value="">Nenhum</option>
@@ -306,6 +702,14 @@ function createTreeLabMarkup(): string {
                     <option value="ipe-pink">Ipê-rosa</option>
                     <option value="ipe-purple">Ipê-roxo</option>
                     <option value="ipe-white">Ipê-branco</option>
+                    <option value="jacaranda">Jacarandá-mimoso</option>
+                    <option value="flamboyant">Flamboyant</option>
+                    <option value="cherry">Cerejeira</option>
+                    <option value="quaresmeira">Quaresmeira</option>
+                    <option value="manaca">Manacá-da-serra</option>
+                    <option value="magnolia">Magnólia</option>
+                    <option value="paineira">Paineira</option>
+                    <option value="acacia">Acácia</option>
                   </select>
                 </div>
               </details>
@@ -636,7 +1040,7 @@ export function mountTreeLab(root: HTMLElement): void {
     targetRecipe: TreeRecipe,
     resolution: number,
   ): { factory: VegetationTextureFactory; bundle: TreePbrBundle; packs: Partial<Record<MaterialSlotId, ProceduralSlotPack>> } {
-    const bundle = createTreePbrBundle(targetRecipe.parameters, resolution);
+    const bundle = createTreePbrBundle(targetRecipe, resolution);
     const barkPack = createPbrTexturePack('bark', bundle.bark, true);
     const foliagePack = createPbrTexturePack('foliage', bundle.foliage, false);
     const flowerPack = createPbrTexturePack('flowers', bundle.flowers, false);
@@ -1146,6 +1550,22 @@ export function mountTreeLab(root: HTMLElement): void {
     render(readRecipe(), true, true);
   });
 
+  // Catalog family filter
+  const catalogFilters = requireControl<HTMLElement>('tree-catalog-filters');
+  catalogFilters.addEventListener('click', event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-catalog-filter]');
+    const family = button?.dataset.catalogFilter as TreeCatalogFamily | undefined;
+    if (!family) return;
+    for (const chip of catalogFilters.querySelectorAll<HTMLButtonElement>('[data-catalog-filter]')) {
+      const isSelected = chip.dataset.catalogFilter === family;
+      chip.classList.toggle('is-active', isSelected);
+      chip.setAttribute('aria-pressed', String(isSelected));
+    }
+    for (const card of catalog.querySelectorAll<HTMLButtonElement>('[data-model]')) {
+      card.hidden = family !== 'all' && card.dataset.family !== family;
+    }
+  });
+
   // Model catalog switcher
   catalog.addEventListener('click', event => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-model]');
@@ -1158,15 +1578,18 @@ export function mountTreeLab(root: HTMLElement): void {
     hasCustomLeafColor = false;
     hasCustomBarkColor = false;
     hasCustomFlowerColor = false;
+    const targetVersion = (
+      recipe.style === 'faceted' ? (ornamental ? Math.max(4, recipe.generatorVersion) : recipe.generatorVersion) : 10
+    ) as TreeGeneratorVersion;
     render(
       parseTreeRecipe({
         ...createTreeRecipe(species, recipe.seed),
         style: recipe.style,
         styleOptions: recipe.style === 'faceted' ? undefined : recipe.styleOptions,
-        generatorVersion: recipe.style === 'faceted' ? (ornamental ? Math.max(4, recipe.generatorVersion) : recipe.generatorVersion) : 10,
+        generatorVersion: targetVersion,
         parameters: ornamental
-          ? { ...preset, ornamental, bloomStage: 'bloom', height: 6.2, trunkRadius: 0.28, crownWidth: 1.1, rootExposure: 0.35, flowerDensity: 1, flowerScale: 1.2, leafDensity: 0.85 }
-          : { ...preset },
+          ? createOrnamentalPresetParameters(ornamental, targetVersion)
+          : createSpeciesPresetParameters(species, targetVersion),
       }),
       false,
       true,
@@ -1175,7 +1598,8 @@ export function mountTreeLab(root: HTMLElement): void {
 
   // Seed dice button
   requireControl<HTMLButtonElement>('tree-seed-dice').addEventListener('click', () => {
-    seedInput.value = generateNatureSeed(recipe.parameters.ornamental ? 'IPE' : recipe.parameters.species.toUpperCase());
+    const prefix = (recipe.parameters.ornamental ?? recipe.parameters.species).replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase() || 'TREE';
+    seedInput.value = generateNatureSeed(prefix);
     render(readRecipe(), true, true);
   });
 
@@ -1188,9 +1612,10 @@ export function mountTreeLab(root: HTMLElement): void {
     const p = { ...recipe.parameters };
     const nextHeight = locks.isLocked('height') ? p.height : rand(3.8, 7.6, 1);
     const nextTrunk = locks.isLocked('trunkRadius') ? Math.min(p.trunkRadius, Number((nextHeight * 0.11).toFixed(2))) : rand(0.18, Math.min(0.45, nextHeight * 0.08), 2);
+    const seedPrefix = (p.ornamental ?? p.species).replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase() || 'TREE';
     const nextRecipe: TreeRecipe = {
       ...recipe,
-      seed: generateNatureSeed(p.ornamental ? 'IPE' : p.species.toUpperCase()),
+      seed: generateNatureSeed(seedPrefix),
       parameters: {
         ...p,
         height: nextHeight,
@@ -1247,7 +1672,7 @@ export function mountTreeLab(root: HTMLElement): void {
   bindNatureCameraTools(viewport);
   requireControl<HTMLButtonElement>('tree-focus-flowers').addEventListener('click', () => {
     if (!viewport.focusFlowers()) {
-      setNatureStatus(status, 'Selecione um Ipê ou ative floração para focar os cachos.');
+      setNatureStatus(status, 'Selecione uma árvore florida ou ative floração para focar os cachos.');
     }
   });
   requireControl<HTMLButtonElement>('tree-focus-wood').addEventListener('click', () => viewport.focusWood());
@@ -1287,8 +1712,8 @@ export function mountTreeLab(root: HTMLElement): void {
         generatorVersion: 10,
         lod: 2,
         parameters: ornamental
-          ? { ...treePresets.oak, ornamental, bloomStage: 'bloom', height: 6.2, trunkRadius: 0.28, crownWidth: 1.1, rootExposure: 0.35, flowerDensity: 1, flowerScale: 1.2, leafDensity: 0.85 }
-          : { ...treePresets[species] },
+          ? createOrnamentalPresetParameters(ornamental, 10)
+          : createSpeciesPresetParameters(species, 10),
       };
       return {
         key: `tree:${modelKey}`,

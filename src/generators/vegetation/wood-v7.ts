@@ -31,6 +31,7 @@ export interface OrganicWoodOptions {
   flare: number;
   rootExposure: number;
   rootCount: number;
+  bulge?: number;
 }
 
 interface RootLobe {
@@ -136,7 +137,9 @@ export function appendOrganicWood(
     frame = normalizeVector(frame);
     const binormal = normalizeVector(crossProduct(tangent, frame));
     const twistOffset = options.twist * 0.7 * t + 0.12 * Math.sin(t * 7 + options.phase) * Math.sin(Math.PI * t);
-    const radius = woodRadius(baseRadius, tipRadius, t) + baseRadius * options.flare * Math.pow(1 - t, 8);
+    const bulgeT = Math.max(0, Math.min(1, (t - 0.06) / 0.62));
+    const bottleBulge = options.bulge ? baseRadius * options.bulge * Math.pow(Math.sin(Math.PI * bulgeT), 1.6) : 0;
+    const radius = woodRadius(baseRadius, tipRadius, t) + baseRadius * options.flare * Math.pow(1 - t, 8) + bottleBulge;
 
     const row: WoodVector[] = [];
     for (let side = 0; side < sides; side++) {

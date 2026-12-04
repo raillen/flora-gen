@@ -17,10 +17,18 @@ import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
 import {
   crownDefaultsV9,
   fusionDefaultsV8,
+  isConiferSpecies,
+  isOrchardSpecies,
+  isPalmSpecies,
+  isSpecialTreeSpecies,
   vegetationDefaults,
   woodDefaultsV7,
 } from '../../model/assets/tree';
-import type { TreeRecipe } from '../../model/assets/tree';
+import type { OrnamentalPreset, TreeRecipe, TreeSpecies } from '../../model/assets/tree';
+import { generateBonsaiTree } from './bonsai-tree';
+import { generateConiferTree } from './conifer-tree';
+import { appendBanyanAerialRoots } from './orchard-fruits';
+import { generatePalmTree } from './palm-tree';
 import {
   appendFoliageCard,
   appendLegacyWoodTube,
@@ -34,10 +42,45 @@ export type VegetationMeshV4 = PlantMeshBuffers<'bark' | 'foliage' | 'flowers'>;
 
 export interface BotanicalAnchorObserver {
   spray(base: readonly [number, number, number], angle: number, radius: number, id: string, inner: boolean): void;
+  woodAnchor?(position: readonly [number, number, number], radius: number, id: string): void;
   ground(offset: number): void;
 }
 
-const ipeProfile = { spread: 0.37, rise: 0.16, start: 0.36, end: 0.80, drop: 0.02, leaf: 0.85 } as const;
+const EVERGREEN_BROADLEAF_SPECIES = new Set<TreeSpecies>([
+  'banyan',
+  'eucalyptus',
+  'jatoba',
+  'orange',
+  'lemon',
+  'mango',
+  'jabuticaba',
+]);
+
+interface OrnamentalProfile {
+  spread: number;
+  rise: number;
+  start: number;
+  end: number;
+  drop: number;
+  leaf: number;
+  bloomLeafFraction: number;
+  trunkBulge?: number;
+}
+
+const ornamentalProfiles: Record<OrnamentalPreset, OrnamentalProfile> = {
+  'ipe-yellow': { spread: 0.37, rise: 0.16, start: 0.36, end: 0.80, drop: 0.02, leaf: 0.85, bloomLeafFraction: 0.035 },
+  'ipe-pink': { spread: 0.37, rise: 0.16, start: 0.36, end: 0.80, drop: 0.02, leaf: 0.85, bloomLeafFraction: 0.035 },
+  'ipe-purple': { spread: 0.37, rise: 0.16, start: 0.36, end: 0.80, drop: 0.02, leaf: 0.85, bloomLeafFraction: 0.035 },
+  'ipe-white': { spread: 0.37, rise: 0.16, start: 0.36, end: 0.80, drop: 0.02, leaf: 0.85, bloomLeafFraction: 0.035 },
+  jacaranda: { spread: 0.42, rise: 0.18, start: 0.40, end: 0.82, drop: 0.025, leaf: 0.78, bloomLeafFraction: 0.34 },
+  flamboyant: { spread: 0.48, rise: 0.22, start: 0.48, end: 0.84, drop: 0.01, leaf: 0.82, bloomLeafFraction: 0.40 },
+  cherry: { spread: 0.41, rise: 0.18, start: 0.40, end: 0.82, drop: 0.06, leaf: 0.76, bloomLeafFraction: 0.12 },
+  quaresmeira: { spread: 0.34, rise: 0.20, start: 0.34, end: 0.84, drop: 0.02, leaf: 0.88, bloomLeafFraction: 0.84 },
+  manaca: { spread: 0.32, rise: 0.20, start: 0.36, end: 0.84, drop: 0.02, leaf: 0.84, bloomLeafFraction: 0.74 },
+  magnolia: { spread: 0.36, rise: 0.19, start: 0.36, end: 0.82, drop: 0.02, leaf: 0.94, bloomLeafFraction: 0.28 },
+  paineira: { spread: 0.42, rise: 0.24, start: 0.56, end: 0.88, drop: 0.01, leaf: 0.82, bloomLeafFraction: 0.32, trunkBulge: 0.86 },
+  acacia: { spread: 0.46, rise: 0.18, start: 0.44, end: 0.82, drop: 0.015, leaf: 0.78, bloomLeafFraction: 0.48 },
+};
 
 function appendImplicitRootBranches(
   implicit: ImplicitBranch[],
@@ -69,8 +112,20 @@ function appendImplicitRootBranches(
 /** The optional observer is used by V5 only; legacy V4 calls retain their output. */
 export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnchorObserver): VegetationMeshV4[] {
   const parameters = recipe.parameters;
+  if (!observer && parameters.form !== 'shrub') {
+    if (isConiferSpecies(parameters.species)) {
+      return generateConiferTree(recipe).meshes as VegetationMeshV4[];
+    }
+    if (isPalmSpecies(parameters.species)) {
+      return generatePalmTree(recipe).meshes.filter(m => m.name !== 'pedicels') as VegetationMeshV4[];
+    }
+    if (parameters.species === 'bonsai') {
+      return generateBonsaiTree(recipe).meshes.filter(m => m.name !== 'pedicels') as VegetationMeshV4[];
+    }
+  }
   const options = { ...vegetationDefaults, ...parameters };
-  const isIpe = Boolean(parameters.ornamental);
+  const ornamentalProfile = parameters.ornamental ? ornamentalProfiles[parameters.ornamental] : undefined;
+  const isIpe = Boolean(ornamentalProfile);
   const useOrganicWood = recipe.generatorVersion >= 7;
   const wood = { ...woodDefaultsV7, ...parameters };
   const useFusedWood = recipe.generatorVersion >= 8 && recipe.lod !== 2;
@@ -79,7 +134,7 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
   const crown = { ...crownDefaultsV9, ...parameters };
 
   const implicit: ImplicitBranch[] = [];
-  const profile = isIpe ? ipeProfile : vegetationSpeciesProfiles[parameters.species];
+  const profile = ornamentalProfile ?? vegetationSpeciesProfiles[parameters.species];
   const lod = recipe.lod;
   const isShrub = parameters.form === 'shrub';
   const shape = options.crownShape;
@@ -88,15 +143,16 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
   const riseFactor = shape === 'columnar' ? 1.38 : shape === 'spreading' ? 0.72 : shape === 'rounded' ? 0.85 : 1;
   const stage = parameters.bloomStage ?? (isIpe ? 'bloom' : 'foliage');
   const flowerFraction = stage === 'buds' ? 0.48 : stage === 'bloom' ? 1 : stage === 'fading' ? 0.36 : 0;
+  const bloomLeafFrac = ornamentalProfile?.bloomLeafFraction ?? 0.035;
   const leafFraction =
     stage === 'bare'
       ? 0
       : isIpe && stage === 'bloom'
-        ? 0.035
+        ? bloomLeafFrac
         : isIpe && stage === 'buds'
-          ? 0.08
+          ? Math.max(0.08, bloomLeafFrac * 0.85)
           : isIpe && stage === 'fading'
-            ? 0.45
+            ? Math.max(0.45, bloomLeafFrac)
             : 1;
 
   const ageScale = parameters.age === 'young' ? 0.67 : parameters.age === 'old' ? 1.12 : 1;
@@ -105,8 +161,18 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
     parameters.trunkRadius * (parameters.age === 'young' ? 0.62 : parameters.age === 'old' ? 1.2 : 1) * (isShrub ? 0.49 : 1);
   const random = (id: string) => createAssetRandom(deriveAssetSeed(recipe.seed, id));
   const phase = random('v3-trunk')() * TAU;
-  const lean = parameters.curvature * height * 0.18;
-  const leaderHeight = useOrganicWood ? height * (isIpe ? 0.83 : parameters.species === 'oak' ? 0.90 : 1) : height;
+  const lean = parameters.curvature * height * (parameters.species === 'baobab' ? 0.08 : 0.18);
+  const trunkBulge = parameters.species === 'baobab' ? 0.68 : ornamentalProfile?.trunkBulge;
+  const leaderHeight = useOrganicWood
+    ? height
+      * (parameters.species === 'baobab'
+        ? 0.80
+        : isIpe
+          ? 0.83
+          : parameters.species === 'oak'
+            ? 0.90
+            : 1)
+    : height;
   const trunk: CubicBezierCurve = [
     [0, 0, 0],
     polarPoint(phase + 0.8, lean * 0.30, leaderHeight * 0.29),
@@ -118,10 +184,18 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
   const foliage = createPlantMeshBuffers<'bark' | 'foliage' | 'flowers'>('foliage');
   const flowers = createPlantMeshBuffers<'bark' | 'foliage' | 'flowers'>('flowers');
 
-  const hasLeaves = (parameters.season !== 'winter' || (isIpe && stage === 'foliage')) && parameters.health !== 'dead' && leafFraction > 0;
+  const isEvergreenBroadleaf = !isIpe && EVERGREEN_BROADLEAF_SPECIES.has(parameters.species);
+  const hasLeaves =
+    (parameters.season !== 'winter' || isEvergreenBroadleaf || (isIpe && stage === 'foliage'))
+    && parameters.health !== 'dead'
+    && leafFraction > 0;
   const hasFlowers = parameters.health !== 'dead' && flowerFraction > 0;
-  const branchCount = isShrub ? 8 + Math.round(parameters.density * 4) : 8 + Math.round(parameters.density * 6);
-  const canopyCenter: Vector3Tuple = [0, height * (isShrub ? 0.52 : 0.72), 0];
+  const branchCount = isShrub
+    ? 8 + Math.round(parameters.density * 4)
+    : parameters.species === 'baobab'
+      ? 6 + Math.round(parameters.density * 4)
+      : 8 + Math.round(parameters.density * 6);
+  const canopyCenter: Vector3Tuple = [0, height * (isShrub ? 0.52 : parameters.species === 'baobab' ? 0.82 : 0.72), 0];
 
   function addWoodTube(
     mesh: VegetationMeshV4,
@@ -152,18 +226,25 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
         flare: isRoot ? wood.rootFlare : flare,
         rootExposure: isRoot ? parameters.rootExposure : 0,
         rootCount: isRoot ? wood.rootCount : 0,
+        ...(isRoot && trunkBulge ? { bulge: trunkBulge } : {}),
       },
     );
   }
 
   if (!isShrub) {
     if (useFusedWood) {
-      implicit.push({ curve: trunk, baseRadius: radius, tipRadius: radius * 0.045, flare: wood.rootFlare });
+      implicit.push({
+        curve: trunk,
+        baseRadius: radius,
+        tipRadius: parameters.species === 'baobab' ? radius * 0.34 : radius * 0.045,
+        flare: wood.rootFlare * (parameters.species === 'jatoba' ? 1.45 : parameters.species === 'banyan' ? 1.35 : 1),
+        ...(trunkBulge ? { bulge: trunkBulge } : {}),
+      });
       appendImplicitRootBranches(
         implicit,
         radius,
         phase,
-        parameters.rootExposure,
+        parameters.rootExposure * (parameters.species === 'jatoba' ? 1.25 : 1),
         wood.rootCount,
         fusion.rootLength,
         lod,
@@ -174,13 +255,23 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
         bark,
         trunk,
         radius,
-        radius * 0.045,
+        parameters.species === 'baobab' ? radius * 0.34 : radius * 0.045,
         lod === 0 ? 20 : lod === 1 ? 11 : 6,
         lod === 0 ? 14 : lod === 1 ? 9 : 6,
         0.25 + parameters.rootExposure * 0.32,
         phase,
         true,
       );
+    }
+
+    if (observer?.woodAnchor) {
+      const trunkSamples = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+      for (let s = 0; s < trunkSamples; s++) {
+        const st = 0.14 + (0.64 * s) / Math.max(1, trunkSamples - 1);
+        const pos = sampleCubicBezier(trunk, st);
+        const r = woodRadius(radius, radius * 0.045, st);
+        observer.woodAnchor(pos, r, `trunk-${s}`);
+      }
     }
   }
 
@@ -209,27 +300,55 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
     if (!hasLeaves && !hasFlowers) return;
     const rng = random(id);
     if (parameters.health === 'dry' && rng() < 0.31) return;
-    const cardCount = lod === 0 ? 3 : lod === 1 ? 2 : 1;
+    const cardCount = lod === 0 ? 4 : lod === 1 ? 2 : 1;
     const isHanging = parameters.species === 'willow' && !isShrub;
-    const rawLength = sprayRadius * options.leafScale * (0.85 + rng() * 0.32) * (isHanging ? 1.6 : 1);
+    const isEucalyptus = parameters.species === 'eucalyptus' && !isShrub;
+    // Naturally proportioned botanical shoots instead of giant flat billboard fans
+    const shootScale = isHanging ? 1.48 : isEucalyptus ? 1.10 : isShrub ? 0.92 : 0.78;
+    const rawLength = sprayRadius * options.leafScale * (0.84 + rng() * 0.30) * shootScale;
     const length = isHanging ? Math.min(rawLength, Math.max(0.12, base[1] * 0.84)) : rawLength;
 
     for (let j = 0; j < cardCount; j++) {
-      const cardAngle = angle + (j - (cardCount - 1) / 2) * 1.02 + (rng() - 0.5) * 0.48;
+      // Fan shoots cleanly around the twig axis with layered horizontal/elevated angles
+      const fanStep = cardCount > 1 ? (j / (cardCount - 1) - 0.5) * 2.15 : 0;
+      const cardAngle = angle + fanStep + (rng() - 0.5) * 0.42;
       const tilt = isHanging
         ? inner
-          ? -0.32 - rng() * 0.45
-          : -0.77 - rng() * 0.48
-        : isShrub
-          ? 0.03 + rng() * 0.48
-          : 0.17 + rng() * 0.65;
+          ? -0.32 - rng() * 0.42
+          : -0.78 - rng() * 0.44
+        : isEucalyptus
+          ? -0.22 - rng() * 0.36
+          : isShrub
+            ? 0.06 + rng() * 0.42
+            : j === 0
+              ? 0.38 + rng() * 0.36
+              : -0.06 + rng() * 0.42;
       const direction = polarPoint(cardAngle, 1, tilt);
-      const tint = Math.min(1, (inner ? 0.66 : 0.79) + rng() * 0.21);
-      const roll = (j % 2 === 0 ? 0.36 : -0.56) + rng() * 0.78;
+      const tint = Math.min(1, (inner ? 0.68 : 0.82) + rng() * 0.18);
+      // Keep roll gently bounded so leaves face sunlight & never slice edge-on like thin vertical blades
+      const roll = (j % 2 === 0 ? 0.18 : -0.18) + (rng() - 0.5) * 0.46;
       const tile = Math.floor(rng() * 4);
+      // Slight radial stagger around the twig node creates lush 3D cluster volume instead of pinch-point X intersections
+      const jitterR = length * (inner ? 0.08 : 0.12);
+      const cardBase: Vector3Tuple = [
+        base[0] + Math.cos(cardAngle) * jitterR,
+        base[1] + (j === 0 ? length * 0.06 : -length * 0.03),
+        base[2] + Math.sin(cardAngle) * jitterR,
+      ];
 
-      if (hasLeaves && rng() < options.leafDensity * leafFraction * (shape === 'open' ? 0.70 : 1)) {
-        appendFoliageCard(foliage, base, direction, length * (isHanging ? 0.69 : 1.02), length, roll, tile, canopyCenter, tint);
+      if (hasLeaves && rng() < options.leafDensity * leafFraction * (shape === 'open' ? 0.72 : 1)) {
+        const cardWidth = length * (isHanging ? 0.70 : isEucalyptus ? 0.76 : 0.96);
+        appendFoliageCard(
+          foliage,
+          cardBase,
+          direction,
+          cardWidth,
+          length,
+          roll,
+          tile,
+          canopyCenter,
+          tint,
+        );
       }
       if (!observer && hasFlowers && rng() < options.flowerDensity * flowerFraction) {
         const flowerLength = sprayRadius * options.flowerScale * (stage === 'buds' ? 0.57 : 0.86) * (0.82 + rng() * 0.34);
@@ -249,10 +368,19 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
     }
   }
 
+  const primaryLimbs: CubicBezierCurve[] = [];
+
+  const effectiveBranchStart =
+    parameters.branchStart !== undefined
+      ? options.branchStart
+      : !isIpe && (isSpecialTreeSpecies(parameters.species) || isOrchardSpecies(parameters.species))
+        ? profile.start
+        : options.branchStart;
+
   for (let i = 0; i < branchCount; i++) {
     const rng = random(`v3-limb-${i}`);
     const fraction = i / (branchCount - 1);
-    const t = options.branchStart + (Math.max(options.branchStart + 0.13, profile.end) - options.branchStart) * fraction;
+    const t = effectiveBranchStart + (Math.max(effectiveBranchStart + 0.13, profile.end) - effectiveBranchStart) * fraction;
     const angle = phase + i * GOLDEN_ANGLE + (rng() - 0.5) * (useOrganicWood ? 0.65 + wood.branchVariation * 0.9 : 0.65);
     const variability = useOrganicWood ? 1 + wood.branchVariation * 0.29 * Math.sin(i * 2.15 + phase) : 1;
     const lobes = useShapedCrown ? 0.86 + 0.20 * Math.cos(crown.crownLobes * (angle - phase) + fraction * 1.8) : 1;
@@ -297,6 +425,17 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
     const legacyRadius = radius * (isShrub ? 0.63 : 0.47 - 0.25 * t);
     const branchRadius =
       useOrganicWood && !isShrub ? Math.min(legacyRadius * 1.25, woodRadius(radius, radius * 0.045, t) * 0.62) : legacyRadius;
+
+    primaryLimbs.push(limb);
+    if (observer?.woodAnchor && !isShrub) {
+      for (const lt of [0.22, 0.46]) {
+        observer.woodAnchor(
+          sampleCubicBezier(limb, lt),
+          Math.max(0.02, woodRadius(branchRadius, branchRadius * 0.09, lt)),
+          `limb-${i}-${lt}`,
+        );
+      }
+    }
 
     if (useFusedWood) {
       implicit.push({ curve: limb, baseRadius: branchRadius, tipRadius: branchRadius * 0.09, flare: 0.28 });
@@ -345,7 +484,17 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
         useOrganicWood ? 0.12 : 0,
         twigAngle,
       );
-      emitSpray(twigEnd, twigAngle, leafSize * (0.83 + secondaryRandom() * 0.30), `spray-${i}-${slot}`);
+      emitSpray(twigEnd, twigAngle, leafSize * (0.86 + secondaryRandom() * 0.28), `spray-${i}-${slot}`);
+      if (lod === 0 && !isShrub) {
+        // Mid-twig leaf spray fills the crown seamlessly along the woody frame
+        emitSpray(
+          sampleCubicBezier(twig, 0.58),
+          twigAngle + (slot % 2 === 0 ? 0.58 : -0.58),
+          leafSize * 0.74,
+          `mid-${i}-${slot}`,
+          true,
+        );
+      }
 
       if (useShapedCrown && lod !== 2 && random(`v9-fill-${i}-${slot}`)() < crown.crownFill) {
         const extraBase = sampleCubicBezier(twig, 0.62);
@@ -401,6 +550,10 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
   if (useFusedWood) {
     const resolvedResolution = lod === 0 ? fusion.woodResolution : Math.max(32, Math.round(fusion.woodResolution * 0.62));
     appendFusedWood(bark, implicit, resolvedResolution, radius * fusion.junctionBlend * 0.42, wood.barkScale);
+  }
+
+  if (parameters.species === 'banyan' && !isShrub) {
+    appendBanyanAerialRoots(bark, primaryLimbs, radius, lod, random);
   }
 
   const result = [bark, foliage, flowers].filter(mesh => mesh.indices.length > 0);

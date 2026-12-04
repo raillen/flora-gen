@@ -31,6 +31,8 @@
 - [x] Recriar o motor de texturas e materiais PBR (`pbr-engine.ts` + `material-overrides.ts`) com geração determinística e cache LRU de 5 canais (`Albedo`, `Normal`, `Roughness`, `AO`, `Height`) para casca, folhagem, flores e estilo Pintado à Mão, com suporte a upload de texturas próprias ao vivo (viewport e GLB) e exportação em lote `.zip`.
 - [x] Alinhar fluxo de shaders, iluminação PMREM (`RoomEnvironment`), 4 cenários de estúdio, histórico Undo/Redo, travas por parâmetro, modal **Estúdio de Materiais**, modal **Arquivo e Exportação** e inspetor reorganizado em 4 abas (`Modelos`, `Geometria`, `Copa & Flora`, `Aparência`) à referência do PropCraft.
 - [x] Refinar raízes de contraforte das árvores, preenchimento e casca PBR dos arbustos, renderização sob demanda (`requestRender`) e eliminação de vazamento de `aoMap` no descarte GPU.
+- [x] Implementar as 14 árvores P0 e P1 do catálogo de vegetação: 4 coníferas (`Pinheiro`, `Abeto`, `Cipreste`, `Araucária` em `conifer-tree.ts`), 2 palmeiras (`Palmeira`, `Coqueiro` em `palm-tree.ts`) e 8 ornamentais floridas (`Jacarandá-mimoso`, `Flamboyant`, `Cerejeira`, `Quaresmeira`, `Manacá-da-serra` tricolor, `Magnólia`, `Paineira` barriguda e `Acácia`), com atlas PBR 5-canais dedicados, suporte aos 7 estilos artísticos, LOD 0–2 e filtros por família no catálogo (22 árvores no total).
+- [x] Implementar as 12 árvores P2 monumentais, especiais e de pomar (catálogo expandido para 34 árvores): conífera gigante `Sequoia` (`conifer-tree.ts`), 5 especiais (`Baobá` barrigudo, `Figueira` com raízes aéreas descendentes, `Eucalipto` com casca descamante e folhas pendentes, `Jatobá` e `Bonsai` em vaso cerâmico esmaltado via `bonsai-tree.ts`) e 6 frutíferas (`Macieira`, `Laranjeira`, `Limoeiro`, `Mangueira`, `Jabuticabeira` cauliflora no tronco e `Pessegueiro` com frutos 3D paramétricos em `orchard-fruits.ts`), com novos padrões PBR 5-canais, filtros de 7 famílias no catálogo e regressões em `tests/trees-p2-orchard.test.ts`.
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural
@@ -78,8 +80,8 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md)
 
-- [ ] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos e acabamento, mais seis estilos adicionais; núcleo geométrico, testes, build e WebGL verificados; revisão artística pendente)
-- [ ] Coníferas
+- [ ] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos e acabamento, 12 ornamentais floridas e seis estilos adicionais; núcleo geométrico, testes, build e WebGL verificados; revisão artística pendente)
+- [x] Coníferas (`Pinheiro`, `Abeto`, `Cipreste`, `Araucária` e `Sequoia`, com `conifer-tree.ts`, atlas PBR de agulhas/escamas, 7 estilos e LOD 0–2)
 - [ ] Arbustos (gerador independente V1, seis presets e sete estilos experimentais; testes, build e WebGL verificados; revisão artística pendente)
 - [ ] Flores
 - [ ] Gramíneas
@@ -128,7 +130,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [ ] Cogumelos
 - [ ] Samambaias
 - [ ] Cactos
-- [ ] Palmeiras
+- [x] Palmeiras (`Palmeira` e `Coqueiro` em `palm-tree.ts`, estipe anelado, palmito/cocos 3D, frondes pinadas PBR, 7 estilos e LOD 0–2)
 - [ ] Trepadeiras
 - [ ] Troncos caídos
 - [ ] Tocos
@@ -159,7 +161,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [ ] Plantações
 - [ ] Hortaliças
 - [ ] Frutas
-- [ ] Árvores frutíferas (futuro módulo Pomar: [especificação](docs/props/POMARES.md); sem implementação nesta etapa)
+- [x] Árvores frutíferas (`Macieira`, `Laranjeira`, `Limoeiro`, `Mangueira`, `Jabuticabeira` cauliflora e `Pessegueiro`, com frutos 3D paramétricos em `orchard-fruits.ts`, 7 estilos, PBR 5-canais e LOD 0–2; especificação de ciclos futuros em [POMARES.md](docs/props/POMARES.md))
 - [ ] Abóboras
 - [ ] Canteiros
 - [ ] Fardos de feno

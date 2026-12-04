@@ -1,11 +1,19 @@
-import type { TreeParameters } from '../../model/assets/tree';
+import type { OrnamentalPreset, TreeParameters } from '../../model/assets/tree';
 
-const singleFlowerPalettes = {
+const singleFlowerPalettes: Record<OrnamentalPreset, readonly [string, string, string, string]> = {
   'ipe-yellow': ['#a76812', '#e8ad28', '#f7d453', '#fff3b1'],
   'ipe-pink': ['#a04464', '#d66c9c', '#f5aac9', '#ffe9f1'],
   'ipe-purple': ['#723778', '#ae5dbb', '#dc90df', '#f4d0f2'],
   'ipe-white': ['#aa9879', '#e6d8b5', '#fff3df', '#fffefa'],
-} as const;
+  jacaranda: ['#3b2f8c', '#6e5ce6', '#9b8dff', '#dad4ff'],
+  flamboyant: ['#b5250e', '#ea4316', '#ff7b24', '#ffd859'],
+  cherry: ['#a8385a', '#f29cb8', '#ffd2e1', '#fff5f8'],
+  quaresmeira: ['#47126e', '#7e25b8', '#b04ce6', '#e0a6ff'],
+  manaca: ['#581f85', '#a158cf', '#e89cd1', '#fcf7ff'],
+  magnolia: ['#8e3552', '#dfb6c2', '#f7e9ec', '#fffcf8'],
+  paineira: ['#a67d2e', '#d63174', '#ff78ad', '#ffd2e4'],
+  acacia: ['#9e5f08', '#e69f0e', '#ffd12b', '#fff08a'],
+};
 
 /** Four RGBA cells: two individual frontal flowers, one side profile, one closed bud. */
 export function createSingleFlowerAtlasV5(parameters: TreeParameters): HTMLCanvasElement {

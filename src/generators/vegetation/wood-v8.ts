@@ -17,6 +17,7 @@ export interface ImplicitBranch {
   baseRadius: number;
   tipRadius: number;
   flare: number;
+  bulge?: number;
 }
 
 interface CurveSegment {
@@ -55,8 +56,11 @@ const CUBE_EDGES: readonly [number, number][] = [
 function sampleBranchSegments(branch: ImplicitBranch): CurveSegment[] {
   const segmentCount = 12;
   const result: CurveSegment[] = [];
-  const radiusAt = (t: number) =>
-    woodRadius(branch.baseRadius, branch.tipRadius, t) + branch.baseRadius * branch.flare * Math.pow(1 - t, 8);
+  const radiusAt = (t: number) => {
+    const bulgeT = clamp((t - 0.06) / 0.62);
+    const bottleBulge = branch.bulge ? branch.baseRadius * branch.bulge * Math.pow(Math.sin(Math.PI * bulgeT), 1.6) : 0;
+    return woodRadius(branch.baseRadius, branch.tipRadius, t) + branch.baseRadius * branch.flare * Math.pow(1 - t, 8) + bottleBulge;
+  };
   for (let index = 0; index < segmentCount; index++) {
     const t0 = index / segmentCount;
     const t1 = (index + 1) / segmentCount;

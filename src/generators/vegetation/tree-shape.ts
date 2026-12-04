@@ -6,10 +6,28 @@ export interface TreeBranch { points: Three.Vector3[]; startRadius: number; endR
 export interface CrownAnchor { position: Three.Vector3; scale: Three.Vector3; seed: string; tone: number; }
 export interface TreeShape { branches: TreeBranch[]; crowns: CrownAnchor[]; trunk: Three.CatmullRomCurve3; }
 const speciesProfiles: Record<TreeSpecies, { spread: number; rise: number; droop: number; crownY: number }> = {
-  oak:{spread:0.26,rise:0.17,droop:0.0,crownY:0.82},
-  willow:{spread:0.31,rise:0.16,droop:0.14,crownY:1.38},
-  maple:{spread:0.23,rise:0.22,droop:0.0,crownY:0.92},
-  birch:{spread:0.15,rise:0.27,droop:0.015,crownY:1.28}
+  oak: { spread: 0.26, rise: 0.17, droop: 0.0, crownY: 0.82 },
+  willow: { spread: 0.31, rise: 0.16, droop: 0.14, crownY: 1.38 },
+  maple: { spread: 0.23, rise: 0.22, droop: 0.0, crownY: 0.92 },
+  birch: { spread: 0.15, rise: 0.27, droop: 0.015, crownY: 1.28 },
+  pine: { spread: 0.24, rise: 0.12, droop: 0.02, crownY: 0.72 },
+  spruce: { spread: 0.21, rise: 0.08, droop: 0.08, crownY: 0.88 },
+  cypress: { spread: 0.10, rise: 0.28, droop: 0.0, crownY: 1.55 },
+  araucaria: { spread: 0.30, rise: 0.14, droop: 0.0, crownY: 0.56 },
+  palm: { spread: 0.26, rise: 0.12, droop: 0.16, crownY: 0.64 },
+  coconut: { spread: 0.28, rise: 0.10, droop: 0.20, crownY: 0.62 },
+  sequoia: { spread: 0.20, rise: 0.10, droop: 0.06, crownY: 1.05 },
+  baobab: { spread: 0.30, rise: 0.16, droop: 0.0, crownY: 0.62 },
+  banyan: { spread: 0.38, rise: 0.12, droop: 0.04, crownY: 0.68 },
+  eucalyptus: { spread: 0.22, rise: 0.24, droop: 0.10, crownY: 1.24 },
+  jatoba: { spread: 0.32, rise: 0.18, droop: 0.01, crownY: 0.78 },
+  bonsai: { spread: 0.36, rise: 0.10, droop: 0.02, crownY: 0.56 },
+  apple: { spread: 0.28, rise: 0.18, droop: 0.02, crownY: 0.84 },
+  orange: { spread: 0.24, rise: 0.18, droop: 0.01, crownY: 0.92 },
+  lemon: { spread: 0.25, rise: 0.17, droop: 0.03, crownY: 0.88 },
+  mango: { spread: 0.31, rise: 0.16, droop: 0.04, crownY: 0.80 },
+  jabuticaba: { spread: 0.26, rise: 0.19, droop: 0.02, crownY: 0.88 },
+  peach: { spread: 0.29, rise: 0.19, droop: 0.04, crownY: 0.82 },
 };
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createZipArchive, computeCrc32 } from '../src/export/zip';
 import { createParameterLockStore, createRecipeHistory } from '../src/model/assets/history';
+import { createTreeRecipe } from '../src/model/assets/tree';
+import type { TreeRecipe } from '../src/model/assets/tree';
 import { STUDIO_BACKDROP_PRESETS, getStudioBackdropPreset } from '../src/rendering/studio-presets';
+import { createTreePbrBundle } from '../src/rendering/vegetation/botanical-textures-v4';
+import { createBakedFlowerPbrPixels } from '../src/rendering/vegetation/flower-bake-v6';
 import {
   clearPbrEngineCache,
   generateBarkPbrPixels,
@@ -10,6 +14,7 @@ import {
   generatePainterlyPbrPixels,
   generateShrubFlowerPbrPixels,
   generateShrubLeafPbrPixels,
+  generateSingleFlowerPbrPixels,
   generateTreeFoliagePbrPixels,
 } from '../src/rendering/vegetation/pbr-engine';
 
@@ -49,6 +54,99 @@ test('PBR tree foliage and flower atlases produce cutout alpha, normals, AO, and
   const flowers = generateFlowerPbrPixels('ipe-yellow', undefined, 0.55, 128);
   assert.equal(flowers.normal.length, 128 * 128 * 4);
   assert.equal(flowers.ao.length, 128 * 128 * 4);
+
+  const singleFlowers = generateSingleFlowerPbrPixels('ipe-pink', undefined, 0.55, 128);
+  assert.equal(singleFlowers.albedo.length, 128 * 128 * 4);
+  assert.notDeepEqual(singleFlowers.albedo, flowers.albedo);
+});
+
+test('2x2 foliage PBR atlases keep clean transparent quadrant seams with zero cross-tile bleed', () => {
+  const size = 256;
+  const half = size >> 1;
+  const speciesToVerify = ['oak', 'apple', 'mango', 'spruce'] as const;
+
+  for (const species of speciesToVerify) {
+    const atlas = generateTreeFoliagePbrPixels(species, 'summer', 'healthy', undefined, 0.5, size);
+    let seamOpaquePixels = 0;
+    for (let i = 0; i < size; i++) {
+      // Check vertical center seam (x = half - 1 and x = half) and horizontal center seam (y = half - 1 and y = half)
+      const verticalLeft = (i * size + (half - 1)) * 4 + 3;
+      const verticalRight = (i * size + half) * 4 + 3;
+      const horizontalTop = ((half - 1) * size + i) * 4 + 3;
+      const horizontalBottom = (half * size + i) * 4 + 3;
+      if (
+        atlas.albedo[verticalLeft]! > 0 ||
+        atlas.albedo[verticalRight]! > 0 ||
+        atlas.albedo[horizontalTop]! > 0 ||
+        atlas.albedo[horizontalBottom]! > 0
+      ) {
+        seamOpaquePixels++;
+      }
+    }
+    assert.equal(seamOpaquePixels, 0, `${species} foliage atlas must not bleed across 2x2 quadrant seams`);
+
+    // Verify dilated edge pixels preserve non-zero RGB & height adjacent to opaque leaf borders
+    let dilatedNeighbors = 0;
+    for (let y = 2; y < size - 2; y++) {
+      for (let x = 2; x < size - 2; x++) {
+        const idx = (y * size + x) * 4;
+        if (atlas.albedo[idx + 3] === 0 && atlas.height[idx]! > 40) {
+          dilatedNeighbors++;
+        }
+      }
+    }
+    assert.ok(dilatedNeighbors > 400, `${species} foliage atlas must dilate height/RGB beyond cutout alpha to prevent normal edge artifacts`);
+  }
+});
+
+test('V6-V10 baked 4x4 flower PBR atlas populates all 13 tiles, responds to custom colors, and routes via createTreePbrBundle', () => {
+  const baseRecipe = createTreeRecipe('oak', 'PC-IPE-TEST');
+  const yellowRecipe: TreeRecipe = {
+    ...baseRecipe,
+    generatorVersion: 10,
+    parameters: {
+      ...baseRecipe.parameters,
+      ornamental: 'ipe-yellow',
+      bloomStage: 'bloom',
+      flowerModel: 'baked',
+    },
+  };
+  const customRecipe: TreeRecipe = {
+    ...yellowRecipe,
+    parameters: { ...yellowRecipe.parameters, flowerColor: '#cc2a7a' },
+  };
+
+  const bakedA = createBakedFlowerPbrPixels(yellowRecipe, 256);
+  const bakedB = createBakedFlowerPbrPixels(yellowRecipe, 256);
+  const bakedCustom = createBakedFlowerPbrPixels(customRecipe, 256);
+
+  assert.equal(bakedA.size, 256);
+  assert.deepEqual(bakedA, bakedB);
+  assert.notDeepEqual(bakedA.albedo, bakedCustom.albedo);
+
+  const tileSize = 64;
+  const expectedTiles = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15];
+  for (const tile of expectedTiles) {
+    const col = tile % 4;
+    const row = Math.floor(tile / 4);
+    let opaqueInTile = 0;
+    let transparentInTile = 0;
+    for (let y = 0; y < tileSize; y++) {
+      for (let x = 0; x < tileSize; x++) {
+        const alpha = bakedA.albedo[((row * tileSize + y) * bakedA.size + col * tileSize + x) * 4 + 3]!;
+        if (alpha > 200) opaqueInTile++;
+        if (alpha === 0) transparentInTile++;
+      }
+    }
+    assert.ok(opaqueInTile > 60, `tile ${tile} must contain rasterized blossom pixels`);
+    assert.ok(transparentInTile > 60, `tile ${tile} must preserve transparent silhouette cutout`);
+  }
+
+  const bundleV10 = createTreePbrBundle(yellowRecipe, 256);
+  assert.deepEqual(bundleV10.flowers, bakedA);
+
+  const bundleV5 = createTreePbrBundle({ ...yellowRecipe, generatorVersion: 5 }, 128);
+  assert.notDeepEqual(bundleV5.flowers.albedo, generateFlowerPbrPixels('ipe-yellow', undefined, yellowRecipe.parameters.surfaceRoughness, 128).albedo);
 });
 
 test('PBR shrub leaf, shrub flower, and painterly textures are deterministic and responsive', () => {

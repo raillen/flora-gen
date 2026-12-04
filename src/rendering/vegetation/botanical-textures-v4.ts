@@ -1,11 +1,20 @@
-import type { TreeParameters } from '../../model/assets/tree';
+import type { TreeParameters, TreeRecipe } from '../../model/assets/tree';
+import { createBakedFlowerPbrPixels } from './flower-bake-v6';
 import { pixelChannelToCanvas } from './material-overrides';
 import {
   generateBarkPbrPixels,
   generateFlowerPbrPixels,
+  generateSingleFlowerPbrPixels,
   generateTreeFoliagePbrPixels,
 } from './pbr-engine';
-import type { PbrPixelSet } from './pbr-engine';
+import type { BarkSpeciesId, PbrPixelSet } from './pbr-engine';
+
+function resolveBarkSpecies(parameters: TreeParameters): BarkSpeciesId {
+  if (parameters.ornamental === 'cherry') return 'cherry';
+  if (parameters.ornamental === 'paineira') return 'paineira';
+  if (parameters.ornamental) return 'ipe';
+  return parameters.species;
+}
 
 export interface BarkMapsV4 {
   albedo: HTMLCanvasElement;
@@ -21,9 +30,18 @@ export interface TreePbrBundle {
   flowers: PbrPixelSet;
 }
 
+function isTreeRecipe(source: TreeRecipe | TreeParameters): source is TreeRecipe {
+  return 'parameters' in source && 'generatorVersion' in source;
+}
+
 /** Generates complete 5-map PBR sets (Albedo, Normal, Roughness, AO, Height) for tree slots. */
-export function createTreePbrBundle(parameters: TreeParameters, resolution = 512): TreePbrBundle {
-  const species = parameters.ornamental ? 'ipe' : parameters.species;
+export function createTreePbrBundle(
+  source: TreeRecipe | TreeParameters,
+  resolution = 512,
+): TreePbrBundle {
+  const recipe = isTreeRecipe(source) ? source : undefined;
+  const parameters: TreeParameters = isTreeRecipe(source) ? source.parameters : source;
+  const species = resolveBarkSpecies(parameters);
   const ageReliefBoost = parameters.age === 'old' ? 1.15 : parameters.age === 'young' ? 0.72 : 1;
 
   const bark = generateBarkPbrPixels(
@@ -52,12 +70,30 @@ export function createTreePbrBundle(parameters: TreeParameters, resolution = 512
     resolution,
   );
 
-  const flowers = generateFlowerPbrPixels(
-    parameters.ornamental,
-    parameters.flowerColor,
-    parameters.surfaceRoughness,
-    resolution,
-  );
+  const hasFlowers =
+    parameters.ornamental !== undefined ||
+    (parameters.bloomStage !== undefined && parameters.bloomStage !== 'foliage');
+
+  let flowers: PbrPixelSet;
+  if (recipe && recipe.generatorVersion >= 6 && hasFlowers) {
+    // V6-V10 map baked cluster cards (tiles 0..10) and individual blossoms (tiles 12..15) onto a 4x4 atlas.
+    flowers = createBakedFlowerPbrPixels(recipe, resolution);
+  } else if (recipe && recipe.generatorVersion === 5 && hasFlowers) {
+    // V5 maps frontal/side/bud individual flowers onto a 2x2 atlas.
+    flowers = generateSingleFlowerPbrPixels(
+      parameters.ornamental,
+      parameters.flowerColor,
+      parameters.surfaceRoughness,
+      resolution,
+    );
+  } else {
+    flowers = generateFlowerPbrPixels(
+      parameters.ornamental,
+      parameters.flowerColor,
+      parameters.surfaceRoughness,
+      resolution,
+    );
+  }
 
   return { bark, foliage, flowers };
 }
@@ -66,7 +102,7 @@ export function createTreePbrBundle(parameters: TreeParameters, resolution = 512
 export function createBarkMapsV4(parameters: TreeParameters, resolution = 512): BarkMapsV4 {
   const pixels = generateBarkPbrPixels(
     {
-      species: parameters.ornamental ? 'ipe' : parameters.species,
+      species: resolveBarkSpecies(parameters),
       barkRelief: parameters.barkRelief ?? 0.8,
       barkFissures: parameters.barkFissures ?? 0.75,
       barkFibers: parameters.barkFibers ?? 0.65,

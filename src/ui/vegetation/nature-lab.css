@@ -743,6 +743,40 @@ body {
 }
 
 /* Model Preset Grid */
+.catalog-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.catalog-filter-btn {
+  flex: 0 1 auto;
+  min-height: 26px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  color: var(--fg-text-soft);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.catalog-filter-btn:hover {
+  border-color: var(--fg-border-strong);
+  color: var(--fg-text);
+  background: var(--fg-surface-muted);
+}
+
+.catalog-filter-btn.is-active {
+  border-color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+  color: var(--fg-accent);
+}
+
 .nature-catalog {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -764,6 +798,10 @@ body {
   text-align: center;
   gap: 6px;
   transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.nature-preset-card[hidden] {
+  display: none;
 }
 
 .nature-preset-card:hover {

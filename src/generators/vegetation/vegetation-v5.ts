@@ -18,8 +18,13 @@ import {
 } from '../../core/geometry/vector';
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
-import { flowerDefaultsV5 } from '../../model/assets/tree';
-import type { TreeRecipe } from '../../model/assets/tree';
+import { flowerDefaultsV5, isConiferSpecies, isOrchardSpecies, isPalmSpecies } from '../../model/assets/tree';
+import type { OrnamentalPreset, TreeRecipe } from '../../model/assets/tree';
+import { generateBonsaiTree } from './bonsai-tree';
+import { generateConiferTree } from './conifer-tree';
+import { appendOrchardFruits } from './orchard-fruits';
+import type { OrchardFruitAnchor } from './orchard-fruits';
+import { generatePalmTree } from './palm-tree';
 import { generateVegetationV4 } from './vegetation-v4';
 
 export type Vector = Vector3Tuple;
@@ -58,12 +63,69 @@ function toWorldSpace(
   return addVectors(base, addVectors(scaleVector(frame.right, x), addVectors(scaleVector(frame.up, y), scaleVector(frame.forward, z))));
 }
 
-const corollaPalettes = {
-  'ipe-yellow': [[0.72, 0.26, 0.018], [0.97, 0.64, 0.07], [1, 0.86, 0.24]],
-  'ipe-pink': [[0.36, 0.035, 0.105], [0.79, 0.26, 0.44], [1, 0.64, 0.80]],
-  'ipe-purple': [[0.20, 0.028, 0.24], [0.49, 0.12, 0.59], [0.87, 0.45, 0.90]],
-  'ipe-white': [[0.49, 0.38, 0.23], [0.86, 0.80, 0.64], [1, 0.97, 0.87]],
-} as const;
+const corollaPalettes: Record<OrnamentalPreset, readonly [ReadVector, ReadVector, ReadVector]> = {
+  'ipe-yellow': [[0.70, 0.18, 0.003], [1.0, 0.58, 0.005], [1.0, 0.84, 0.025]],
+  'ipe-pink': [[0.38, 0.008, 0.12], [0.86, 0.06, 0.36], [0.98, 0.22, 0.56]],
+  'ipe-purple': [[0.20, 0.010, 0.32], [0.54, 0.06, 0.76], [0.86, 0.28, 0.96]],
+  'ipe-white': [[0.62, 0.44, 0.06], [0.94, 0.92, 0.88], [1.0, 0.99, 0.98]],
+  jacaranda: [[0.14, 0.07, 0.46], [0.34, 0.24, 0.86], [0.60, 0.48, 0.99]],
+  flamboyant: [[0.88, 0.16, 0.008], [0.84, 0.024, 0.006], [0.98, 0.078, 0.012]],
+  cherry: [[0.62, 0.06, 0.22], [0.98, 0.42, 0.60], [1.0, 0.68, 0.80]],
+  quaresmeira: [[0.14, 0.006, 0.28], [0.40, 0.03, 0.68], [0.68, 0.14, 0.92]],
+  manaca: [[0.20, 0.02, 0.40], [0.56, 0.16, 0.82], [0.88, 0.56, 0.96]],
+  magnolia: [[0.46, 0.09, 0.22], [0.92, 0.74, 0.79], [1.0, 0.97, 0.93]],
+  paineira: [[0.92, 0.84, 0.46], [0.92, 0.14, 0.44], [1.0, 0.38, 0.64]],
+  acacia: [[0.64, 0.28, 0.005], [0.96, 0.60, 0.01], [1.0, 0.84, 0.06]],
+};
+
+// Manacá-da-serra signature tri-color flowering: white, rose-lilac, and deep royal violet simultaneously.
+const manacaTriPalettes: readonly (readonly [ReadVector, ReadVector, ReadVector])[] = [
+  [[0.66, 0.52, 0.16], [0.95, 0.94, 0.94], [1.0, 0.99, 1.0]],
+  [[0.46, 0.05, 0.26], [0.92, 0.32, 0.68], [0.99, 0.58, 0.84]],
+  [[0.12, 0.008, 0.30], [0.34, 0.04, 0.70], [0.58, 0.14, 0.90]],
+];
+
+function hashStringIndex(value: string, modulo: number): number {
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    h ^= value.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % modulo;
+}
+
+function hexToLinearRgb(hex: string): [number, number, number] | undefined {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return undefined;
+  const toLinear = (byte: number) => Math.pow(byte / 255, 2.2);
+  return [
+    toLinear(parseInt(clean.slice(0, 2), 16)),
+    toLinear(parseInt(clean.slice(2, 4), 16)),
+    toLinear(parseInt(clean.slice(4, 6), 16)),
+  ];
+}
+
+function resolveCorollaPalette(
+  parameters: TreeRecipe['parameters'],
+  flowerId?: string,
+): readonly [ReadVector, ReadVector, ReadVector] {
+  if (parameters.flowerColor) {
+    const mid = hexToLinearRgb(parameters.flowerColor);
+    if (mid) {
+      const throat: Vector = [mid[0] * 0.48 + 0.08, mid[1] * 0.36 + 0.03, mid[2] * 0.24 + 0.01];
+      const tip: Vector = [
+        Math.min(1, mid[0] * 1.18 + 0.08),
+        Math.min(1, mid[1] * 1.16 + 0.08),
+        Math.min(1, mid[2] * 1.14 + 0.06),
+      ];
+      return [throat, mid, tip];
+    }
+  }
+  if (parameters.ornamental === 'manaca' && flowerId) {
+    return manacaTriPalettes[hashStringIndex(flowerId, manacaTriPalettes.length)]!;
+  }
+  return corollaPalettes[parameters.ornamental ?? 'ipe-pink'];
+}
 
 export function corolla(mesh: FlowerMesh, flower: FlowerAnchor, recipe: TreeRecipe, bakeDetail = false): void {
   const { diameter, opening, tubeRatio, rotation, tint, bud } = flower;
@@ -73,7 +135,7 @@ export function corolla(mesh: FlowerMesh, flower: FlowerAnchor, recipe: TreeReci
   const rings = isV6OrNewer && bakeDetail ? 8 : recipe.lod === 0 ? (isV6OrNewer ? 5 : 4) : 3;
   const baseRadius = diameter * 0.5;
   const length = diameter * 0.90 * tubeRatio * (bud ? 0.72 : 1);
-  const palette = corollaPalettes[recipe.parameters.ornamental ?? 'ipe-pink'];
+  const palette = resolveCorollaPalette(recipe.parameters, flower.id);
   const ruffle = recipe.parameters.petalRuffle ?? flowerDefaultsV5.petalRuffle;
 
   function samplePoint(t: number, angle: number): Vector {
@@ -210,17 +272,18 @@ export function individualCards(mesh: FlowerMesh, flower: FlowerAnchor, recipe: 
 }
 
 export function pedicel(mesh: FlowerMesh, from: Vector, to: Vector, diameter: number): void {
-  const frame = createOrthonormalBasis(subtractVectors(to, from));
+  const target = mixVectors(from, to, 1.03);
+  const frame = createOrthonormalBasis(subtractVectors(target, from));
   const start = mesh.positions.length / 3;
-  const radius = diameter * 0.032;
-  const color: Vector = [0.22, 0.24, 0.065];
+  const radius = diameter * 0.020;
+  const color: Vector = [0.09, 0.11, 0.045];
   for (let row = 0; row <= 1; row++) {
     for (let side = 0; side <= 4; side++) {
       const angle = (side * TAU) / 4;
       const normal = addVectors(scaleVector(frame.right, Math.cos(angle)), scaleVector(frame.up, Math.sin(angle)));
       appendMeshVertex(
         mesh,
-        addVectors(row ? to : from, scaleVector(normal, radius * (row ? 0.66 : 1))),
+        addVectors(row ? target : from, scaleVector(normal, radius * (row ? 0.62 : 1))),
         normal,
         side / 4,
         row,
@@ -240,7 +303,9 @@ export function planCluster(recipe: TreeRecipe, anchor: SprayAnchor, force = fal
 
   const random = createAssetRandom(deriveAssetSeed(recipe.seed, `v5-cluster/${anchor.id}`));
   const stageDensity = stage === 'buds' ? 0.72 : stage === 'fading' ? 0.42 : 1;
-  const occupancy = (parameters.flowerDensity ?? 0.85) * stageDensity * (parameters.health === 'dry' ? 0.6 : 1) * (anchor.inner ? 0.55 : 0.92);
+  const density = parameters.flowerDensity ?? 0.85;
+  const innerWeight = anchor.inner ? 0.55 + 0.45 * clamp(density, 0, 1) : Math.min(1, 0.92 + 0.08 * clamp(density, 0, 1));
+  const occupancy = density * stageDensity * (parameters.health === 'dry' ? 0.6 : 1) * innerWeight;
   if (random() >= occupancy && !force) return [];
 
   const result: FlowerAnchor[] = [];
@@ -289,11 +354,41 @@ export function planCluster(recipe: TreeRecipe, anchor: SprayAnchor, force = fal
 }
 
 export function generateVegetationV5(recipe: TreeRecipe) {
+  if (recipe.parameters.form !== 'shrub') {
+    if (isConiferSpecies(recipe.parameters.species)) {
+      return generateConiferTree(recipe);
+    }
+    if (isPalmSpecies(recipe.parameters.species)) {
+      return generatePalmTree(recipe);
+    }
+    if (recipe.parameters.species === 'bonsai') {
+      return generateBonsaiTree(recipe);
+    }
+  }
   const anchors: SprayAnchor[] = [];
+  const fruitAnchors: OrchardFruitAnchor[] = [];
   let ground = 0;
   const woodAndLeaves = generateVegetationV4(recipe, {
-    spray(base, angle, _radius, id, inner) {
+    spray(base, angle, radius, id, inner) {
       anchors.push({ base: [...base], angle, id, inner });
+      if (!inner) {
+        fruitAnchors.push({
+          id,
+          position: [...base],
+          direction: [Math.cos(angle), 0, Math.sin(angle)],
+          radius,
+          isTrunk: false,
+        });
+      }
+    },
+    woodAnchor(position, radius, id) {
+      fruitAnchors.push({
+        id,
+        position: [...position],
+        direction: [0, 1, 0],
+        radius,
+        isTrunk: true,
+      });
     },
     ground(offset) {
       ground = offset;
@@ -323,6 +418,14 @@ export function generateVegetationV5(recipe: TreeRecipe) {
         individualCards(cards, flower, recipe);
       }
     }
+  }
+
+  if (
+    isOrchardSpecies(recipe.parameters.species)
+    && !recipe.parameters.ornamental
+    && recipe.parameters.form !== 'shrub'
+  ) {
+    appendOrchardFruits(stems, recipe.parameters.species, fruitAnchors, recipe);
   }
 
   const floralMeshes = [stems, cards, corollas].filter(mesh => mesh.indices.length > 0);
