@@ -281,3 +281,104 @@ test('all conifers, palms, and new ornamentals support stylized cartoon/all 7 st
     assert.equal(flowerPbr.albedo.length, 64 * 64 * 4);
   }
 });
+
+test('custom flowerColor recolors Ipê across V5 corollas, PBR maps, and Cartoon style including white and purple hues', () => {
+  const baseIpe = buildOrnamentalRecipe('ipe-yellow', 'IPE-COLOR-01', 0);
+  const baseIpeCartoon = buildOrnamentalRecipe('ipe-yellow', 'IPE-COLOR-01', 2);
+  const purpleV5 = parseTreeRecipe({
+    ...baseIpe,
+    parameters: { ...baseIpe.parameters, flowerModel: 'hybrid', flowerColor: '#9c42d8' },
+  });
+  const whiteV5 = parseTreeRecipe({
+    ...baseIpe,
+    parameters: { ...baseIpe.parameters, flowerModel: 'hybrid', flowerColor: '#f8f5ec' },
+  });
+
+  const avgRgb = (colors: readonly number[]): [number, number, number] => {
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    const count = colors.length / 3;
+    for (let i = 0; i < colors.length; i += 3) {
+      r += colors[i]!;
+      g += colors[i + 1]!;
+      b += colors[i + 2]!;
+    }
+    return [r / count, g / count, b / count];
+  };
+
+  const nativeWhiteV5 = parseTreeRecipe({
+    ...buildOrnamentalRecipe('ipe-white', 'IPE-COLOR-01', 0),
+    parameters: { ...buildOrnamentalRecipe('ipe-white', 'IPE-COLOR-01', 0).parameters, flowerModel: 'hybrid' },
+  });
+  const purpleCorollas = findMesh(generateVegetationV5(purpleV5).meshes, 'corollas')!;
+  const whiteCorollas = findMesh(generateVegetationV5(whiteV5).meshes, 'corollas')!;
+  const nativeWhiteCorollas = findMesh(generateVegetationV5(nativeWhiteV5).meshes, 'corollas')!;
+  const purpleAvg = avgRgb(purpleCorollas.colors);
+  const whiteAvg = avgRgb(whiteCorollas.colors);
+  const nativeWhiteAvg = avgRgb(nativeWhiteCorollas.colors);
+  assert.ok(purpleAvg[2] > purpleAvg[1] * 2.5, 'purple custom flowerColor keeps violet-blue dominance');
+  assert.ok(
+    whiteAvg[0] > 0.65 && whiteAvg[1] > 0.58 && whiteAvg[2] > 0.40 && Math.abs(whiteAvg[2] - nativeWhiteAvg[2]) < 0.08,
+    'white custom flowerColor matches native ipe-white cream petals with honey throat',
+  );
+
+  const yellowCartoon = generateCartoonTree(parseTreeRecipe({ ...baseIpeCartoon, style: 'cartoon' }));
+  const pinkCartoon = generateCartoonTree(
+    parseTreeRecipe({
+      ...baseIpeCartoon,
+      style: 'cartoon',
+      parameters: { ...baseIpeCartoon.parameters, flowerColor: '#f03e8e' },
+    }),
+  );
+  const yellowFlow = findMesh(yellowCartoon.meshes, 'flowers')!;
+  const pinkFlow = findMesh(pinkCartoon.meshes, 'flowers')!;
+  assert.notDeepEqual(avgRgb(yellowFlow.colors), avgRgb(pinkFlow.colors), 'cartoon style honors custom flowerColor');
+});
+
+test('all 9 flowering tree species emit distinct, botanically specific 3D corolla geometry with finite normals', () => {
+  const distinctSpecies: readonly OrnamentalPreset[] = [
+    'ipe-yellow',
+    'jacaranda',
+    'flamboyant',
+    'cherry',
+    'quaresmeira',
+    'manaca',
+    'magnolia',
+    'paineira',
+    'acacia',
+  ];
+
+  const signatures = new Map<string, string>();
+  for (const species of distinctSpecies) {
+    const lod0 = parseTreeRecipe({
+      ...buildOrnamentalRecipe(species, 'MORPH-TEST-01', 0),
+      parameters: { ...buildOrnamentalRecipe(species, 'MORPH-TEST-01', 0).parameters, flowerModel: 'corolla' },
+    });
+    const lod2 = parseTreeRecipe({
+      ...buildOrnamentalRecipe(species, 'MORPH-TEST-01', 2),
+      parameters: { ...buildOrnamentalRecipe(species, 'MORPH-TEST-01', 2).parameters, flowerModel: 'corolla' },
+    });
+
+    const m0 = findMesh(generateVegetationV5(lod0).meshes, 'corollas');
+    const m2 = findMesh(generateVegetationV5(lod2).meshes, 'corollas');
+    assert.ok(m0 && m0.indices.length > 0, `${species}: LOD0 corolla mesh must have triangles`);
+    assert.ok(m2 && m2.indices.length > 0, `${species}: LOD2 corolla mesh must have triangles`);
+    assert.ok(m0.indices.length > m2.indices.length, `${species}: LOD0 must have more corolla triangles than LOD2`);
+    assert.ok(m0.positions.every(Number.isFinite), `${species}: positions finite`);
+    assert.ok(m0.normals.every(Number.isFinite), `${species}: normals finite`);
+
+    // Compare normalized first-flower spatial signature so every species is structurally distinct.
+    const posHash = m0.positions
+      .slice(0, 48)
+      .map(v => v.toFixed(4))
+      .join(',');
+    const sig = `${m0.indices.length}:${posHash}`;
+    for (const [otherSpecies, otherSig] of signatures) {
+      assert.notEqual(sig, otherSig, `${species} must have distinct 3D flower geometry from ${otherSpecies}`);
+    }
+    signatures.set(species, sig);
+  }
+});
+
+

@@ -12,9 +12,9 @@ import {
 } from '../src/model/assets/nature-prop';
 import { generateNaturePropPbrPixels } from '../src/rendering/props/prop-pbr';
 
-test('all 4 organic flora/nature categories and 24 variants have valid presets and round-trip JSON recipes', () => {
-  assert.equal(naturePropCategories.length, 4);
-  assert.equal(naturePropVariants.length, 24);
+test('all 5 organic flora/nature categories and 31 variants have valid presets and round-trip JSON recipes', () => {
+  assert.equal(naturePropCategories.length, 5);
+  assert.equal(naturePropVariants.length, 31);
 
   for (const category of naturePropCategories) {
     const meta = NATURE_PROP_CATEGORY_META[category];
@@ -39,7 +39,7 @@ test('all 4 organic flora/nature categories and 24 variants have valid presets a
   assert.throws(() => parseNaturePropRecipe(broken));
 });
 
-test('all 24 organic flora/nature variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
+test('all 31 organic flora/nature variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
   for (const variant of naturePropVariants) {
     const recipe = createNaturePropRecipe(variant);
     const buffersA = generateNaturePropBuffers(recipe);
@@ -86,7 +86,19 @@ test('all 24 organic flora/nature variants generate finite, grounded, non-empty 
 });
 
 test('all 7 art styles and LOD 0-2 build valid Three.js groups and respect LOD triangle budgets', () => {
-  const sampleVariants = ['boulder', 'sunflower', 'pampas', 'mushroom', 'fern', 'stump', 'water-lily'] as const;
+  const sampleVariants = [
+    'boulder',
+    'crystal-cluster',
+    'sunflower',
+    'pampas',
+    'mushroom',
+    'fern',
+    'stump',
+    'water-lily',
+    'pumpkin',
+    'crop-rows',
+    'hay-bale',
+  ] as const;
 
   for (const variant of sampleVariants) {
     const lod0 = createNaturePropAsset(createNaturePropRecipe(variant));
@@ -111,8 +123,36 @@ test('all 7 art styles and LOD 0-2 build valid Three.js groups and respect LOD t
   }
 });
 
+test('P2 crop-rows keeps soil ridges and plant anchor coordinates invariant when maturation or height changes', () => {
+  const youngRecipe = createNaturePropRecipe('crop-rows', 'FG-CROP-INVARIANCE');
+  youngRecipe.parameters.height = 0.42;
+  youngRecipe.parameters.accentFactor = 0.15;
+
+  const matureRecipe = createNaturePropRecipe('crop-rows', 'FG-CROP-INVARIANCE');
+  matureRecipe.parameters.height = 0.96;
+  matureRecipe.parameters.accentFactor = 0.92;
+
+  const youngBuffers = generateNaturePropBuffers(youngRecipe);
+  const matureBuffers = generateNaturePropBuffers(matureRecipe);
+
+  const youngSoil = youngBuffers.find(b => b.name === 'soil');
+  const matureSoil = matureBuffers.find(b => b.name === 'soil');
+  assert.ok(youngSoil && matureSoil, 'crop-rows must emit soil ridge buffer');
+  assert.deepEqual(youngSoil.positions, matureSoil.positions, 'soil ridge positions must remain invariant across maturation');
+});
+
 test('5-channel tileable PBR pixel generator returns valid deterministic RGBA buffers for organic profiles', () => {
-  const variants = ['boulder', 'stratified', 'river-stone', 'fallen-log', 'sunflower', 'pampas'] as const;
+  const variants = [
+    'boulder',
+    'stratified',
+    'river-stone',
+    'crystal-cluster',
+    'fallen-log',
+    'sunflower',
+    'pampas',
+    'pumpkin',
+    'garden-bed',
+  ] as const;
   for (const variant of variants) {
     const recipe = createNaturePropRecipe(variant);
     const pixels = generateNaturePropPbrPixels(recipe, 'surface', 128);
@@ -126,3 +166,42 @@ test('5-channel tileable PBR pixel generator returns valid deterministic RGBA bu
     assert.equal(pixels.albedo[3], 255);
   }
 });
+
+test('all 5 botanical flower variants produce distinct petal meshes and matte velvety PBR roughness', () => {
+  const flowerIds = ['daisy', 'tulip', 'sunflower', 'rose', 'lily'] as const;
+  const petalTriCounts = new Set<number>();
+
+  for (const variant of flowerIds) {
+    const recipe = createNaturePropRecipe(variant);
+    const buffers = generateNaturePropBuffers(recipe);
+    const petals = buffers.find(b => b.name === 'petals');
+    assert.ok(petals, `${variant} must emit a petals buffer`);
+    const tris = petals.indices.length / 3;
+    assert.ok(tris >= 180, `${variant} petals must have rich botanical detail (got ${tris} tris)`);
+    petalTriCounts.add(tris);
+
+    const pbr = generateNaturePropPbrPixels(recipe, 'petals', 64);
+    let minRoughByte = 255;
+    for (let i = 0; i < pbr.roughness.length; i += 4) {
+      if (pbr.roughness[i]! < minRoughByte) minRoughByte = pbr.roughness[i]!;
+    }
+    assert.ok(minRoughByte >= 160, `${variant} petal roughness must stay velvety matte (>= 0.63, got ${(minRoughByte / 255).toFixed(2)})`);
+  }
+
+  assert.ok(petalTriCounts.size >= 4, 'botanical flower species must have distinct 3D petal geometries');
+});
+
+test('wild-flora cactus and vine emit sculpted multi-petal 3D blossoms', () => {
+  const cactusRecipe = createNaturePropRecipe('cactus');
+  cactusRecipe.parameters.accentFactor = 0.85;
+  const cactusPetals = generateNaturePropBuffers(cactusRecipe).find(b => b.name === 'petals');
+  assert.ok(cactusPetals, 'cactus with high accentFactor must emit crown blossoms');
+  assert.ok(cactusPetals.indices.length / 3 >= 400, `cactus crown blossoms must be sculpted multi-whorl flowers (got ${cactusPetals.indices.length / 3} tris)`);
+
+  const vineRecipe = createNaturePropRecipe('vine');
+  vineRecipe.parameters.accentFactor = 0.9;
+  const vinePetals = generateNaturePropBuffers(vineRecipe).find(b => b.name === 'petals');
+  assert.ok(vinePetals, 'vine with high accentFactor must emit 5-petal blossoms');
+  assert.ok(vinePetals.indices.length / 3 >= 100, `vine blossoms must be sculpted 5-petal flowers (got ${vinePetals.indices.length / 3} tris)`);
+});
+

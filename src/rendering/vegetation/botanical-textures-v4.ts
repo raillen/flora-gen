@@ -68,6 +68,7 @@ export function createTreePbrBundle(
     parameters.leafColor,
     parameters.surfaceRoughness,
     resolution,
+    parameters.ornamental,
   );
 
   const hasFlowers =
@@ -144,6 +145,7 @@ export function createFoliageAtlasV4(parameters: TreeParameters, resolution = 51
     parameters.leafColor,
     parameters.surfaceRoughness,
     resolution,
+    parameters.ornamental,
   );
   return pixelChannelToCanvas(pixels, 'albedo');
 }

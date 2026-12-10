@@ -44,3 +44,25 @@ test('aquatic recipe rejects invalid seeds, dimensions and fractional count',()=
   const high=generateAquaticAsset(parseAquaticRecipe({...current,botany:{...current.botany,petalLayers:5,rimHeight:.18}}));
   try{assert.ok(high.triangles>low.triangles);assert.notEqual(serializeAssetObject(low.group),serializeAssetObject(high.group));}finally{low.dispose();high.dispose();}
 });
+
+test('flowering aquatic species generate distinct species-specific 3D flower geometry',()=>{
+  const flowering=['victoria','nymphaea','lotus','hyacinth'] as const;
+  const petalCounts=new Set<number>();
+  for(const species of flowering){
+    const asset=generateAquaticAsset(createAquaticRecipe(species));
+    try{
+      const petal=asset.group.children.find(child=>child.name==='petal') as Three.Mesh|undefined;
+      const center=asset.group.children.find(child=>child.name==='center') as Three.Mesh|undefined;
+      assert.ok(petal&&center,`${species} must emit petal and center meshes`);
+      const tris=petal.geometry.getAttribute('position').count/3;
+      assert.ok(tris>=200,`${species} must emit sculpted 3D flower geometry (got ${tris} tris)`);
+      petalCounts.add(tris);
+      if(species==='hyacinth'){
+        const eye=asset.group.children.find(child=>child.name==='eye') as Three.Mesh|undefined;
+        assert.ok(eye&&eye.geometry.getAttribute('position').count>=90,'hyacinth must emit outward dorsal peacock-eye banner petals');
+      }
+    }finally{asset.dispose();}
+  }
+  assert.equal(petalCounts.size,4,'victoria, nymphaea, lotus, and hyacinth must have distinct 3D flower geometries');
+});
+

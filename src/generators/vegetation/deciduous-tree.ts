@@ -260,13 +260,10 @@ export function populateTreeV3(
       } else if (data.name === 'foliage' && recipe.parameters.leafColor) {
         baseColor = recipe.parameters.leafColor;
         useVertexColors = false;
-      } else if ((data.name === 'flowers' || isCorolla) && recipe.parameters.flowerColor) {
+      } else if ((data.name === 'flowers' || isCorolla) && recipe.parameters.flowerColor && recipe.style !== 'cartoon') {
         baseColor = recipe.parameters.flowerColor;
         useVertexColors = false;
       }
-    } else if (isCorolla && recipe.parameters.flowerColor) {
-      baseColor = recipe.parameters.flowerColor;
-      useVertexColors = false;
     }
 
     const pedicelRoughness =

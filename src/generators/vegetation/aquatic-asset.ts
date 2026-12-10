@@ -76,6 +76,10 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
     const q=new Three.Quaternion().setFromAxisAngle(point(0,1,0),angle);
     batch.add(geometry,new Three.Matrix4().compose(position,q,scale));
   }
+  function addOriented(slot:Slot,geometry:Three.BufferGeometry,position:Three.Vector3,quaternion:Three.Quaternion,scale=point(1,1,1)):void {
+    let batch=batches.get(slot);if(!batch){batch=new MeshBatch();batches.set(slot,batch);}
+    batch.add(geometry,new Three.Matrix4().compose(position,quaternion,scale));
+  }
   function tube(slot:Slot,start:Three.Vector3,end:Three.Vector3,radius:number,bulge=1):void {
     const delta=end.clone().sub(start);if(delta.lengthSq()<1e-12)return;
     const geometry=new Three.CylinderGeometry(radius*.7,radius,delta.length(),Math.max(4,segments/4),1);
@@ -93,35 +97,211 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
     });
     add(slot,geometry,origin,angle);
   }
-  function flower(origin:Three.Vector3,size:number,lotus=false,eye=false):void {
-    const layers=eye?1:botany?Math.max(1,botany.petalLayers-lod*2):lod===0?3:lod===1?2:1;
-    for(let layer=0;layer<layers;layer++){
-      const petals=eye?6:Math.max(5,Math.round((botany?(lotus?15:14):(lotus?12:10))/(lod+1)));
-      for(let i=0;i<petals;i++){
-        const a=TAU*i/petals+layer*.29;
-        const layerRatio=layer/Math.max(1,layers-1);
-        if(botany){
-          const jitter=1+botany.variation*.10*Math.sin(i*3.71+layer);
-          blade(origin,a,size*(.52-.29*layerRatio)*botany.opening*jitter,size*(eye?.35:.27)*(1-.23*layerRatio),size*(.17+.42*layerRatio+.35*(1-botany.opening)),eye&&i===0?'eye':'petal',true);
-        }else blade(origin,a,size*(.5-layer*.10),size*(eye?.32:.26),size*(.12+layer*.16),eye&&i===0?'eye':'petal',true);
+  /** Sculpted 3D botanical petal surface supporting rounded spoon-cupped or crisp star-pointed apices. */
+  function sculptedPetal(options:{
+    length:number;width:number;pitch:number;cup:number;recurve:number;tipRoundness:number;
+    baseWidth?:number;arch?:number;phase?:number;rows?:number;cols?:number;
+  }):Three.BufferGeometry {
+    const rows=options.rows??(lod===0?7:lod===1?4:2);
+    const cols=options.cols??(lod===0?4:2);
+    const baseW=options.baseWidth??.24;
+    const arch=options.arch??0;
+    const phase=options.phase??0;
+    const cosP=Math.cos(options.pitch),sinP=Math.sin(options.pitch);
+    return surface(rows,cols,(u,v)=>{
+      const s=(u-.5)*2;
+      let profile:number;
+      if(options.tipRoundness>0){
+        const basal=Math.min(1,baseW+(1-baseW)*Math.pow(Math.min(1,v/.42),.72));
+        const apical=Math.pow(Math.max(0,1-v*v),options.tipRoundness);
+        profile=Math.max(.02,basal*apical);
+      }else{
+        profile=Math.max(.02,Math.sin(Math.PI*Math.pow(v,.76)));
+      }
+      const x=s*options.width*.5*profile;
+      const envelope=Math.sin(Math.PI*Math.pow(v,.72));
+      const localCup=options.cup*s*s*envelope;
+      const ripple=botany?botany.variation*options.width*.035*Math.sin(v*15+phase+u*5)*envelope:0;
+      const along=options.length*v;
+      const lift=arch*Math.sin(Math.PI*v)-options.recurve*v*v*options.length+localCup+ripple;
+      return point(x,along*sinP+lift*cosP,along*cosP-lift*sinP);
+    });
+  }
+  /** Victoria amazonica: grand multi-whorl rosette with burgundy calyx, recurved outer petals, cupped inner crown, and golden staminode ring. */
+  function victoriaFlower(origin:Three.Vector3,size:number):void {
+    const opening=botany?botany.opening:1;
+    const baseLayers=botany?Math.max(1,botany.petalLayers-lod):lod===0?4:lod===1?2:1;
+    const totalWhorls=lod===0?baseLayers+1:baseLayers;
+    // 4 broad curved burgundy-brown calyx sepals cradling the base
+    for(let s=0;s<4;s++){
+      const a=TAU*s/4+.35;
+      const sepal=sculptedPetal({length:size*.54,width:size*.28,pitch:-.06,cup:size*.04,recurve:.16,tipRoundness:.36,baseWidth:.32,rows:lod===0?5:2,cols:2});
+      add('rim',sepal,origin.clone().add(point(0,-size*.015,0)),a);
+    }
+    for(let w=0;w<totalWhorls;w++){
+      const ratio=totalWhorls===1?.5:w/(totalWhorls-1);
+      const count=Math.max(6,Math.round((16-w*1.6)/(lod===0?1:lod===1?1.5:2.4)));
+      const petalLen=size*(.58-.24*ratio)*(.82+.22*opening);
+      const petalW=size*(.25-.06*ratio);
+      const pitch=.08+ratio*1.12+(1-opening)*.32;
+      const recurve=ratio<.45?.22*(1-ratio*2):-.16*(ratio-.45);
+      const cup=size*(.03+.06*ratio+.03*p.curl);
+      for(let i=0;i<count;i++){
+        const a=TAU*i/count+w*.43;
+        const jitter=botany?1+botany.variation*.08*Math.sin(i*3.7+w):1;
+        const geom=sculptedPetal({length:petalLen*jitter,width:petalW,pitch,cup,recurve,tipRoundness:.46,baseWidth:.28,arch:size*.04*(1-ratio),phase:i*1.7+w});
+        add('petal',geom,origin.clone().add(point(0,size*.025*ratio,0)),a);
       }
     }
-    if(botany&&lotus){
-      const crown=origin.clone().add(point(0,size*.21,0));
-      add('center',new Three.CylinderGeometry(size*.15,size*.075,size*.15,Math.max(8,segments/2)),crown);
-      if(lod<2)for(let seed=0;seed<(lod===0?21:9);seed++){
-        const a=seed*2.399963,r=size*.115*Math.sqrt((seed+.5)/(lod===0?21:9));
-        add('rim',new Three.SphereGeometry(size*.012,6,3),crown.clone().add(point(Math.cos(a)*r,size*.077,Math.sin(a)*r)),0,point(1,.35,1));
-      }
-    }else add('center',new Three.SphereGeometry(size*(lotus?.17:.10),Math.max(6,segments/2),4),origin.clone().add(point(0,size*.12,0)),0,point(1,.65,1));
-    if(botany&&!eye&&lod<2){
-      const stamens=lod===0?24:12;
-      for(let i=0;i<stamens;i++){
-        const a=i*TAU/stamens,r=size*(lotus?.18:.115);
-        const base=origin.clone().add(point(Math.cos(a)*r*.72,size*.09,Math.sin(a)*r*.72));
-        const tip=origin.clone().add(point(Math.cos(a)*r,size*.25,Math.sin(a)*r));
+    // Lush creamy-golden central staminode crown and stigma basin
+    add('center',new Three.CylinderGeometry(size*.14,size*.09,size*.09,Math.max(8,segments/2)),origin.clone().add(point(0,size*.075,0)));
+    if(lod<2){
+      const staminodes=lod===0?30:14;
+      for(let i=0;i<staminodes;i++){
+        const a=TAU*i/staminodes,r=size*.145;
+        const base=origin.clone().add(point(Math.cos(a)*r*.75,size*.06,Math.sin(a)*r*.75));
+        const tip=origin.clone().add(point(Math.cos(a)*r*1.08,size*.22,Math.sin(a)*r*1.08));
         tube('center',base,tip,size*.009);
       }
+    }
+  }
+  /** Nymphaea lotus: crisp floating star-burst water lily with 4 flat green sepals, slender pointed radiating petals, and curved golden stamen crown. */
+  function nymphaeaFlower(origin:Three.Vector3,size:number):void {
+    const opening=botany?botany.opening:1;
+    const whorls=botany?Math.max(1,botany.petalLayers-lod):lod===0?3:lod===1?2:1;
+    // 4 pointed green outer sepals lying flat on the water surface
+    for(let s=0;s<4;s++){
+      const a=TAU*s/4+.785;
+      const sepal=sculptedPetal({length:size*.58,width:size*.18,pitch:.05,cup:size*.018,recurve:.04,tipRoundness:0,rows:lod===0?5:2,cols:2});
+      add('leaf',sepal,origin.clone().add(point(0,-size*.008,0)),a);
+    }
+    for(let w=0;w<whorls;w++){
+      const ratio=whorls===1?.4:w/(whorls-1);
+      const count=Math.max(6,Math.round((12-w)/(lod===0?1:lod===1?1.4:2.1)));
+      const petalLen=size*(.58-.16*ratio)*(.84+.20*opening);
+      const petalW=size*(.21-.04*ratio);
+      const pitch=.14+ratio*.78+(1-opening)*.30;
+      const cup=size*(.028+.035*ratio+.02*p.curl);
+      for(let i=0;i<count;i++){
+        const a=TAU*i/count+w*.26;
+        const jitter=botany?1+botany.variation*.07*Math.sin(i*4.1+w):1;
+        const geom=sculptedPetal({length:petalLen*jitter,width:petalW,pitch,cup,recurve:.03*(1-ratio),tipRoundness:0,arch:size*.025,phase:i*2.1+w});
+        add('petal',geom,origin.clone().add(point(0,size*.015*ratio,0)),a);
+      }
+    }
+    // Golden radiating stamen sunburst & stigma disc
+    add('center',new Three.CylinderGeometry(size*.12,size*.08,size*.06,Math.max(8,segments/2)),origin.clone().add(point(0,size*.05,0)));
+    if(lod<2){
+      const stamens=lod===0?28:14;
+      for(let i=0;i<stamens;i++){
+        const a=TAU*i/stamens,ring=i%2===0?1:.76,r=size*.13*ring;
+        const base=origin.clone().add(point(Math.cos(a)*r*.65,size*.045,Math.sin(a)*r*.65));
+        const tip=origin.clone().add(point(Math.cos(a)*r*1.12,size*(.18+.05*ring),Math.sin(a)*r*1.12));
+        tube('center',base,tip,size*.008);
+      }
+    }
+  }
+  /** Nelumbo nucifera: elevated sacred goblet of broad, plush spoon-cupped rounded boat petals cradling the iconic pitted seed receptacle. */
+  function lotusFlower(origin:Three.Vector3,size:number):void {
+    const opening=botany?botany.opening:1;
+    const whorls=botany?Math.max(1,botany.petalLayers-lod):lod===0?3:lod===1?2:1;
+    // Small olive-green outer calyx bracts cupping the base
+    for(let s=0;s<4;s++){
+      const a=TAU*s/4+.4;
+      const bract=sculptedPetal({length:size*.32,width:size*.18,pitch:.18,cup:size*.04,recurve:.12,tipRoundness:.44,baseWidth:.34,rows:lod===0?4:2,cols:2});
+      add('stem',bract,origin.clone().add(point(0,-size*.02,0)),a);
+    }
+    for(let w=0;w<whorls;w++){
+      const ratio=whorls===1?.5:w/(whorls-1);
+      const count=Math.max(5,Math.round((9-w*.8)/(lod===0?1:lod===1?1.3:1.8)));
+      const petalLen=size*(.64-.12*ratio)*(.84+.20*opening);
+      const petalW=size*(.39-.05*ratio);
+      const pitch=.24+ratio*.92+(1-opening)*.30;
+      const cup=size*(.095+.045*ratio+.04*p.curl);
+      const recurve=ratio<.35?.14:-.18*(ratio-.2);
+      for(let i=0;i<count;i++){
+        const a=TAU*i/count+w*.46;
+        const jitter=botany?1+botany.variation*.07*Math.sin(i*3.1+w):1;
+        const geom=sculptedPetal({length:petalLen*jitter,width:petalW,pitch,cup,recurve,tipRoundness:.40,baseWidth:.26,arch:size*.065,phase:i*1.9+w});
+        add('petal',geom,origin.clone().add(point(0,size*.025*ratio,0)),a);
+      }
+    }
+    // Iconic obconical flat-topped lotus seed pod with sunken Fibonacci carpels + golden stamen halo
+    const crown=origin.clone().add(point(0,size*.18,0));
+    add('center',new Three.CylinderGeometry(size*.165,size*.075,size*.17,Math.max(8,segments/2)),crown);
+    if(lod<2){
+      const seeds=lod===0?21:9;
+      for(let seed=0;seed<seeds;seed++){
+        const a=seed*2.399963,r=size*.128*Math.sqrt((seed+.5)/seeds);
+        add('rim',new Three.SphereGeometry(size*.014,6,3),crown.clone().add(point(Math.cos(a)*r,size*.086,Math.sin(a)*r)),0,point(1,.32,1));
+      }
+      const stamens=lod===0?26:12;
+      for(let i=0;i<stamens;i++){
+        const a=TAU*i/stamens,r=size*.19;
+        const base=origin.clone().add(point(Math.cos(a)*r*.68,size*.08,Math.sin(a)*r*.68));
+        const tip=origin.clone().add(point(Math.cos(a)*r*1.02,size*.26,Math.sin(a)*r*1.02));
+        tube('center',base,tip,size*.0085);
+      }
+    }
+  }
+  /** Pontederia/Eichhornia crassipes: outward-facing bilateral 6-tepal funnel blossom with enlarged upright dorsal peacock-eye banner tepal. */
+  function hyacinthBlossom(spikeAnchor:Three.Vector3,azimuth:number,size:number):void {
+    const forward=point(Math.cos(azimuth)*.90,.44,Math.sin(azimuth)*.90).normalize();
+    const right=point(-Math.sin(azimuth),0,Math.cos(azimuth)).normalize();
+    const up=new Three.Vector3().crossVectors(right,forward).normalize();
+    // Fused lavender floral tube emerging radially outward from the central spike
+    const throat=spikeAnchor.clone().addScaledVector(forward,size*.32);
+    const tubeMesh=new Three.CylinderGeometry(size*.11,size*.055,size*.34,Math.max(6,segments/4),1);
+    const tubeQuat=new Three.Quaternion().setFromUnitVectors(point(0,1,0),forward);
+    addOriented('petal',tubeMesh,spikeAnchor.clone().lerp(throat,.5),tubeQuat);
+    // 6 zygomorphic rounded obovate tepals radiating from the throat (dorsal banner upright with peacock eye)
+    const tepalDefs:Array<{roll:number;len:number;width:number;flare:number;slot:Slot}>=[
+      {roll:0,len:size*.56,width:size*.42,flare:.72,slot:'eye'},
+      {roll:1.02,len:size*.45,width:size*.29,flare:.64,slot:'petal'},
+      {roll:-1.02,len:size*.45,width:size*.29,flare:.64,slot:'petal'},
+      {roll:2.05,len:size*.43,width:size*.27,flare:.60,slot:'petal'},
+      {roll:-2.05,len:size*.43,width:size*.27,flare:.60,slot:'petal'},
+      {roll:Math.PI,len:size*.41,width:size*.24,flare:.56,slot:'petal'},
+    ];
+    for(let i=0;i<tepalDefs.length;i++){
+      const def=tepalDefs[i]!;
+      // Build local basis where +Z points radially outward in the tepal direction and +Y faces toward the viewer (forward)
+      const radial=up.clone().multiplyScalar(Math.cos(def.roll)).addScaledVector(right,Math.sin(def.roll)).normalize();
+      const tepalZ=radial.clone().multiplyScalar(Math.sin(def.flare)).addScaledVector(forward,Math.cos(def.flare)).normalize();
+      const tepalX=new Three.Vector3().crossVectors(forward,radial).normalize();
+      const tepalY=new Three.Vector3().crossVectors(tepalZ,tepalX).normalize();
+      const basis=new Three.Matrix4().makeBasis(tepalX,tepalY,tepalZ);
+      const q=new Three.Quaternion().setFromRotationMatrix(basis);
+      const geom=sculptedPetal({
+        length:def.len,
+        width:def.width,
+        pitch:.06,
+        cup:size*(def.slot==='eye'?.032:.026),
+        recurve:def.slot==='eye'?.14:.18,
+        tipRoundness:.38,
+        baseWidth:.28,
+        arch:size*.025,
+        phase:azimuth+i,
+        rows:lod===0?5:lod===1?3:2,
+        cols:lod===0?4:2,
+      });
+      addOriented(def.slot,geom,throat,q);
+    }
+    // 6 curved stamens (3 longer + 3 shorter) with golden anthers emerging from the funnel throat
+    if(lod<2){
+      const stamenCount=lod===0?6:3;
+      for(let s=0;s<stamenCount;s++){
+        const spread=(s/(stamenCount-1)-.5)*1.1;
+        const reach=size*(s%2===0?.24:.16);
+        const tip=throat.clone()
+          .addScaledVector(forward,reach)
+          .addScaledVector(right,Math.sin(spread)*size*.065)
+          .addScaledVector(up,size*.055);
+        tube('center',throat,tip,size*.008);
+        if(lod===0)add('center',new Three.SphereGeometry(size*.016,5,3),tip);
+      }
+    }else{
+      add('center',new Three.SphereGeometry(size*.055,5,3),throat.clone().addScaledVector(forward,size*.08));
     }
   }
   const count=Math.max(1,Math.ceil(p.count/(lod===0?1:lod===1?1.6:2.8)));
@@ -167,7 +347,12 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
     }
     if(p.bloom>0){
       const center=point(p.spread*.18,species==='lotus'?p.height*1.06:Math.max(.025,p.height*p.bloom),-p.spread*.13);
-      tube('stem',point(0,-p.depth,0),center,p.flowerSize*.035);flower(center,p.flowerSize*p.bloom,species==='lotus');flowerFocus=tuple(center);
+      tube('stem',point(0,-p.depth,0),center,p.flowerSize*.035);
+      const bloomSize=p.flowerSize*p.bloom;
+      if(species==='victoria')victoriaFlower(center,bloomSize);
+      else if(species==='nymphaea')nymphaeaFlower(center,bloomSize);
+      else lotusFlower(center,bloomSize);
+      flowerFocus=tuple(center);
     }
   }else if(species==='hyacinth'){
     for(let i=0;i<count;i++){
@@ -184,10 +369,16 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
       }
     }
     if(p.bloom>0){
-      tube('stem',point(0,0,0),point(0,p.height,0),p.leafSize*.04);
-      const flowers=Math.max(1,Math.round((8-lod*2)*p.bloom));
-      for(let i=0;i<flowers;i++){const a=i*2.4;const center=point(Math.cos(a)*p.flowerSize*.4,p.height*(.58+.42*i/flowers),Math.sin(a)*p.flowerSize*.4);flower(center,p.flowerSize,false,true);}
-      flowerFocus=[0,p.height,0];
+      tube('stem',point(0,0,0),point(0,p.height*.98,0),p.leafSize*.042);
+      const flowers=Math.max(2,Math.round((10-lod*3)*p.bloom));
+      for(let i=0;i<flowers;i++){
+        const frac=flowers===1?.5:i/(flowers-1);
+        const a=i*2.399963;
+        const anchor=point(Math.cos(a)*p.leafSize*.028,p.height*(.50+.46*frac),Math.sin(a)*p.leafSize*.028);
+        const scale=(1.08-.24*frac);
+        hyacinthBlossom(anchor,a,p.flowerSize*scale);
+      }
+      flowerFocus=[0,p.height*.78,0];
     }
   }else if(species==='duckweed'){
     for(let i=0;i<count;i++){

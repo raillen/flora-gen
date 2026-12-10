@@ -79,7 +79,16 @@ const SHRUB_SHADER_ITEMS: readonly ShaderOptionItem[] = [
 
 const SHRUB_LEAF_SWATCHES = ['#4a7b2f', '#3d6b28', '#5c8c38', '#6e9a45', '#4c7554', '#859c36'] as const;
 const SHRUB_BARK_SWATCHES = ['#5a4332', '#473628', '#6d5742', '#7a624b', '#3f342b'] as const;
-const SHRUB_FLOWER_SWATCHES = ['#e4669c', '#829bdf', '#f2c249', '#f6f2eb', '#b774db', '#e85d5d'] as const;
+const SHRUB_FLOWER_SWATCH_OPTIONS: readonly (readonly [hex: string, label: string])[] = [
+  ['#e2297b', 'Magenta Azaleia'],
+  ['#4c82e6', 'Azul Hortênsia'],
+  ['#9b6be8', 'Lilás'],
+  ['#f48fb1', 'Rosa suave'],
+  ['#f6f2eb', 'Branco creme'],
+  ['#d93848', 'Vermelho carmim'],
+  ['#f2c249', 'Amarelo dourado'],
+  ['#f07454', 'Coral'],
+];
 
 const SHRUB_PRESET_CARDS = [
   ['round', 'Arredondado'],
@@ -101,8 +110,8 @@ function getShrubTitle(recipe: ShrubRecipe): string {
 }
 
 function shrubArtSvg(id: string): string {
-  const leaf = id === 'azalea' ? '#3e6b2c' : id === 'hydrangea' ? '#3f7236' : '#4a7b2f';
-  const accent = id === 'azalea' ? '#e4669c' : id === 'hydrangea' ? '#829bdf' : '#6aa142';
+  const leaf = id === 'azalea' ? '#2e5b22' : id === 'hydrangea' ? '#2f6224' : '#4a7b2f';
+  const accent = id === 'azalea' ? '#e2297b' : id === 'hydrangea' ? '#4c82e6' : '#6aa142';
   const bloom =
     id === 'azalea' || id === 'hydrangea'
       ? `<circle cx="48" cy="34" r="5" fill="${accent}"/><circle cx="64" cy="28" r="6" fill="${accent}"/><circle cx="74" cy="40" r="5" fill="${accent}"/>`
@@ -144,6 +153,12 @@ function createShrubLabMarkup(): string {
           `<button type="button" class="color-swatch-chip" data-swatch-group="${group}" data-swatch-color="${hex}" style="background:${hex};" title="${hex}" aria-label="Selecionar cor ${hex}"></button>`,
       )
       .join('');
+
+  const renderFlowerSwatches = () =>
+    SHRUB_FLOWER_SWATCH_OPTIONS.map(
+      ([hex, label]) =>
+        `<button type="button" class="color-swatch-chip" data-swatch-group="flower" data-swatch-color="${hex}" style="background:${hex};" title="${label}" aria-label="Cor das flores: ${label}"></button>`,
+    ).join('');
 
   return `<main class="tree-lab">
     <section class="tree-stage">
@@ -219,6 +234,26 @@ function createShrubLabMarkup(): string {
         <!-- TAB 0: MODELOS -->
         <div id="shrub-tab-models-group" class="tab-content-stack">
           <div id="shrub-catalog" class="nature-catalog" role="group" aria-label="Modelos de arbustos">${catalogButtons}</div>
+
+          <details id="shrub-quick-flower-card" class="nature-card flower-color-card" open hidden>
+            <summary class="nature-card-head">
+              <span>Cor das flores</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="shrub-quick-flower-color">Tonalidade floral</label>
+                  <div class="color-input-group">
+                    <input id="shrub-quick-flower-color" type="color" value="#e2297b" aria-label="Cor das flores">
+                    <button id="shrub-quick-flower-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da espécie">Natural</button>
+                  </div>
+                </div>
+                <div class="color-swatch-row">${renderFlowerSwatches()}</div>
+              </div>
+              <p class="flower-color-hint">Personalize a cor da floração (ex.: Azaleia rosa/branca ou Hortênsia azul/lilás/rosa).</p>
+            </div>
+          </details>
 
           <details class="nature-card" open>
             <summary class="nature-card-head">
@@ -343,6 +378,16 @@ function createShrubLabMarkup(): string {
                   <option value="bare">Sem folhas</option>
                 </select>
               </label>
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="shrub-bloom-flower-color">Cor das flores</label>
+                  <div class="color-input-group">
+                    <input id="shrub-bloom-flower-color" type="color" value="#e2297b" aria-label="Cor das flores">
+                    <button id="shrub-bloom-flower-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da espécie">Natural</button>
+                  </div>
+                </div>
+                <div class="color-swatch-row">${renderFlowerSwatches()}</div>
+              </div>
               ${createNumberField('shrub-flowerDensity', 'Densidade floral', 0, 1, 0.05, 0.6, 'flowerDensity')}
               ${createNumberField('shrub-flowerSize', 'Tamanho floral (m)', 0.04, 0.3, 0.01, 0.12, 'flowerSize')}
             </div>
@@ -412,12 +457,13 @@ function createShrubLabMarkup(): string {
 
               <div class="color-param-block">
                 <div class="color-param-row">
-                  <label for="shrub-flower-color">Flores</label>
+                  <label for="shrub-flower-color">Cor das flores</label>
                   <div class="color-input-group">
-                    <input id="shrub-flower-color" type="color" value="#e4669c">
+                    <input id="shrub-flower-color" type="color" value="#e2297b">
+                    <button id="shrub-flower-color-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da espécie">Natural</button>
                   </div>
                 </div>
-                <div class="color-swatch-row">${renderSwatches('flower', SHRUB_FLOWER_SWATCHES)}</div>
+                <div class="color-swatch-row">${renderFlowerSwatches()}</div>
               </div>
             </div>
           </details>
@@ -474,6 +520,12 @@ export function mountShrubLab(root: HTMLElement): void {
   const leafColorInput = requireControl<HTMLInputElement>('shrub-leaf-color');
   const barkColorInput = requireControl<HTMLInputElement>('shrub-bark-color');
   const flowerColorInput = requireControl<HTMLInputElement>('shrub-flower-color');
+  const quickFlowerCard = requireControl<HTMLElement>('shrub-quick-flower-card');
+  const quickFlowerColorInput = requireControl<HTMLInputElement>('shrub-quick-flower-color');
+  const bloomFlowerColorInput = requireControl<HTMLInputElement>('shrub-bloom-flower-color');
+  const quickFlowerClearBtn = requireControl<HTMLButtonElement>('shrub-quick-flower-clear');
+  const bloomFlowerClearBtn = requireControl<HTMLButtonElement>('shrub-bloom-flower-clear');
+  const appearanceFlowerClearBtn = requireControl<HTMLButtonElement>('shrub-flower-color-clear');
 
   const numberControl = (id: string) => requireControl<HTMLInputElement>(id);
   const styleControls = bindStyleControls(styleOptionsRoot);
@@ -676,6 +728,15 @@ export function mountShrubLab(root: HTMLElement): void {
     seedInput.value = current.seed;
     leafColorInput.value = p.leafColor;
     flowerColorInput.value = p.flowerColor;
+    quickFlowerColorInput.value = p.flowerColor;
+    bloomFlowerColorInput.value = p.flowerColor;
+    quickFlowerCard.hidden = p.stage !== 'bloom';
+    const activeFlowerLower = p.flowerColor.toLowerCase();
+    for (const chip of form.querySelectorAll<HTMLButtonElement>('[data-swatch-group="flower"]')) {
+      const isMatch = chip.dataset.swatchColor?.toLowerCase() === activeFlowerLower;
+      chip.classList.toggle('is-active', isMatch);
+      chip.setAttribute('aria-pressed', String(isMatch));
+    }
     hasCustomBarkColor = Boolean(p.barkColor);
     if (p.barkColor) barkColorInput.value = p.barkColor;
 
@@ -860,14 +921,35 @@ export function mountShrubLab(root: HTMLElement): void {
     input.addEventListener('change', applyWindFromControls);
   }
 
+  function syncShrubFlowerInputs(hex: string): void {
+    flowerColorInput.value = hex;
+    quickFlowerColorInput.value = hex;
+    bloomFlowerColorInput.value = hex;
+  }
+
+  function resetShrubFlowerColor(): void {
+    const defaultHex = createBotanicalShrubRecipe(recipe.parameters.type, recipe.seed, recipe.style).parameters.flowerColor;
+    syncShrubFlowerInputs(defaultHex);
+    render(readRecipe(), true, true);
+  }
+
   barkColorInput.addEventListener('input', () => {
     hasCustomBarkColor = true;
   });
+
+  for (const input of [flowerColorInput, quickFlowerColorInput, bloomFlowerColorInput]) {
+    input.addEventListener('input', () => {
+      syncShrubFlowerInputs(input.value);
+    });
+  }
 
   requireControl<HTMLButtonElement>('shrub-bark-color-clear').addEventListener('click', () => {
     hasCustomBarkColor = false;
     render(readRecipe(), true, true);
   });
+  quickFlowerClearBtn.addEventListener('click', resetShrubFlowerColor);
+  bloomFlowerClearBtn.addEventListener('click', resetShrubFlowerColor);
+  appearanceFlowerClearBtn.addEventListener('click', resetShrubFlowerColor);
 
   form.addEventListener('click', event => {
     const swatch = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-swatch-group]');
@@ -878,7 +960,7 @@ export function mountShrubLab(root: HTMLElement): void {
     else if (group === 'bark') {
       hasCustomBarkColor = true;
       barkColorInput.value = hex;
-    } else if (group === 'flower') flowerColorInput.value = hex;
+    } else if (group === 'flower') syncShrubFlowerInputs(hex);
     render(readRecipe(), true, true);
   });
 
@@ -974,7 +1056,7 @@ export function mountShrubLab(root: HTMLElement): void {
           ? { ...createBoxwoodRecipe(`THUMB-${modelKey}`), lod: 1 }
           : { ...createBotanicalShrubRecipe(modelKey as ShrubType, `THUMB-${modelKey}`, 'stylized'), lod: 1 };
       return {
-        key: `shrub:${modelKey}`,
+        key: `shrub:v5:${modelKey}`,
         button,
         generate: () => generateShrubAsset(previewRecipe, materialProvider),
       };

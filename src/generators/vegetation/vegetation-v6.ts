@@ -304,7 +304,7 @@ export function generateVegetationV6(recipe: TreeRecipe) {
 
   const parameters = recipe.parameters;
   const stage = parameters.bloomStage ?? (parameters.ornamental ? 'bloom' : 'foliage');
-  const mode = parameters.flowerModel ?? 'hybrid';
+  const mode = parameters.flowerModel ?? 'corolla';
   const density = parameters.flowerDensity ?? 0.85;
   const hasFlowers = parameters.health !== 'dead' && stage !== 'bare' && stage !== 'foliage' && density > 0;
   const templates = hasFlowers ? createClusterTemplates(recipe) : [];

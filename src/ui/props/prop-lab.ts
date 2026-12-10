@@ -60,6 +60,17 @@ const PROP_SHADER_ITEMS: readonly ShaderOptionItem[] = [
   { value: 'retro-ps1', label: 'Retrô PS1', description: 'Grade clássica de vértices e acabamento retrô' },
 ];
 
+const PROP_FLOWER_SWATCH_OPTIONS: readonly (readonly [hex: string, label: string])[] = [
+  ['#f5b81d', 'Amarelo Girassol'],
+  ['#d62839', 'Vermelho Rosa'],
+  ['#f7f6f0', 'Branco Margarida'],
+  ['#eb4d84', 'Rosa Tulipa'],
+  ['#8f4fd8', 'Roxo real'],
+  ['#f2742c', 'Laranja coral'],
+  ['#4c82e6', 'Azul celeste'],
+  ['#c084f5', 'Lilás suave'],
+];
+
 function getStyleDisplayLabel(style: NaturePropStyle): string {
   return style === 'stylized' ? 'PBR Estúdio' : styleNames[style];
 }
@@ -116,7 +127,15 @@ function createPropLabMarkup(category: NaturePropCategory): string {
     .map(([key, label, min, max, step]) => createFieldMarkup(key, label, min, max, step, defaultPreset.parameters[key]))
     .join('');
 
-  const hasWind = category === 'flowers' || category === 'grasses' || category === 'wild-flora';
+  const hasWind =
+    category === 'flowers' || category === 'grasses' || category === 'wild-flora' || category === 'crops';
+  const isFlowerCategory = category === 'flowers';
+  const flowerSwatchesMarkup = isFlowerCategory
+    ? `<div class="color-swatch-row">${PROP_FLOWER_SWATCH_OPTIONS.map(
+        ([hex, label]) =>
+          `<button type="button" class="color-swatch-chip" data-prop-flower-swatch="${hex}" style="background:${hex};" title="${label}" aria-label="Cor das flores: ${label}"></button>`,
+      ).join('')}</div>`
+    : '';
 
   return `<main class="tree-lab">
     <section class="tree-stage">
@@ -207,6 +226,25 @@ function createPropLabMarkup(category: NaturePropCategory): string {
       <form id="prop-form" class="tree-form" novalidate>
         <div class="nature-panel tab-content-stack" data-prop-panel="models">
           <div class="nature-catalog">${catalogButtons}</div>
+          ${isFlowerCategory ? `<details class="nature-card flower-color-card" open>
+            <summary class="nature-card-head">
+              <span>Cor das flores</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="prop-quick-flower-color">Tonalidade floral</label>
+                  <div class="color-input-group">
+                    <input id="prop-quick-flower-color" type="color" value="${defaultPreset.parameters.primaryColor}" aria-label="Cor das flores">
+                    <button id="prop-quick-flower-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da flor">Natural</button>
+                  </div>
+                </div>
+                ${flowerSwatchesMarkup}
+              </div>
+              <p class="flower-color-hint">Escolha a cor das pétalas para personalizar cada espécie de flor.</p>
+            </div>
+          </details>` : ''}
           <details class="nature-card" open>
             <summary class="nature-card-head">
               <span>Semente e Qualidade (LOD)</span>
@@ -278,8 +316,10 @@ function createPropLabMarkup(category: NaturePropCategory): string {
                   <label for="prop-primary-color">${meta.colorLabels.primary}</label>
                   <div class="color-input-group">
                     <input id="prop-primary-color" type="color" value="${defaultPreset.parameters.primaryColor}">
+                    ${isFlowerCategory ? '<button id="prop-primary-color-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da flor">Natural</button>' : ''}
                   </div>
                 </div>
+                ${flowerSwatchesMarkup}
               </div>
               <div class="color-param-block">
                 <div class="color-param-row">
@@ -333,6 +373,9 @@ export function startNaturePropLab(category: NaturePropCategory): void {
   const primaryColorInput = requireControl<HTMLInputElement>('prop-primary-color');
   const secondaryColorInput = requireControl<HTMLInputElement>('prop-secondary-color');
   const accentColorInput = requireControl<HTMLInputElement>('prop-accent-color');
+  const quickFlowerColorInput = document.getElementById('prop-quick-flower-color') as HTMLInputElement | null;
+  const quickFlowerClearBtn = document.getElementById('prop-quick-flower-clear') as HTMLButtonElement | null;
+  const primaryColorClearBtn = document.getElementById('prop-primary-color-clear') as HTMLButtonElement | null;
   const roughnessInput = requireControl<HTMLInputElement>('prop-surfaceRoughness');
   const windInput = document.getElementById('prop-wind-strength') as HTMLInputElement | null;
 
@@ -355,8 +398,17 @@ export function startNaturePropLab(category: NaturePropCategory): void {
     seedInput.value = recipe.seed;
     lodSelect.value = String(recipe.lod);
     primaryColorInput.value = recipe.parameters.primaryColor;
+    if (quickFlowerColorInput) quickFlowerColorInput.value = recipe.parameters.primaryColor;
     secondaryColorInput.value = recipe.parameters.secondaryColor;
     accentColorInput.value = recipe.parameters.accentColor;
+    if (category === 'flowers') {
+      const activeLower = recipe.parameters.primaryColor.toLowerCase();
+      for (const chip of form.querySelectorAll<HTMLButtonElement>('[data-prop-flower-swatch]')) {
+        const isMatch = chip.dataset.propFlowerSwatch?.toLowerCase() === activeLower;
+        chip.classList.toggle('is-active', isMatch);
+        chip.setAttribute('aria-pressed', String(isMatch));
+      }
+    }
     roughnessInput.value = String(recipe.parameters.surfaceRoughness);
 
     for (const [key] of meta.fields) {
@@ -567,6 +619,41 @@ export function startNaturePropLab(category: NaturePropCategory): void {
     });
   }
 
+  const syncPropFlowerColor = (hex: string, rebuildNow = false): void => {
+    primaryColorInput.value = hex;
+    if (quickFlowerColorInput) quickFlowerColorInput.value = hex;
+    if (rebuildNow) {
+      const next = readRecipeFromForm();
+      if (!next) return;
+      recipe = next;
+      syncFormFromRecipe();
+      rebuildProp(false, true);
+    }
+  };
+
+  if (quickFlowerColorInput) {
+    quickFlowerColorInput.addEventListener('input', () => {
+      primaryColorInput.value = quickFlowerColorInput.value;
+    });
+  }
+  primaryColorInput.addEventListener('input', () => {
+    if (quickFlowerColorInput) quickFlowerColorInput.value = primaryColorInput.value;
+  });
+
+  const resetPropFlowerColor = (): void => {
+    const nativeHex = NATURE_PROP_PRESETS[recipe.parameters.variant].parameters.primaryColor;
+    syncPropFlowerColor(nativeHex, true);
+  };
+  quickFlowerClearBtn?.addEventListener('click', resetPropFlowerColor);
+  primaryColorClearBtn?.addEventListener('click', resetPropFlowerColor);
+
+  form.addEventListener('click', event => {
+    const swatch = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-prop-flower-swatch]');
+    if (!swatch) return;
+    const hex = swatch.dataset.propFlowerSwatch;
+    if (hex) syncPropFlowerColor(hex, true);
+  });
+
   // Wire live form editing
   let rebuildTimer: number | undefined;
   const scheduleRebuild = () => {
@@ -575,6 +662,7 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       const next = readRecipeFromForm();
       if (!next) return;
       recipe = next;
+      syncFormFromRecipe();
       rebuildProp(false, true);
     }, 35);
   };
@@ -662,7 +750,7 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       const button = document.querySelector<HTMLButtonElement>(`.nature-preset-card[data-model="${variant}"]`);
       if (!button) return undefined;
       return {
-        key: `prop:${category}:${variant}`,
+        key: `prop:v3:${category}:${variant}`,
         button,
         generate: () => {
           const previewRecipe = createNaturePropRecipe(variant);

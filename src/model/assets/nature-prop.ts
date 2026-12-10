@@ -14,11 +14,19 @@ export const naturePropCategories = [
   'flowers',
   'grasses',
   'wild-flora',
+  'crops',
   'rocks',
 ] as const;
 export type NaturePropCategory = typeof naturePropCategories[number];
 
-export const rockVariants = ['boulder', 'pebble', 'stratified', 'mossy-outcrop', 'river-stone'] as const;
+export const rockVariants = [
+  'boulder',
+  'pebble',
+  'stratified',
+  'mossy-outcrop',
+  'river-stone',
+  'crystal-cluster',
+] as const;
 export const flowerVariants = ['daisy', 'tulip', 'sunflower', 'rose', 'lily'] as const;
 export const grassVariants = ['lawn', 'meadow', 'dry-tuft', 'pampas', 'cattail'] as const;
 export const wildFloraVariants = [
@@ -32,11 +40,20 @@ export const wildFloraVariants = [
   'fallen-branch',
   'leaf-litter',
 ] as const;
+export const cropVariants = [
+  'crop-rows',
+  'vegetables',
+  'fruit-harvest',
+  'pumpkin',
+  'garden-bed',
+  'hay-bale',
+] as const;
 
 export const naturePropVariants = [
   ...flowerVariants,
   ...grassVariants,
   ...wildFloraVariants,
+  ...cropVariants,
   ...rockVariants,
 ] as const;
 
@@ -44,6 +61,7 @@ export type RockVariant = typeof rockVariants[number];
 export type FlowerVariant = typeof flowerVariants[number];
 export type GrassVariant = typeof grassVariants[number];
 export type WildFloraVariant = typeof wildFloraVariants[number];
+export type CropVariant = typeof cropVariants[number];
 export type NaturePropVariant = typeof naturePropVariants[number];
 
 export const naturePropStyles = shrubArtStyles;
@@ -123,7 +141,7 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
       ['detailCount', 'Pétalas por camada', 5, 28, 1, 'detail'],
     ],
     colorLabels: {
-      primary: 'Pétalas',
+      primary: 'Cor das flores',
       secondary: 'Caule e folhas',
       accent: 'Miolo / estames',
     },
@@ -172,10 +190,32 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
       accent: 'Detalhes / flores / musgo',
     },
   },
+  crops: {
+    id: 'crops',
+    label: 'Lavoura e Colheita',
+    pluralTitle: 'Lavoura, Horta e Colheita',
+    seedPrefix: 'FG-CROP',
+    defaultVariant: 'pumpkin',
+    variants: cropVariants,
+    fields: [
+      ['width', 'Largura / extensão (m)', 0.25, 3.8, 0.05, 'geometry'],
+      ['height', 'Altura (m)', 0.15, 2.6, 0.05, 'geometry'],
+      ['depth', 'Profundidade (m)', 0.25, 3.8, 0.05, 'geometry'],
+      ['irregularity', 'Variação orgânica', 0.05, 1.0, 0.02, 'geometry'],
+      ['formFactor', 'Perfil / nervuras / formato', 0.05, 1.0, 0.02, 'detail'],
+      ['accentFactor', 'Maturação / folhagem / amarras', 0, 1.0, 0.02, 'detail'],
+      ['detailCount', 'Unidades / fileiras / plantas', 1, 24, 1, 'detail'],
+    ],
+    colorLabels: {
+      primary: 'Cultivo / casca / palha',
+      secondary: 'Solo / base / madeira',
+      accent: 'Folhagem / espigas / amarras',
+    },
+  },
   rocks: {
     id: 'rocks',
-    label: 'Pedras e Rochas',
-    pluralTitle: 'Pedras e Rochas Naturais',
+    label: 'Pedras e Cristais',
+    pluralTitle: 'Pedras, Rochas e Cristais',
     seedPrefix: 'FG-ROCK',
     defaultVariant: 'boulder',
     variants: rockVariants,
@@ -184,14 +224,14 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
       ['height', 'Altura (m)', 0.12, 3.6, 0.05, 'geometry'],
       ['depth', 'Profundidade (m)', 0.2, 4.5, 0.05, 'geometry'],
       ['irregularity', 'Fraturas e relevo', 0.05, 1.0, 0.02, 'geometry'],
-      ['formFactor', 'Erosão / estratos', 0, 1.0, 0.02, 'detail'],
-      ['accentFactor', 'Cobertura de musgo', 0, 1.0, 0.02, 'detail'],
-      ['detailCount', 'Pedras satélites', 0, 8, 1, 'detail'],
+      ['formFactor', 'Erosão / estratos / facetas', 0, 1.0, 0.02, 'detail'],
+      ['accentFactor', 'Musgo / brilho apical', 0, 1.0, 0.02, 'detail'],
+      ['detailCount', 'Satélites / prismas na drusa', 0, 14, 1, 'detail'],
     ],
     colorLabels: {
-      primary: 'Rocha base',
-      secondary: 'Fendas e veios',
-      accent: 'Musgo / líquen',
+      primary: 'Rocha / cristal base',
+      secondary: 'Fendas / matriz mineral',
+      accent: 'Musgo / ápice cristalino',
     },
   },
 };
@@ -706,6 +746,155 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       secondaryColor: '#32363a',
       accentColor: '#3f632e',
       surfaceRoughness: 0.44,
+    },
+  },
+  'crystal-cluster': {
+    variant: 'crystal-cluster',
+    category: 'rocks',
+    label: 'Cristais e Drusas',
+    subtitle: 'Drusa mineral de prismas hexagonais facetados com terminais piramidais',
+    seed: 'FG-ROCK-CRYSTAL',
+    parameters: {
+      variant: 'crystal-cluster',
+      width: 1.15,
+      height: 1.38,
+      depth: 1.12,
+      irregularity: 0.36,
+      formFactor: 0.84,
+      accentFactor: 0.88,
+      detailCount: 9,
+      primaryColor: '#7e52c8',
+      secondaryColor: '#382e46',
+      accentColor: '#d9c4ff',
+      surfaceRoughness: 0.24,
+    },
+  },
+
+  // ---- Lavoura, Horta e Colheita P2 (6) ----
+  'crop-rows': {
+    variant: 'crop-rows',
+    category: 'crops',
+    label: 'Plantações em Fileira',
+    subtitle: 'Sulcos arados de lavoura com fileiras de trigo dourado e espigas de milho',
+    seed: 'FG-CROP-ROWS',
+    parameters: {
+      variant: 'crop-rows',
+      width: 2.10,
+      height: 1.18,
+      depth: 1.85,
+      irregularity: 0.32,
+      formFactor: 0.64,
+      accentFactor: 0.85,
+      detailCount: 15,
+      primaryColor: '#d8ab3e',
+      secondaryColor: '#5e432c',
+      accentColor: '#56842c',
+      surfaceRoughness: 0.72,
+    },
+  },
+  vegetables: {
+    variant: 'vegetables',
+    category: 'crops',
+    label: 'Hortaliças de Horta',
+    subtitle: 'Rosetas folhosas de alface e repolho com cenouras enraizadas no solo',
+    seed: 'FG-CROP-VEG',
+    parameters: {
+      variant: 'vegetables',
+      width: 1.32,
+      height: 0.46,
+      depth: 1.24,
+      irregularity: 0.35,
+      formFactor: 0.72,
+      accentFactor: 0.82,
+      detailCount: 9,
+      primaryColor: '#559e34',
+      secondaryColor: '#583e28',
+      accentColor: '#e8681c',
+      surfaceRoughness: 0.64,
+    },
+  },
+  'fruit-harvest': {
+    variant: 'fruit-harvest',
+    category: 'crops',
+    label: 'Frutas de Colheita',
+    subtitle: 'Arranjo de maçãs, peras, laranjas e cachos de banana sobre esteira natural',
+    seed: 'FG-CROP-FRUIT',
+    parameters: {
+      variant: 'fruit-harvest',
+      width: 0.96,
+      height: 0.44,
+      depth: 0.88,
+      irregularity: 0.30,
+      formFactor: 0.76,
+      accentFactor: 0.86,
+      detailCount: 11,
+      primaryColor: '#d42c28',
+      secondaryColor: '#a6824c',
+      accentColor: '#f0b824',
+      surfaceRoughness: 0.46,
+    },
+  },
+  pumpkin: {
+    variant: 'pumpkin',
+    category: 'crops',
+    label: 'Abóboras e Morangas',
+    subtitle: 'Morangas costeladas radialmente com pedúnculo curvo e ramas rasteiras',
+    seed: 'FG-CROP-PUMPKIN',
+    parameters: {
+      variant: 'pumpkin',
+      width: 1.25,
+      height: 0.62,
+      depth: 1.18,
+      irregularity: 0.36,
+      formFactor: 0.78,
+      accentFactor: 0.74,
+      detailCount: 4,
+      primaryColor: '#e26a18',
+      secondaryColor: '#4c3e24',
+      accentColor: '#3f7628',
+      surfaceRoughness: 0.58,
+    },
+  },
+  'garden-bed': {
+    variant: 'garden-bed',
+    category: 'crops',
+    label: 'Canteiro Cultivado',
+    subtitle: 'Canteiro elevado em madeira e pedra com terra arada e mudas em grade',
+    seed: 'FG-CROP-BED',
+    parameters: {
+      variant: 'garden-bed',
+      width: 2.15,
+      height: 0.58,
+      depth: 1.45,
+      irregularity: 0.28,
+      formFactor: 0.68,
+      accentFactor: 0.82,
+      detailCount: 12,
+      primaryColor: '#4e8f2e',
+      secondaryColor: '#6e4e32',
+      accentColor: '#e47a2e',
+      surfaceRoughness: 0.78,
+    },
+  },
+  'hay-bale': {
+    variant: 'hay-bale',
+    category: 'crops',
+    label: 'Fardos de Feno',
+    subtitle: 'Fardos cilíndricos e retangulares de palha dourada com cintas de amarração',
+    seed: 'FG-CROP-HAY',
+    parameters: {
+      variant: 'hay-bale',
+      width: 1.65,
+      height: 0.98,
+      depth: 1.42,
+      irregularity: 0.34,
+      formFactor: 0.70,
+      accentFactor: 0.85,
+      detailCount: 3,
+      primaryColor: '#d4ac4c',
+      secondaryColor: '#8c6928',
+      accentColor: '#5c4222',
+      surfaceRoughness: 0.88,
     },
   },
 };

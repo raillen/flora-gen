@@ -126,8 +126,8 @@ const shrubPresetVariations: Record<ShrubType, Partial<ShrubParameters>> = {
   spreading: { height: 0.55, width: 2.1, depth: 1.6 },
   upright: { height: 1.8, width: 0.85, depth: 0.85, stemCount: 9 },
   hedge: { height: 1.2, width: 2, depth: 0.8, irregularity: 0.12 },
-  azalea: { stage: 'bloom', flowerDensity: 0.85, flowerColor: '#e4669c' },
-  hydrangea: { stage: 'bloom', flowerDensity: 0.7, flowerSize: 0.16, flowerColor: '#829bdf', leafSize: 0.19 },
+  azalea: { stage: 'bloom', flowerDensity: 0.90, flowerColor: '#e2297b' },
+  hydrangea: { stage: 'bloom', flowerDensity: 0.92, flowerSize: 0.245, flowerColor: '#4c82e6', leafSize: 0.19 },
 };
 
 const botanicalPresetsV3: Record<ShrubType, { parameters: Partial<ShrubParameters>; botany: Partial<BoxwoodOptions> }> = {
@@ -148,11 +148,11 @@ const botanicalPresetsV3: Record<ShrubType, { parameters: Partial<ShrubParameter
     botany: { branchAngle: 55, baseSpread: 0.28, branchLevels: 3, internode: 0.04 },
   },
   azalea: {
-    parameters: { height: 0.88, width: 1.4, depth: 1.25, stemCount: 8, leafSize: 0.085, leafColor: '#3e6b2c', flowerSize: 0.115, flowerDensity: 0.85 },
-    botany: { branchLevels: 2, branchAngle: 55, internode: 0.045, leafWidthRatio: 0.50 },
+    parameters: { height: 0.88, width: 1.4, depth: 1.25, stemCount: 9, density: 0.96, leafSize: 0.088, leafColor: '#2e5b22', flowerSize: 0.125, flowerDensity: 0.90 },
+    botany: { branchLevels: 2, branchAngle: 55, internode: 0.042, leafWidthRatio: 0.50 },
   },
   hydrangea: {
-    parameters: { height: 1.05, width: 1.35, depth: 1.3, stemCount: 9, leafSize: 0.175, leafColor: '#3f7236', flowerSize: 0.23, flowerDensity: 0.85 },
+    parameters: { height: 1.05, width: 1.35, depth: 1.3, stemCount: 11, leafSize: 0.175, leafColor: '#2f6224', flowerSize: 0.25, flowerDensity: 0.92 },
     botany: { branchLevels: 2, branchAngle: 36, internode: 0.085, leafWidthRatio: 0.82, leafCurl: 0.55 },
   },
 };

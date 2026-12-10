@@ -86,13 +86,19 @@ type SurfaceProfile =
 function resolveProfile(recipe: NaturePropRecipe, slot: PropMeshSlot): SurfaceProfile {
   if (recipe.style === 'hand-painted') return 'hand-painted';
   if (slot === 'foliage' || slot === 'petals') return 'botanical-vein';
-  if (slot === 'soil') return 'soil';
-
   const v = recipe.parameters.variant;
+  if (slot === 'soil') {
+    return v === 'crystal-cluster' ? 'rock-granite' : 'soil';
+  }
+
   if (v === 'stratified') return 'rock-strata';
-  if (v === 'pebble' || v === 'river-stone') return 'rock-smooth';
+  if (v === 'pebble' || v === 'river-stone' || v === 'crystal-cluster' || v === 'pumpkin' || v === 'fruit-harvest') {
+    return 'rock-smooth';
+  }
   if (v === 'boulder' || v === 'mossy-outcrop') return 'rock-granite';
-  if (v === 'fallen-log' || v === 'stump' || v === 'fallen-branch') return 'organic-bark';
+  if (v === 'fallen-log' || v === 'stump' || v === 'fallen-branch' || v === 'garden-bed' || v === 'hay-bale') {
+    return 'organic-bark';
+  }
   return 'botanical-vein';
 }
 
@@ -102,8 +108,15 @@ export function generateNaturePropPbrPixels(
   size = 512,
 ): PbrPixelSet {
   const profile = resolveProfile(recipe, slot);
-  const rough = recipe.parameters.surfaceRoughness;
-  const key = `prop-pbr:v2:${size}:${profile}:${rough.toFixed(2)}`;
+  const rough =
+    slot === 'soil'
+      ? Math.max(0.86, recipe.parameters.surfaceRoughness)
+      : slot === 'petals'
+        ? Math.max(0.78, recipe.parameters.surfaceRoughness + 0.16)
+        : slot === 'foliage'
+          ? Math.max(0.70, recipe.parameters.surfaceRoughness + 0.10)
+          : recipe.parameters.surfaceRoughness;
+  const key = `prop-pbr:v4:${size}:${profile}:${rough.toFixed(2)}`;
 
   return getCached(key, () => {
     const pixelCount = size * size;
@@ -170,13 +183,13 @@ export function generateNaturePropPbrPixels(
           rVal = clamp(0.78 + (0.5 - stroke) * 0.12, 0.55, 0.95);
           aoVal = clamp(0.78 + h * 0.22, 0.65, 1);
         } else {
-          // Botanical vein micro-texture for petals, stems, fronds, and grass blades
+          // Botanical velvety micro-texture for petals, stems, fronds, and leaves
           const vein = Math.sin((u * 10 + fbmTile(u, v, 4, 4, 137, 2) * 0.35) * Math.PI * 2) * 0.5 + 0.5;
-          const cell = fbmTile(u, v, 6, 16, 139, 2);
-          h = clamp(vein * 0.45 + cell * 0.55, 0, 1);
-          shade = 0.93 + (h - 0.5) * 0.12;
-          rVal = clamp(rough + (0.5 - vein) * 0.12, 0.25, 0.92);
-          aoVal = clamp(0.84 + h * 0.16, 0.72, 1);
+          const cell = fbmTile(u, v, 8, 18, 139, 2);
+          h = clamp(vein * 0.38 + cell * 0.62, 0, 1);
+          shade = 0.93 + (h - 0.5) * 0.10;
+          rVal = clamp(rough + (0.5 - vein) * 0.08, 0.64, 0.96);
+          aoVal = clamp(0.86 + h * 0.14, 0.74, 1);
         }
 
         const c = Math.round(clamp(shade, 0.55, 1.0) * 255);

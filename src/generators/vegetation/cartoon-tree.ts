@@ -626,9 +626,9 @@ export function generateCartoonTree(recipe: TreeRecipe) {
   const hasVisibleFoliage = parameters.health !== 'dead' && stage !== 'bare' && (parameters.season !== 'winter' || isEvergreen);
   const hasBloom = parameters.health !== 'dead' && ['buds', 'bloom', 'fading'].includes(stage);
   const bloomColor = srgbHexToLinear(
-    parameters.ornamental ? ornamentalColorMap[parameters.ornamental] : '#e68cb0',
+    parameters.flowerColor ?? (parameters.ornamental ? ornamentalColorMap[parameters.ornamental] : '#e68cb0'),
   );
-  const isManaca = parameters.ornamental === 'manaca';
+  const isManaca = parameters.ornamental === 'manaca' && !parameters.flowerColor;
 
   const shape = parameters.crownShape ?? 'natural';
   const widthFactor = shape === 'columnar' ? 0.66 : shape === 'spreading' ? 1.23 : shape === 'open' ? 1.12 : 1;

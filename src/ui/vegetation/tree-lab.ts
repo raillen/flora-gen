@@ -114,10 +114,7 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'willow', name: 'Salgueiro', family: 'deciduous' },
   { id: 'maple', name: 'Bordo', family: 'deciduous' },
   { id: 'birch', name: 'Bétula', family: 'deciduous' },
-  { id: 'ipe-yellow', name: 'Ipê-amarelo', family: 'ornamental' },
-  { id: 'ipe-pink', name: 'Ipê-rosa', family: 'ornamental' },
-  { id: 'ipe-purple', name: 'Ipê-roxo', family: 'ornamental' },
-  { id: 'ipe-white', name: 'Ipê-branco', family: 'ornamental' },
+  { id: 'ipe-yellow', name: 'Ipê', family: 'ornamental' },
   { id: 'jacaranda', name: 'Jacarandá', family: 'ornamental' },
   { id: 'flamboyant', name: 'Flamboyant', family: 'ornamental' },
   { id: 'cherry', name: 'Cerejeira', family: 'ornamental' },
@@ -148,7 +145,39 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
 
 const LEAF_SWATCHES = ['#3b6b28', '#528534', '#6fa03b', '#96a83a', '#c96f24', '#b8351e'] as const;
 const BARK_SWATCHES = ['#544030', '#44362c', '#6b5c4d', '#7c654d', '#d8d0c1', '#38302b'] as const;
-const FLOWER_SWATCHES = ['#f5c400', '#f03e8e', '#9c42d8', '#faf8f2', '#f08249', '#e34b62'] as const;
+const FLOWER_SWATCH_OPTIONS: readonly (readonly [hex: string, label: string])[] = [
+  ['#f5c400', 'Amarelo (Ipê / Acácia)'],
+  ['#f03e8e', 'Rosa vibrante'],
+  ['#9c42d8', 'Roxo real'],
+  ['#f8f5ec', 'Branco creme'],
+  ['#7f6df0', 'Lilás Jacarandá'],
+  ['#e83b24', 'Vermelho Flamboyant'],
+  ['#ff8a65', 'Coral / Pêssego'],
+  ['#4c82e6', 'Azul celeste'],
+];
+
+const ORNAMENTAL_DEFAULT_FLOWER_HEX: Record<OrnamentalPreset, string> = {
+  'ipe-yellow': '#f5c400',
+  'ipe-pink': '#f03e8e',
+  'ipe-purple': '#9c42d8',
+  'ipe-white': '#f8f5ec',
+  jacaranda: '#7f6df0',
+  flamboyant: '#e83b24',
+  cherry: '#ffb4cc',
+  quaresmeira: '#8a32cc',
+  manaca: '#8d4ce0',
+  magnolia: '#f8f5ec',
+  paineira: '#f25892',
+  acacia: '#f5c400',
+};
+
+function resolveCatalogModelId(recipe: TreeRecipe): string {
+  const ornamental = recipe.parameters.ornamental;
+  if (ornamental === 'ipe-pink' || ornamental === 'ipe-purple' || ornamental === 'ipe-white') {
+    return 'ipe-yellow';
+  }
+  return ornamental ?? recipe.parameters.species;
+}
 
 const ORNAMENTAL_PRESET_TUNING: Record<
   OrnamentalPreset,
@@ -205,13 +234,13 @@ const ORNAMENTAL_PRESET_TUNING: Record<
     height: 7.2, trunkRadius: 0.28, curvature: 0.18, crownShape: 'spreading', crownWidth: 1.24,
     density: 0.94, branchStart: 0.42, branchSpread: 1.24, rootExposure: 0.42,
     leafDensity: 0.38, flowerDensity: 1, flowerScale: 1.28, flowerDiameter: 0.13,
-    flowersPerCluster: 14, clusterSpread: 0.42, crownFill: 0.92, crownLobes: 6, crownDepth: 1.12, crownGap: 0.1,
+    flowersPerCluster: 14, clusterSpread: 0.42, tubeRatio: 1.32, crownFill: 0.92, crownLobes: 6, crownDepth: 1.12, crownGap: 0.1,
   },
   flamboyant: {
     height: 6.8, trunkRadius: 0.34, curvature: 0.14, crownShape: 'spreading', crownWidth: 1.32,
     density: 0.95, branchStart: 0.48, branchSpread: 1.28, rootExposure: 0.74, rootFlare: 0.95,
-    leafDensity: 0.48, flowerDensity: 1, flowerScale: 1.24, flowerDiameter: 0.14,
-    flowersPerCluster: 14, clusterSpread: 0.38, crownFill: 0.94, crownLobes: 7, crownDepth: 0.88, crownGap: 0.09,
+    leafDensity: 0.48, flowerDensity: 1, flowerScale: 1.26, flowerDiameter: 0.16,
+    flowersPerCluster: 11, clusterSpread: 0.40, crownFill: 0.94, crownLobes: 7, crownDepth: 0.88, crownGap: 0.09,
   },
   cherry: {
     height: 5.6, trunkRadius: 0.24, curvature: 0.22, crownShape: 'rounded', crownWidth: 1.16,
@@ -223,33 +252,33 @@ const ORNAMENTAL_PRESET_TUNING: Record<
   quaresmeira: {
     height: 5.6, trunkRadius: 0.23, curvature: 0.16, crownShape: 'rounded', crownWidth: 1.06,
     density: 0.94, branchStart: 0.34, branchSpread: 1.1, rootExposure: 0.35,
-    leafDensity: 0.9, flowerDensity: 0.96, flowerScale: 1.22, flowerDiameter: 0.13,
-    flowersPerCluster: 12, clusterSpread: 0.34, crownFill: 0.92, crownLobes: 5, crownDepth: 1.12, crownGap: 0.1,
+    leafDensity: 0.9, flowerDensity: 0.96, flowerScale: 1.24, flowerDiameter: 0.15,
+    flowersPerCluster: 11, clusterSpread: 0.36, crownFill: 0.92, crownLobes: 5, crownDepth: 1.12, crownGap: 0.1,
   },
   manaca: {
     height: 5.0, trunkRadius: 0.21, curvature: 0.16, crownShape: 'rounded', crownWidth: 1.02,
     density: 0.95, branchStart: 0.36, branchSpread: 1.08, rootExposure: 0.34,
-    leafDensity: 0.82, flowerDensity: 1, flowerScale: 1.22, flowerDiameter: 0.13,
-    flowersPerCluster: 14, clusterSpread: 0.35, crownFill: 0.94, crownLobes: 5, crownDepth: 1.1, crownGap: 0.09,
+    leafDensity: 0.82, flowerDensity: 1, flowerScale: 1.22, flowerDiameter: 0.14,
+    flowersPerCluster: 13, clusterSpread: 0.35, crownFill: 0.94, crownLobes: 5, crownDepth: 1.1, crownGap: 0.09,
   },
   magnolia: {
     height: 5.8, trunkRadius: 0.24, curvature: 0.15, crownShape: 'open', crownWidth: 1.08,
     density: 0.9, branchStart: 0.36, branchSpread: 1.12, rootExposure: 0.38,
-    leafDensity: 0.34, flowerDensity: 0.92, flowerScale: 1.34, flowerDiameter: 0.19,
-    flowersPerCluster: 9, clusterSpread: 0.32, tubeRatio: 1.15, bloomOpening: 0.74,
+    leafDensity: 0.34, flowerDensity: 0.92, flowerScale: 1.32, flowerDiameter: 0.21,
+    flowersPerCluster: 7, clusterSpread: 0.34, tubeRatio: 1.15, bloomOpening: 0.72,
     crownFill: 0.88, crownLobes: 5, crownDepth: 1.12, crownGap: 0.14,
   },
   paineira: {
     height: 8.0, trunkRadius: 0.46, curvature: 0.08, crownShape: 'spreading', crownWidth: 1.2,
     density: 0.94, branchStart: 0.56, branchSpread: 1.22, rootExposure: 0.72, rootFlare: 0.92,
-    leafDensity: 0.36, flowerDensity: 0.96, flowerScale: 1.22, flowerDiameter: 0.15,
-    flowersPerCluster: 12, clusterSpread: 0.36, crownFill: 0.92, crownLobes: 6, crownDepth: 1.0, crownGap: 0.1,
+    leafDensity: 0.36, flowerDensity: 0.96, flowerScale: 1.24, flowerDiameter: 0.18,
+    flowersPerCluster: 10, clusterSpread: 0.38, crownFill: 0.92, crownLobes: 6, crownDepth: 1.0, crownGap: 0.1,
   },
   acacia: {
     height: 6.2, trunkRadius: 0.25, curvature: 0.18, crownShape: 'spreading', crownWidth: 1.32,
     density: 0.94, branchStart: 0.38, branchSpread: 1.24, rootExposure: 0.45,
-    leafDensity: 0.58, flowerDensity: 1, flowerScale: 1.28, flowerDiameter: 0.11,
-    flowersPerCluster: 16, clusterSpread: 0.38, crownFill: 0.92, crownLobes: 6, crownDepth: 0.96, crownGap: 0.1,
+    leafDensity: 0.58, flowerDensity: 1, flowerScale: 1.30, flowerDiameter: 0.12,
+    flowersPerCluster: 15, clusterSpread: 0.38, crownFill: 0.92, crownLobes: 6, crownDepth: 0.96, crownGap: 0.1,
   },
 };
 
@@ -273,7 +302,7 @@ function createOrnamentalPresetParameters(ornamental: OrnamentalPreset, generato
     leafDensity: tuning.leafDensity,
     ...(generatorVersion >= 5
       ? {
-          flowerModel: generatorVersion >= 6 ? 'baked' : 'hybrid',
+          flowerModel: 'corolla' as const,
           flowerDiameter: tuning.flowerDiameter,
           flowersPerCluster: tuning.flowersPerCluster,
           clusterSpread: tuning.clusterSpread,
@@ -505,7 +534,7 @@ function getTreeStyleDisplayLabel(style: TreeStyle): string {
 }
 
 function getTreeModelTitle(recipe: TreeRecipe): string {
-  const key = recipe.parameters.ornamental ?? recipe.parameters.species;
+  const key = resolveCatalogModelId(recipe);
   const entry = MODEL_CARDS.find(card => card.id === key);
   return entry ? entry.name : 'Carvalho';
 }
@@ -543,6 +572,12 @@ function createTreeLabMarkup(): string {
           `<button type="button" class="color-swatch-chip" data-swatch-group="${group}" data-swatch-color="${hex}" style="background:${hex};" title="${hex}" aria-label="Selecionar cor ${hex}"></button>`,
       )
       .join('');
+
+  const renderFlowerSwatches = () =>
+    FLOWER_SWATCH_OPTIONS.map(
+      ([hex, label]) =>
+        `<button type="button" class="color-swatch-chip" data-swatch-group="flower" data-swatch-color="${hex}" style="background:${hex};" title="${label}" aria-label="Cor das flores: ${label}"></button>`,
+    ).join('');
 
   return `<main class="tree-lab">
     <section class="tree-stage">
@@ -620,6 +655,26 @@ function createTreeLabMarkup(): string {
         <div id="tree-tab-models-group" class="tab-content-stack">
           <div id="tree-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar árvores por família">${filterButtons}</div>
           <div id="tree-catalog" class="nature-catalog" role="group" aria-label="Modelos de árvores">${catalogButtons}</div>
+
+          <details id="tree-quick-flower-card" class="nature-card flower-color-card" open hidden>
+            <summary class="nature-card-head">
+              <span>Cor das flores</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="tree-quick-flower-color">Tonalidade floral</label>
+                  <div class="color-input-group">
+                    <input id="tree-quick-flower-color" type="color" value="#f5c400" aria-label="Cor das flores">
+                    <button id="tree-quick-flower-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da espécie">Natural</button>
+                  </div>
+                </div>
+                <div class="color-swatch-row">${renderFlowerSwatches()}</div>
+              </div>
+              <p class="flower-color-hint">Personalize a cor da floração em tempo real (ex.: Ipê amarelo, rosa, roxo ou branco).</p>
+            </div>
+          </details>
 
           <details class="nature-card" open>
             <summary class="nature-card-head">
@@ -837,12 +892,22 @@ function createTreeLabMarkup(): string {
                 <label class="param-compact">
                   <span>Geometria floral</span>
                   <select id="tree-flowerModel">
+                    <option value="corolla">Corolas 3D</option>
                     <option value="hybrid">Híbrido (3D + Atlas)</option>
                     <option value="baked">Cachos Baked</option>
-                    <option value="corolla">Corolas 3D</option>
                     <option value="cards">Cards leves</option>
                   </select>
                 </label>
+              </div>
+              <div class="color-param-block">
+                <div class="color-param-row">
+                  <label for="tree-bloom-flower-color">Cor das flores</label>
+                  <div class="color-input-group">
+                    <input id="tree-bloom-flower-color" type="color" value="#f5c400" aria-label="Cor das flores">
+                    <button id="tree-bloom-flower-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da espécie">Natural</button>
+                  </div>
+                </div>
+                <div class="color-swatch-row">${renderFlowerSwatches()}</div>
               </div>
               ${createNumberField('tree-flowerDensity', 'Densidade floral', 0, 1, 0.05, 0.85, 'flowerDensity')}
               ${createNumberField('tree-flowerScale', 'Escala das flores', 0.5, 1.6, 0.05, 1, 'flowerScale')}
@@ -928,13 +993,13 @@ function createTreeLabMarkup(): string {
 
               <div class="color-param-block">
                 <div class="color-param-row">
-                  <label for="tree-flower-color">Flores</label>
+                  <label for="tree-flower-color">Cor das flores</label>
                   <div class="color-input-group">
-                    <input id="tree-flower-color" type="color" value="#f2c21a">
+                    <input id="tree-flower-color" type="color" value="#f5c400">
                     <button id="tree-flower-color-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão">Natural</button>
                   </div>
                 </div>
-                <div class="color-swatch-row">${renderSwatches('flower', FLOWER_SWATCHES)}</div>
+                <div class="color-swatch-row">${renderFlowerSwatches()}</div>
               </div>
             </div>
           </details>
@@ -1003,6 +1068,12 @@ export function mountTreeLab(root: HTMLElement): void {
   const leafColorInput = requireControl<HTMLInputElement>('tree-leaf-color');
   const barkColorInput = requireControl<HTMLInputElement>('tree-bark-color');
   const flowerColorInput = requireControl<HTMLInputElement>('tree-flower-color');
+  const quickFlowerCard = requireControl<HTMLElement>('tree-quick-flower-card');
+  const quickFlowerColorInput = requireControl<HTMLInputElement>('tree-quick-flower-color');
+  const bloomFlowerColorInput = requireControl<HTMLInputElement>('tree-bloom-flower-color');
+  const quickFlowerClearBtn = requireControl<HTMLButtonElement>('tree-quick-flower-clear');
+  const bloomFlowerClearBtn = requireControl<HTMLButtonElement>('tree-bloom-flower-clear');
+  const appearanceFlowerClearBtn = requireControl<HTMLButtonElement>('tree-flower-color-clear');
 
   const numberControl = (id: string) => requireControl<HTMLInputElement>(id);
   const styleControls = bindStyleControls(styleOptionsRoot);
@@ -1253,7 +1324,7 @@ export function mountTreeLab(root: HTMLElement): void {
     seedInput.value = current.seed;
     bloomStageSelect.value = p.bloomStage ?? (p.ornamental ? 'bloom' : vegetationDefaults.bloomStage);
     crownShapeSelect.value = p.crownShape ?? vegetationDefaults.crownShape;
-    flowerModelSelect.value = p.flowerModel ?? (version >= 6 ? 'baked' : flowerDefaultsV5.flowerModel);
+    flowerModelSelect.value = p.flowerModel ?? 'corolla';
 
     numberControl('tree-height').value = String(p.height);
     numberControl('tree-trunkRadius').value = String(p.trunkRadius);
@@ -1310,7 +1381,27 @@ export function mountTreeLab(root: HTMLElement): void {
     hasCustomFlowerColor = Boolean(p.flowerColor);
     if (p.leafColor) leafColorInput.value = p.leafColor;
     if (p.barkColor) barkColorInput.value = p.barkColor;
-    if (p.flowerColor) flowerColorInput.value = p.flowerColor;
+    const effectiveFlowerHex =
+      p.flowerColor ?? (p.ornamental ? ORNAMENTAL_DEFAULT_FLOWER_HEX[p.ornamental] : '#f5c400');
+    flowerColorInput.value = effectiveFlowerHex;
+    quickFlowerColorInput.value = effectiveFlowerHex;
+    bloomFlowerColorInput.value = effectiveFlowerHex;
+
+    const isFloweringActive =
+      Boolean(p.ornamental) || (p.bloomStage !== undefined && p.bloomStage !== 'foliage' && p.bloomStage !== 'bare');
+    quickFlowerCard.hidden = !isFloweringActive;
+
+    const resetLabel = p.ornamental === 'manaca' ? 'Tricolor' : 'Natural';
+    quickFlowerClearBtn.textContent = resetLabel;
+    bloomFlowerClearBtn.textContent = resetLabel;
+    appearanceFlowerClearBtn.textContent = resetLabel;
+
+    const activeHexLower = effectiveFlowerHex.toLowerCase();
+    for (const chip of form.querySelectorAll<HTMLButtonElement>('[data-swatch-group="flower"]')) {
+      const isMatch = chip.dataset.swatchColor?.toLowerCase() === activeHexLower && (hasCustomFlowerColor || p.ornamental !== 'manaca');
+      chip.classList.toggle('is-active', isMatch);
+      chip.setAttribute('aria-pressed', String(isMatch));
+    }
 
     styleControls.show(current.style, current.styleOptions);
     styleLabel.textContent = getTreeStyleDisplayLabel(current.style);
@@ -1324,7 +1415,7 @@ export function mountTreeLab(root: HTMLElement): void {
     }
     syncShaderPopoverSelection(current.style, disabledStyles);
 
-    const activeModel = p.ornamental ?? p.species;
+    const activeModel = resolveCatalogModelId(current);
     for (const button of catalog.querySelectorAll<HTMLButtonElement>('[data-model]')) {
       const isSelected = button.dataset.model === activeModel;
       button.classList.toggle('is-active', isSelected);
@@ -1509,15 +1600,29 @@ export function mountTreeLab(root: HTMLElement): void {
   }
 
   // Color pickers & botanical swatches
+  function syncAllFlowerColorInputs(hex: string): void {
+    flowerColorInput.value = hex;
+    quickFlowerColorInput.value = hex;
+    bloomFlowerColorInput.value = hex;
+  }
+
+  function resetFlowerColorToDefault(): void {
+    hasCustomFlowerColor = false;
+    render(readRecipe(), true, true);
+  }
+
   leafColorInput.addEventListener('input', () => {
     hasCustomLeafColor = true;
   });
   barkColorInput.addEventListener('input', () => {
     hasCustomBarkColor = true;
   });
-  flowerColorInput.addEventListener('input', () => {
-    hasCustomFlowerColor = true;
-  });
+  for (const input of [flowerColorInput, quickFlowerColorInput, bloomFlowerColorInput]) {
+    input.addEventListener('input', () => {
+      hasCustomFlowerColor = true;
+      syncAllFlowerColorInputs(input.value);
+    });
+  }
 
   requireControl<HTMLButtonElement>('tree-leaf-color-clear').addEventListener('click', () => {
     hasCustomLeafColor = false;
@@ -1527,10 +1632,9 @@ export function mountTreeLab(root: HTMLElement): void {
     hasCustomBarkColor = false;
     render(readRecipe(), true, true);
   });
-  requireControl<HTMLButtonElement>('tree-flower-color-clear').addEventListener('click', () => {
-    hasCustomFlowerColor = false;
-    render(readRecipe(), true, true);
-  });
+  appearanceFlowerClearBtn.addEventListener('click', resetFlowerColorToDefault);
+  quickFlowerClearBtn.addEventListener('click', resetFlowerColorToDefault);
+  bloomFlowerClearBtn.addEventListener('click', resetFlowerColorToDefault);
 
   form.addEventListener('click', event => {
     const swatch = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-swatch-group]');
@@ -1545,7 +1649,7 @@ export function mountTreeLab(root: HTMLElement): void {
       barkColorInput.value = hex;
     } else if (group === 'flower') {
       hasCustomFlowerColor = true;
-      flowerColorInput.value = hex;
+      syncAllFlowerColorInputs(hex);
     }
     render(readRecipe(), true, true);
   });
@@ -1716,7 +1820,7 @@ export function mountTreeLab(root: HTMLElement): void {
           : createSpeciesPresetParameters(species, 10),
       };
       return {
-        key: `tree:${modelKey}`,
+        key: `tree:v4:${modelKey}`,
         button,
         generate: () => {
           const built = buildProceduralTextureFactory(previewRecipe, 256);

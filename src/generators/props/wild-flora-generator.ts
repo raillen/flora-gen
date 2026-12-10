@@ -276,6 +276,101 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
     }
     appendQuadGridIndices(bodyMesh, capStart, 4, ribSides);
 
+    const appendSaguaroBlossom = (tipPos: Vector3Tuple, tiltDir: Vector3Tuple, bloomScale: number) => {
+      const axis = normalizeVector(tiltDir);
+      const ref: Vector3Tuple = Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      const tanA = normalizeVector(crossProduct(axis, ref));
+      const tanB = normalizeVector(crossProduct(axis, tanA));
+      const pRows = recipe.lod === 0 ? 4 : 2;
+      const pCols = recipe.lod === 0 ? 2 : 1;
+      const petalBase = mixVectors(accent, [0.95, 0.90, 0.62], 0.25);
+      const petalTip = mixVectors(accent, [1.0, 0.99, 0.94], 0.50);
+      const stamenGold: Vector3Tuple = [0.96, 0.78, 0.16];
+      const baseOrigin = addVectors(tipPos, scaleVector(axis, bloomScale * 0.14));
+
+      // Scaly green floral base cup
+      const cupSides = recipe.lod === 0 ? 8 : 5;
+      const cupStart = bodyMesh.positions.length / 3;
+      for (let r = 0; r <= 2; r++) {
+        const v = r / 2;
+        const cr = bloomScale * (0.18 + v * 0.16);
+        const cPos = addVectors(tipPos, scaleVector(axis, v * bloomScale * 0.20));
+        for (let s = 0; s <= cupSides; s++) {
+          const a = (TAU * (s % cupSides)) / cupSides;
+          const radial = addVectors(scaleVector(tanA, Math.cos(a)), scaleVector(tanB, Math.sin(a)));
+          const pt = addVectors(cPos, scaleVector(radial, cr));
+          appendMeshVertex(bodyMesh, pt, normalizeVector(addVectors(radial, scaleVector(axis, 0.25))), s / cupSides, v, primary, 0);
+        }
+      }
+      appendQuadGridIndices(bodyMesh, cupStart, 2, cupSides);
+
+      // 2 alternating overlapping whorls of broad rounded waxy funnel petals
+      const whorls = [
+        { count: recipe.lod === 0 ? 8 : 6, open: 0.94, len: bloomScale * 0.88, width: bloomScale * 0.44, phase: 0 },
+        { count: recipe.lod === 0 ? 7 : 5, open: 0.58, len: bloomScale * 0.76, width: bloomScale * 0.38, phase: 0.42 },
+      ];
+      for (const whorl of whorls) {
+        for (let p = 0; p < whorl.count; p++) {
+          const pa = (TAU * p) / whorl.count + whorl.phase;
+          const radial = addVectors(scaleVector(tanA, Math.cos(pa)), scaleVector(tanB, Math.sin(pa)));
+          const side = addVectors(scaleVector(tanA, -Math.sin(pa)), scaleVector(tanB, Math.cos(pa)));
+          const dir = normalizeVector(addVectors(scaleVector(radial, Math.sin(whorl.open)), scaleVector(axis, Math.cos(whorl.open))));
+          const up = normalizeVector(crossProduct(side, dir));
+          const bStart = bloomMesh.positions.length / 3;
+          for (let r = 0; r <= pRows; r++) {
+            const v = r / pRows;
+            const basal = Math.min(1, 0.30 + 0.70 * Math.pow(Math.min(1, v / 0.45), 0.75));
+            const apical = Math.pow(Math.max(0, 1 - v * v), 0.42);
+            const hw = whorl.width * 0.5 * Math.max(0.04, basal * apical);
+            const arch = bloomScale * 0.14 * Math.sin(Math.PI * v) - bloomScale * 0.12 * v * v;
+            const col = mixVectors(petalBase, petalTip, v);
+            for (let c = 0; c <= pCols; c++) {
+              const sVal = pCols === 1 ? (c === 0 ? -1 : 1) : (c / pCols - 0.5) * 2;
+              const cup = bloomScale * 0.09 * sVal * sVal * Math.sin(Math.PI * v);
+              const pt = addVectors(
+                baseOrigin,
+                addVectors(
+                  scaleVector(dir, whorl.len * v),
+                  addVectors(scaleVector(side, sVal * hw), scaleVector(up, arch + cup)),
+                ),
+              );
+              appendMeshVertex(bloomMesh, pt, up, c / pCols, v, col, 0.08);
+            }
+          }
+          appendQuadGridIndices(bloomMesh, bStart, pRows, pCols);
+        }
+      }
+
+      // Dense golden stamen cushion & central ring
+      const stCount = recipe.lod === 0 ? 10 : 6;
+      const stStart = bloomMesh.positions.length / 3;
+      const stR = bloomScale * 0.24;
+      const stH = bloomScale * 0.24;
+      for (let r = 0; r <= 2; r++) {
+        const v = r / 2;
+        const rad = stR * (0.45 + 0.55 * Math.sin(v * Math.PI * 0.78));
+        const ringCenter = addVectors(baseOrigin, scaleVector(axis, stH * v));
+        const col = mixVectors([0.84, 0.62, 0.10], stamenGold, v);
+        for (let s = 0; s <= stCount; s++) {
+          const a = (TAU * (s % stCount)) / stCount;
+          const radial = addVectors(scaleVector(tanA, Math.cos(a)), scaleVector(tanB, Math.sin(a)));
+          appendMeshVertex(bloomMesh, addVectors(ringCenter, scaleVector(radial, rad)), normalizeVector(addVectors(radial, axis)), s / stCount, v, col, 0.04);
+        }
+      }
+      appendQuadGridIndices(bloomMesh, stStart, 2, stCount);
+    };
+
+    // Crown ring of waxy blossoms on the main column apex
+    if (params.accentFactor > 0.25) {
+      const apexY = h + baseR * 0.52;
+      const crownCount = recipe.lod === 0 ? 3 : 2;
+      for (let k = 0; k < crownCount; k++) {
+        const ca = (TAU * k) / crownCount + 0.5;
+        const pos: Vector3Tuple = [Math.cos(ca) * baseR * 0.44, apexY, Math.sin(ca) * baseR * 0.44];
+        appendSaguaroBlossom(pos, [Math.cos(ca) * 0.42, 0.90, Math.sin(ca) * 0.42], Math.max(0.11, baseR * 0.68));
+      }
+    }
+
     // Classic curved saguaro arms
     const armCount = Math.max(0, Math.min(5, Math.round(params.detailCount)));
     for (let i = 0; i < armCount; i++) {
@@ -291,25 +386,10 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
       ];
       appendTube(bodyMesh, armCurve, baseR * 0.62, baseR * 0.56, recipe.lod === 0 ? 10 : 6, Math.max(8, ribSides - 6), secondary, primary, 0.13, 8);
 
-      // Desert cactus crown blossom on arm tip
+      // Desert saguaro crown blossom on arm tip
       if (params.accentFactor > 0.25) {
         const tip = armCurve[3];
-        for (let p = 0; p < 7; p++) {
-          const pa = (TAU * p) / 7;
-          const bStart = bloomMesh.positions.length / 3;
-          const dir = normalizeVector([Math.cos(pa) * 0.72, 0.72, Math.sin(pa) * 0.72]);
-          const side = normalizeVector(crossProduct(dir, [0, 1, 0]));
-          const up = normalizeVector(crossProduct(side, dir));
-          for (let r = 0; r <= 2; r++) {
-            const v = r / 2;
-            const w = 0.045 * Math.sin(Math.PI * clamp(v, 0.08, 0.92));
-            for (let c = 0; c <= 1; c++) {
-              const pt = addVectors(tip, addVectors(scaleVector(dir, 0.11 * v), scaleVector(side, (c - 0.5) * 2 * w)));
-              appendMeshVertex(bloomMesh, pt, up, c, v, accent, 0);
-            }
-          }
-          appendQuadGridIndices(bloomMesh, bStart, 2, 1);
-        }
+        appendSaguaroBlossom(tip, [Math.cos(a) * 0.28, 0.96, Math.sin(a) * 0.28], Math.max(0.10, baseR * 0.62));
       }
     }
 
@@ -497,29 +577,63 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
       const layers = 3;
       const petalBright = mixVectors(accent, [1, 0.98, 0.98], 0.28);
       const petalDeep = scaleVector(accent, 0.72);
+      const pRows = recipe.lod === 0 ? 4 : 2;
+      const pCols = recipe.lod === 0 ? 2 : 1;
       for (let layer = 0; layer < layers; layer++) {
         const pCount = layer === 0 ? 6 : layer === 1 ? 8 : 10;
-        const tilt = 0.28 + layer * 0.42;
-        const len = lotusScale * (0.72 + layer * 0.22);
-        const w = len * 0.48;
+        const tilt = 0.30 + layer * 0.40;
+        const len = lotusScale * (0.74 + layer * 0.22);
+        const w = len * 0.56;
         for (let p = 0; p < pCount; p++) {
           const pa = (TAU * p) / pCount + layer * 0.35;
           const dir = normalizeVector([Math.cos(pa) * Math.sin(tilt), Math.cos(tilt), Math.sin(pa) * Math.sin(tilt)]);
           const side = normalizeVector(crossProduct(dir, [0, 1, 0]));
           const up = normalizeVector(crossProduct(side, dir));
           const start = lotusMesh.positions.length / 3;
-          for (let r = 0; r <= 3; r++) {
-            const v = r / 3;
-            const pw = w * 0.5 * Math.sin(Math.PI * clamp(v, 0.03, 0.97));
-            const cup = 0.015 * Math.sin(Math.PI * v);
+          for (let r = 0; r <= pRows; r++) {
+            const v = r / pRows;
+            const basal = Math.min(1, 0.26 + 0.74 * Math.pow(Math.min(1, v / 0.42), 0.72));
+            const apical = Math.pow(Math.max(0, 1 - v * v), 0.40);
+            const pw = w * 0.5 * Math.max(0.03, basal * apical);
+            const arch = 0.020 * Math.sin(Math.PI * v) - (layer === 2 ? 0.014 * v * v : 0);
             const col = mixVectors(petalDeep, petalBright, v);
-            for (let c = 0; c <= 1; c++) {
-              const pt = addVectors([0, 0.025, 0], addVectors(scaleVector(dir, len * v), addVectors(scaleVector(side, (c - 0.5) * 2 * pw), scaleVector(up, cup))));
-              appendMeshVertex(lotusMesh, pt, up, c, v, col, 0.15);
+            for (let c = 0; c <= pCols; c++) {
+              const sVal = pCols === 1 ? (c === 0 ? -1 : 1) : (c / pCols - 0.5) * 2;
+              const cup = 0.022 * sVal * sVal * Math.sin(Math.PI * v);
+              const pt = addVectors(
+                [0, 0.025, 0],
+                addVectors(scaleVector(dir, len * v), addVectors(scaleVector(side, sVal * pw), scaleVector(up, arch + cup))),
+              );
+              appendMeshVertex(lotusMesh, pt, up, c / pCols, v, col, 0.15);
             }
           }
-          appendQuadGridIndices(lotusMesh, start, 3, 1);
+          appendQuadGridIndices(lotusMesh, start, pRows, pCols);
         }
+      }
+
+      // Golden central lotus seed receptacle & stamen crown
+      const podStart = lotusMesh.positions.length / 3;
+      const podR = lotusScale * 0.24;
+      const podH = lotusScale * 0.28;
+      const podBaseCol: Vector3Tuple = [0.82, 0.68, 0.16];
+      const podTopCol: Vector3Tuple = [0.96, 0.84, 0.22];
+      const podSides = recipe.lod === 0 ? 10 : 6;
+      for (let row = 0; row <= 2; row++) {
+        const t = row / 2;
+        const r = podR * (0.55 + t * 0.45);
+        const y = 0.025 + podH * t;
+        const col = mixVectors(podBaseCol, podTopCol, t);
+        for (let s = 0; s <= podSides; s++) {
+          const a = (TAU * (s % podSides)) / podSides;
+          appendMeshVertex(lotusMesh, [Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a), 0.35, Math.sin(a)], s / podSides, t, col, 0.10);
+        }
+      }
+      appendQuadGridIndices(lotusMesh, podStart, 2, podSides);
+      const capCenter = lotusMesh.positions.length / 3;
+      appendMeshVertex(lotusMesh, [0, 0.025 + podH, 0], [0, 1, 0], 0.5, 0.5, podTopCol, 0.10);
+      for (let s = 0; s < podSides; s++) {
+        const ringIdx = podStart + 2 * (podSides + 1) + s;
+        lotusMesh.indices.push(ringIdx, ringIdx + 1, capCenter);
       }
     }
 
@@ -570,18 +684,54 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
         }
         appendQuadGridIndices(leafMesh, start, 2, 1);
 
-        if (params.accentFactor > 0.2 && rng() < params.accentFactor * 0.25) {
-          const bStart = bloomMesh.positions.length / 3;
-          const br = 0.028;
-          for (let r = 0; r <= 2; r++) {
-            const v = r / 2;
-            const w = br * Math.sin(Math.PI * clamp(v, 0.1, 0.9));
-            for (let c = 0; c <= 1; c++) {
-              const pt = addVectors(p, addVectors(scaleVector(lDir, br * 1.6 * v), scaleVector(lSide, (c - 0.5) * 2 * w)));
-              appendMeshVertex(bloomMesh, pt, lUp, c, v, accent, t * 0.65);
+        if (params.accentFactor > 0.2 && rng() < params.accentFactor * 0.34) {
+          // 5-petal cupped star/funnel climbing vine blossom oriented outward with golden stamen throat
+          const bloomAxis = normalizeVector(addVectors(lDir, scaleVector(lUp, 0.45)));
+          const bTanA = normalizeVector(crossProduct(bloomAxis, [0, 1, 0]));
+          const bTanB = normalizeVector(crossProduct(bloomAxis, bTanA));
+          const bCenter = addVectors(p, scaleVector(bloomAxis, 0.028));
+          const br = 0.044 + rng() * 0.014;
+          const petalTip = mixVectors(accent, [1, 0.98, 0.98], 0.30);
+          const petalThroat = mixVectors(accent, [0.95, 0.80, 0.22], 0.32);
+          const vRows = recipe.lod === 0 ? 3 : 2;
+          for (let k = 0; k < 5; k++) {
+            const ka = (TAU * k) / 5 + s * 0.6;
+            const radial = addVectors(scaleVector(bTanA, Math.cos(ka)), scaleVector(bTanB, Math.sin(ka)));
+            const pSide = addVectors(scaleVector(bTanA, -Math.sin(ka)), scaleVector(bTanB, Math.cos(ka)));
+            const pDir = normalizeVector(addVectors(scaleVector(radial, 0.88), scaleVector(bloomAxis, 0.48)));
+            const pUp = normalizeVector(crossProduct(pSide, pDir));
+            const bStart = bloomMesh.positions.length / 3;
+            for (let r = 0; r <= vRows; r++) {
+              const v = r / vRows;
+              const basal = Math.min(1, 0.24 + 0.76 * Math.pow(Math.min(1, v / 0.45), 0.7));
+              const apical = Math.pow(Math.max(0, 1 - v * v), 0.42);
+              const hw = br * 0.44 * Math.max(0.05, basal * apical);
+              const col = mixVectors(petalThroat, petalTip, v);
+              for (let c = 0; c <= 1; c++) {
+                const pt = addVectors(
+                  bCenter,
+                  addVectors(scaleVector(pDir, br * v), addVectors(scaleVector(pSide, (c - 0.5) * 2 * hw), scaleVector(pUp, br * 0.14 * Math.sin(Math.PI * v)))),
+                );
+                appendMeshVertex(bloomMesh, pt, pUp, c, v, col, t * 0.65);
+              }
+            }
+            appendQuadGridIndices(bloomMesh, bStart, vRows, 1);
+          }
+          // Tiny golden center pistil/anther bud
+          const gStart = bloomMesh.positions.length / 3;
+          const gCol: Vector3Tuple = [0.96, 0.82, 0.18];
+          const gR = br * 0.16;
+          for (let r = 0; r <= 1; r++) {
+            const hOff = r * gR * 1.1;
+            const rad = r === 0 ? gR : gR * 0.35;
+            for (let c = 0; c <= 4; c++) {
+              const ca = (TAU * (c % 4)) / 4;
+              const radial = addVectors(scaleVector(bTanA, Math.cos(ca)), scaleVector(bTanB, Math.sin(ca)));
+              const pt = addVectors(addVectors(bCenter, scaleVector(bloomAxis, hOff)), scaleVector(radial, rad));
+              appendMeshVertex(bloomMesh, pt, bloomAxis, c / 4, r, gCol, t * 0.65);
             }
           }
-          appendQuadGridIndices(bloomMesh, bStart, 2, 1);
+          appendQuadGridIndices(bloomMesh, gStart, 1, 4);
         }
       }
     }

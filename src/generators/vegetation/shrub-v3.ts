@@ -25,6 +25,8 @@ import type { ShrubBranch, ShrubLeafAnchor } from './boxwood-v2';
 import { linearColor, plantMesh } from './cartoon-geometry';
 import type { PlantMesh, Vec } from './cartoon-geometry';
 import {
+  appendAzaleaBlossom,
+  appendAzaleaBud,
   appendHydrangeaFloret,
   appendShrubPetiole,
   refinedAttachment,
@@ -475,69 +477,6 @@ function appendDiamondLeaf(mesh: PlantMesh, anchor: ShrubLeafAnchor, color: Vec)
   mesh.indices.push(base, base + 4, base + 1, base + 1, base + 4, base + 2, base + 2, base + 4, base + 3, base + 3, base + 4, base);
 }
 
-const TUBE_COROLLA_RINGS: readonly (readonly [number, number])[] = [
-  [0.075, 0],
-  [0.16, 0.24],
-  [0.32, 0.48],
-  [0.5, 0.58],
-];
-
-const FLAT_COROLLA_RINGS: readonly (readonly [number, number])[] = [
-  [0.06, 0],
-  [0.27, 0.045],
-  [0.50, 0.12],
-];
-
-/** Corollas are open surfaces: a narrow tube opens into lobed petals, not a solid floral sphere. */
-function appendCorolla(
-  mesh: PlantMesh,
-  center: Vec,
-  axis: Vec,
-  diameter: number,
-  color: Vec,
-  lobes: number,
-  isTube: boolean,
-  detail: number,
-): void {
-  const normalAxis = normalizeVector(axis, 1e-9);
-  const basis = createPerpendicularFrame(normalAxis);
-  const segments = lobes * detail;
-  const base = mesh.positions.length / 3;
-  const rings = isTube ? TUBE_COROLLA_RINGS : FLAT_COROLLA_RINGS;
-
-  for (let ring = 0; ring < rings.length; ring++) {
-    const [radius, height] = rings[ring]!;
-    const isOuter = ring === rings.length - 1;
-    for (let i = 0; i <= segments; i++) {
-      const angle = ((i % segments) * Math.PI * 2) / segments;
-      const radialDirection = addVectors(scaleVector(basis.right, Math.cos(angle)), scaleVector(basis.up, Math.sin(angle)));
-      const petalFactor = isOuter ? 0.79 + 0.21 * Math.cos(angle * lobes) : 1;
-      const position = addVectors(
-        center,
-        addVectors(
-          scaleVector(normalAxis, diameter * (height + (isOuter ? 0.035 * Math.cos(angle * lobes) : 0))),
-          scaleVector(radialDirection, diameter * radius * petalFactor),
-        ),
-      );
-      const vertexNormal = normalizeVector(
-        addVectors(scaleVector(normalAxis, isOuter ? 0.92 : 0.5), scaleVector(radialDirection, isOuter ? 0.32 : -0.65)),
-        1e-9,
-      );
-      const ringFraction = ring / (rings.length - 1);
-      appendMeshVertex(
-        mesh,
-        position,
-        vertexNormal,
-        i / segments,
-        ringFraction,
-        scaleVector(color, 0.68 + 0.32 * ringFraction),
-        ringFraction * 0.45,
-      );
-    }
-  }
-  appendQuadGridIndices(mesh, base, rings.length - 1, segments);
-}
-
 function appendFlowerStem(mesh: PlantMesh, start: Vec, end: Vec, radius: number): void {
   appendOrganicWood(mesh, createShrubBranchCurve(start, end, 0.04), radius, radius * 0.55, 1, 3, {
     phase: 0,
@@ -566,53 +505,166 @@ function addFlowerClusters(recipe: ShrubRecipe, branches: readonly ShrubBranch[]
     if (index % step !== 0) continue;
     const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `${branch.id}-corolla`));
     const start = branch.curve[3];
-    const axis = normalizeVector(addVectors(sampleCubicBezierTangent(branch.curve, 1), [0, 1.2, 0]), 1e-9);
-    const center = addVectors(start, scaleVector(axis, parameters.flowerSize * (isHydrangea ? 0.28 : 0.20)));
-    appendFlowerStem(bark, start, center, Math.max(0.0006, branch.tipRadius * 0.65));
+    const tangent = sampleCubicBezierTangent(branch.curve, 1);
 
     if (!isHydrangea) {
-      appendCorolla(
-        flowers,
-        center,
-        axis,
-        parameters.flowerSize * (0.85 + 0.3 * rng()),
-        color,
-        5,
-        true,
-        isSimpleStyle ? 2 : recipe.refinement?.detail === 'adaptive' ? 3 : 4,
+      // Face azalea bouquets outward from the shrub dome and gently upward so every 5-petal star opens toward the viewer
+      const outwardLen = Math.hypot(start[0], start[2]);
+      const outward: Vec = outwardLen > 0.02
+        ? [start[0] / outwardLen, 0.35, start[2] / outwardLen]
+        : [0, 1, 0];
+      const clusterAxis = normalizeVector(
+        addVectors(addVectors(scaleVector(outward, 0.95), scaleVector(tangent, 0.55)), [0, 0.62, 0]),
+        1e-9,
       );
+      const clusterBasis = createPerpendicularFrame(clusterAxis);
+      const isAdaptive = recipe.refinement?.detail === 'adaptive';
+      const detail = isSimpleStyle || recipe.lod > 0
+        ? 'simple'
+        : isAdaptive
+          ? 'standard'
+          : 'high';
+      const bloomCount = recipe.lod === 2
+        ? 1
+        : recipe.lod === 1 || isSimpleStyle
+          ? 2
+          : isAdaptive
+            ? (rng() < 0.62 ? 2 : 3)
+            : 3;
+      const baseAngle = rng() * Math.PI * 2;
+      const clusterAnchor = addVectors(start, scaleVector(clusterAxis, parameters.flowerSize * 0.14));
+      appendFlowerStem(bark, start, clusterAnchor, Math.max(0.0006, branch.tipRadius * 0.65));
+
+      for (let b = 0; b < bloomCount; b++) {
+        const angle = baseAngle + (b * Math.PI * 2) / Math.max(1, bloomCount) + (rng() - 0.5) * 0.35;
+        const spreadDir = addVectors(
+          scaleVector(clusterBasis.right, Math.cos(angle)),
+          scaleVector(clusterBasis.up, Math.sin(angle)),
+        );
+        const splay = bloomCount === 1 ? 0.06 : 0.44 + rng() * 0.18;
+        const bloomAxis = normalizeVector(
+          addVectors(clusterAxis, scaleVector(spreadDir, splay)),
+          1e-9,
+        );
+        const bloomPos = addVectors(
+          clusterAnchor,
+          addVectors(
+            scaleVector(spreadDir, parameters.flowerSize * (bloomCount === 1 ? 0.04 : 0.24)),
+            scaleVector(clusterAxis, parameters.flowerSize * (b === 0 ? 0.10 : 0.03)),
+          ),
+        );
+        appendFlowerStem(bark, clusterAnchor, bloomPos, Math.max(0.0005, branch.tipRadius * 0.45));
+        const tint = 0.88 + rng() * 0.22;
+        const bloomDiameter = parameters.flowerSize * (0.86 + rng() * 0.28);
+        appendAzaleaBlossom(
+          flowers,
+          bloomPos,
+          bloomAxis,
+          bloomDiameter,
+          scaleVector(color, tint),
+          rng() * Math.PI * 2,
+          detail,
+        );
+      }
+
+      // Add a pointed unopened magenta bud nestled on the edge of the terminal bouquet at LOD 0
+      if (recipe.lod === 0 && !isSimpleStyle && rng() < 0.68) {
+        const budAngle = baseAngle + Math.PI / Math.max(1, bloomCount) + 0.5;
+        const budSpread = addVectors(
+          scaleVector(clusterBasis.right, Math.cos(budAngle)),
+          scaleVector(clusterBasis.up, Math.sin(budAngle)),
+        );
+        const budAxis = normalizeVector(addVectors(clusterAxis, scaleVector(budSpread, 0.58)), 1e-9);
+        const budPos = addVectors(clusterAnchor, scaleVector(budSpread, parameters.flowerSize * 0.22));
+        appendAzaleaBud(flowers, budPos, budAxis, parameters.flowerSize * (0.85 + rng() * 0.25), color);
+      }
       continue;
     }
 
+    const outwardLen = Math.hypot(start[0], start[2]);
+    const outward: Vec = outwardLen > 0.02
+      ? [start[0] / outwardLen, 0.28, start[2] / outwardLen]
+      : [0, 1, 0];
+    const axis = normalizeVector(
+      addVectors(addVectors(tangent, scaleVector(outward, 0.42)), [0, 1.35, 0]),
+      1e-9,
+    );
+    const center = addVectors(start, scaleVector(axis, parameters.flowerSize * 0.22));
+    appendFlowerStem(bark, start, center, Math.max(0.0007, branch.tipRadius * 0.65));
+
     const basis = createPerpendicularFrame(axis);
-    const floretCount = recipe.lod === 0 ? (isSimpleStyle ? 10 : recipe.refinement?.detail === 'adaptive' ? 22 : 26) : recipe.lod === 1 ? 9 : 5;
+    const isAdaptive = recipe.refinement?.detail === 'adaptive';
+    const floretDetail = isSimpleStyle || recipe.lod > 0
+      ? 'simple'
+      : isAdaptive
+        ? 'standard'
+        : 'high';
+    const floretCount = recipe.lod === 0
+      ? (isSimpleStyle ? 22 : isAdaptive ? 44 : 54)
+      : recipe.lod === 1
+        ? 16
+        : 8;
+    const headRadius = parameters.flowerSize * 0.42;
+
     for (let j = 0; j < floretCount; j++) {
-      const y = (j + 0.5) / floretCount;
-      const angle = j * GOLDEN_ANGLE;
-      const radial = Math.sqrt(1 - y * y);
-      const direction = normalizeVector(
+      // Shingle across a full 230° plush globular mophead dome (from slightly below equator to crown)
+      const frac = (j + 0.5) / floretCount;
+      const y = -0.22 + 1.20 * frac;
+      const clampedY = Math.max(-0.35, Math.min(0.995, y));
+      const angle = j * GOLDEN_ANGLE + rng() * 0.22;
+      const radial = Math.sqrt(Math.max(0.001, 1 - clampedY * clampedY));
+      // Slightly wider oblate dome like real Hydrangea macrophylla mopheads
+      const horizScale = 1.08;
+      const dirRaw = addVectors(
+        scaleVector(axis, clampedY),
         addVectors(
-          scaleVector(axis, y),
-          addVectors(scaleVector(basis.right, radial * Math.cos(angle)), scaleVector(basis.up, radial * Math.sin(angle))),
+          scaleVector(basis.right, radial * horizScale * Math.cos(angle)),
+          scaleVector(basis.up, radial * horizScale * Math.sin(angle)),
+        ),
+      );
+      const direction = normalizeVector(dirRaw, 1e-9);
+      // Organic 3-lobed corymb ruffling + radial depth staggering creates pillowy overlapping clusters with crisp floret faces
+      const corymbLobe = 1 + 0.075 * Math.sin(angle * 3 + index * 1.9) * radial;
+      const layerDepth = (j % 3 === 0 ? 0.85 : 0.96 + 0.11 * rng()) * headRadius * corymbLobe;
+      const end = addVectors(center, scaleVector(direction, layerDepth));
+
+      // Subtle organic tilt variation so adjacent florets shingle naturally
+      const tiltAxis = normalizeVector(
+        addVectors(
+          direction,
+          addVectors(
+            scaleVector(basis.right, (rng() - 0.5) * 0.24),
+            scaleVector(basis.up, (rng() - 0.5) * 0.24),
+          ),
         ),
         1e-9,
       );
-      const end = addVectors(center, scaleVector(direction, parameters.flowerSize * 0.40));
-      const tint = 0.82 + 0.24 * rng();
-      appendFlowerStem(bark, center, end, Math.max(0.0005, parameters.flowerSize * 0.004));
-      if (recipe.refinement) {
-        appendHydrangeaFloret(
-          flowers,
-          end,
-          direction,
-          parameters.flowerSize * (isSimpleStyle ? 0.30 : 0.27),
-          scaleVector(color, tint),
-          (rng() * Math.PI) / 2,
-          recipe.refinement.detail === 'high' && !isSimpleStyle && recipe.lod === 0,
-        );
-      } else {
-        appendCorolla(flowers, end, direction, parameters.flowerSize * (isSimpleStyle ? 0.29 : 0.24), scaleVector(color, tint), 4, false, isSimpleStyle ? 2 : 3);
+
+      // Living color depth per floret: sunlit crown vivid sky-blue, recessed under-florets rich indigo-periwinkle
+      const heightLight = 0.80 + 0.22 * Math.max(0, (clampedY + 0.25) / 1.25);
+      const innerShade = j % 3 === 0 ? 0.72 : 0.98;
+      const lilacShift = (rng() - 0.42) * 0.14;
+      const floretColor: Vec = [
+        Math.min(1, Math.max(0.04, (color[0] + Math.max(0, lilacShift) * 0.62) * heightLight * innerShade)),
+        Math.min(1, Math.max(0.04, (color[1] - Math.max(0, lilacShift) * 0.24) * heightLight * innerShade)),
+        Math.min(1, Math.max(0.05, (color[2] + 0.03) * heightLight * innerShade)),
+      ];
+
+      // Only emit fine internal stems for structural clusters so dark twigs never poke between sepals
+      if (j % 4 === 0) {
+        appendFlowerStem(bark, center, addVectors(center, scaleVector(direction, layerDepth * 0.72)), Math.max(0.00045, parameters.flowerSize * 0.0032));
       }
+
+      const floretSize = parameters.flowerSize * (isSimpleStyle ? 0.40 : 0.32 + 0.09 * rng());
+      appendHydrangeaFloret(
+        flowers,
+        end,
+        tiltAxis,
+        floretSize,
+        floretColor,
+        rng() * Math.PI * 2,
+        floretDetail,
+      );
     }
   }
 }

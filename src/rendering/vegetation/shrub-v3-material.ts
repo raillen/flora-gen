@@ -179,15 +179,16 @@ export function createShrubV3Material(
   if (name === 'flowers' && (recipe.style === 'stylized' || recipe.style === 'hand-painted' || recipe.style === 'retro-ps1')) {
     const petalPixels = generateShrubFlowerPbrPixels(
       recipe.parameters.type,
-      recipe.parameters.flowerColor,
+      '#ffffff',
       recipe.parameters.surfaceRoughness,
       recipe.style === 'retro-ps1' ? 64 : 256,
     );
-    applyPbrMapsToStandard(base, petalPixels, false, 0.65, 0.45, false);
-    base.vertexColors = false;
-    base.roughness = recipe.parameters.surfaceRoughness ?? 0.56;
+    applyPbrMapsToStandard(base, petalPixels, false, 0.36, 0.38, false);
+    base.vertexColors = true;
+    base.roughness = recipe.parameters.surfaceRoughness ?? 0.88;
+    base.envMapIntensity = 0.16;
     if (recipe.style === 'stylized') {
-      applyFoliageTranslucency(base, Math.min(0.65, translucency + 0.15), recipe.parameters.flowerColor);
+      applyFoliageTranslucency(base, Math.min(0.32, translucency * 0.78), recipe.parameters.flowerColor);
     }
     return base;
   }

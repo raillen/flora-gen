@@ -60,6 +60,37 @@ test('PBR tree foliage and flower atlases produce cutout alpha, normals, AO, and
   assert.notDeepEqual(singleFlowers.albedo, flowers.albedo);
 });
 
+test('2x2 single-flower PBR atlases produce distinct botanical silhouettes per ornamental species with clean quadrant seams', () => {
+  const size = 128;
+  const half = size >> 1;
+  const speciesList = ['ipe-yellow', 'jacaranda', 'flamboyant', 'cherry', 'quaresmeira', 'magnolia', 'paineira', 'acacia'] as const;
+  const opaqueCounts = new Map<string, number>();
+
+  for (const ornamental of speciesList) {
+    // Use identical override color so differences prove geometric silhouette diversity, not just palette changes
+    const atlas = generateSingleFlowerPbrPixels(ornamental, '#e04880', 0.62, size);
+    let opaqueCount = 0;
+    let seamOpaque = 0;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const a = atlas.albedo[(y * size + x) * 4 + 3]!;
+        if (a > 200) opaqueCount++;
+        if ((x === half - 1 || x === half || y === half - 1 || y === half) && a > 0) {
+          seamOpaque++;
+        }
+      }
+    }
+    assert.ok(opaqueCount > 2500, `${ornamental} single-flower atlas must contain substantial blossom coverage`);
+    assert.equal(seamOpaque, 0, `${ornamental} single-flower atlas must keep clean transparent 2x2 quadrant seams`);
+    opaqueCounts.set(ornamental, opaqueCount);
+  }
+
+  // Distinct botanical morphologies must produce measurably different alpha silhouettes
+  assert.notEqual(opaqueCounts.get('acacia'), opaqueCounts.get('paineira'));
+  assert.notEqual(opaqueCounts.get('magnolia'), opaqueCounts.get('flamboyant'));
+  assert.notEqual(opaqueCounts.get('jacaranda'), opaqueCounts.get('cherry'));
+});
+
 test('2x2 foliage PBR atlases keep clean transparent quadrant seams with zero cross-tile bleed', () => {
   const size = 256;
   const half = size >> 1;
@@ -228,3 +259,32 @@ test('studio backdrop presets expose 4 distinct configurations', () => {
   assert.equal(getStudioBackdropPreset('studio-dark').isDark, true);
   assert.equal(getStudioBackdropPreset('studio-light').isDark, false);
 });
+
+test('ornamental flowering trees generate species-accurate non-oak foliage with clean 2x2 seams', () => {
+  const size = 128;
+  const half = size / 2;
+  const oakBaseline = generateTreeFoliagePbrPixels('oak', 'summer', 'healthy', undefined, 0.5, size);
+  const ornamentals = ['acacia', 'flamboyant', 'jacaranda', 'ipe-yellow', 'quaresmeira', 'magnolia', 'cherry'] as const;
+  const hashes = new Set<string>();
+
+  for (const ornamental of ornamentals) {
+    const atlas = generateTreeFoliagePbrPixels('oak', 'summer', 'healthy', undefined, 0.5, size, ornamental);
+    assert.notDeepEqual(atlas.albedo, oakBaseline.albedo, `${ornamental} must not fall back to generic oak foliage`);
+
+    let opaque = 0;
+    let seamOpaque = 0;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const a = atlas.albedo[(y * size + x) * 4 + 3]!;
+        if (a > 128) opaque++;
+        const onSeam = x === 0 || x === size - 1 || y === 0 || y === size - 1 || x === half - 1 || x === half || y === half - 1 || y === half;
+        if (onSeam && a > 128) seamOpaque++;
+      }
+    }
+    assert.ok(opaque > size * size * 0.10, `${ornamental} foliage atlas must have visible leaf coverage`);
+    assert.equal(seamOpaque, 0, `${ornamental} 2x2 foliage atlas seams must stay transparent`);
+    hashes.add(`${opaque}:${atlas.albedo[(32 * size + 32) * 4]}`);
+  }
+  assert.ok(hashes.size >= 4, 'ornamental foliage presets must paint distinct botanical leaf silhouettes');
+});
+

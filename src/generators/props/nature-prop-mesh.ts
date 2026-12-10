@@ -1,6 +1,7 @@
 import * as Three from 'three';
 import type { PlantMeshBuffers } from '../../core/geometry/mesh';
 import type { NaturePropRecipe } from '../../model/assets/nature-prop';
+import { generateCropPropBuffers } from './crop-generator';
 import { generateFlowerPropBuffers } from './flower-generator';
 import { generateGrassPropBuffers } from './grass-generator';
 import { generateRockPropBuffers } from './rock-generator';
@@ -48,6 +49,8 @@ export function generateNaturePropBuffers(recipe: NaturePropRecipe): PlantMeshBu
       return generateGrassPropBuffers(recipe);
     case 'wild-flora':
       return generateWildFloraPropBuffers(recipe);
+    case 'crops':
+      return generateCropPropBuffers(recipe);
     case 'rocks':
       return generateRockPropBuffers(recipe);
   }
@@ -228,8 +231,11 @@ export function createNaturePropAsset(
       data.name === 'soil'
         ? 0.94
         : data.name === 'petals'
-          ? Math.max(0.42, baseRough * 0.88)
-          : baseRough;
+          ? Math.max(0.76, baseRough)
+          : data.name === 'foliage'
+            ? Math.max(0.68, baseRough)
+            : baseRough;
+    const hasRoughMap = !isRetro && Boolean(tex?.roughnessMap);
 
     let material: Three.Material;
     if (isToon) {
@@ -245,17 +251,18 @@ export function createNaturePropAsset(
         color: '#ffffff',
         map: tex?.map ?? null,
         normalMap: !isRetro && !isToon ? (tex?.normalMap ?? null) : null,
-        roughnessMap: !isRetro ? (tex?.roughnessMap ?? null) : null,
+        roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: !isRetro ? (tex?.aoMap ?? null) : null,
         aoMapIntensity: data.name === 'surface' ? 0.55 : 0.35,
-        roughness: isCartoon ? 0.78 : isHandPainted ? 0.82 : isLowPoly ? 0.84 : slotRough,
+        // Three.js multiplies material.roughness * roughnessMap; keep multiplier at 1.0 when map already stores target roughness.
+        roughness: isCartoon ? 0.80 : isHandPainted ? 0.84 : isLowPoly ? 0.86 : hasRoughMap ? 1.0 : slotRough,
         metalness: 0,
-        envMapIntensity: data.name === 'surface' ? (baseRough < 0.5 ? 0.48 : 0.22) : 0.18,
+        envMapIntensity: data.name === 'surface' ? (baseRough < 0.5 ? 0.48 : 0.22) : 0.11,
         flatShading: isLowPoly || isRetro,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (std.normalMap) {
-        std.normalScale.set(isHandPainted ? 0.55 : 0.82, isHandPainted ? 0.55 : 0.82);
+        std.normalScale.set(isHandPainted ? 0.55 : isThinBotanical ? 0.62 : 0.82, isHandPainted ? 0.55 : isThinBotanical ? 0.62 : 0.82);
       }
       material = std;
     }

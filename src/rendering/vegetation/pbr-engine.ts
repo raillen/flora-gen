@@ -202,6 +202,11 @@ function scalarFieldToRgba(field: Float32Array, size: number): Uint8ClampedArray
 
 /** Fast multi-pass RGB dilation into transparent pixels to prevent dark halos on alpha cutouts. */
 function dilateAlphaCutout(albedo: Uint8ClampedArray, size: number, passes = 5): void {
+  const pixelCount = size * size;
+  const origAlpha = new Uint8Array(pixelCount);
+  for (let i = 0; i < pixelCount; i++) {
+    origAlpha[i] = albedo[i * 4 + 3]!;
+  }
   const next = new Uint8ClampedArray(albedo.length);
   const dirs = [
     [-1, 0], [1, 0], [0, -1], [0, 1],
@@ -237,7 +242,7 @@ function dilateAlphaCutout(albedo: Uint8ClampedArray, size: number, passes = 5):
           dst[offset] = Math.round(r / count);
           dst[offset + 1] = Math.round(g / count);
           dst[offset + 2] = Math.round(b / count);
-          // Mark temporarily filled in alpha channel only for subsequent passes, restore 0 at end
+          // Mark temporarily filled in alpha channel only for subsequent passes, restore exact original alpha at end
           dst[offset + 3] = 24;
           changed = true;
         }
@@ -250,12 +255,14 @@ function dilateAlphaCutout(albedo: Uint8ClampedArray, size: number, passes = 5):
   }
 
   // Restore exact original alpha channel while keeping dilated RGB
-  for (let i = 0; i < albedo.length; i += 4) {
-    if (albedo[i + 3]! < 24 && src[i + 3]! >= 24) {
-      albedo[i] = src[i]!;
-      albedo[i + 1] = src[i + 1]!;
-      albedo[i + 2] = src[i + 2]!;
+  for (let i = 0; i < pixelCount; i++) {
+    const offset = i * 4;
+    if (origAlpha[i]! < 24 && src[offset + 3]! >= 24) {
+      albedo[offset] = src[offset]!;
+      albedo[offset + 1] = src[offset + 1]!;
+      albedo[offset + 2] = src[offset + 2]!;
     }
+    albedo[offset + 3] = origAlpha[i]!;
   }
 }
 
@@ -913,7 +920,11 @@ type LeafSilhouetteShape =
   | 'citrus'
   | 'mango'
   | 'eucalyptus'
-  | 'jabuticaba';
+  | 'jabuticaba'
+  | 'palmate'
+  | 'melastoma'
+  | 'cherry'
+  | 'magnolia';
 
 /** Evaluates botanical leaf blade half-width at normalized length t in [0, 1]. */
 function leafHalfWidthAt(shape: LeafSilhouetteShape, t: number): number {
@@ -953,6 +964,24 @@ function leafHalfWidthAt(shape: LeafSilhouetteShape, t: number): number {
     const ovate = Math.sin(Math.PI * Math.pow(t, 0.76)) * (1.02 - 0.12 * t);
     const serration = 0.95 + 0.05 * Math.sin(t * Math.PI * 20);
     return clamp(ovate * serration, 0, 1.04);
+  }
+  if (shape === 'cherry') {
+    // Prunus serrulata: elliptic-ovate finely serrated leaf tapering to a sharp acuminate drip-tip
+    const base = Math.sin(Math.PI * Math.pow(t, 0.74)) * (1.02 - 0.22 * Math.pow(t, 1.8));
+    const serration = 0.94 + 0.06 * Math.sin(t * Math.PI * 24);
+    return clamp(base * serration, 0, 1.04);
+  }
+  if (shape === 'magnolia') {
+    // Broad glossy obovate-elliptic leathery blade widest above midpoint with smooth margin
+    return clamp(Math.sin(Math.PI * Math.pow(t, 1.18)) * 1.04, 0, 1.06);
+  }
+  if (shape === 'melastoma') {
+    // Pleroma (Quaresmeira / Manaca): smooth-margined velvety elliptic-lanceolate blade
+    return clamp(Math.sin(Math.PI * Math.pow(t, 0.82)) * 0.82, 0, 0.92);
+  }
+  if (shape === 'palmate') {
+    // Handroanthus / Ceiba digitate leaflet: slender elliptic-ovate with acuminate point
+    return clamp(Math.sin(Math.PI * Math.pow(t, 0.78)) * 0.78, 0, 0.88);
   }
   if (shape === 'jabuticaba') {
     // Delicate small opposite elliptical-lanceolate myrtle leaf
@@ -1024,13 +1053,20 @@ function paintBotanicalLeaf(
 
       const normV = absW / Math.max(1e-4, halfWidth); // 0 at midrib, 1 at margin
 
-      // Botanical venation: crisp tapering midrib + arcuate lateral ribs
+      // Botanical venation: crisp tapering midrib + arcuate lateral ribs (or 3-nerved acrodromous ribs for Melastomataceae)
       const midrib = Math.exp(-Math.pow(normV * (7.2 + t * 5.5), 2)) * (1 - 0.58 * t);
-      const veinFreq = shape === 'mango' || shape === 'eucalyptus' ? 11.5 : 7.5;
-      const veinPhase = (t * veinFreq - normV * 2.1) * Math.PI;
-      const lateralVein =
-        Math.pow(Math.max(0, Math.cos(veinPhase)), 12) * (1 - normV * 0.78) * Math.sin(Math.PI * t);
-      const veinStrength = clamp(midrib * 0.82 + lateralVein * 0.44);
+      let lateralVein: number;
+      if (shape === 'melastoma') {
+        const innerArc = Math.exp(-Math.pow((normV - 0.54) * 11.5, 2)) * Math.sin(Math.PI * t);
+        const crossLadder = Math.pow(Math.max(0, Math.cos(t * 22 * Math.PI)), 10) * 0.32 * Math.sin(Math.PI * t);
+        lateralVein = clamp(innerArc * 0.88 + crossLadder);
+      } else {
+        const veinFreq = shape === 'mango' || shape === 'eucalyptus' ? 11.5 : 7.5;
+        const veinPhase = (t * veinFreq - normV * 2.1) * Math.PI;
+        lateralVein =
+          Math.pow(Math.max(0, Math.cos(veinPhase)), 12) * (1 - normV * 0.78) * Math.sin(Math.PI * t);
+      }
+      const veinStrength = clamp(midrib * 0.82 + lateralVein * 0.48);
 
       // Smooth 3D V-fold + gentle cushion height for clean directional Normal map shading
       const vFold = (1 - Math.abs(normV - 0.16) * 0.72) * Math.sin(Math.PI * t);
@@ -1136,6 +1172,7 @@ function getTreeFoliageColors(
   season: TreeSeason,
   health: TreeParameters['health'],
   leafColorOverride?: string,
+  ornamental?: OrnamentalPreset,
 ): { base: Rgb; tip: Rgb; vein: Rgb; twig: Rgb } {
   let base: Rgb = [0.17, 0.35, 0.13];
   let tip: Rgb = [0.36, 0.56, 0.20];
@@ -1275,6 +1312,35 @@ function getTreeFoliageColors(
   } else if (health === 'dead') {
     base = [0.36, 0.30, 0.22];
     tip = [0.46, 0.40, 0.30];
+  }
+
+  if (ornamental && !leafColorOverride && health === 'healthy') {
+    if (ornamental === 'acacia') {
+      // Acacia dealbata (Silver Wattle): unmistakable silvery blue-green feathery fronds
+      base = [0.22, 0.42, 0.36];
+      tip = [0.42, 0.62, 0.54];
+      vein = [0.54, 0.70, 0.62];
+    } else if (ornamental === 'flamboyant') {
+      base = [0.16, 0.39, 0.14];
+      tip = [0.38, 0.64, 0.22];
+      vein = [0.48, 0.70, 0.28];
+    } else if (ornamental === 'jacaranda') {
+      base = [0.15, 0.36, 0.15];
+      tip = [0.34, 0.57, 0.22];
+      vein = [0.44, 0.64, 0.28];
+    } else if (ornamental === 'magnolia') {
+      base = [0.10, 0.28, 0.12];
+      tip = [0.23, 0.45, 0.18];
+      vein = [0.38, 0.54, 0.26];
+    } else if (ornamental === 'quaresmeira' || ornamental === 'manaca') {
+      base = [0.14, 0.32, 0.13];
+      tip = [0.30, 0.49, 0.20];
+      vein = [0.45, 0.60, 0.29];
+    } else if (ornamental === 'cherry') {
+      base = [0.20, 0.40, 0.15];
+      tip = [0.42, 0.63, 0.23];
+      vein = [0.50, 0.68, 0.30];
+    }
   }
 
   if (leafColorOverride) {
@@ -1579,6 +1645,178 @@ function paintPalmFrondAtlas(
   }
 }
 
+/** Paints a 2x2 bipinnate feathery fern-like foliage atlas for Jacaranda, Flamboyant, and Acacia. */
+function paintBipinnateFoliageAtlas(
+  buffers: CanvasPbrBuffers,
+  ornamental: 'jacaranda' | 'flamboyant' | 'acacia',
+  palette: { base: Rgb; tip: Rgb; vein: Rgb; twig: Rgb },
+  roughBase: number,
+): void {
+  const half = buffers.size / 2;
+  const gutter = Math.max(5, Math.round(half * 0.055));
+  const rachisColor = mixRgb(palette.base, palette.twig, 0.36);
+
+  for (let tile = 0; tile < 4; tile++) {
+    const originX = (tile % 2) * half;
+    const originY = Math.floor(tile / 2) * half;
+    const clip: TileClipRect = {
+      minX: originX + gutter,
+      maxX: originX + half - 1 - gutter,
+      minY: originY + gutter,
+      maxY: originY + half - 1 - gutter,
+    };
+    const rng = makeRng(4211 + tile * 137 + ornamental.charCodeAt(0) * 41);
+
+    // Paint 2 overlapping gracefully arched bipinnate fronds per tile for airy feathery canopy volume
+    const fronds = tile % 2 === 0
+      ? [
+          { bx: 0.50, by: 0.90, tx: 0.36, ty: 0.16, scale: 0.94, depth: 0.25 },
+          { bx: 0.52, by: 0.91, tx: 0.66, ty: 0.20, scale: 0.90, depth: 0.55 },
+        ]
+      : [
+          { bx: 0.50, by: 0.91, tx: 0.50 + (rng() - 0.5) * 0.08, ty: 0.13, scale: 1.04, depth: 0.42 },
+        ];
+
+    for (const frond of fronds) {
+      const x0 = originX + half * frond.bx;
+      const y0 = originY + half * frond.by;
+      const x1 = originX + half * frond.tx;
+      const y1 = originY + half * frond.ty;
+      const mx = (x0 + x1) * 0.5 + (rng() - 0.5) * half * 0.05;
+      const my = (y0 + y1) * 0.5;
+      const sample = (t: number): [number, number] => {
+        const omt = 1 - t;
+        return [
+          omt * omt * x0 + 2 * omt * t * mx + t * t * x1,
+          omt * omt * y0 + 2 * omt * t * my + t * t * y1,
+        ];
+      };
+
+      const mainDir = Math.atan2(y1 - y0, x1 - x0);
+      for (let s = 0; s < 5; s++) {
+        const [ax, ay] = sample(s / 5);
+        const [bx, by] = sample((s + 1) / 5);
+        paintTwigSegment(buffers, ax, ay, bx, by, half * 0.010, half * 0.004, rachisColor, frond.depth - 0.04, clip);
+      }
+
+      const pinnaPairs = ornamental === 'acacia' ? 8 : 7;
+      const pinnulesPerPinna = ornamental === 'acacia' ? 9 : 8;
+      for (let p = 0; p < pinnaPairs; p++) {
+        const pt = 0.16 + (p / (pinnaPairs - 1)) * 0.78;
+        const [px, py] = sample(pt);
+        const env = Math.sin(Math.PI * Math.pow(pt, 0.72));
+        const pinnaLen = half * (0.24 + 0.14 * env) * frond.scale * (ornamental === 'acacia' ? 0.88 : 1.0);
+        for (const side of [-1, 1] as const) {
+          const pinnaAngle = mainDir + side * (0.82 + 0.22 * (1 - pt)) + (rng() - 0.5) * 0.08;
+          const pex = px + Math.cos(pinnaAngle) * pinnaLen;
+          const pey = py + Math.sin(pinnaAngle) * pinnaLen;
+          paintTwigSegment(buffers, px, py, pex, pey, half * 0.0045, half * 0.002, rachisColor, frond.depth + pt * 0.16, clip);
+
+          for (let q = 0; q < pinnulesPerPinna; q++) {
+            const qt = 0.16 + (q / (pinnulesPerPinna - 1)) * 0.82;
+            const qx = px + (pex - px) * qt;
+            const qy = py + (pey - py) * qt;
+            const qEnv = 0.58 + 0.42 * Math.sin(Math.PI * qt);
+            const leafletLen = half * (ornamental === 'acacia' ? 0.050 : 0.060) * qEnv * frond.scale;
+            const leafletHalfW = Math.max(1.3, leafletLen * (ornamental === 'acacia' ? 0.24 : 0.30));
+            const shade = 0.84 + 0.24 * pt + (rng() - 0.5) * 0.08;
+            for (const qSide of [-1, 1] as const) {
+              const qAngle = pinnaAngle + qSide * 1.04;
+              paintNeedleBlade(
+                buffers,
+                qx,
+                qy,
+                qAngle,
+                leafletLen,
+                leafletHalfW,
+                scaleRgb(palette.base, shade),
+                scaleRgb(palette.tip, shade),
+                frond.depth + 0.10 + pt * 0.22 + qt * 0.10,
+                roughBase,
+                0,
+                clip,
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Paints a 2x2 palmately compound 5-leaflet foliage atlas for Ipê (Handroanthus) and Paineira (Ceiba). */
+function paintPalmateFoliageAtlas(
+  buffers: CanvasPbrBuffers,
+  ornamental: OrnamentalPreset,
+  palette: { base: Rgb; tip: Rgb; vein: Rgb; twig: Rgb },
+  roughBase: number,
+): void {
+  const half = buffers.size / 2;
+  const gutter = Math.max(5, Math.round(half * 0.055));
+  const petioleColor = mixRgb(palette.twig, palette.base, 0.46);
+
+  for (let tile = 0; tile < 4; tile++) {
+    const originX = (tile % 2) * half;
+    const originY = Math.floor(tile / 2) * half;
+    const clip: TileClipRect = {
+      minX: originX + gutter,
+      maxX: originX + half - 1 - gutter,
+      minY: originY + gutter,
+      maxY: originY + half - 1 - gutter,
+    };
+    const rng = makeRng(5197 + tile * 109 + ornamental.charCodeAt(0) * 29);
+
+    const baseX = originX + half * 0.50;
+    const baseY = originY + half * 0.90;
+    const topX = originX + half * (0.50 + (rng() - 0.5) * 0.06);
+    const topY = originY + half * 0.36;
+    paintTwigSegment(buffers, baseX, baseY, topX, topY, half * 0.013, half * 0.005, palette.twig, 0.10, clip);
+
+    const nodes: Array<{ ax: number; ay: number; nx: number; ny: number; dir: number; scale: number; depth: number }> = [
+      { ax: baseX, ay: originY + half * 0.68, nx: originX + half * 0.32, ny: originY + half * 0.60, dir: -Math.PI * 0.72, scale: 0.86, depth: 0.28 },
+      { ax: baseX, ay: originY + half * 0.64, nx: originX + half * 0.68, ny: originY + half * 0.58, dir: -Math.PI * 0.28, scale: 0.86, depth: 0.38 },
+      { ax: topX, ay: originY + half * 0.48, nx: originX + half * 0.50, ny: originY + half * 0.44, dir: -Math.PI * 0.50, scale: 1.00, depth: 0.62 },
+    ];
+
+    const fanSpec: Array<{ angleOffset: number; lenMul: number; depthOff: number }> = [
+      { angleOffset: -1.12, lenMul: 0.66, depthOff: 0.00 },
+      { angleOffset: 1.12, lenMul: 0.66, depthOff: 0.02 },
+      { angleOffset: -0.56, lenMul: 0.86, depthOff: 0.06 },
+      { angleOffset: 0.56, lenMul: 0.86, depthOff: 0.08 },
+      { angleOffset: 0.00, lenMul: 1.04, depthOff: 0.14 },
+    ];
+
+    for (const node of nodes) {
+      paintTwigSegment(buffers, node.ax, node.ay, node.nx, node.ny, half * 0.008, half * 0.004, petioleColor, node.depth - 0.04, clip);
+      for (const leaf of fanSpec) {
+        const a = node.dir + leaf.angleOffset + (rng() - 0.5) * 0.08;
+        const lenPx = half * 0.25 * node.scale * leaf.lenMul;
+        const petiole = Math.max(2, lenPx * 0.12);
+        const bx = node.nx + Math.cos(a) * petiole;
+        const by = node.ny + Math.sin(a) * petiole;
+        paintTwigSegment(buffers, node.nx, node.ny, bx, by, half * 0.0045, half * 0.0025, petioleColor, node.depth + leaf.depthOff - 0.01, clip);
+        const shade = 0.84 + leaf.depthOff * 1.1 + (rng() - 0.5) * 0.08;
+        paintBotanicalLeaf(
+          buffers,
+          bx,
+          by,
+          a,
+          lenPx,
+          lenPx * 0.44,
+          'palmate',
+          scaleRgb(palette.base, shade),
+          scaleRgb(palette.tip, shade),
+          palette.vein,
+          node.depth + leaf.depthOff,
+          roughBase,
+          clip,
+          (rng() - 0.5) * half * 0.014,
+        );
+      }
+    }
+  }
+}
+
 /**
  * Generates a rich botanical foliage PBR atlas with complete PBR maps:
  * Albedo+Alpha, Normal (veined & 3D-domed), Roughness, AO, and Height.
@@ -1590,18 +1828,57 @@ export function generateTreeFoliagePbrPixels(
   leafColorOverride?: string,
   surfaceRoughness?: number,
   size = 512,
+  ornamental?: OrnamentalPreset,
 ): PbrPixelSet {
-  const key = `tree-foliage:${size}:${species}:${season}:${health}:${leafColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}`;
+  const key = `tree-foliage:${size}:${species}:${ornamental ?? ''}:${season}:${health}:${leafColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}`;
   return getCachedPbr(key, () => {
     const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.68);
-    const palette = getTreeFoliageColors(species, season, health, leafColorOverride);
+    const palette = getTreeFoliageColors(species, season, health, leafColorOverride, ornamental);
     const roughBase =
       surfaceRoughness
-      ?? (species === 'palm' || species === 'coconut' || species === 'orange' || species === 'lemon' || species === 'mango'
-        ? 0.66
-        : species === 'oak'
-          ? 0.72
-          : 0.74);
+      ?? (ornamental === 'magnolia'
+        ? 0.48
+        : ornamental === 'quaresmeira' || ornamental === 'manaca'
+          ? 0.80
+          : species === 'palm' || species === 'coconut' || species === 'orange' || species === 'lemon' || species === 'mango'
+            ? 0.66
+            : species === 'oak'
+              ? 0.72
+              : 0.74);
+
+    if (ornamental === 'jacaranda' || ornamental === 'flamboyant' || ornamental === 'acacia') {
+      paintBipinnateFoliageAtlas(buffers, ornamental, palette, roughBase);
+      dilatePbrAlphaCutout(buffers, 8, 2);
+      const normal = buildNormalFromHeight(buffers.heights, size, 2.4 * (size / 512), false);
+      return {
+        size,
+        albedo: buffers.albedo,
+        normal,
+        roughness: scalarFieldToRgba(buffers.roughness, size),
+        ao: scalarFieldToRgba(buffers.ao, size),
+        height: scalarFieldToRgba(buffers.heights, size),
+      };
+    }
+
+    if (
+      ornamental === 'ipe-yellow'
+      || ornamental === 'ipe-pink'
+      || ornamental === 'ipe-purple'
+      || ornamental === 'ipe-white'
+      || ornamental === 'paineira'
+    ) {
+      paintPalmateFoliageAtlas(buffers, ornamental, palette, roughBase);
+      dilatePbrAlphaCutout(buffers, 8, 2);
+      const normal = buildNormalFromHeight(buffers.heights, size, 2.5 * (size / 512), false);
+      return {
+        size,
+        albedo: buffers.albedo,
+        normal,
+        roughness: scalarFieldToRgba(buffers.roughness, size),
+        ao: scalarFieldToRgba(buffers.ao, size),
+        height: scalarFieldToRgba(buffers.heights, size),
+      };
+    }
 
     if (
       species === 'pine'
@@ -1640,25 +1917,40 @@ export function generateTreeFoliagePbrPixels(
     const half = size / 2;
     const gutter = Math.max(5, Math.round(half * 0.055));
     const shape: LeafSilhouetteShape =
-      species === 'oak' || species === 'maple' || species === 'birch' || species === 'willow'
-        ? species
-        : species === 'eucalyptus'
-          ? 'eucalyptus'
-          : species === 'mango'
-            ? 'mango'
-            : species === 'orange' || species === 'lemon'
-              ? 'citrus'
-              : species === 'apple' || species === 'peach'
-                ? 'apple'
-                : species === 'jabuticaba'
-                  ? 'jabuticaba'
-                  : species === 'bonsai'
-                    ? 'boxwood'
-                    : species === 'banyan' || species === 'jatoba'
-                      ? 'hydrangea'
-                      : 'oval';
+      ornamental === 'quaresmeira' || ornamental === 'manaca'
+        ? 'melastoma'
+        : ornamental === 'cherry'
+          ? 'cherry'
+          : ornamental === 'magnolia'
+            ? 'magnolia'
+            : species === 'oak' || species === 'maple' || species === 'birch' || species === 'willow'
+              ? species
+              : species === 'eucalyptus'
+                ? 'eucalyptus'
+                : species === 'mango'
+                  ? 'mango'
+                  : species === 'orange' || species === 'lemon'
+                    ? 'citrus'
+                    : species === 'apple' || species === 'peach'
+                      ? 'apple'
+                      : species === 'jabuticaba'
+                        ? 'jabuticaba'
+                        : species === 'bonsai'
+                          ? 'boxwood'
+                          : species === 'banyan' || species === 'jatoba'
+                            ? 'hydrangea'
+                            : 'oval';
 
     const leafDims = (() => {
+      if (ornamental === 'magnolia') {
+        return { len: 0.27, aspect: 0.56, subPairs: 3, perSub: 3, bend: 0.014 };
+      }
+      if (ornamental === 'quaresmeira' || ornamental === 'manaca') {
+        return { len: 0.23, aspect: 0.44, subPairs: 4, perSub: 4, bend: 0.012 };
+      }
+      if (ornamental === 'cherry') {
+        return { len: 0.21, aspect: 0.52, subPairs: 4, perSub: 4, bend: 0.014 };
+      }
       switch (species) {
         case 'willow':
           return { len: 0.25, aspect: 0.28, subPairs: 4, perSub: 4, bend: 0.03 };
@@ -1911,6 +2203,33 @@ function getOrnamentalFlowerPalette(
   return { outer, inner, throat };
 }
 
+type OrnamentalBlossomStyle =
+  | 'ipe'
+  | 'jacaranda'
+  | 'flamboyant'
+  | 'cherry'
+  | 'quaresmeira'
+  | 'manaca'
+  | 'magnolia'
+  | 'paineira'
+  | 'acacia';
+
+function resolveBlossomCardStyle(ornamental: OrnamentalPreset | undefined): OrnamentalBlossomStyle {
+  switch (ornamental) {
+    case 'jacaranda':
+    case 'flamboyant':
+    case 'cherry':
+    case 'quaresmeira':
+    case 'manaca':
+    case 'magnolia':
+    case 'paineira':
+    case 'acacia':
+      return ornamental;
+    default:
+      return 'ipe';
+  }
+}
+
 function paintBlossom(
   buffers: CanvasPbrBuffers,
   cx: number,
@@ -1922,48 +2241,189 @@ function paintBlossom(
   throat: Rgb,
   layerDepth: number,
   roughBase: number,
+  style: OrnamentalBlossomStyle = 'ipe',
+  clip?: TileClipRect,
 ): void {
-  const pad = Math.ceil(radiusPx * 1.2);
-  const minX = Math.max(0, Math.floor(cx - pad));
-  const maxX = Math.min(buffers.size - 1, Math.ceil(cx + pad));
-  const minY = Math.max(0, Math.floor(cy - pad));
-  const maxY = Math.min(buffers.size - 1, Math.ceil(cy + pad));
+  const pad = Math.ceil(radiusPx * 1.24);
+  const boundMinX = clip ? clip.minX : 0;
+  const boundMaxX = clip ? clip.maxX : buffers.size - 1;
+  const boundMinY = clip ? clip.minY : 0;
+  const boundMaxY = clip ? clip.maxY : buffers.size - 1;
+  const minX = Math.max(boundMinX, Math.floor(cx - pad));
+  const maxX = Math.min(boundMaxX, Math.ceil(cx + pad));
+  const minY = Math.max(boundMinY, Math.floor(cy - pad));
+  const maxY = Math.min(boundMaxY, Math.ceil(cy + pad));
 
   for (let py = minY; py <= maxY; py++) {
     const dy = py - cy;
     for (let px = minX; px <= maxX; px++) {
       const dx = px - cx;
       const dist = Math.hypot(dx, dy);
-      if (dist > radiusPx * 1.12) continue;
+      if (dist > radiusPx * 1.18) continue;
 
       const theta = Math.atan2(dy, dx) - rotation;
-      // 5-lobed ruffled trumpet flower silhouette
-      const petalWave = 0.70 + 0.30 * Math.pow(Math.abs(Math.cos(theta * 2.5)), 0.72) + 0.05 * Math.sin(theta * 15);
-      const maxR = radiusPx * petalWave;
-      if (dist > maxR + 1.0) continue;
+      const sectorAngle = ((((theta + Math.PI) % (Math.PI * 2 / 5)) + Math.PI * 2 / 5) % (Math.PI * 2 / 5)) - Math.PI / 5;
+      const sectorNorm = Math.abs(sectorAngle) / (Math.PI / 5); // 0 = petal midline, 1 = sinus gap between petals
 
-      const alpha = clamp((maxR + 0.7 - dist) / 1.4);
-      if (alpha <= 0.02) continue;
+      let maxR = radiusPx;
+      let alpha = 0;
+      let col: Rgb = outer;
+      let cupHeight = 0.5;
+      let throatMask = 0;
+
+      if (style === 'acacia') {
+        // Fluffy spherical Mimosa pom-pom capitulum covered in fine radiating golden stamen fuzz (no flat petals!)
+        const rayA = Math.pow(0.5 + 0.5 * Math.cos(theta * 29 + 0.7), 1.6);
+        const rayB = Math.pow(0.5 + 0.5 * Math.cos(theta * 47 - 1.3), 1.4);
+        const fuzzR = radiusPx * (0.64 + 0.38 * rayA + 0.14 * rayB);
+        if (dist > fuzzR + 1.0) continue;
+        const coreNorm = dist / Math.max(1e-4, radiusPx * 0.62);
+        const fuzzAlpha = coreNorm < 0.92 ? 1 : clamp((fuzzR + 0.6 - dist) / 1.8) * (0.45 + 0.55 * rayA);
+        alpha = clamp(fuzzAlpha);
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, fuzzR);
+        const grain = 0.88 + 0.20 * (0.5 + 0.5 * Math.sin(theta * 37 + rNorm * 18));
+        col = mixRgb(throat, inner, smoothstep(0.15, 0.72, rNorm));
+        col = mixRgb(col, outer, smoothstep(0.58, 0.96, rNorm));
+        col = scaleRgb(col, grain);
+        cupHeight = Math.sqrt(Math.max(0, 1 - Math.min(1, rNorm * rNorm))) * 0.82 + rayA * 0.18;
+      } else if (style === 'cherry') {
+        // Sakura: 5 wide separated rounded petals with crisp V-notch (emarginate tip) + ruby eye & golden stamens
+        const petalArc = Math.pow(Math.max(0, Math.cos(sectorNorm * Math.PI * 0.52)), 0.42);
+        const vNotch = 0.17 * Math.exp(-sectorNorm * sectorNorm * 26);
+        const sinus = sectorNorm > 0.86 ? (sectorNorm - 0.86) / 0.14 : 0;
+        maxR = radiusPx * Math.max(0.18, (0.28 + 0.74 * petalArc - vNotch) * (1 - sinus * 0.62));
+        if (dist > maxR + 1.0) continue;
+        alpha = clamp((maxR + 0.7 - dist) / 1.4);
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, maxR);
+        throatMask = 1 - smoothstep(0.12, 0.34, rNorm);
+        const stamenRing = Math.exp(-Math.pow((rNorm - 0.26) * 14, 2)) * Math.pow(0.5 + 0.5 * Math.cos(theta * 15), 4);
+        col = mixRgb(inner, outer, smoothstep(0.32, 0.92, rNorm));
+        col = mixRgb(col, throat, throatMask * 0.88);
+        col = mixRgb(col, [0.98, 0.82, 0.18], stamenRing * 0.85);
+        col = scaleRgb(col, 0.94 + (1 - sectorNorm) * 0.08);
+        cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.88)) * (1 - sectorNorm * 0.20);
+      } else if (style === 'flamboyant') {
+        // Delonix regia: 5 clawed spoon petals (4 scarlet + 1 upright creamy-yellow crimson-speckled banner petal)
+        const bannerDiff = Math.abs(Math.atan2(Math.sin(theta + Math.PI * 0.5), Math.cos(theta + Math.PI * 0.5)));
+        const isBanner = bannerDiff < Math.PI / 5;
+        const spoonBulb = Math.pow(Math.max(0, Math.cos(sectorNorm * Math.PI * 0.54)), 0.45);
+        const clawCut = dist < radiusPx * 0.42 ? 0.32 : 1;
+        const widthGate = dist < radiusPx * 0.42 ? sectorNorm < 0.28 : true;
+        maxR = radiusPx * (isBanner ? 1.08 : 0.98) * Math.max(0.16, 0.18 + 0.82 * spoonBulb);
+        if (dist > maxR + 1.0) continue;
+        if (!widthGate && dist > radiusPx * 0.18) {
+          const clawGap = clamp((0.34 - sectorNorm) / 0.08);
+          if (clawGap <= 0.02) continue;
+          alpha = clamp((maxR + 0.7 - dist) / 1.4) * clawGap;
+        } else {
+          alpha = clamp((maxR + 0.7 - dist) / 1.4);
+        }
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, maxR);
+        throatMask = 1 - smoothstep(0.06, 0.28, rNorm);
+        if (isBanner) {
+          const speck = smoothstep(0.52, 0.82, Math.sin(rNorm * 24 + sectorAngle * 14) * Math.cos(rNorm * 16 - sectorAngle * 18));
+          col = mixRgb([1.0, 0.94, 0.56], outer, smoothstep(0.68, 0.96, rNorm));
+          col = mixRgb(col, [0.84, 0.06, 0.04], speck * (1 - smoothstep(0.75, 0.95, rNorm)) * 0.82);
+        } else {
+          col = mixRgb(inner, outer, smoothstep(0.24, 0.88, rNorm));
+          col = mixRgb(col, throat, throatMask * 0.75);
+        }
+        col = scaleRgb(col, 0.90 + (1 - sectorNorm) * 0.12 * clawCut);
+        cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.82)) * (1 - sectorNorm * 0.25);
+      } else if (style === 'quaresmeira' || style === 'manaca') {
+        // Melastomataceae: 5 broad rounded obovate star petals + luminous pale eye + curved sickle stamens
+        const isManaca = style === 'manaca';
+        const obovate = Math.pow(Math.max(0, Math.cos(sectorNorm * Math.PI * 0.52)), 0.36);
+        const gapCut = sectorNorm > 0.88 ? (sectorNorm - 0.88) / 0.12 : 0;
+        maxR = radiusPx * Math.max(0.18, (0.24 + 0.78 * obovate) * (1 - gapCut * 0.58));
+        if (dist > maxR + 1.0) continue;
+        alpha = clamp((maxR + 0.7 - dist) / 1.4);
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, maxR);
+        throatMask = 1 - smoothstep(0.10, 0.34, rNorm);
+        const eyeRgb: Rgb = isManaca ? [0.96, 0.92, 0.72] : [0.92, 0.74, 0.98];
+        const stamenRay = Math.pow(0.5 + 0.5 * Math.cos(theta * 10 + rNorm * 2.4), 7) * (1 - smoothstep(0.32, 0.56, rNorm)) * smoothstep(0.06, 0.14, rNorm);
+        col = mixRgb(inner, outer, smoothstep(0.34, 0.92, rNorm));
+        col = mixRgb(col, eyeRgb, throatMask * 0.80);
+        col = mixRgb(col, isManaca ? [0.94, 0.76, 0.20] : [0.32, 0.05, 0.52], stamenRay * 0.85);
+        col = scaleRgb(col, 0.92 + (1 - sectorNorm) * 0.10);
+        cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.86)) * (1 - sectorNorm * 0.18);
+      } else if (style === 'magnolia') {
+        // Magnolia x soulangeana: plush 6-tepal layered fleshy rounded goblet rosette + greenish-gold carpel center
+        const s6 = ((((theta + Math.PI) % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3)) - Math.PI / 6;
+        const s6Norm = Math.abs(s6) / (Math.PI / 6);
+        const tepal = 0.76 + 0.24 * Math.pow(Math.max(0, Math.cos(s6Norm * Math.PI * 0.5)), 0.45);
+        maxR = radiusPx * tepal;
+        if (dist > maxR + 1.0) continue;
+        alpha = clamp((maxR + 0.7 - dist) / 1.4);
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, maxR);
+        throatMask = 1 - smoothstep(0.08, 0.32, rNorm);
+        const innerWhorl = smoothstep(0.68, 0.52, rNorm);
+        col = mixRgb(outer, inner, innerWhorl * 0.55);
+        col = mixRgb(col, throat, smoothstep(0.14, 0.48, rNorm) * (1 - smoothstep(0.48, 0.86, rNorm)) * 0.36);
+        col = mixRgb(col, [0.88, 0.80, 0.34], (1 - smoothstep(0.0, 0.18, rNorm)) * 0.88);
+        col = scaleRgb(col, 0.91 + (1 - s6Norm) * 0.11);
+        cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.92)) * 0.72;
+      } else if (style === 'paineira') {
+        // Ceiba speciosa: 5 slender star strap petals with creamy-yellow burgundy-speckled throat + central staminal column
+        const strap = Math.pow(Math.max(0, Math.cos(sectorNorm * Math.PI * 0.5)), 1.35);
+        maxR = radiusPx * (0.24 + 0.84 * strap);
+        if (dist > maxR + 1.0) continue;
+        alpha = clamp((maxR + 0.7 - dist) / 1.4);
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, maxR);
+        throatMask = 1 - smoothstep(0.16, 0.52, rNorm);
+        const speck = smoothstep(0.55, 0.84, Math.sin(rNorm * 28 + sectorAngle * 18) * Math.cos(rNorm * 20 - sectorAngle * 14));
+        col = mixRgb(inner, outer, smoothstep(0.45, 0.92, rNorm));
+        col = mixRgb(col, [0.97, 0.91, 0.58], throatMask * 0.92);
+        col = mixRgb(col, [0.36, 0.04, 0.12], speck * throatMask * 0.78);
+        col = mixRgb(col, [0.96, 0.80, 0.18], (1 - smoothstep(0.0, 0.12, rNorm)) * 0.90);
+        cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.84)) * (1 - sectorNorm * 0.30);
+      } else if (style === 'jacaranda') {
+        // Jacaranda mimosifolia: asymmetric bilabiate (2 upper + 3 protruding lower lip) lavender-violet bell mouth
+        const lowerLip = Math.max(0, Math.sin(theta));
+        const bilabiate = 0.68 + 0.24 * Math.pow(Math.abs(Math.cos(theta * 2.5)), 0.75) + 0.16 * lowerLip;
+        maxR = radiusPx * bilabiate;
+        if (dist > maxR + 1.0) continue;
+        alpha = clamp((maxR + 0.7 - dist) / 1.4);
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, maxR);
+        throatMask = 1 - smoothstep(0.08, 0.36, rNorm);
+        const paleLip = lowerLip * smoothstep(0.22, 0.82, rNorm) * 0.45;
+        col = mixRgb(inner, outer, smoothstep(0.28, 0.92, rNorm));
+        col = mixRgb(col, throat, throatMask * 0.85);
+        col = mixRgb(col, [0.94, 0.92, 1.0], paleLip);
+        col = scaleRgb(col, 0.88 + (1 - Math.abs(Math.sin(theta * 2.5))) * 0.16);
+        cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.85)) * 0.82;
+      } else {
+        // Ipê (Handroanthus): 5-lobed ruffled tubular trumpet mouth with deep golden-honey throat
+        const petalWave = 0.70 + 0.30 * Math.pow(Math.abs(Math.cos(theta * 2.5)), 0.72) + 0.05 * Math.sin(theta * 15);
+        maxR = radiusPx * petalWave;
+        if (dist > maxR + 1.0) continue;
+        alpha = clamp((maxR + 0.7 - dist) / 1.4);
+        if (alpha <= 0.02) continue;
+        const rNorm = dist / Math.max(1e-4, maxR);
+        const petalFold = Math.abs(Math.sin(theta * 2.5));
+        throatMask = 1 - smoothstep(0.08, 0.36, rNorm);
+        const centerDot = 1 - smoothstep(0.0, 0.14, rNorm);
+        col = mixRgb(inner, outer, smoothstep(0.28, 0.92, rNorm));
+        col = mixRgb(col, throat, throatMask * 0.85);
+        col = mixRgb(col, [0.98, 0.88, 0.36], centerDot * 0.55);
+        col = scaleRgb(col, 0.88 + (1 - petalFold) * 0.18);
+        cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.85)) * (1 - petalFold * 0.25);
+      }
 
       const idx = py * buffers.size + px;
       if (buffers.depth[idx]! > layerDepth + 0.01 && buffers.albedo[idx * 4 + 3]! > 220) continue;
 
       const rNorm = dist / Math.max(1e-4, maxR);
-      const petalFold = Math.abs(Math.sin(theta * 2.5));
-      const throatMask = 1 - smoothstep(0.08, 0.36, rNorm);
-      const centerDot = 1 - smoothstep(0.0, 0.14, rNorm);
-
-      let col = mixRgb(inner, outer, smoothstep(0.28, 0.92, rNorm));
-      col = mixRgb(col, throat, throatMask * 0.85);
-      col = mixRgb(col, [0.98, 0.88, 0.36], centerDot * 0.55);
-      // Soft velvety petal crease shading
-      col = scaleRgb(col, 0.88 + (1 - petalFold) * 0.18);
-
-      // Trumpet cup 3D height: depressed throat, raised curving petals
-      const cupHeight = Math.sin(Math.PI * clamp(rNorm * 0.85)) * (1 - petalFold * 0.25);
       const pixelHeight = clamp(0.16 + layerDepth * 0.36 + cupHeight * 0.38 - throatMask * 0.16);
       const pixelAo = clamp(0.45 + layerDepth * 0.45 + rNorm * 0.15 - throatMask * 0.22);
-      const pixelRough = clamp(roughBase + throatMask * 0.15 - cupHeight * 0.06, 0.28, 0.92);
+      const pixelRough = clamp(roughBase + throatMask * 0.15 - cupHeight * 0.06, 0.38, 0.92);
 
       const offset = idx * 4;
       buffers.albedo[offset] = Math.round(clamp(col[0]) * 255);
@@ -1987,44 +2447,61 @@ export function generateFlowerPbrPixels(
   surfaceRoughness?: number,
   size = 512,
 ): PbrPixelSet {
-  const key = `tree-flowers:${size}:${ornamental ?? 'default'}:${flowerColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}`;
+  const key = `tree-flowers-v2:${size}:${ornamental ?? 'default'}:${flowerColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}`;
   return getCachedPbr(key, () => {
-    const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.58);
+    const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.62);
     const palette = getOrnamentalFlowerPalette(ornamental, flowerColorOverride);
+    const blossomStyle = resolveBlossomCardStyle(ornamental);
     const half = size / 2;
-    const roughBase = surfaceRoughness ?? 0.56;
+    const roughBase = surfaceRoughness ?? 0.62;
 
     for (let tile = 0; tile < 4; tile++) {
       const col = tile % 2;
       const row = Math.floor(tile / 2);
       const ox = col * half;
       const oy = row * half;
+      const clip: TileClipRect = {
+        minX: ox + 2,
+        maxX: ox + half - 3,
+        minY: oy + 2,
+        maxY: oy + half - 3,
+      };
       const rng = makeRng(4099 + tile * 131);
 
       const centerX = ox + half * 0.5;
       const centerY = oy + half * 0.52;
-      paintTwigSegment(buffers, centerX, oy + half * 0.94, centerX, centerY, half * 0.015, half * 0.006, [0.34, 0.29, 0.19], 0.1);
+      paintTwigSegment(buffers, centerX, oy + half * 0.94, centerX, centerY, half * 0.015, half * 0.006, [0.34, 0.29, 0.19], 0.1, clip);
 
-      const count = 13;
+      const count = blossomStyle === 'acacia' ? 16 : blossomStyle === 'magnolia' ? 7 : 13;
       for (let i = 0; i < count; i++) {
         const layerT = i / (count - 1);
         const angle = i * 2.39996 + rng() * 0.55;
-        const dist = Math.sqrt(layerT) * half * 0.31;
+        const dist = Math.sqrt(layerT) * half * (blossomStyle === 'magnolia' ? 0.26 : 0.31);
         const bx = centerX + Math.cos(angle) * dist;
         const by = centerY + Math.sin(angle) * dist * 0.92;
-        const rad = half * (0.145 + rng() * 0.055) * (1.08 - 0.18 * layerT);
+        const sizeScale = blossomStyle === 'acacia' ? 0.78 : blossomStyle === 'magnolia' ? 1.24 : 1.0;
+        const rad = half * (0.145 + rng() * 0.055) * sizeScale * (1.08 - 0.18 * layerT);
         const shade = 0.80 + layerT * 0.26;
+        // Manacá displays simultaneous white, soft pink, and royal purple blossoms in the same cluster
+        const outerRgb = blossomStyle === 'manaca' && !flowerColorOverride
+          ? (i % 3 === 0 ? ([0.98, 0.96, 0.99] as Rgb) : i % 3 === 1 ? ([0.92, 0.62, 0.86] as Rgb) : palette.outer)
+          : palette.outer;
+        const innerRgb = blossomStyle === 'manaca' && !flowerColorOverride
+          ? (i % 3 === 0 ? ([1.0, 0.99, 0.97] as Rgb) : i % 3 === 1 ? ([0.98, 0.80, 0.94] as Rgb) : palette.inner)
+          : palette.inner;
         paintBlossom(
           buffers,
           bx,
           by,
           rad,
           rng() * Math.PI * 2,
-          scaleRgb(palette.outer, shade),
-          scaleRgb(palette.inner, shade),
+          scaleRgb(outerRgb, shade),
+          scaleRgb(innerRgb, shade),
           palette.throat,
           0.22 + layerT * 0.74,
           roughBase,
+          blossomStyle,
+          clip,
         );
       }
     }
@@ -2043,8 +2520,8 @@ export function generateFlowerPbrPixels(
 }
 
 /**
- * Generates the V5 2x2 individual flower PBR atlas (tiles 0 & 1 = frontal 5-lobed blossoms,
- * tile 2 = side trumpet profile, tile 3 = closed teardrop bud) matching V5 defaultCardUV.
+ * Generates the V5 2x2 individual flower PBR atlas with species-specific silhouettes:
+ * tiles 0 & 1 = frontal blossoms, tile 2 = species side profile, tile 3 = species bud.
  */
 export function generateSingleFlowerPbrPixels(
   ornamental: OrnamentalPreset | undefined,
@@ -2052,80 +2529,136 @@ export function generateSingleFlowerPbrPixels(
   surfaceRoughness?: number,
   size = 512,
 ): PbrPixelSet {
-  const key = `tree-single-flowers:${size}:${ornamental ?? 'default'}:${flowerColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}`;
+  const key = `tree-single-flowers-v2:${size}:${ornamental ?? 'default'}:${flowerColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}`;
   return getCachedPbr(key, () => {
-    const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.58);
+    const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.62);
     const palette = getOrnamentalFlowerPalette(ornamental, flowerColorOverride);
+    const blossomStyle = resolveBlossomCardStyle(ornamental);
     const half = size / 2;
-    const roughBase = surfaceRoughness ?? 0.58;
+    const roughBase = surfaceRoughness ?? 0.62;
 
-    // Tiles 0 & 1: Frontal 5-lobed ruffled blossoms
+    // Tiles 0 & 1: Species-specific frontal blossoms (clipped cleanly inside each quadrant)
     for (let tile = 0; tile < 2; tile++) {
-      const cx = tile * half + half * 0.5;
+      const ox = tile * half;
+      const clip: TileClipRect = {
+        minX: ox + 2,
+        maxX: ox + half - 3,
+        minY: 2,
+        maxY: half - 3,
+      };
+      const cx = ox + half * 0.5;
       const cy = half * 0.5;
-      paintBlossom(
-        buffers,
-        cx,
-        cy,
-        half * 0.41,
-        tile * 0.42,
-        palette.outer,
-        palette.inner,
-        palette.throat,
-        0.72,
-        roughBase,
-      );
+      if (blossomStyle === 'acacia') {
+        // Pair of overlapping golden Mimosa pom-pom capitula
+        paintBlossom(buffers, cx - half * 0.14, cy + half * 0.10, half * 0.28, tile * 0.4, palette.outer, palette.inner, palette.throat, 0.52, roughBase, 'acacia', clip);
+        paintBlossom(buffers, cx + half * 0.12, cy - half * 0.08, half * 0.33, tile * 0.9 + 0.5, palette.outer, palette.inner, palette.throat, 0.78, roughBase, 'acacia', clip);
+      } else {
+        const outerRgb = blossomStyle === 'manaca' && !flowerColorOverride && tile === 1 ? ([0.96, 0.88, 0.96] as Rgb) : palette.outer;
+        paintBlossom(
+          buffers,
+          cx,
+          cy,
+          half * 0.41,
+          tile * 0.42,
+          outerRgb,
+          palette.inner,
+          palette.throat,
+          0.72,
+          roughBase,
+          blossomStyle,
+          clip,
+        );
+      }
     }
 
-    // Tiles 2 & 3 (bottom row): Side trumpet profile (tile 2) and closed bud (tile 3)
-    for (let col = 0; col < 2; col++) {
-      const isBud = col === 1;
-      const ox = col * half;
-      const oy = half;
-      for (let ly = 0; ly < half; ly++) {
-        // v = 0 at receptacle base (bottom of tile), v = 1 at blossom mouth/tip (top of tile)
-        const v = 1 - ly / Math.max(1, half - 1);
-        const yPx = oy + ly;
-        for (let lx = 0; lx < half; lx++) {
-          const u = lx / Math.max(1, half - 1);
-          const xNorm = (u - 0.5) * 2;
-          const xPx = ox + lx;
+    // Tiles 2 & 3 (bottom row): Species-specific side profile (tile 2) and bud (tile 3)
+    if (blossomStyle === 'acacia') {
+      const sideClip: TileClipRect = { minX: 2, maxX: half - 3, minY: half + 2, maxY: size - 3 };
+      paintTwigSegment(buffers, half * 0.5, size - 6, half * 0.5, half + half * 0.34, half * 0.025, half * 0.014, [0.36, 0.44, 0.22], 0.2, sideClip);
+      paintBlossom(buffers, half * 0.36, half + half * 0.56, half * 0.24, 0.3, palette.outer, palette.inner, palette.throat, 0.58, roughBase, 'acacia', sideClip);
+      paintBlossom(buffers, half * 0.64, half + half * 0.48, half * 0.26, 1.1, palette.outer, palette.inner, palette.throat, 0.70, roughBase, 'acacia', sideClip);
+      paintBlossom(buffers, half * 0.48, half + half * 0.32, half * 0.28, 2.0, palette.outer, palette.inner, palette.throat, 0.86, roughBase, 'acacia', sideClip);
 
-          let halfWidth: number;
-          if (isBud) {
-            halfWidth = v < 0.04 || v > 0.96
-              ? 0
-              : 0.08 + 0.34 * Math.sin(Math.PI * Math.pow(v, 0.72)) * (1 - 0.35 * Math.pow(v, 3));
-          } else {
-            const flare = 0.08 + 0.14 * v + 0.64 * Math.pow(v, 2.3);
-            const rimRuffle = 1 + (v > 0.75 ? 0.09 * Math.cos(xNorm * Math.PI * 5) * smoothstep(0.75, 0.96, v) : 0);
-            halfWidth = v < 0.03 || v > 0.97 ? 0 : Math.min(0.88, flare * rimRuffle);
-          }
+      const budClip: TileClipRect = { minX: half + 2, maxX: size - 3, minY: half + 2, maxY: size - 3 };
+      paintBlossom(buffers, half + half * 0.5, half + half * 0.54, half * 0.26, 0.8, palette.throat, palette.outer, palette.throat, 0.72, roughBase, 'acacia', budClip);
+    } else {
+      for (let col = 0; col < 2; col++) {
+        const isBud = col === 1;
+        const ox = col * half;
+        const oy = half;
+        for (let ly = 2; ly < half - 2; ly++) {
+          // v = 0 at receptacle base (bottom of tile), v = 1 at blossom mouth/tip (top of tile)
+          const v = 1 - ly / Math.max(1, half - 1);
+          const yPx = oy + ly;
+          for (let lx = 2; lx < half - 2; lx++) {
+            const u = lx / Math.max(1, half - 1);
+            // Jacarandá has a signature arched/curved slender bell tube in side profile
+            const archShift = !isBud && blossomStyle === 'jacaranda' ? 0.22 * v * v : 0;
+            const xNorm = (u - 0.5) * 2 - archShift;
+            const xPx = ox + lx;
 
-          const absX = Math.abs(xNorm);
-          if (absX > halfWidth + 0.025) continue;
-          const edgeAlpha = clamp((halfWidth + 0.012 - absX) / 0.03);
-          const topFade = isBud ? 1 : 1 - smoothstep(0.92, 0.98, v + 0.04 * Math.sin(xNorm * Math.PI * 4));
-          const alpha = clamp(edgeAlpha * topFade);
-          if (alpha <= 0.02) continue;
+            let halfWidth: number;
+            if (isBud) {
+              const plump = blossomStyle === 'magnolia' ? 0.44 : blossomStyle === 'jacaranda' ? 0.24 : 0.34;
+              halfWidth = v < 0.04 || v > 0.96
+                ? 0
+                : 0.08 + plump * Math.sin(Math.PI * Math.pow(v, 0.72)) * (1 - 0.32 * Math.pow(v, 3));
+            } else if (blossomStyle === 'magnolia') {
+              // Upright plump fleshy tulip-goblet profile curving inward at rim
+              halfWidth = v < 0.04 || v > 0.96
+                ? 0
+                : 0.14 + 0.54 * Math.sin(Math.PI * Math.pow(v, 0.68)) * (1 - 0.14 * v * v);
+            } else if (blossomStyle === 'jacaranda') {
+              // Long slender arched bell tube with flared asymmetric bilabiate mouth
+              const tube = 0.09 + 0.16 * Math.sin(Math.PI * v * 0.85) + 0.44 * Math.pow(v, 3.2);
+              halfWidth = v < 0.03 || v > 0.97 ? 0 : Math.min(0.76, tube);
+            } else if (blossomStyle === 'cherry' || blossomStyle === 'quaresmeira' || blossomStyle === 'manaca') {
+              // Shallow wide-open saucer/star side profile
+              const saucer = 0.08 + 0.78 * Math.pow(Math.sin(Math.PI * clamp(v * 0.88)), 0.75);
+              halfWidth = v < 0.06 || v > 0.94 ? 0 : Math.min(0.88, saucer);
+            } else if (blossomStyle === 'paineira') {
+              // Backward-recurved wing petals + central protruding staminal spire at top
+              const recurve = v < 0.68 ? 0.10 + 0.78 * Math.sin(Math.PI * clamp((v - 0.06) / 0.62)) : 0.08;
+              halfWidth = v < 0.04 || v > 0.96 ? 0 : Math.min(0.86, recurve);
+            } else if (blossomStyle === 'flamboyant') {
+              // Spreading clawed fan with taller upright banner
+              const fan = 0.08 + 0.76 * Math.pow(v, 1.3) * (1 - 0.18 * Math.pow(v, 4));
+              halfWidth = v < 0.04 || v > 0.96 ? 0 : Math.min(0.86, fan);
+            } else {
+              // Classic Ipê flared ruffled trumpet side profile
+              const flare = 0.08 + 0.14 * v + 0.64 * Math.pow(v, 2.3);
+              const rimRuffle = 1 + (v > 0.75 ? 0.09 * Math.cos(xNorm * Math.PI * 5) * smoothstep(0.75, 0.96, v) : 0);
+              halfWidth = v < 0.03 || v > 0.97 ? 0 : Math.min(0.88, flare * rimRuffle);
+            }
 
-          const radial = absX / Math.max(1e-4, halfWidth);
-          const cylHeight = Math.sqrt(Math.max(0, 1 - radial * radial));
-          const flute = Math.sin(xNorm * Math.PI * 4.5) * 0.5 + 0.5;
-          let colRgb = mixRgb(palette.throat, palette.inner, smoothstep(0.08, 0.55, v));
-          colRgb = mixRgb(colRgb, palette.outer, smoothstep(0.50, 0.92, v));
-          colRgb = scaleRgb(colRgb, 0.80 + cylHeight * 0.24 + flute * 0.04);
+            const absX = Math.abs(xNorm);
+            if (absX > halfWidth + 0.025) continue;
+            const edgeAlpha = clamp((halfWidth + 0.012 - absX) / 0.03);
+            const topFade = isBud || blossomStyle === 'magnolia' ? 1 : 1 - smoothstep(0.92, 0.98, v + 0.04 * Math.sin(xNorm * Math.PI * 4));
+            const alpha = clamp(edgeAlpha * topFade);
+            if (alpha <= 0.02) continue;
 
-          const idx = yPx * size + xPx;
-          const offset = idx * 4;
-          buffers.albedo[offset] = Math.round(clamp(colRgb[0]) * 255);
-          buffers.albedo[offset + 1] = Math.round(clamp(colRgb[1]) * 255);
-          buffers.albedo[offset + 2] = Math.round(clamp(colRgb[2]) * 255);
-          buffers.albedo[offset + 3] = Math.round(alpha * 255);
-          if (alpha >= 0.35) {
-            buffers.heights[idx] = clamp(0.18 + cylHeight * 0.58 + flute * 0.08);
-            buffers.roughness[idx] = clamp(roughBase + (1 - v) * 0.14, 0.30, 0.92);
-            buffers.ao[idx] = clamp(0.50 + cylHeight * 0.35 + v * 0.15);
+            const radial = absX / Math.max(1e-4, halfWidth);
+            const cylHeight = Math.sqrt(Math.max(0, 1 - radial * radial));
+            const flute = Math.sin(xNorm * Math.PI * 4.5) * 0.5 + 0.5;
+            let colRgb = mixRgb(palette.throat, palette.inner, smoothstep(0.08, 0.55, v));
+            colRgb = mixRgb(colRgb, palette.outer, smoothstep(0.50, 0.92, v));
+            if (!isBud && blossomStyle === 'paineira' && v >= 0.66) {
+              colRgb = mixRgb([0.96, 0.90, 0.58], [0.96, 0.76, 0.14], smoothstep(0.74, 0.95, v));
+            }
+            colRgb = scaleRgb(colRgb, 0.80 + cylHeight * 0.24 + flute * 0.04);
+
+            const idx = yPx * size + xPx;
+            const offset = idx * 4;
+            buffers.albedo[offset] = Math.round(clamp(colRgb[0]) * 255);
+            buffers.albedo[offset + 1] = Math.round(clamp(colRgb[1]) * 255);
+            buffers.albedo[offset + 2] = Math.round(clamp(colRgb[2]) * 255);
+            buffers.albedo[offset + 3] = Math.round(alpha * 255);
+            if (alpha >= 0.35) {
+              buffers.heights[idx] = clamp(0.18 + cylHeight * 0.58 + flute * 0.08);
+              buffers.roughness[idx] = clamp(roughBase + (1 - v) * 0.14, 0.38, 0.92);
+              buffers.ao[idx] = clamp(0.50 + cylHeight * 0.35 + v * 0.15);
+            }
           }
         }
       }
@@ -2230,38 +2763,84 @@ export function generateShrubFlowerPbrPixels(
   surfaceRoughness?: number,
   size = 256,
 ): PbrPixelSet {
-  const key = `shrub-flower:${size}:${shrubType}:${flowerColorHex}:${surfaceRoughness?.toFixed(2) ?? ''}`;
+  const key = `shrub-flower-v4:${size}:${shrubType}:${flowerColorHex}:${surfaceRoughness?.toFixed(2) ?? ''}`;
   return getCachedPbr(key, () => {
-    const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.54);
-    const outer = parseHexRgb(flowerColorHex, [0.90, 0.45, 0.64]);
-    const inner = shiftRgb(scaleRgb(outer, 1.18), 0.10, 0.09, 0.09);
-    const throat = shrubType === 'azalea' ? mixRgb(scaleRgb(outer, 0.52), [0.85, 0.15, 0.35], 0.45) : shiftRgb(scaleRgb(outer, 0.82), 0.05, 0.08, 0.05);
-    const roughBase = surfaceRoughness ?? 0.54;
+    const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.78);
+    const outer = parseHexRgb(flowerColorHex, [0.89, 0.16, 0.48]);
+    const isNeutralTint = outer[0] > 0.96 && outer[1] > 0.96 && outer[2] > 0.96;
+    const isHydrangea = shrubType === 'hydrangea';
+    const inner = isNeutralTint
+      ? ([0.99, 0.98, 0.99] as [number, number, number])
+      : scaleRgb(outer, 1.04);
+    const throat = shrubType === 'azalea'
+      ? isNeutralTint
+        ? ([0.78, 0.42, 0.56] as [number, number, number])
+        : mixRgb(scaleRgb(outer, 0.56), [0.76, 0.06, 0.24], 0.50)
+      : isHydrangea
+        ? isNeutralTint
+          ? ([0.88, 0.80, 0.96] as [number, number, number])
+          : mixRgb(scaleRgb(outer, 0.78), [0.48, 0.28, 0.78], 0.36)
+        : shiftRgb(scaleRgb(outer, 0.84), 0.04, 0.06, 0.04);
+    const freckleColor: [number, number, number] = isNeutralTint
+      ? [0.46, 0.09, 0.22]
+      : [0.48, 0.04, 0.18];
+    const roughBase = surfaceRoughness ?? 0.78;
 
     for (let y = 0; y < size; y++) {
       const v = 1 - y / Math.max(1, size - 1);
       for (let x = 0; x < size; x++) {
         const u = x / Math.max(1, size - 1);
         const idx = y * size + x;
-        const absCenter = Math.abs(u * 2 - 1);
+        const centered = u * 2 - 1;
+        const absCenter = Math.abs(centered);
 
-        // Fine radial petal striations
-        const striation = Math.sin((u * 14 + v * 1.5) * Math.PI) * 0.5 + 0.5;
-        const velvet = tileFbm(u, v, 16, 16, 2, 709);
-        const h = clamp(0.35 + (1 - absCenter * absCenter) * 0.35 + striation * 0.14 + (velvet - 0.5) * 0.06);
+        // Soft fanning radial petal veins emerging from the narrow throat (u=0.5, v=0) toward the rounded tip
+        const fanAngle = Math.atan2(centered * 0.72, v + 0.24);
+        const primaryVeins = Math.pow(0.5 + 0.5 * Math.cos(fanAngle * 14), 2.0);
+        const fineStriation = 0.5 + 0.5 * Math.sin(fanAngle * 34 + v * 3.0);
+        const velvet = tileFbm(u, v, 18, 18, 2, 709);
+        const midRib = Math.exp(-centered * centered * 16) * (1 - v * 0.5);
 
-        let col = mixRgb(throat, inner, smoothstep(0.05, 0.42, v));
-        col = mixRgb(col, outer, smoothstep(0.38, 0.92, v));
-        // Subtle speckled throat dots on azaleas
-        if (shrubType === 'azalea' && v < 0.45 && absCenter < 0.5) {
-          const speck = smoothstep(0.84, 0.94, tileNoise(u, v, 24, 24, 883));
-          col = mixRgb(col, [0.55, 0.08, 0.22], speck * 0.72);
+        // Delicate branching chevron & reticulated sepal veins characteristic of Hydrangea macrophylla
+        const sideVein = isHydrangea
+          ? Math.pow(0.5 + 0.5 * Math.cos((v * 8.5 - absCenter * 5.2) * Math.PI), 2.4) * (1 - Math.exp(-centered * centered * 10))
+          : 0;
+        const netGrain = isHydrangea ? (tileFbm(u, v, 28, 28, 2, 977) - 0.5) * 0.08 : 0;
+
+        const h = clamp(
+          0.42 +
+            midRib * (isHydrangea ? 0.20 : 0.16) +
+            primaryVeins * (isHydrangea ? 0.04 : 0.08) +
+            sideVein * 0.12 +
+            fineStriation * 0.03 +
+            (velvet - 0.5) * 0.04 +
+            netGrain,
+        );
+
+        let col = mixRgb(throat, inner, smoothstep(0.04, 0.34, v));
+        col = mixRgb(col, outer, smoothstep(0.32, 0.88, v));
+
+        // Crisp organic ruby-crimson throat speckles characteristic of Rhododendron/Azalea petals
+        if (shrubType === 'azalea' && v > 0.08 && v < 0.56 && absCenter < 0.54) {
+          const zoneMask = smoothstep(0.08, 0.20, v) * (1 - smoothstep(0.38, 0.56, v)) * (1 - smoothstep(0.16, 0.54, absCenter));
+          const dotFieldA = smoothstep(0.76, 0.88, tileNoise(u, v, 26, 28, 883));
+          const dotFieldB = smoothstep(0.79, 0.90, tileNoise(u + 0.13, v + 0.07, 38, 40, 919));
+          const speck = Math.max(dotFieldA, dotFieldB * 0.85) * zoneMask;
+          col = mixRgb(col, freckleColor, speck * 0.76);
         }
-        col = scaleRgb(col, 0.92 + striation * 0.10 + (velvet - 0.5) * 0.06);
+
+        // Delicate darker central & lateral veins on Hydrangea sepals
+        if (isHydrangea) {
+          const veinTint = (midRib * 0.32 + sideVein * 0.18) * (1 - v * 0.35);
+          col = mixRgb(col, scaleRgb(throat, 0.88), clamp(veinTint, 0, 0.42));
+        }
+
+        // Soft velvety micro-variation without harsh white specular stripes
+        col = scaleRgb(col, 0.95 + primaryVeins * 0.05 + (velvet - 0.5) * 0.04 + netGrain * 0.5);
 
         buffers.heights[idx] = h;
-        buffers.roughness[idx] = clamp(roughBase + (1 - v) * 0.12 + (velvet - 0.5) * 0.08, 0.25, 0.92);
-        buffers.ao[idx] = clamp(0.55 + 0.45 * smoothstep(0.0, 0.55, v));
+        buffers.roughness[idx] = clamp(roughBase + (1 - v) * 0.08 + (velvet - 0.5) * 0.06, 0.64, 0.94);
+        buffers.ao[idx] = clamp(0.66 + 0.34 * smoothstep(0.0, 0.45, v));
 
         const offset = idx * 4;
         buffers.albedo[offset] = Math.round(clamp(col[0]) * 255);
@@ -2271,7 +2850,7 @@ export function generateShrubFlowerPbrPixels(
       }
     }
 
-    const normal = buildNormalFromHeight(buffers.heights, size, 2.4 * (size / 256), false);
+    const normal = buildNormalFromHeight(buffers.heights, size, 1.35 * (size / 256), false);
     return {
       size,
       albedo: buffers.albedo,

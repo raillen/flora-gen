@@ -108,7 +108,7 @@ export const vegetationDefaults = {
 } as const;
 
 export const flowerDefaultsV5 = {
-  flowerModel: 'hybrid',
+  flowerModel: 'corolla',
   flowerDiameter: 0.12,
   flowersPerCluster: 8,
   clusterSpread: 0.28,

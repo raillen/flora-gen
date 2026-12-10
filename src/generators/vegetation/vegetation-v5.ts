@@ -25,6 +25,7 @@ import { generateConiferTree } from './conifer-tree';
 import { appendOrchardFruits } from './orchard-fruits';
 import type { OrchardFruitAnchor } from './orchard-fruits';
 import { generatePalmTree } from './palm-tree';
+import { appendSpeciesCorollaGeometry } from './ornamental-flowers';
 import { generateVegetationV4 } from './vegetation-v4';
 
 export type Vector = Vector3Tuple;
@@ -112,11 +113,23 @@ function resolveCorollaPalette(
   if (parameters.flowerColor) {
     const mid = hexToLinearRgb(parameters.flowerColor);
     if (mid) {
-      const throat: Vector = [mid[0] * 0.48 + 0.08, mid[1] * 0.36 + 0.03, mid[2] * 0.24 + 0.01];
+      const luminance = mid[0] * 0.2126 + mid[1] * 0.7152 + mid[2] * 0.0722;
+      const maxC = Math.max(mid[0], mid[1], mid[2]);
+      const minC = Math.min(mid[0], mid[1], mid[2]);
+      const saturation = maxC > 1e-4 ? (maxC - minC) / maxC : 0;
+      // White / pale cream flowers get a delicate warm golden-honey throat (like Ipê-branco / Magnólia);
+      // saturated hues get a deeper richer center throat without muddying the hue.
+      const throat: Vector = luminance > 0.65 && saturation < 0.22
+        ? [0.64, 0.46, 0.07]
+        : [
+            Math.min(1, mid[0] * 0.42 + 0.04),
+            Math.min(1, mid[1] * 0.30 + 0.015),
+            Math.min(1, mid[2] * 0.34 + 0.01),
+          ];
       const tip: Vector = [
-        Math.min(1, mid[0] * 1.18 + 0.08),
-        Math.min(1, mid[1] * 1.16 + 0.08),
-        Math.min(1, mid[2] * 1.14 + 0.06),
+        Math.min(1, mid[0] * 1.16 + 0.06),
+        Math.min(1, mid[1] * 1.16 + 0.06),
+        Math.min(1, mid[2] * 1.14 + 0.05),
       ];
       return [throat, mid, tip];
     }
@@ -128,87 +141,8 @@ function resolveCorollaPalette(
 }
 
 export function corolla(mesh: FlowerMesh, flower: FlowerAnchor, recipe: TreeRecipe, bakeDetail = false): void {
-  const { diameter, opening, tubeRatio, rotation, tint, bud } = flower;
-  const frame = createOrthonormalBasis(flower.direction, rotation);
-  const isV6OrNewer = recipe.generatorVersion >= 6;
-  const segments = isV6OrNewer && bakeDetail ? 40 : recipe.lod === 0 ? 20 : 10;
-  const rings = isV6OrNewer && bakeDetail ? 8 : recipe.lod === 0 ? (isV6OrNewer ? 5 : 4) : 3;
-  const baseRadius = diameter * 0.5;
-  const length = diameter * 0.90 * tubeRatio * (bud ? 0.72 : 1);
   const palette = resolveCorollaPalette(recipe.parameters, flower.id);
-  const ruffle = recipe.parameters.petalRuffle ?? flowerDefaultsV5.petalRuffle;
-
-  function samplePoint(t: number, angle: number): Vector {
-    const rim = Math.pow(t, 3.5);
-    const profile = bud
-      ? 0.20 + 0.20 * Math.sin(Math.PI * t) - 0.18 * Math.pow(t, 7)
-      : 0.14 + 0.15 * t + opening * 0.75 * Math.pow(t, 2.9);
-    const lobe = bud ? 1 : 1 + rim * (0.14 * Math.cos(5 * angle) + ruffle * 0.25 * Math.sin(11 * angle));
-    const radius = baseRadius * profile * lobe;
-    const z = length * t + baseRadius * rim * (bud ? 0 : 0.13 * Math.cos(5 * angle) + ruffle * 0.4 * Math.sin(9 * angle));
-    return toWorldSpace(flower.base, frame, radius * Math.cos(angle), radius * Math.sin(angle), z);
-  }
-
-  const start = mesh.positions.length / 3;
-  for (let ring = 0; ring <= rings; ring++) {
-    for (let segment = 0; segment <= segments; segment++) {
-      const t = ring / rings;
-      const angle = (TAU * segment) / segments;
-      const normal = normalizeVector(
-        crossProduct(
-          subtractVectors(samplePoint(t, angle + 0.001), samplePoint(t, angle - 0.001)),
-          subtractVectors(samplePoint(Math.min(1, t + 0.001), angle), samplePoint(Math.max(0, t - 0.001), angle)),
-        ),
-      );
-      const pigment = isV6OrNewer
-        ? 1 - 0.055 * Math.pow(Math.abs(Math.sin(10 * angle + 0.35 * t)), 5) * (1 - t * 0.45) + 0.025 * Math.sin(angle * 7 + t * 11)
-        : 1;
-      const color = scaleVector(
-        t < 0.5 ? mixVectors(palette[0], palette[1], t * 2) : mixVectors(palette[1], palette[2], (t - 0.5) * 2),
-        tint * (0.94 + 0.06 * Math.cos(5 * angle)) * pigment,
-      );
-      appendMeshVertex(mesh, samplePoint(t, angle), normal, segment / segments, t, color, t * t * 0.42);
-    }
-  }
-  appendQuadGridIndices(mesh, start, rings, segments);
-
-  if (isV6OrNewer) {
-    // The throat ends at the receptacle; it must not be a see-through hole.
-    const throatColor = scaleVector(palette[0], tint * 0.62);
-    const center = appendMeshVertex(mesh, flower.base, frame.forward, 0.5, 0.5, throatColor, 0);
-    for (let segment = 0; segment < segments; segment++) {
-      const angle = (TAU * segment) / segments;
-      appendMeshVertex(
-        mesh,
-        samplePoint(0, angle),
-        frame.forward,
-        0.5 + 0.48 * Math.cos(angle),
-        0.5 + 0.48 * Math.sin(angle),
-        throatColor,
-        0,
-      );
-    }
-    for (let segment = 0; segment < segments; segment++) {
-      mesh.indices.push(center, center + 1 + segment, center + 1 + ((segment + 1) % segments));
-    }
-  }
-
-  // The trumpet mouth is intentionally open and double sided. A bud has a tiny closed tip.
-  if (bud) {
-    const tip = appendMeshVertex(
-      mesh,
-      toWorldSpace(flower.base, frame, 0, 0, length * 1.015),
-      frame.forward,
-      0.5,
-      1,
-      scaleVector(palette[1], tint),
-      0.42,
-    );
-    for (let segment = 0; segment < segments; segment++) {
-      const i = start + rings * (segments + 1) + segment;
-      mesh.indices.push(i, i + 1, tip);
-    }
-  }
+  appendSpeciesCorollaGeometry(mesh, flower, palette, recipe, bakeDetail);
 }
 
 function defaultCardUV(tile: number, u: number, v: number): [number, number] {

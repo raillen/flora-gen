@@ -1,3 +1,4 @@
+import { createOrthonormalBasis } from '../../core/geometry/curve';
 import {
   alignMeshesToGround,
   appendMeshVertex,
@@ -10,6 +11,7 @@ import {
   TAU,
   addVectors,
   clamp,
+  crossProduct,
   dotProduct,
   lerp,
   mixVectors,
@@ -17,6 +19,7 @@ import {
   scaleVector,
   smoothstep01,
   srgbHexToLinear,
+  subtractVectors,
 } from '../../core/geometry/vector';
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
 import type { NaturePropRecipe, RockVariant } from '../../model/assets/nature-prop';
@@ -563,11 +566,292 @@ function appendConformalMossCap(
   recomputeSphereGridNormals(mossMesh, mossStartVertex, mossStartIndex, capRows, rockSegments);
 }
 
+function appendFacetedCrystalPrism(
+  crystalMesh: PlantMeshBuffers<PropMeshSlot>,
+  baseCenter: ReadonlyVector3Tuple,
+  direction: ReadonlyVector3Tuple,
+  yawTwist: number,
+  totalLength: number,
+  baseRadius: number,
+  facetCount: number,
+  rootColor: ReadonlyVector3Tuple,
+  bodyColor: ReadonlyVector3Tuple,
+  apexColor: ReadonlyVector3Tuple,
+  asymmetry: number,
+  random: () => number,
+): void {
+  const frame = createOrthonormalBasis(direction, yawTwist);
+  const shaftLength = totalLength * lerp(0.68, 0.78, random());
+  const shoulderCenter = addVectors(baseCenter, scaleVector(frame.forward, shaftLength));
+  // Slight natural off-axis termination apex like real quartz points
+  const apexJitterR = baseRadius * asymmetry * 0.22;
+  const apexJitterAngle = random() * TAU;
+  const apexPoint = addVectors(
+    addVectors(baseCenter, scaleVector(frame.forward, totalLength)),
+    addVectors(
+      scaleVector(frame.right, Math.cos(apexJitterAngle) * apexJitterR),
+      scaleVector(frame.up, Math.sin(apexJitterAngle) * apexJitterR),
+    ),
+  );
+
+  const baseRing: Vector3Tuple[] = [];
+  const midRing: Vector3Tuple[] = [];
+  const shoulderRing: Vector3Tuple[] = [];
+  const midCenter = addVectors(baseCenter, scaleVector(frame.forward, shaftLength * 0.48));
+
+  for (let side = 0; side < facetCount; side++) {
+    const angle = (side * TAU) / facetCount;
+    // Controlled facet width variation so crystals look mineral-grown rather than uniform cylinders
+    const radiusScale = 1 + (Math.sin(angle * 2 + yawTwist) * 0.12 + (random() - 0.5) * 0.08) * asymmetry;
+    const r0 = baseRadius * radiusScale;
+    const rMid = baseRadius * radiusScale * 0.96;
+    const r1 = baseRadius * radiusScale * 0.90;
+    const radial = addVectors(
+      scaleVector(frame.right, Math.cos(angle)),
+      scaleVector(frame.up, Math.sin(angle)),
+    );
+    baseRing.push(addVectors(baseCenter, scaleVector(radial, r0)));
+    midRing.push(addVectors(midCenter, scaleVector(radial, rMid)));
+    shoulderRing.push(addVectors(shoulderCenter, scaleVector(radial, r1)));
+  }
+
+  for (let side = 0; side < facetCount; side++) {
+    const nextSide = (side + 1) % facetCount;
+    const b0 = baseRing[side]!;
+    const b1 = baseRing[nextSide]!;
+    const m0 = midRing[side]!;
+    const m1 = midRing[nextSide]!;
+    const s0 = shoulderRing[side]!;
+    const s1 = shoulderRing[nextSide]!;
+
+    // Strong per-facet luminance variation makes hexagonal crystal faces gleam sharply under studio lighting
+    const facetContrast = [0.72, 1.06, 0.84, 1.16, 0.78, 0.98][side % 6] ?? 0.95;
+    const colBase = scaleVector(rootColor, facetContrast * 0.78);
+    const colMid = scaleVector(bodyColor, facetContrast * 0.96);
+    const colShoulder = scaleVector(mixVectors(bodyColor, apexColor, 0.42), facetContrast * 1.06);
+    const colApex = scaleVector(apexColor, facetContrast * 1.16);
+
+    // Lower shaft quad
+    const shaftNormal = normalizeVector(
+      crossProduct(subtractVectors(b1, b0), subtractVectors(s0, b0)),
+    );
+    const vStart = crystalMesh.positions.length / 3;
+    appendMeshVertex(crystalMesh, b0, shaftNormal, 0, 0, colBase, 0);
+    appendMeshVertex(crystalMesh, b1, shaftNormal, 1, 0, colBase, 0);
+    appendMeshVertex(crystalMesh, m1, shaftNormal, 1, 0.5, colMid, 0);
+    appendMeshVertex(crystalMesh, m0, shaftNormal, 0, 0.5, colMid, 0);
+    appendMeshVertex(crystalMesh, s1, shaftNormal, 1, 0.82, colShoulder, 0);
+    appendMeshVertex(crystalMesh, s0, shaftNormal, 0, 0.82, colShoulder, 0);
+    crystalMesh.indices.push(
+      vStart,
+      vStart + 1,
+      vStart + 2,
+      vStart,
+      vStart + 2,
+      vStart + 3,
+      vStart + 3,
+      vStart + 2,
+      vStart + 4,
+      vStart + 3,
+      vStart + 4,
+      vStart + 5,
+    );
+
+    // Pyramidal termination facet triangle
+    const tipNormal = normalizeVector(
+      crossProduct(subtractVectors(s1, s0), subtractVectors(apexPoint, s0)),
+    );
+    const tipStart = crystalMesh.positions.length / 3;
+    appendMeshVertex(crystalMesh, s0, tipNormal, 0, 0.82, colShoulder, 0);
+    appendMeshVertex(crystalMesh, s1, tipNormal, 1, 0.82, colShoulder, 0);
+    appendMeshVertex(crystalMesh, apexPoint, tipNormal, 0.5, 1, colApex, 0);
+    crystalMesh.indices.push(tipStart, tipStart + 1, tipStart + 2);
+  }
+}
+
+function generateCrystalClusterBuffers(
+  recipe: NaturePropRecipe,
+  random: () => number,
+  seedInt: number,
+): PlantMeshBuffers<PropMeshSlot>[] {
+  const crystalMesh = createPlantMeshBuffers<PropMeshSlot>('surface');
+  const matrixMesh = createPlantMeshBuffers<PropMeshSlot>('soil');
+  const unusedMoss = createPlantMeshBuffers<PropMeshSlot>('foliage');
+
+  const crystalColor = srgbHexToLinear(recipe.parameters.primaryColor);
+  const matrixColor = srgbHexToLinear(recipe.parameters.secondaryColor);
+  const apexAccent = srgbHexToLinear(recipe.parameters.accentColor);
+
+  const width = Math.max(0.2, recipe.parameters.width);
+  const height = Math.max(0.18, recipe.parameters.height);
+  const depth = Math.max(0.2, recipe.parameters.depth);
+  const irregularity = clamp(recipe.parameters.irregularity, 0.05, 1);
+  const formFactor = clamp(recipe.parameters.formFactor, 0, 1);
+  const tipGlow = clamp(recipe.parameters.accentFactor, 0, 1);
+  const requestedPrisms = Math.round(clamp(recipe.parameters.detailCount, 1, 14));
+
+  // 1. Craggy, fractured dark mineral host rock matrix at the base (two interlocking rock masses)
+  const matrixRings = recipe.lod === 0 ? 15 : recipe.lod === 1 ? 10 : 7;
+  const matrixSegments = recipe.lod === 0 ? 22 : recipe.lod === 1 ? 14 : 10;
+  const matrixHeight = height * 0.25;
+  const matrixConfig: RockShapeConfig = {
+    variant: 'boulder',
+    radiusX: width * 0.45,
+    radiusY: matrixHeight,
+    radiusZ: depth * 0.45,
+    irregularity: clamp(0.76 + irregularity * 0.22, 0.72, 0.98),
+    formFactor: 0.14,
+    mossCoverage: 0,
+    seedInt,
+    strataTiltX: 0,
+    strataTiltZ: 0,
+    strataFrequency: 3.5,
+    fractures: createFracturePlanes('boulder', 0.92, 0.12, random),
+    baseFlatten: 0.62,
+  };
+
+  appendRockBody(
+    matrixMesh,
+    unusedMoss,
+    [0, 0, 0],
+    random() * TAU,
+    matrixConfig,
+    scaleVector(matrixColor, 0.96),
+    scaleVector(matrixColor, 0.48),
+    apexAccent,
+    matrixRings,
+    matrixSegments,
+    false,
+  );
+
+  // Interlocking craggy bedrock shoulder so the mineral base looks like fractured geode matrix
+  const shoulderAngle = random() * TAU;
+  const shoulderConfig: RockShapeConfig = {
+    ...matrixConfig,
+    radiusX: width * 0.30,
+    radiusY: matrixHeight * 0.82,
+    radiusZ: depth * 0.28,
+    seedInt: seedInt + 557,
+    fractures: createFracturePlanes('boulder', 0.92, 0.12, random),
+  };
+  appendRockBody(
+    matrixMesh,
+    unusedMoss,
+    [Math.cos(shoulderAngle) * width * 0.22, -matrixHeight * 0.08, Math.sin(shoulderAngle) * depth * 0.22],
+    random() * TAU,
+    shoulderConfig,
+    scaleVector(matrixColor, 0.84),
+    scaleVector(matrixColor, 0.44),
+    apexAccent,
+    Math.max(6, matrixRings - 4),
+    Math.max(8, matrixSegments - 6),
+    false,
+  );
+
+  // 2. Radial druse of faceted hexagonal crystal prisms with deep gemstone-to-luminous-apex gradient
+  const prismCount = recipe.lod === 2
+    ? Math.max(3, Math.round(requestedPrisms * 0.55))
+    : recipe.lod === 1
+      ? Math.max(4, Math.round(requestedPrisms * 0.78))
+      : Math.max(5, requestedPrisms + 2);
+
+  const facetCount = formFactor > 0.35 ? 6 : 5;
+  const rootColor = scaleVector(mixVectors(matrixColor, crystalColor, 0.45), 0.72);
+  const bodyColor = scaleVector(crystalColor, 0.92);
+  const tipColor = mixVectors(crystalColor, apexAccent, clamp(0.32 + tipGlow * 0.52, 0, 0.86));
+  const baseSpan = Math.min(width, depth);
+
+  for (let index = 0; index < prismCount; index++) {
+    const isHero = index === 0;
+    const rank = index / Math.max(1, prismCount - 1);
+    const azimuth = index * GOLDEN_ANGLE + (random() - 0.5) * 0.34;
+    const radialOffset = isHero
+      ? baseSpan * 0.03
+      : baseSpan * lerp(0.08, 0.26, Math.sqrt(rank)) * lerp(0.86, 1.14, random());
+
+    const splayTilt = isHero
+      ? lerp(0.04, 0.14, irregularity)
+      : lerp(0.20, 0.78, Math.pow(rank, 0.75)) * lerp(0.84, 1.16, random());
+
+    const dir: Vector3Tuple = normalizeVector([
+      Math.cos(azimuth) * Math.sin(splayTilt),
+      Math.cos(splayTilt),
+      Math.sin(azimuth) * Math.sin(splayTilt),
+    ]);
+
+    const lengthScale = isHero
+      ? 0.96
+      : lerp(0.84, 0.36, Math.pow(rank, 0.82)) * lerp(0.84, 1.16, random());
+    const prismLength = Math.max(0.14, height * lengthScale);
+    const prismRadius = Math.max(
+      0.024,
+      baseSpan * (isHero ? 0.14 : lerp(0.11, 0.052, rank)) * lerp(0.85, 1.15, random()),
+    );
+
+    const anchorPos: Vector3Tuple = [
+      Math.cos(azimuth) * radialOffset,
+      -matrixHeight * 0.14 + (1 - rank) * matrixHeight * 0.22,
+      Math.sin(azimuth) * radialOffset,
+    ];
+
+    appendFacetedCrystalPrism(
+      crystalMesh,
+      anchorPos,
+      dir,
+      random() * TAU,
+      prismLength,
+      prismRadius,
+      facetCount,
+      rootColor,
+      bodyColor,
+      tipColor,
+      irregularity,
+      random,
+    );
+  }
+
+  // Secondary collar of small sharp crystal druse points emerging around the base matrix
+  const babyCount = recipe.lod === 0 ? Math.max(4, Math.round(prismCount * 0.65)) : recipe.lod === 1 ? 3 : 0;
+  for (let i = 0; i < babyCount; i++) {
+    const azimuth = (i + 0.5) * GOLDEN_ANGLE + 1.1;
+    const tilt = lerp(0.55, 1.05, random());
+    const dir = normalizeVector([
+      Math.cos(azimuth) * Math.sin(tilt),
+      Math.cos(tilt),
+      Math.sin(azimuth) * Math.sin(tilt),
+    ]);
+    const rOff = baseSpan * lerp(0.16, 0.31, random());
+    const anchor: Vector3Tuple = [Math.cos(azimuth) * rOff, matrixHeight * 0.02, Math.sin(azimuth) * rOff];
+    appendFacetedCrystalPrism(
+      crystalMesh,
+      anchor,
+      dir,
+      random() * TAU,
+      height * lerp(0.18, 0.32, random()),
+      baseSpan * lerp(0.034, 0.055, random()),
+      facetCount,
+      rootColor,
+      mixVectors(bodyColor, tipColor, 0.22),
+      tipColor,
+      irregularity,
+      random,
+    );
+  }
+
+  const meshes: PlantMeshBuffers<PropMeshSlot>[] = [crystalMesh, matrixMesh];
+  alignMeshesToGround(meshes, [matrixMesh]);
+  return meshes;
+}
+
 export function generateRockPropBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
   const variant = recipe.parameters.variant as RockVariant;
   const seed = deriveAssetSeed(recipe.seed, `rock:${variant}`);
   const random = createAssetRandom(seed);
   const seedInt = Math.floor(random() * 100000);
+
+  if (variant === 'crystal-cluster') {
+    return generateCrystalClusterBuffers(recipe, random, seedInt);
+  }
 
   const surfaceMesh = createPlantMeshBuffers<PropMeshSlot>('surface');
   const mossMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');

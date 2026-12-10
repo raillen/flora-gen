@@ -35,6 +35,10 @@
 - [x] Implementar as 12 árvores P2 monumentais, especiais e de pomar (catálogo expandido para 34 árvores): conífera gigante `Sequoia` (`conifer-tree.ts`), 5 especiais (`Baobá` barrigudo, `Figueira` com raízes aéreas descendentes, `Eucalipto` com casca descamante e folhas pendentes, `Jatobá` e `Bonsai` em vaso cerâmico esmaltado via `bonsai-tree.ts`) e 6 frutíferas (`Macieira`, `Laranjeira`, `Limoeiro`, `Mangueira`, `Jabuticabeira` cauliflora no tronco e `Pessegueiro` com frutos 3D paramétricos em `orchard-fruits.ts`), com novos padrões PBR 5-canais, filtros de 7 famílias no catálogo e regressões em `tests/trees-p2-orchard.test.ts`.
 - [x] Consolidar o escopo exclusivo em **flora e natureza orgânica** (65 modelos em 6 categorias: `Árvores (34)`, `Arbustos (7)`, `Flores Botânicas (5)`, `Gramíneas (5)`, `Flora Silvestre (9)` e `Pedras e Rochas Naturais (5)`), com geradores puros em `src/generators/props/` (`flower-generator.ts`, `grass-generator.ts`, `wild-flora-generator.ts`, `rock-generator.ts`), motor PBR 5-canais em `src/rendering/props/prop-pbr.ts`, 7 estilos visuais, LOD 0–2, miniaturas 3D reais, exportação GLB/OBJ/JSON/HTML/ZIP e regressões em `tests/nature-props.test.ts`. Props artificiais/urbanos (vasos, cercas, muros, vias, pisos, postes, recipientes e mobiliário urbano) removidos do catálogo por decisão de produto.
 - [x] Integrar a branch `feat/aquatic-plants` ao fluxo principal (`?props=aquatic`, elevando o catálogo orgânico para 72 modelos em 7 categorias): 7 espécies aquáticas (`Vitória-régia`, `Nenúfar`, `Lótus`, `Aguapé`, `Lentilha-d’água`, `Taboa`, `Pinheirinho-d’água`) com botânica V1/V2 e atlas originais em `src/assets/aquatic/`, composição de múltiplos exemplares com arraste e flutuação sincronizada, superfície de lagoa procedural com reflexos planares, cáusticas subaquáticas, correnteza, vista submersa, 6 shaders de composição, persistência de lagoa JSON e 4 suítes de testes (`aquatic.test.ts`, `aquatic-layout.test.ts`, `aquatic-water.test.ts`, `pond-optics.test.ts`). Referência em [AQUATICAS.md](docs/props/AQUATICAS.md).
+- [x] Implementar e validar em WebGL os 7 props orgânicos P2 (catálogo expandido para 79 modelos em 8 categorias): categoria `Lavoura e Colheita (6)` (`?props=crops` em `crop-generator.ts`: `Plantações em Fileira`, `Hortaliças de Horta`, `Frutas de Colheita`, `Abóboras e Morangas`, `Canteiro Cultivado` e `Fardos de Feno`) e `Cristais e Drusas` em `Pedras e Cristais (6)` (`?props=rocks` em `rock-generator.ts`), com faces externas válidas (`FrontSide`), normais suavizadas, empacotamento sem colisões, rugosidade mineral fosca na matriz rochosa e regressões em `tests/nature-props.test.ts`.
+- [x] Consolidar os 4 presets duplicados de Ipê (`Ipê-amarelo`, `Ipê-rosa`, `Ipê-roxo`, `Ipê-branco`) em um único modelo `Ipê` (catálogo enxugado para 31 árvores e 76 modelos em 8 categorias, preservando retrocompatibilidade de receitas JSON legadas), definir **Corolas 3D** (`flowerModel: 'corolla'`) como visualização inicial padrão para todas as árvores com flor e destacar o parâmetro **Cor das flores** em tempo real nos laboratórios de Árvores, Arbustos e Flores Botânicas, com suporte fiel em PBR e estilos estilizados/Cartoon.
+- [x] Implementar morfologia floral 3D botânica distinta por espécie para todas as 9 árvores floridas em `src/generators/vegetation/ornamental-flowers.ts` (`Ipê` em trombeta, `Jacarandá` em sino tubular bilabiado arqueado, `Flamboyant` com 5 pétalas unguiculadas + estandarte pintado + estames, `Cerejeira` com 5 pétalas chanfradas em coração + coroa de estames, `Quaresmeira` e `Manacá` em estrela de 5 pétalas obovadas arredondadas com estames dimórficos falciformes, `Magnólia` em cálice duplo de tépalas com cone central, `Paineira` com 5 pétalas recurvadas + coluna estaminal e `Acácia` em pompons globosos plumosos), além de silhuetas 2D específicas por espécie nos atlas PBR 2×2 (`pbr-engine.ts`) e aprimoramento botânico das 5 `Flores Botânicas` (`flower-generator.ts`) + correção da rugosidade fosca PBR (`nature-prop-mesh.ts`, `prop-pbr.ts`), validado com regressões em `tests/trees-p0-p1.test.ts`, `tests/pbr-engine.test.ts`, `tests/nature-props.test.ts` e close-ups WebGL.
+- [x] Diferenciar as 4 flores 3D das plantas aquáticas em `src/generators/vegetation/aquatic-asset.ts` (`Vitória-régia` em roseta ampla de múltiplos verticilos com cálice bordô, `Ninfeia` em estrela flutuante com 4 sépalas verdes planas, `Lótus` em taça de pétalas côncavas arredondadas com receptáculo de sementes e `Aguapé` em espiga de flores bilaterais voltadas para fora com tépala dorsal exibindo o olho azul-violeta e dourado), reconstruir flores de `Cacto Saguaro` e `Trepadeira` (+ pétalas arredondadas em `Vitória-Régia / Lótus`) em `wild-flora-generator.ts` e dotar as 9 árvores floridas de folhagem botânica autêntica por espécie em `pbr-engine.ts` + `botanical-textures-v4.ts` (frondes bipinadas em `Jacarandá`/`Flamboyant`/`Acácia`, folhas compostas palmadas em `Ipê`/`Paineira`, folhas de 3 nervuras em `Quaresmeira`/`Manacá`, serrilhadas em `Cerejeira` e obovadas brilhantes em `Magnólia`), validado com 132/132 testes (`aquatic.test.ts`, `pbr-engine.test.ts`, `nature-props.test.ts`) e inspeção WebGL em Chromium sem erros.
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural
@@ -82,7 +86,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 [Instruções por gerador](docs/props/P0_ESSENCIAIS.md) — **Decisão de escopo**: o Flora Gen mantém apenas elementos de flora e natureza orgânica; itens artificiais/arquitetônicos (vasos, cercas, muros, portões, calçadas, ruas, escadas, rampas, pisos, plataformas e postes) estão fora do catálogo do produto.
 
-- [x] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos, 12 ornamentais floridas, 6 frutíferas, 5 especiais e 7 estilos)
+- [x] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos, 9 ornamentais floridas com `Ipê` unificado e cor floral personalizável, 6 frutíferas, 5 especiais e 7 estilos)
 - [x] Coníferas (`Pinheiro`, `Abeto`, `Cipreste`, `Araucária` e `Sequoia`, com `conifer-tree.ts`, atlas PBR de agulhas/escamas, 7 estilos e LOD 0–2)
 - [x] Arbustos (geradores V1–V3, 7 presets botânicos incluindo `Cerca viva`, 7 estilos e LOD 0–2)
 - [x] Flores (`?props=flowers` — `Margarida`, `Tulipa`, `Girassol`, `Rosa`, `Lírio` em `flower-generator.ts`)
@@ -125,13 +129,13 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [ ] Livros
 - [ ] Almofadas
 - [ ] Eletrodomésticos
-- [ ] Plantações
-- [ ] Hortaliças
-- [ ] Frutas
+- [x] Plantações (`?props=crops` — `Plantações em Fileira` em `crop-generator.ts`)
+- [x] Hortaliças (`?props=crops` — `Hortaliças de Horta` em `crop-generator.ts`)
+- [x] Frutas (`?props=crops` — `Frutas de Colheita` em `crop-generator.ts`)
 - [x] Árvores frutíferas (`Macieira`, `Laranjeira`, `Limoeiro`, `Mangueira`, `Jabuticabeira` cauliflora e `Pessegueiro`, com frutos 3D paramétricos em `orchard-fruits.ts`, 7 estilos, PBR 5-canais e LOD 0–2; especificação de ciclos futuros em [POMARES.md](docs/props/POMARES.md))
-- [ ] Abóboras
-- [ ] Canteiros
-- [ ] Fardos de feno
+- [x] Abóboras (`?props=crops` — `Abóboras e Morangas` em `crop-generator.ts`)
+- [x] Canteiros (`?props=crops` — `Canteiro Cultivado` em `crop-generator.ts`)
+- [x] Fardos de feno (`?props=crops` — `Fardos de Feno` em `crop-generator.ts`)
 - [ ] Espantalhos
 - [ ] Poços
 - [ ] Bebedouros
@@ -143,7 +147,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [ ] Pilares
 - [ ] Arcos
 - [ ] Ruínas
-- [ ] Cristais
+- [x] Cristais (`?props=rocks` — `Cristais e Drusas` em `rock-generator.ts`)
 - [ ] Altares
 - [ ] Lápides
 - [ ] Bandeiras e estandartes

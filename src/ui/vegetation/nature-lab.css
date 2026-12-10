@@ -1287,6 +1287,22 @@ body {
   transform: scale(1.12);
 }
 
+.color-swatch-chip.is-active {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px var(--fg-accent), 0 0 0 3px var(--fg-surface);
+}
+
+.flower-color-card[hidden] {
+  display: none;
+}
+
+.flower-color-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--fg-text-muted);
+}
+
 /* ========================================================================== */
 /*  SHARED BUTTON PRIMITIVES FOR MODALS & STUDIO                              */
 /* ========================================================================== */
