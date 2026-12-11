@@ -53,6 +53,24 @@ const AQUATIC_SHADER_ITEMS: readonly ShaderOptionItem[] = pondModes.map(mode => 
   description: shaderDefinitions[mode].subtitle,
 }));
 
+const AQUATIC_LEAF_SWATCHES: readonly (readonly [hex: string, label: string])[] = [
+  ['#4e7f3a', 'Verde Vitória'],
+  ['#3f7848', 'Esmeralda Lagoa'],
+  ['#618c44', 'Oliva Solar'],
+  ['#2f6142', 'Mata Profunda'],
+  ['#789c46', 'Broto Claro'],
+  ['#5b7c68', 'Glauco Lótus'],
+];
+
+const AQUATIC_FLOWER_SWATCHES: readonly (readonly [hex: string, label: string])[] = [
+  ['#f7eef0', 'Branco Vitória'],
+  ['#ec7da4', 'Rosa Lótus'],
+  ['#c94b7d', 'Magenta Imperial'],
+  ['#8c72d8', 'Lilás Aguapé'],
+  ['#f2c53d', 'Amarelo Solar'],
+  ['#5b84e6', 'Azul Nymphaea'],
+];
+
 function createMarkup(): string {
   const cards = aquaticSpecies
     .map(species => {
@@ -186,7 +204,15 @@ function createMarkup(): string {
         ${botanyFields}
 
         <label>Cor foliar<input id="aquatic-leafColor" type="color"></label>
+        <div id="aquatic-leaf-swatches" class="color-swatch-row">${AQUATIC_LEAF_SWATCHES.map(
+          ([hex, label]) =>
+            `<button type="button" class="color-swatch-chip" data-aquatic-swatch="leafColor" data-hex="${hex}" style="background:${hex};" title="${label}" aria-label="Cor foliar: ${label}"></button>`,
+        ).join('')}</div>
         <label>Cor floral<input id="aquatic-flowerColor" type="color"></label>
+        <div id="aquatic-flower-swatches" class="color-swatch-row">${AQUATIC_FLOWER_SWATCHES.map(
+          ([hex, label]) =>
+            `<button type="button" class="color-swatch-chip" data-aquatic-swatch="flowerColor" data-hex="${hex}" style="background:${hex};" title="${label}" aria-label="Cor floral: ${label}"></button>`,
+        ).join('')}</div>
         <label>Shader da composição<select id="aquatic-composition">${shaderOptions}</select></label>
 
         <fieldset id="aquatic-pond-controls" class="aquatic-fieldset">
@@ -266,17 +292,13 @@ export async function startAquaticLab(): Promise<void> {
     {
       name: 'Aparência',
       icon: 'ph-palette',
-      nodes: labelNodes([
-        'composition',
-        'bloom',
-        'flowerSize',
-        'leafColor',
-        'flowerColor',
-        'botany-petalLayers',
-        'botany-opening',
-        'botany-leafRoughness',
-        'botany-surfaceRelief',
-      ]),
+      nodes: [
+        ...labelNodes(['composition', 'bloom', 'flowerSize', 'leafColor']),
+        natureNode('aquatic-leaf-swatches'),
+        labelFor('aquatic-flowerColor'),
+        natureNode('aquatic-flower-swatches'),
+        ...labelNodes(['botany-petalLayers', 'botany-opening', 'botany-leafRoughness', 'botany-surfaceRelief']),
+      ],
     },
     {
       name: 'Lagoa',
@@ -380,6 +402,13 @@ export async function startAquaticLab(): Promise<void> {
     for (const key of ['bloom', 'flowerSize', 'flowerColor']) {
       labelFor(`aquatic-${key}`).hidden = !flowering;
       requireControl<HTMLInputElement>(`aquatic-${key}`).disabled = !flowering;
+    }
+    requireControl<HTMLElement>('aquatic-flower-swatches').hidden = !flowering;
+    for (const chip of form.querySelectorAll<HTMLButtonElement>('[data-aquatic-swatch]')) {
+      const target = chip.dataset.aquaticSwatch as 'leafColor' | 'flowerColor';
+      const active = chip.dataset.hex?.toLowerCase() === recipe.parameters[target].toLowerCase();
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
     }
 
     requireControl<HTMLSelectElement>('aquatic-version').value = String(recipe.generatorVersion);
@@ -624,6 +653,17 @@ export async function startAquaticLab(): Promise<void> {
       }
     });
   }
+
+  form.addEventListener('click', event => {
+    const chip = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-aquatic-swatch]');
+    if (!chip) return;
+    const target = chip.dataset.aquaticSwatch as 'leafColor' | 'flowerColor' | undefined;
+    const hex = chip.dataset.hex;
+    if (!target || !hex) return;
+    live.cancel();
+    requireControl<HTMLInputElement>(`aquatic-${target}`).value = hex;
+    submit();
+  });
 
   requireControl('aquatic-random').addEventListener('click', () => {
     live.cancel();

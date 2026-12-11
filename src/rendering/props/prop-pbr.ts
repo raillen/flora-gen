@@ -8,7 +8,7 @@ import type { MaterialSlotId, ProceduralSlotPack } from '../vegetation/material-
 import type { PbrPixelSet } from '../vegetation/pbr-engine';
 
 const propPbrCache = new Map<string, PbrPixelSet>();
-const MAX_CACHE = 48;
+const MAX_CACHE = 64;
 
 function getCached(key: string, factory: () => PbrPixelSet): PbrPixelSet {
   const existing = propPbrCache.get(key);
@@ -78,30 +78,63 @@ type SurfaceProfile =
   | 'rock-granite'
   | 'rock-strata'
   | 'rock-smooth'
+  | 'crystal-mineral'
   | 'organic-bark'
   | 'soil'
-  | 'botanical-vein'
+  | 'waxy-fruit'
+  | 'botanical-leaf'
+  | 'petal-velvet'
   | 'hand-painted';
 
 function resolveProfile(recipe: NaturePropRecipe, slot: PropMeshSlot): SurfaceProfile {
   if (recipe.style === 'hand-painted') return 'hand-painted';
   const v = recipe.parameters.variant;
-  if (slot === 'foliage' || slot === 'petals') return 'botanical-vein';
-  if (slot === 'soil') {
-    return v === 'crystal-cluster' ? 'rock-granite' : 'soil';
-  }
 
-  if (v === 'stratified') return 'rock-strata';
-  if (v === 'pebble' || v === 'river-stone' || v === 'crystal-cluster' || v === 'pumpkin' || v === 'fruit-harvest') {
-    return 'rock-smooth';
-  }
-  if (v === 'boulder' || v === 'mossy-outcrop') {
-    return 'rock-granite';
-  }
-  if (v === 'fallen-log' || v === 'stump' || v === 'fallen-branch' || v === 'garden-bed' || v === 'hay-bale') {
+  if (slot === 'petals') return 'petal-velvet';
+  if (slot === 'foliage') return 'botanical-leaf';
+
+  if (slot === 'soil') {
+    if (v === 'crystal-cluster') return 'rock-granite';
+    if (v === 'crop-rows' || v === 'garden-bed') return 'soil';
+    // Stakes, grapevine arbors, bamboo trellises, woody trunks, and baskets use organic wood/bark fiber
     return 'organic-bark';
   }
-  return 'botanical-vein';
+
+  if (v === 'crystal-cluster') return 'crystal-mineral';
+  if (v === 'stratified') return 'rock-strata';
+  if (v === 'pebble' || v === 'river-stone') return 'rock-smooth';
+  if (v === 'boulder' || v === 'mossy-outcrop') return 'rock-granite';
+
+  if (
+    v === 'tomato-plant'
+    || v === 'eggplant-pepper'
+    || v === 'root-vegetables'
+    || v === 'bean-trellis'
+    || v === 'grapevine'
+    || v === 'banana-plant'
+    || v === 'strawberry-plant'
+    || v === 'melon-vine'
+    || v === 'pineapple-plant'
+    || v === 'tropical-orchard'
+    || v === 'fruit-harvest'
+    || v === 'pumpkin'
+    || v === 'mushroom'
+  ) {
+    return 'waxy-fruit';
+  }
+
+  if (
+    v === 'fallen-log'
+    || v === 'stump'
+    || v === 'fallen-branch'
+    || v === 'garden-bed'
+    || v === 'hay-bale'
+    || v === 'vine'
+  ) {
+    return 'organic-bark';
+  }
+
+  return 'botanical-leaf';
 }
 
 export function generateNaturePropPbrPixels(
@@ -112,13 +145,13 @@ export function generateNaturePropPbrPixels(
   const profile = resolveProfile(recipe, slot);
   const rough =
     slot === 'soil'
-      ? Math.max(0.86, recipe.parameters.surfaceRoughness)
+      ? Math.max(0.84, recipe.parameters.surfaceRoughness)
       : slot === 'petals'
-        ? Math.max(0.78, recipe.parameters.surfaceRoughness + 0.16)
+        ? Math.max(0.76, recipe.parameters.surfaceRoughness + 0.16)
         : slot === 'foliage'
-          ? Math.max(0.70, recipe.parameters.surfaceRoughness + 0.10)
+          ? clamp(recipe.parameters.surfaceRoughness * 0.92, 0.50, 0.82)
           : recipe.parameters.surfaceRoughness;
-  const key = `prop-pbr:v4:${size}:${profile}:${rough.toFixed(2)}`;
+  const key = `prop-pbr:v6:${size}:${profile}:${rough.toFixed(2)}`;
 
   return getCached(key, () => {
     const pixelCount = size * size;
@@ -137,24 +170,66 @@ export function generateNaturePropPbrPixels(
         let rVal = rough;
         let aoVal = 0.92;
 
-        if (profile === 'rock-granite') {
-          // Natural mineral granite grain — subtle albedo contrast, detailed height/normal crevices
+        if (profile === 'botanical-leaf') {
+          // True botanical leaf cuticle: central midrib at u=0.5, angled curving lateral veins, fine reticulate cells
+          const distCenter = Math.abs(u - 0.5) * 2; // 0 at midrib, 1 at margin
+          const midrib = Math.exp(-Math.pow(distCenter / (0.048 * (1 - 0.45 * v) + 0.012), 2));
+          const veinCoord = v * 9.5 - Math.pow(distCenter, 0.88) * 3.8 + fbmTile(u, v, 4, 4, 137, 2) * 0.24;
+          const lateralRaw = Math.abs(Math.sin(veinCoord * Math.PI));
+          const lateralVein = Math.pow(clamp(1 - lateralRaw, 0, 1), 6) * (1 - 0.35 * distCenter);
+          const fineNet = fbmTile(u, v, 18, 24, 151, 3);
+          const cellular = samplePeriodicNoise(u, v, 48, 48, 173);
+
+          const veinMask = clamp(midrib * 0.9 + lateralVein * 0.55, 0, 1);
+          h = clamp(0.46 + veinMask * 0.34 + (fineNet - 0.5) * 0.16 + (cellular - 0.5) * 0.06, 0, 1);
+          shade = 0.92 + veinMask * 0.07 + (fineNet - 0.5) * 0.07;
+          // Leaf veins are slightly more matte; inter-vein lamina has soft waxy botanical cuticle sheen
+          rVal = clamp(rough - 0.08 + veinMask * 0.16 + (0.5 - fineNet) * 0.08, 0.44, 0.88);
+          aoVal = clamp(0.84 + h * 0.16 - lateralVein * 0.06, 0.72, 1);
+        } else if (profile === 'petal-velvet') {
+          // Velvety longitudinal floral striations radiating base-to-tip with guaranteed matte roughness (>= 0.72)
+          const striation = Math.sin((u * 18 + fbmTile(u, v, 5, 5, 193, 2) * 0.25) * Math.PI * 2) * 0.5 + 0.5;
+          const microVelvet = fbmTile(u, v, 14, 28, 199, 2);
+          h = clamp(striation * 0.44 + microVelvet * 0.56, 0, 1);
+          shade = 0.94 + (h - 0.5) * 0.09;
+          rVal = clamp(Math.max(0.72, rough) + (0.5 - striation) * 0.07, 0.72, 0.95);
+          aoVal = clamp(0.88 + h * 0.12, 0.78, 1);
+        } else if (profile === 'waxy-fruit') {
+          // Lifelike waxy fruit skin: subtle organic swell, delicate micro-lenticels/pores, realistic gloss variation
+          const swell = fbmTile(u, v, 4, 4, 211, 3);
+          const mottle = fbmTile(u, v, 10, 10, 223, 2);
+          const pores = samplePeriodicNoise(u, v, 42, 42, 227);
+          const poreDimple = pores < 0.12 ? (0.12 - pores) * 2.2 : 0;
+          h = clamp(0.55 + (swell - 0.5) * 0.26 + (mottle - 0.5) * 0.12 - poreDimple * 0.22, 0, 1);
+          shade = 0.95 + (mottle - 0.5) * 0.08 - poreDimple * 0.06;
+          rVal = clamp(rough * 0.86 + (0.5 - swell) * 0.12 + poreDimple * 0.18, 0.22, 0.84);
+          aoVal = clamp(0.88 + h * 0.12, 0.76, 1);
+        } else if (profile === 'crystal-mineral') {
+          // Crisp crystalline growth striations & vitreous low-roughness facets
+          const stria = Math.sin((v * 26 + fbmTile(u, v, 3, 6, 251, 2) * 0.2) * Math.PI * 2) * 0.5 + 0.5;
+          const internal = fbmTile(u, v, 6, 12, 257, 3);
+          h = clamp(0.52 + (stria - 0.5) * 0.24 + (internal - 0.5) * 0.22, 0, 1);
+          shade = 0.94 + (internal - 0.5) * 0.10;
+          rVal = clamp(rough * 0.72 + (0.5 - stria) * 0.09, 0.12, 0.45);
+          aoVal = clamp(0.88 + h * 0.12, 0.78, 1);
+        } else if (profile === 'rock-granite') {
           const macro = fbmTile(u, v, 4, 4, 11, 3);
           const mid = fbmTile(u, v, 12, 12, 43, 3);
           const speck = samplePeriodicNoise(u, v, 36, 36, 97);
           const fine = samplePeriodicNoise(u, v, 64, 64, 131);
           h = clamp(macro * 0.44 + mid * 0.32 + speck * 0.16 + fine * 0.08, 0, 1);
-          shade = 0.88 + (macro - 0.5) * 0.11 + (mid - 0.5) * 0.07 + (speck - 0.5) * 0.08;
-          rVal = clamp(rough + (0.5 - speck) * 0.14, 0.30, 0.98);
-          aoVal = clamp(0.72 + h * 0.28, 0.55, 1);
+          shade = 0.88 + (macro - 0.5) * 0.12 + (mid - 0.5) * 0.08 + (speck - 0.5) * 0.09;
+          rVal = clamp(rough + (0.5 - speck) * 0.16, 0.30, 0.98);
+          aoVal = clamp(0.68 + h * 0.32, 0.50, 1);
         } else if (profile === 'rock-strata') {
           const warp = fbmTile(u, v, 4, 4, 21, 2) * 0.07;
-          const band = Math.sin((v + warp) * Math.PI * 10) * 0.5 + 0.5;
+          const band = Math.sin((v + warp) * Math.PI * 12) * 0.5 + 0.5;
+          const crack = Math.pow(Math.abs(Math.sin((v + warp) * Math.PI * 6)), 0.45);
           const grain = fbmTile(u, v, 16, 8, 61, 3);
-          h = clamp(band * 0.48 + grain * 0.52, 0, 1);
-          shade = 0.86 + (band - 0.5) * 0.14 + (grain - 0.5) * 0.09;
-          rVal = clamp(rough + (0.5 - band) * 0.12, 0.35, 0.98);
-          aoVal = clamp(0.68 + h * 0.32, 0.52, 1);
+          h = clamp(band * 0.38 + crack * 0.22 + grain * 0.40, 0, 1);
+          shade = 0.85 + (band - 0.5) * 0.16 + (grain - 0.5) * 0.09;
+          rVal = clamp(rough + (0.5 - band) * 0.14, 0.35, 0.98);
+          aoVal = clamp(0.64 + h * 0.36, 0.48, 1);
         } else if (profile === 'rock-smooth') {
           const swell = fbmTile(u, v, 5, 5, 31, 3);
           const fine = samplePeriodicNoise(u, v, 28, 28, 73);
@@ -163,13 +238,13 @@ export function generateNaturePropPbrPixels(
           rVal = clamp(rough * 0.85 + (0.5 - swell) * 0.14, 0.22, 0.85);
           aoVal = clamp(0.84 + h * 0.16, 0.72, 1);
         } else if (profile === 'organic-bark') {
-          const ridge = fbmTile(u, v, 10, 3, 53, 3);
-          const fissure = Math.abs(fbmTile(u, v, 16, 4, 89, 2) - 0.5) * 2;
-          const grain = samplePeriodicNoise(u, v, 32, 12, 149);
-          h = clamp(ridge * 0.52 + Math.pow(fissure, 0.75) * 0.34 + grain * 0.14, 0, 1);
-          shade = 0.82 + h * 0.24 - (fissure < 0.16 ? 0.10 : 0);
-          rVal = clamp(rough + (0.5 - ridge) * 0.12, 0.45, 0.98);
-          aoVal = clamp(0.60 + h * 0.40, 0.45, 1);
+          const ridge = fbmTile(u, v, 12, 3, 53, 3);
+          const fissure = Math.abs(fbmTile(u, v, 18, 4, 89, 2) - 0.5) * 2;
+          const fiber = samplePeriodicNoise(u, v, 38, 10, 149);
+          h = clamp(ridge * 0.48 + Math.pow(fissure, 0.72) * 0.36 + fiber * 0.16, 0, 1);
+          shade = 0.82 + h * 0.24 - (fissure < 0.18 ? 0.11 : 0);
+          rVal = clamp(rough + (0.5 - ridge) * 0.12, 0.55, 0.98);
+          aoVal = clamp(0.58 + h * 0.42, 0.44, 1);
         } else if (profile === 'soil') {
           const clumps = fbmTile(u, v, 10, 10, 127, 3);
           const grit = samplePeriodicNoise(u, v, 40, 40, 131);
@@ -177,21 +252,14 @@ export function generateNaturePropPbrPixels(
           shade = 0.82 + h * 0.24;
           rVal = clamp(0.88 + (0.5 - grit) * 0.10, 0.75, 0.99);
           aoVal = clamp(0.64 + h * 0.36, 0.48, 1);
-        } else if (profile === 'hand-painted') {
+        } else {
+          // hand-painted
           const stroke = fbmTile(u, v, 5, 14, 229, 3);
           const dab = samplePeriodicNoise(u, v, 12, 12, 233);
           h = clamp(stroke * 0.70 + dab * 0.30, 0, 1);
           shade = 0.89 + (h - 0.5) * 0.18;
           rVal = clamp(0.78 + (0.5 - stroke) * 0.12, 0.55, 0.95);
           aoVal = clamp(0.78 + h * 0.22, 0.65, 1);
-        } else {
-          // Botanical velvety micro-texture for petals, stems, fronds, and leaves
-          const vein = Math.sin((u * 10 + fbmTile(u, v, 4, 4, 137, 2) * 0.35) * Math.PI * 2) * 0.5 + 0.5;
-          const cell = fbmTile(u, v, 8, 18, 139, 2);
-          h = clamp(vein * 0.38 + cell * 0.62, 0, 1);
-          shade = 0.93 + (h - 0.5) * 0.10;
-          rVal = clamp(rough + (0.5 - vein) * 0.08, 0.64, 0.96);
-          aoVal = clamp(0.86 + h * 0.14, 0.74, 1);
         }
 
         const c = Math.round(clamp(shade, 0.55, 1.0) * 255);
@@ -207,11 +275,17 @@ export function generateNaturePropPbrPixels(
     }
 
     const normalStrength =
-      profile === 'rock-smooth'
-        ? 0.9 * (size / 512)
-        : profile === 'botanical-vein'
-          ? 1.15 * (size / 512)
-          : 2.1 * (size / 512);
+      profile === 'waxy-fruit'
+        ? 0.68 * (size / 512)
+        : profile === 'crystal-mineral'
+          ? 0.58 * (size / 512)
+          : profile === 'rock-smooth'
+            ? 0.90 * (size / 512)
+            : profile === 'petal-velvet'
+              ? 0.85 * (size / 512)
+              : profile === 'botanical-leaf'
+                ? 1.55 * (size / 512)
+                : 2.25 * (size / 512);
 
     return {
       size,
@@ -224,10 +298,17 @@ export function generateNaturePropPbrPixels(
   });
 }
 
-function createDataTexture(data: Uint8ClampedArray, size: number, isColor: boolean, repeat = 1): Three.DataTexture {
+function createDataTexture(
+  data: Uint8ClampedArray,
+  size: number,
+  isColor: boolean,
+  repeat = 1,
+  clampEdge = false,
+): Three.DataTexture {
   const tex = new Three.DataTexture(new Uint8Array(data), size, size, Three.RGBAFormat);
-  tex.wrapS = Three.RepeatWrapping;
-  tex.wrapT = Three.RepeatWrapping;
+  const wrap = clampEdge ? Three.ClampToEdgeWrapping : Three.RepeatWrapping;
+  tex.wrapS = wrap;
+  tex.wrapT = wrap;
   tex.repeat.set(repeat, repeat);
   tex.encoding = isColor ? Three.sRGBEncoding : Three.LinearEncoding;
   tex.generateMipmaps = true;
@@ -257,12 +338,14 @@ export function createNaturePropTextureBundle(
   for (const slot of slots) {
     const pixels = generateNaturePropPbrPixels(recipe, slot, resolution);
     pixelsBySlot[slot] = pixels;
-    const repeat = slot === 'surface' || slot === 'soil' ? 2 : 1;
-    const map = createDataTexture(pixels.albedo, pixels.size, true, repeat);
-    const normalMap = createDataTexture(pixels.normal, pixels.size, false, repeat);
-    const roughnessMap = createDataTexture(pixels.roughness, pixels.size, false, repeat);
-    const aoMap = createDataTexture(pixels.ao, pixels.size, false, repeat);
-    const heightMap = createDataTexture(pixels.height, pixels.size, false, repeat);
+    // Keep foliage and petals 1:1 so central botanical midrib aligns cleanly along u=0.5
+    const repeat = slot === 'soil' ? 2 : slot === 'surface' && recipe.category === 'rocks' ? 2 : 1;
+    const clampEdge = slot === 'foliage' || slot === 'petals';
+    const map = createDataTexture(pixels.albedo, pixels.size, true, repeat, clampEdge);
+    const normalMap = createDataTexture(pixels.normal, pixels.size, false, repeat, clampEdge);
+    const roughnessMap = createDataTexture(pixels.roughness, pixels.size, false, repeat, clampEdge);
+    const aoMap = createDataTexture(pixels.ao, pixels.size, false, repeat, clampEdge);
+    const heightMap = createDataTexture(pixels.height, pixels.size, false, repeat, clampEdge);
     allTextures.push(map, normalMap, roughnessMap, aoMap, heightMap);
     texturesBySlot[slot] = { map, normalMap, roughnessMap, aoMap };
     packsBySlot[slot] = {

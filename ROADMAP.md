@@ -41,6 +41,9 @@
 - [x] Diferenciar as 4 flores 3D das plantas aquáticas em `src/generators/vegetation/aquatic-asset.ts` (`Vitória-régia` em roseta ampla de múltiplos verticilos com cálice bordô, `Ninfeia` em estrela flutuante com 4 sépalas verdes planas, `Lótus` em taça de pétalas côncavas arredondadas com receptáculo de sementes e `Aguapé` em espiga de flores bilaterais voltadas para fora com tépala dorsal exibindo o olho azul-violeta e dourado), reconstruir flores de `Cacto Saguaro` e `Trepadeira` (+ pétalas arredondadas em `Vitória-Régia / Lótus`) em `wild-flora-generator.ts` e dotar as 9 árvores floridas de folhagem botânica autêntica por espécie em `pbr-engine.ts` + `botanical-textures-v4.ts` (frondes bipinadas em `Jacarandá`/`Flamboyant`/`Acácia`, folhas compostas palmadas em `Ipê`/`Paineira`, folhas de 3 nervuras em `Quaresmeira`/`Manacá`, serrilhadas em `Cerejeira` e obovadas brilhantes em `Magnólia`), validado com 132/132 testes (`aquatic.test.ts`, `pbr-engine.test.ts`, `nature-props.test.ts`) e inspeção WebGL em Chromium sem erros.
 - [x] Diferenciar as 9 flores 3D nos estilos estilizados (`Cartoon Cozy`, `Low-Poly`, `Toon`, `Voxel`, `Retrô PS1`) em `cartoon-geometry.ts` e `cartoon-tree.ts`, aprimorar flores V1 de arbustos e calêndulas do `Canteiro Cultivado` (`crop-generator.ts`), atualizar caches de miniaturas (`tree:v5`, `prop:v4`) e corrigir `MaterialOverrideManager.applyToGroup` (`material-overrides.ts`) para preservar o baseline sem textura de materiais estilizados sólidos (eliminando vazamento de atlas cutout preto sobre copas e flores em `Cartoon Cozy`), validado com 134/134 testes (`tests/trees-p0-p1.test.ts`) e inspeção WebGL em Chromium sem erros.
 - [x] Consolidar o foco exclusivo do roadmap em **plantas, verduras, legumes, frutas, flores e flora**: removida a categoria `Paisagens e Relevo` (`?props=landscapes`, `landscape-generator.ts` e slot `water`), retornando o estúdio a 76 modelos em 8 categorias e limpando todos os itens não botânicos (paisagens/relevo, mobiliário, arquitetura, veículos e infraestrutura) da lista de próximos modelos.
+- [x] Implementar e validar em WebGL o Grupo 1 — **`Verduras e Legumes (7)`** (`?props=vegetables` em `src/generators/props/vegetable-generator.ts`, elevando o catálogo para **83 modelos em 9 categorias**): `Tomateiro`, `Milharal / Pé de Milho`, `Brócolis e Couve-flor`, `Berinjela e Pimentão`, `Alface, Couve e Repolho`, `Raízes e Bulbos` e `Vagem e Ervilha`, com geometria `FrontSide` pura determinística, cores sRGB→lineares calibradas, vento ao vivo, PBR 5-canais, LOD 0–2, miniaturas 3D reais e regressões em `tests/nature-props.test.ts` (135/135).
+- [x] Implementar e validar em WebGL o Grupo 2 — **`Frutas e Frutíferas (6)`** (`?props=fruits` em `src/generators/props/fruit-generator.ts`, elevando o catálogo para **89 modelos em 10 categorias**): `Videira / Parreira`, `Bananeira`, `Morangueiro`, `Melancia e Melão`, `Abacaxizeiro` e `Frutíferas Tropicais` (coqueiro-anão, cajueiro com castanha, goiabeira e pitangueira), além de adicionar filtro interativo de categorias e destaque automático do capítulo visível no scroll em `docs/pesquisa/index.html`, validado com 136/136 testes (`tests/nature-props.test.ts`) e 2 rodadas WebGL em Chromium sem erros.
+- [x] Refatorar modelagem 3D, calibração PBR e paletas rápidas de personalização nas **8 categorias fora de Árvores/Arbustos** (`Verduras e Legumes`, `Frutas e Frutíferas`, `Lavoura e Colheita`, `Flores Botânicas`, `Gramíneas`, `Flora Silvestre`, `Pedras e Cristais` e `Aquáticas`), extraindo primitivas botânicas fechadas e suaves em `src/core/geometry/botanical-primitives.ts`, removendo tufos artificiais de terra em modelos individuais (base limpa em `y = 0`), equilibrando cachos bilaterais/orçamento de triângulos na `Videira` e eliminando reflexo esbranquiçado de `clearcoat`, validado com 138/138 testes e 2 rodadas WebGL em Chromium sem erros.
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural
@@ -118,21 +121,21 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 ### Próximos modelos para criar — Plantas, Verduras, Legumes e Frutas
 
-- **Verduras, legumes e raízes (modelos dedicados)**
-  - [ ] Tomateiro (pé tutorado com cachos de tomates e folhas pinadas)
-  - [ ] Milharal / Pé de milho (colmo, folhas longas, espigas com palha e pendão)
-  - [ ] Brócolis e Couve-flor (floretes volumétricos e folhas basais)
-  - [ ] Berinjela e Pimentão (arbustos hortícolas com frutos pendentes)
-  - [ ] Alface, Couve e Repolho (rosetas folhosas detalhadas individuais)
-  - [ ] Cenoura, Beterraba, Rabanete, Batata, Cebola e Alho (raízes e bulbos com ramagem)
-  - [ ] Vagem / Feijão-de-corda e Ervilha (trepadeira com vagens pendentes)
-- **Frutas e frutíferas (plantas e frutos detalhados)**
-  - [ ] Videira / Parreira (cachos de uvas pendentes e gavinhas)
-  - [ ] Bananeira (pseudocaule, grandes folhas rasgadas e cacho de bananas com coração)
-  - [ ] Morangueiro (touceira rasteira com flores brancas e morangos pendentes)
-  - [ ] Melancia e Melão (rama rasteira com frutos listrados/rendados)
-  - [ ] Abacaxizeiro (roseta de folhas serrilhadas com fruto e coroa)
-  - [ ] Cajueiro, Goiabeira, Pitangueira e Coqueiro-anão com frutos detalhados
+- **Verduras, legumes e raízes (modelos dedicados — 7/7 concluídos em `?props=vegetables`, `vegetable-generator.ts`)**
+  - [x] Tomateiro (`tomato-plant` — pé tutorado com estaca de madeira, amarrações, folhas compostas pinadas, cachos de tomates com cálice estrelado e flores amarelas)
+  - [x] Milharal / Pé de milho (`corn-stalk` — colmos articulados com raízes-escora, folhas arqueadas, espigas com grãos em relevo, palha aberta, seda e pendão)
+  - [x] Brócolis e Couve-flor (`broccoli-cauliflower` — floretes volumétricos em filotaxia de Fibonacci, talos carnosos e folhas basais onduladas)
+  - [x] Berinjela e Pimentão (`eggplant-pepper` — arbustos frutíferos com berinjelas pendentes + cálice 5-lobado + flores violetas e pimentões tetralobados vermelhos/amarelos/verdes)
+  - [x] Alface, Couve e Repolho (`leafy-greens` — trio com roseta de alface crespa, cabeça compacta de repolho roxo e couve-manteiga ereta)
+  - [x] Cenoura, Beterraba, Rabanete, Batata, Cebola e Alho (`root-vegetables` — conjunto de colheita com 3 cenouras, beterraba de talos rubis, 3 rabanetes, 2 batatas, cebola dourada com brotos e bulbo de alho de 8 dentes)
+  - [x] Vagem / Feijão-de-corda e Ervilha (`bean-trellis` — treliça A-frame de bambu ancorada em canteiro elevado, ramos espiralados, folhas trifolioladas, flores e vagens curvas com caroços em relevo)
+- **Frutas e frutíferas (plantas e frutos detalhados — 6/6 concluídos em `?props=fruits`, `fruit-generator.ts`)**
+  - [x] Videira / Parreira (`grapevine` — parreira lenhosa em latada T de madeira, folhas palmadas de 5 lobos, gavinhas em espiral e cachos cônicos densos de uvas roxas e verdes)
+  - [x] Bananeira (`banana-plant` — pseudocaule fibroso com broto lateral, folhas tropicais rasgadas pelo vento, cacho arqueado em pencas de bananas e coração bordô pendente)
+  - [x] Morangueiro (`strawberry-plant` — touceira de folhas trifolioladas serrilhadas, estolões com mudas, flores brancas de 5 pétalas e morangos pendentes com cálice estrelado)
+  - [x] Melancia e Melão (`melon-vine` — ramas rasteiras com folhas lobadas, gavinhas, flores amarelas, melancia rajada, melão cantaloupe rendilhado e melão amarelo)
+  - [x] Abacaxizeiro (`pineapple-plant` — roseta rígida de folhas em espada verde-azuladas, sincarpo dourado com escamas em losango cruzado e coroa foliar ereta)
+  - [x] Cajueiro, Goiabeira, Pitangueira e Coqueiro-anão (`tropical-orchard` — quarteto tropical com coqueiro-anão de frondes pinadas e cocos, cajueiro com cajus e castanhas curvas, goiabeira e pitangueira com frutos costelados de 8 gomos)
 - **Ervas aromáticas, temperos e medicinais**
   - [ ] Manjericão, Alecrim, Hortelã, Salsinha/Coentro e Lavanda
 - **Flores, folhagens ornamentais e suculentas**

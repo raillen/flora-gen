@@ -1,5 +1,16 @@
-import { createOrthonormalBasis, sampleCubicBezier } from '../../core/geometry/curve';
-import type { CubicBezierCurve } from '../../core/geometry/curve';
+import {
+  appendCappedBezierTube,
+  appendClosedPole,
+  appendFlatDiskCap,
+  appendHighResBotanicalLeaf,
+  appendPalmateBotanicalLeaf,
+  appendSculptedStarFlower,
+  appendSeamlessLatheSolid,
+  recomputeSmoothGridNormals,
+  sampleBezierPoint,
+} from '../../core/geometry/botanical-primitives';
+import type { BezierPoints } from '../../core/geometry/botanical-primitives';
+import { createOrthonormalBasis } from '../../core/geometry/curve';
 import { alignMeshesToGround, appendMeshVertex, appendQuadGridIndices, createPlantMeshBuffers } from '../../core/geometry/mesh';
 import type { PlantMeshBuffers } from '../../core/geometry/mesh';
 import {
@@ -8,52 +19,18 @@ import {
   addVectors,
   clamp,
   crossProduct,
+  lerp,
   mixVectors,
   normalizeVector,
   scaleVector,
   srgbHexToLinear,
-  subtractVectors,
 } from '../../core/geometry/vector';
-import type { Vector3Tuple } from '../../core/geometry/vector';
+import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
 import type { NaturePropRecipe, WildFloraVariant } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
 import type { PropMeshSlot } from './rock-generator';
 
-function appendTube(
-  mesh: PlantMeshBuffers<PropMeshSlot>,
-  curve: CubicBezierCurve,
-  r0: number,
-  r1: number,
-  rings: number,
-  sides: number,
-  colorBase: Vector3Tuple,
-  colorTip: Vector3Tuple,
-  ribDepth = 0,
-  ribCount = 0,
-  windMax = 0,
-): void {
-  const start = mesh.positions.length / 3;
-  for (let row = 0; row <= rings; row++) {
-    const t = row / rings;
-    const c = sampleCubicBezier(curve, t);
-    const next = sampleCubicBezier(curve, Math.min(1, t + 0.04));
-    const prev = sampleCubicBezier(curve, Math.max(0, t - 0.04));
-    const frame = createOrthonormalBasis(subtractVectors(next, prev));
-    const baseR = r0 + (r1 - r0) * t;
-    const col = mixVectors(colorBase, colorTip, t);
-    for (let s = 0; s <= sides; s++) {
-      const a = (TAU * (s % sides)) / sides;
-      const rib = ribCount > 0 ? 1 + ribDepth * Math.cos(a * ribCount) : 1;
-      const r = baseR * rib;
-      const radial = addVectors(scaleVector(frame.right, Math.cos(a)), scaleVector(frame.up, Math.sin(a)));
-      const shade = ribCount > 0 ? 0.84 + 0.22 * (0.5 + 0.5 * Math.cos(a * ribCount)) : 1;
-      appendMeshVertex(mesh, addVectors(c, scaleVector(radial, r)), radial, s / sides, t * 2, scaleVector(col, shade), t * t * windMax);
-    }
-  }
-  appendQuadGridIndices(mesh, start, rings, sides);
-}
-
-/** Sculpted forest mushroom (curved stipe + ribbed underside gills + spotted domed cap). */
+/** Sculpted forest mushroom: bulbous volva base + curved capped stipe + ruffled annulus ring + seamless dome cap + radial gills + 3D raised veil spots. */
 function appendMushroom(
   stemMesh: PlantMeshBuffers<PropMeshSlot>,
   capMesh: PlantMeshBuffers<PropMeshSlot>,
@@ -70,67 +47,146 @@ function appendMushroom(
   seedInt: number,
 ): void {
   const top: Vector3Tuple = [basePos[0] + leanX, basePos[1] + height, basePos[2] + leanZ];
-  const stemCurve: CubicBezierCurve = [
-    basePos,
-    [basePos[0] + leanX * 0.18, basePos[1] + height * 0.34, basePos[2] + leanZ * 0.18],
-    [basePos[0] + leanX * 0.72, basePos[1] + height * 0.74, basePos[2] + leanZ * 0.72],
-    top,
-  ];
-  const stemR = capRadius * 0.28;
-  appendTube(stemMesh, stemCurve, stemR * 1.38, stemR * 0.76, lod === 0 ? 7 : 4, lod === 0 ? 8 : 6, scaleVector(stemCream, 0.86), stemCream);
+  const stemCurve: BezierPoints = {
+    p0: basePos,
+    p1: [basePos[0] + leanX * 0.16, basePos[1] + height * 0.34, basePos[2] + leanZ * 0.16],
+    p2: [basePos[0] + leanX * 0.72, basePos[1] + height * 0.74, basePos[2] + leanZ * 0.72],
+    p3: top,
+  };
+  const stemR = capRadius * 0.25;
 
-  // Domed cap + radial gill underside
-  const rings = lod === 0 ? 8 : 5;
-  const sides = lod === 0 ? 16 : 10;
-  const start = capMesh.positions.length / 3;
-  const capH = capRadius * 0.68;
-  const capShade = scaleVector(capPrimary, 0.72);
-  const gillColor = scaleVector(stemCream, 0.80);
+  // Bulbous clean volva base + graceful tapering stipe (100% capped, zero mud mound)
+  appendCappedBezierTube(stemMesh, {
+    curve: stemCurve,
+    segments: lod === 0 ? 10 : 6,
+    sides: lod === 0 ? 12 : 8,
+    radiusStart: stemR * 1.15,
+    radiusEnd: stemR * 0.72,
+    colorStart: scaleVector(stemCream, 0.84),
+    colorEnd: stemCream,
+    radiusProfile: t => {
+      const bulb = 1 + 0.42 * Math.exp(-Math.pow((t - 0.08) / 0.14, 2));
+      const collar = 1 + 0.06 * Math.sin(t * Math.PI * 5);
+      return bulb * collar;
+    },
+    capStart: true,
+    capEnd: true,
+  });
+
+  // Delicate ruffled annulus skirt ring hanging below the cap on the upper stipe
+  if (lod < 2) {
+    const ringSample = sampleBezierPoint(stemCurve, 0.72);
+    const ringAxis = normalizeVector(ringSample.tangent);
+    const ringH = capRadius * 0.22;
+    appendSeamlessLatheSolid(stemMesh, {
+      center: ringSample.position,
+      axis: ringAxis,
+      height: ringH,
+      rings: lod === 0 ? 7 : 4,
+      sides: lod === 0 ? 16 : 10,
+      radiusFn: (t, a) => {
+        const skirt = lerp(stemR * 1.48, stemR * 0.76, Math.pow(t, 0.72));
+        const ruffle = 1 + (1 - t) * 0.16 * Math.sin(a * 7 + seedInt);
+        return skirt * ruffle;
+      },
+      colorFn: t => mixVectors(scaleVector(stemCream, 0.92), scaleVector(spotWhite, 0.98), 0.35 + 0.45 * (1 - t)),
+    });
+  }
+
+  // Smooth high-res domed cap + ribbed radial underside gills
+  const rings = lod === 0 ? 14 : lod === 1 ? 9 : 6;
+  const sides = lod === 0 ? 24 : lod === 1 ? 16 : 10;
+  const startVertex = capMesh.positions.length / 3;
+  const startIndex = capMesh.indices.length;
+  const capH = capRadius * 0.66;
+  const capDeep = scaleVector(capPrimary, 0.68);
+  const capHighlight = mixVectors(capPrimary, [1, 0.95, 0.85], 0.14);
+  const gillColor = scaleVector(stemCream, 0.84);
+  const gillShadow = scaleVector(stemCream, 0.64);
+
+  const sampleCapSurface = (domeFrac: number, a: number): Vector3Tuple => {
+    const wobble = 1 + 0.038 * Math.sin(a * 3 + seedInt) + 0.02 * Math.cos(a * 5 - seedInt);
+    const r = capRadius * Math.sin(domeFrac * Math.PI * 0.52) * wobble;
+    const yOff = capH * Math.cos(domeFrac * Math.PI * 0.5) - capH * 0.16;
+    return [top[0] + Math.cos(a) * r, top[1] + yOff, top[2] + Math.sin(a) * r];
+  };
 
   for (let row = 0; row <= rings; row++) {
-    const t = row / rings; // 0 = top apex, 0.65 = rim lip, 1.0 = inner gill junction with stem
+    const t = row / rings; // 0 = apex, 0.68 = curled cap margin, 1.0 = inner gill collar
     let r: number;
     let yOff: number;
     let isUnder = false;
     if (t <= 0.68) {
       const k = t / 0.68;
-      r = capRadius * Math.sin(k * Math.PI * 0.5);
+      r = capRadius * Math.sin(k * Math.PI * 0.52);
       yOff = capH * Math.cos(k * Math.PI * 0.5) - capH * 0.16;
     } else {
       isUnder = true;
       const k = (t - 0.68) / 0.32;
-      r = capRadius * (1 - k * 0.78);
-      yOff = -capH * 0.16 + k * capH * 0.14;
+      r = capRadius * (1.0 - k * 0.76);
+      yOff = -capH * 0.16 + Math.sin(k * Math.PI * 0.5) * capH * 0.18;
     }
 
     for (let s = 0; s <= sides; s++) {
-      const a = (TAU * (s % sides)) / sides;
-      const wobble = 1 + 0.05 * Math.sin(a * 3 + seedInt);
-      const p: Vector3Tuple = [top[0] + Math.cos(a) * r * wobble, top[1] + yOff, top[2] + Math.sin(a) * r * wobble];
-      const n = isUnder
-        ? normalizeVector([Math.cos(a) * 0.18, -1, Math.sin(a) * 0.18])
+      const u = s / sides;
+      const a = u * TAU;
+      const wobble = 1 + 0.038 * Math.sin(a * 3 + seedInt) + 0.02 * Math.cos(a * 5 - seedInt);
+      const gillRib = isUnder ? 0.008 * capRadius * Math.sin(a * 24) * Math.sin(((t - 0.68) / 0.32) * Math.PI) : 0;
+      const p: Vector3Tuple = [
+        top[0] + Math.cos(a) * r * wobble,
+        top[1] + yOff + gillRib,
+        top[2] + Math.sin(a) * r * wobble,
+      ];
+      const n: Vector3Tuple = isUnder
+        ? normalizeVector([Math.cos(a) * 0.16, -1, Math.sin(a) * 0.16])
         : normalizeVector([Math.cos(a) * Math.sin((t / 0.68) * Math.PI * 0.45), Math.cos((t / 0.68) * Math.PI * 0.45), Math.sin(a) * Math.sin((t / 0.68) * Math.PI * 0.45)]);
       let col: Vector3Tuple;
       if (isUnder) {
-        const gill = 0.85 + 0.15 * Math.sin(a * 16);
-        col = scaleVector(gillColor, gill);
+        const gill = 0.5 + 0.5 * Math.sin(a * 24);
+        col = mixVectors(gillShadow, gillColor, 0.35 + 0.65 * gill);
       } else {
-        col = mixVectors(capShade, capPrimary, 0.42 + 0.58 * (1 - t));
-        // Classic white Amanita veil spots across cap dome
-        if (spotIntensity > 0.15) {
-          const spotWave = Math.sin(a * 5 + t * 14 + seedInt) * Math.cos(a * 7 - t * 18);
-          if (spotWave > 0.84 - spotIntensity * 0.22) {
-            col = mixVectors(col, spotWhite, clamp(spotIntensity, 0, 1));
-          }
-        }
+        const k = t / 0.68;
+        col = k < 0.35
+          ? mixVectors(capHighlight, capPrimary, k / 0.35)
+          : mixVectors(capPrimary, capDeep, (k - 0.35) / 0.65);
       }
-      appendMeshVertex(capMesh, p, n, s / sides, t, col, 0);
+      appendMeshVertex(capMesh, p, n, u, t, col, 0);
     }
   }
-  appendQuadGridIndices(capMesh, start, rings, sides);
+  appendQuadGridIndices(capMesh, startVertex, rings, sides);
+  recomputeSmoothGridNormals(capMesh, startVertex, startIndex, rings, sides, {
+    weldPeriodicColumn: true,
+    southPoleNormal: [0, 1, 0],
+  });
+
+  // Sculpted 3D raised pearl-white Amanita veil spots nestled cleanly across the cap dome!
+  if (spotIntensity > 0.15 && lod < 2) {
+    const spotCount = Math.max(5, Math.round((lod === 0 ? 18 : 10) * clamp(spotIntensity, 0.25, 1)));
+    for (let sp = 0; sp < spotCount; sp++) {
+      const frac = (sp + 0.4) / spotCount;
+      const domeK = 0.12 + Math.sqrt(frac) * 0.72;
+      const ang = sp * GOLDEN_ANGLE + seedInt * 0.7;
+      const spotPos = sampleCapSurface(domeK, ang);
+      const spotNormal = normalizeVector([
+        Math.cos(ang) * Math.sin(domeK * Math.PI * 0.5),
+        Math.cos(domeK * Math.PI * 0.5),
+        Math.sin(ang) * Math.sin(domeK * Math.PI * 0.5),
+      ]);
+      const spotR = capRadius * lerp(0.085, 0.048, domeK) * (0.8 + 0.35 * Math.abs(Math.sin(sp * 3.7 + seedInt)));
+      appendSeamlessLatheSolid(stemMesh, {
+        center: addVectors(spotPos, scaleVector(spotNormal, spotR * 0.08)),
+        axis: spotNormal,
+        height: spotR * 0.68,
+        rings: 4,
+        sides: 7,
+        radiusFn: t => spotR * Math.sin(t * Math.PI) * (1 - 0.2 * t),
+        colorFn: t => mixVectors(scaleVector(stemCream, 0.94), spotWhite, 0.45 + 0.55 * t),
+      });
+    }
+  }
 }
 
-/** Pinnate fern frond: arching central rachis + pairs of tapered lance-shaped pinnae leaflets. */
+/** High-resolution pinnate fern frond: capped arching rachis + curved serrated botanical pinnae. */
 function appendFernFrond(
   mesh: PlantMeshBuffers<PropMeshSlot>,
   yaw: number,
@@ -141,53 +197,237 @@ function appendFernFrond(
   midCol: Vector3Tuple,
   tipCol: Vector3Tuple,
   lod: 0 | 1 | 2,
+  origin: Vector3Tuple = [0, 0.012, 0],
+  seedPhase = 0,
 ): void {
   const dx = Math.cos(yaw);
   const dz = Math.sin(yaw);
   const sideX = -dz;
   const sideZ = dx;
 
-  const rachis: CubicBezierCurve = [
-    [0, 0.02, 0],
-    [dx * length * 0.22, archHeight * 0.72, dz * length * 0.22],
-    [dx * length * 0.68, archHeight * (1.04 - droop * 0.22), dz * length * 0.68],
-    [dx * length, Math.max(0.06, archHeight * (0.90 - droop * 0.76)), dz * length],
-  ];
+  const rachis: BezierPoints = {
+    p0: origin,
+    p1: [origin[0] + dx * length * 0.22, origin[1] + archHeight * 0.74, origin[2] + dz * length * 0.22],
+    p2: [origin[0] + dx * length * 0.68, origin[1] + archHeight * (1.04 - droop * 0.22), origin[2] + dz * length * 0.68],
+    p3: [origin[0] + dx * length, Math.max(0.04, origin[1] + archHeight * (0.90 - droop * 0.76)), origin[2] + dz * length],
+  };
 
-  // Central rachis stem
-  appendTube(mesh, rachis, 0.0085, 0.0022, lod === 0 ? 8 : 5, 4, baseCol, midCol, 0, 0, 0.8);
+  appendCappedBezierTube(mesh, {
+    curve: rachis,
+    segments: lod === 0 ? 10 : 6,
+    sides: 5,
+    radiusStart: Math.max(0.0045, length * 0.011),
+    radiusEnd: Math.max(0.0014, length * 0.0026),
+    colorStart: scaleVector(baseCol, 0.86),
+    colorEnd: midCol,
+    windStart: 0.04,
+    windEnd: 0.85,
+  });
 
-  const pairs = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+  const pairs = lod === 0 ? 14 : lod === 1 ? 9 : 5;
+  const pinnaRows = lod === 0 ? 5 : 3;
+  const pinnaCols = lod === 0 ? 4 : 2;
   for (let i = 1; i <= pairs; i++) {
-    const t = 0.14 + (i / (pairs + 1)) * 0.82;
-    const center = sampleCubicBezier(rachis, t);
-    const next = sampleCubicBezier(rachis, Math.min(1, t + 0.04));
-    const fwd = normalizeVector(subtractVectors(next, center));
-    const env = Math.sin(Math.PI * Math.pow(clamp((t - 0.1) / 0.9, 0.02, 0.98), 0.78));
-    const pinnaLen = length * 0.22 * env;
-    const pinnaW = pinnaLen * 0.34;
+    const t = 0.12 + (i / (pairs + 1)) * 0.84;
+    const sample = sampleBezierPoint(rachis, t);
+    const fwd = normalizeVector(sample.tangent);
+    const env = Math.sin(Math.PI * Math.pow(clamp((t - 0.08) / 0.92, 0.02, 0.98), 0.76));
+    const pinnaLen = length * 0.23 * env;
+    const pinnaW = pinnaLen * 0.36;
     const colA = mixVectors(baseCol, midCol, t);
     const colB = mixVectors(midCol, tipCol, t);
 
     for (const s of [-1, 1] as const) {
-      const pDir = normalizeVector([sideX * s * 0.84 + fwd[0] * 0.45, fwd[1] * 0.25 + 0.12, sideZ * s * 0.84 + fwd[2] * 0.45]);
-      const pSide = normalizeVector(crossProduct(pDir, [0, 1, 0]));
-      const pUp = normalizeVector(crossProduct(pSide, pDir));
-      const start = mesh.positions.length / 3;
-      const segs = lod === 0 ? 3 : 2;
-      for (let r = 0; r <= segs; r++) {
-        const v = r / segs;
-        const w = pinnaW * 0.5 * Math.sin(Math.PI * clamp(v, 0.03, 0.97));
-        const sag = -pinnaLen * 0.12 * v * v;
-        const col = mixVectors(colA, colB, v);
-        for (let c = 0; c <= 1; c++) {
-          const p = addVectors(center, addVectors(scaleVector(pDir, pinnaLen * v), addVectors(scaleVector(pSide, (c - 0.5) * 2 * w), scaleVector(pUp, sag))));
-          appendMeshVertex(mesh, p, pUp, c, v, col, t * t * 0.85);
-        }
-      }
-      appendQuadGridIndices(mesh, start, segs, 1);
+      const pDir = normalizeVector([
+        sideX * s * 0.84 + fwd[0] * 0.44,
+        fwd[1] * 0.22 + 0.10,
+        sideZ * s * 0.84 + fwd[2] * 0.44,
+      ]);
+      appendHighResBotanicalLeaf(mesh, {
+        origin: sample.position,
+        direction: pDir,
+        length: pinnaLen,
+        width: pinnaW,
+        shape: 'serrated',
+        rows: pinnaRows,
+        cols: pinnaCols,
+        arch: 0.08,
+        droop: 0.16 + t * 0.10,
+        cup: 0.06,
+        vFold: 0.07,
+        colorBase: colA,
+        colorTip: colB,
+        windBase: t * t * 0.55,
+        windTip: t * t * 0.92,
+        splitSeed: seedPhase + i * 1.3 + s,
+      });
     }
   }
+}
+
+/** Coiled young fern fiddlehead (crosier) unfurling from the center crown. */
+function appendFiddlehead(
+  mesh: PlantMeshBuffers<PropMeshSlot>,
+  yaw: number,
+  height: number,
+  baseCol: Vector3Tuple,
+  tipCol: Vector3Tuple,
+  lod: 0 | 1 | 2,
+): void {
+  const dx = Math.cos(yaw);
+  const dz = Math.sin(yaw);
+  const steps = lod === 0 ? 16 : 10;
+  const sides = lod === 0 ? 6 : 4;
+  const pts: Vector3Tuple[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    if (t < 0.55) {
+      const k = t / 0.55;
+      pts.push([dx * height * 0.12 * k, height * (0.04 + 0.72 * k), dz * height * 0.12 * k]);
+    } else {
+      // Logarithmic spiral coil at the fiddlehead tip
+      const k = (t - 0.55) / 0.45;
+      const spiralAngle = k * TAU * 1.45;
+      const spiralR = height * 0.14 * (1 - k * 0.72);
+      const centerX = dx * height * 0.24;
+      const centerY = height * 0.76;
+      const centerZ = dz * height * 0.24;
+      pts.push([
+        centerX - dx * Math.cos(spiralAngle) * spiralR,
+        centerY + Math.sin(spiralAngle) * spiralR,
+        centerZ - dz * Math.cos(spiralAngle) * spiralR,
+      ]);
+    }
+  }
+  const baseR = Math.max(0.005, height * 0.036);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const t0 = i / (pts.length - 1);
+    const t1 = (i + 1) / (pts.length - 1);
+    appendClosedPole(mesh, {
+      start: pts[i]!,
+      end: pts[i + 1]!,
+      radiusStart: lerp(baseR, baseR * 0.35, t0),
+      radiusEnd: lerp(baseR, baseR * 0.35, t1),
+      sides,
+      segments: 1,
+      colorStart: mixVectors(baseCol, tipCol, t0),
+      colorEnd: mixVectors(baseCol, tipCol, t1),
+      capStart: i === 0,
+      capEnd: i === pts.length - 2,
+      chamferRatio: 0.08,
+      windStart: t0 * 0.4,
+      windEnd: t1 * 0.45,
+    });
+  }
+}
+
+/** Layered semicircular bracket shelf fungus (orelha-de-pau) hugging rotting woodland timber. */
+function appendBracketFungus(
+  mesh: PlantMeshBuffers<PropMeshSlot>,
+  origin: ReadonlyVector3Tuple,
+  outDir: ReadonlyVector3Tuple,
+  radius: number,
+  innerCol: ReadonlyVector3Tuple,
+  rimCol: ReadonlyVector3Tuple,
+  lod: 0 | 1 | 2,
+): void {
+  const fwd = normalizeVector([outDir[0], 0.08, outDir[2]]);
+  const right = normalizeVector(crossProduct([0, 1, 0], fwd));
+  const up = normalizeVector(crossProduct(fwd, right));
+  const rings = lod === 0 ? 6 : 4;
+  const cols = lod === 0 ? 14 : 8;
+  const startV = mesh.positions.length / 3;
+  const startI = mesh.indices.length;
+
+  for (let row = 0; row <= rings; row++) {
+    const rFrac = row / rings;
+    const archY = Math.sin(rFrac * Math.PI * 0.85) * radius * 0.14 - rFrac * rFrac * radius * 0.10;
+    const band = 0.5 + 0.5 * Math.sin(rFrac * Math.PI * 5);
+    const col = rFrac > 0.82 ? rimCol : mixVectors(innerCol, rimCol, 0.18 + 0.32 * band);
+    for (let c = 0; c <= cols; c++) {
+      const a = ((c / cols) - 0.5) * Math.PI * 1.12;
+      const fanR = radius * rFrac * (0.94 + 0.08 * Math.sin(a * 5));
+      const pos = addVectors(
+        origin,
+        addVectors(
+          scaleVector(fwd, Math.cos(a) * fanR),
+          addVectors(scaleVector(right, Math.sin(a) * fanR * 1.24), scaleVector(up, archY)),
+        ),
+      );
+      appendMeshVertex(mesh, pos, up, c / cols, rFrac, col, 0);
+    }
+  }
+  appendQuadGridIndices(mesh, startV, rings, cols);
+  recomputeSmoothGridNormals(mesh, startV, startI, rings, cols, { weldPeriodicColumn: false });
+}
+
+/** Organic volumetric moss pillow tuft conforming cleanly to wood logs and branches. */
+function appendMossPillow(
+  mossMesh: PlantMeshBuffers<PropMeshSlot>,
+  center: ReadonlyVector3Tuple,
+  radiusX: number,
+  height: number,
+  radiusZ: number,
+  mossCol: ReadonlyVector3Tuple,
+  lod: 0 | 1 | 2,
+  seed: number,
+): void {
+  const deepMoss = scaleVector(mossCol, 0.70);
+  const brightMoss = mixVectors(mossCol, [0.75, 0.92, 0.32], 0.26);
+  appendSeamlessLatheSolid(mossMesh, {
+    center: [center[0], center[1] + height * 0.24, center[2]],
+    axis: [0, 1, 0],
+    height: height * 1.15,
+    rings: lod === 0 ? 7 : 4,
+    sides: lod === 0 ? 12 : 8,
+    radiusFn: (t, a) => {
+      const dome = Math.sin(Math.pow(t, 0.62) * Math.PI);
+      const lobe = 1 + 0.16 * Math.sin(a * 3 + seed) + 0.10 * Math.cos(a * 5 - seed * 1.3);
+      const ellipse = Math.hypot(Math.cos(a) * radiusX, Math.sin(a) * radiusZ);
+      return ellipse * dome * lobe;
+    },
+    colorFn: (t, a) => {
+      const tuft = 0.5 + 0.5 * Math.sin(a * 7 + t * 9 + seed);
+      return mixVectors(deepMoss, brightMoss, clamp(0.28 + t * 0.52 + tuft * 0.20, 0, 1));
+    },
+  });
+}
+
+/** Ribbed hemispherical cactus dome cap closing main trunk & every saguaro arm seamlessly. */
+function appendCactusDomeCap(
+  bodyMesh: PlantMeshBuffers<PropMeshSlot>,
+  center: ReadonlyVector3Tuple,
+  axis: ReadonlyVector3Tuple,
+  radius: number,
+  ribCount: number,
+  ribDepth: number,
+  ribSides: number,
+  color: ReadonlyVector3Tuple,
+): void {
+  const up = normalizeVector(axis);
+  const { right, up: bitangent } = createOrthonormalBasis(up);
+  const startV = bodyMesh.positions.length / 3;
+  const startI = bodyMesh.indices.length;
+  const rings = 5;
+
+  for (let r = 0; r <= rings; r++) {
+    const v = r / rings;
+    const rad = radius * Math.cos(v * Math.PI * 0.5);
+    const lift = radius * 0.72 * Math.sin(v * Math.PI * 0.5);
+    for (let s = 0; s <= ribSides; s++) {
+      const a = (TAU * (s % ribSides)) / ribSides;
+      const rib = 1 + ribDepth * (1 - v * 0.9) * Math.cos(a * ribCount);
+      const radial = addVectors(scaleVector(right, Math.cos(a)), scaleVector(bitangent, Math.sin(a)));
+      const pos = addVectors(addVectors(center, scaleVector(up, lift)), scaleVector(radial, rad * rib));
+      const shade = 0.88 + 0.14 * (0.5 + 0.5 * Math.cos(a * ribCount));
+      appendMeshVertex(bodyMesh, pos, normalizeVector(addVectors(radial, scaleVector(up, v + 0.25))), s / ribSides, v, scaleVector(color, shade), 0);
+    }
+  }
+  appendQuadGridIndices(bodyMesh, startV, rings, ribSides);
+  recomputeSmoothGridNormals(bodyMesh, startV, startI, rings, ribSides, {
+    weldPeriodicColumn: true,
+    northPoleNormal: up,
+  });
 }
 
 export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
@@ -238,7 +478,15 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
       const fLen = params.width * 0.55 * (0.62 + progress * 0.48) * (0.88 + rng() * 0.24 * params.irregularity);
       const fH = params.height * (0.55 + (1 - progress * 0.4) * 0.55);
       const droop = clamp(params.formFactor * (0.55 + progress * 0.55), 0.1, 1.0);
-      appendFernFrond(foliageMesh, yaw, fLen, fH, droop, secondary, primary, accent, recipe.lod);
+      appendFernFrond(foliageMesh, yaw, fLen, fH, droop, secondary, primary, accent, recipe.lod, [0, 0.015, 0], i * 3.1);
+    }
+    // 3-5 coiled young fiddlehead crosiers unfurling in the heart of the fern rosette
+    if (recipe.lod < 2) {
+      const crosierCount = recipe.lod === 0 ? 5 : 3;
+      const fiddleCol = mixVectors(primary, accent, 0.45);
+      for (let c = 0; c < crosierCount; c++) {
+        appendFiddlehead(foliageMesh, c * GOLDEN_ANGLE + 0.4, params.height * (0.34 + rng() * 0.18), secondary, fiddleCol, recipe.lod);
+      }
     }
     alignMeshesToGround([foliageMesh]);
     return [foliageMesh];
@@ -252,144 +500,117 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
     const ribSides = recipe.lod === 0 ? 24 : recipe.lod === 1 ? 16 : 10;
     const ribCount = 10;
 
-    // Main ribbed columnar trunk with rounded dome apex
-    const mainCurve: CubicBezierCurve = [
-      [0, 0, 0],
-      [0.04 * params.irregularity, h * 0.35, -0.03 * params.irregularity],
-      [-0.03 * params.irregularity, h * 0.72, 0.04 * params.irregularity],
-      [0, h, 0],
-    ];
-    appendTube(bodyMesh, mainCurve, baseR * 0.92, baseR * 0.78, recipe.lod === 0 ? 12 : 7, ribSides, secondary, primary, 0.14, ribCount);
+    // Main ribbed columnar trunk with closed base and ribbed hemispherical dome apex
+    const mainCurve: BezierPoints = {
+      p0: [0, 0, 0],
+      p1: [0.04 * params.irregularity, h * 0.35, -0.03 * params.irregularity],
+      p2: [-0.03 * params.irregularity, h * 0.72, 0.04 * params.irregularity],
+      p3: [0, h, 0],
+    };
+    appendCappedBezierTube(bodyMesh, {
+      curve: mainCurve,
+      segments: recipe.lod === 0 ? 14 : 8,
+      sides: ribSides,
+      radiusStart: baseR * 0.92,
+      radiusEnd: baseR * 0.78,
+      colorStart: secondary,
+      colorEnd: primary,
+      radiusProfile: (_t, a) => 1 + 0.14 * Math.cos(a * ribCount),
+      capStart: true,
+      capEnd: false,
+    });
+    appendCactusDomeCap(bodyMesh, [0, h, 0], [0, 1, 0], baseR * 0.78, ribCount, 0.12, ribSides, primary);
 
-    // Rounded domed cap on main column
-    const capStart = bodyMesh.positions.length / 3;
-    for (let r = 0; r <= 4; r++) {
-      const v = r / 4;
-      const rad = baseR * 0.78 * Math.cos(v * Math.PI * 0.5);
-      const y = h + baseR * 0.65 * Math.sin(v * Math.PI * 0.5);
-      for (let s = 0; s <= ribSides; s++) {
-        const a = (TAU * (s % ribSides)) / ribSides;
-        const rib = 1 + 0.10 * (1 - v) * Math.cos(a * ribCount);
-        const n = normalizeVector([Math.cos(a) * Math.cos(v * Math.PI * 0.5), Math.sin(v * Math.PI * 0.5), Math.sin(a) * Math.cos(v * Math.PI * 0.5)]);
-        appendMeshVertex(bodyMesh, [Math.cos(a) * rad * rib, y, Math.sin(a) * rad * rib], n, s / ribSides, v, primary, 0);
+    // Subtle pale spine areole beads along main ribs at LOD 0
+    if (recipe.lod === 0) {
+      const spineCol = mixVectors(accent, [0.92, 0.88, 0.72], 0.65);
+      for (let rib = 0; rib < ribCount; rib++) {
+        const a = (TAU * rib) / ribCount;
+        for (let row = 1; row <= 6; row++) {
+          const t = row / 7;
+          const pt = sampleBezierPoint(mainCurve, t).position;
+          const rad = lerp(baseR * 0.92, baseR * 0.78, t) * 1.14;
+          const sx = pt[0] + Math.cos(a) * rad;
+          const sz = pt[2] + Math.sin(a) * rad;
+          appendClosedPole(bodyMesh, {
+            start: [sx, pt[1], sz],
+            end: [sx + Math.cos(a) * baseR * 0.11, pt[1] + 0.008, sz + Math.sin(a) * baseR * 0.11],
+            radiusStart: 0.004,
+            radiusEnd: 0.001,
+            sides: 3,
+            segments: 1,
+            colorStart: spineCol,
+            colorEnd: spineCol,
+            capStart: false,
+            capEnd: true,
+          });
+        }
       }
     }
-    appendQuadGridIndices(bodyMesh, capStart, 4, ribSides);
 
     const appendSaguaroBlossom = (tipPos: Vector3Tuple, tiltDir: Vector3Tuple, bloomScale: number) => {
-      const axis = normalizeVector(tiltDir);
-      const ref: Vector3Tuple = Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-      const tanA = normalizeVector(crossProduct(axis, ref));
-      const tanB = normalizeVector(crossProduct(axis, tanA));
-      const pRows = recipe.lod === 0 ? 4 : 2;
-      const pCols = recipe.lod === 0 ? 2 : 1;
-      const petalBase = mixVectors(accent, [0.95, 0.90, 0.62], 0.25);
-      const petalTip = mixVectors(accent, [1.0, 0.99, 0.94], 0.50);
-      const stamenGold: Vector3Tuple = [0.96, 0.78, 0.16];
-      const baseOrigin = addVectors(tipPos, scaleVector(axis, bloomScale * 0.14));
-
-      // Scaly green floral base cup
-      const cupSides = recipe.lod === 0 ? 8 : 5;
-      const cupStart = bodyMesh.positions.length / 3;
-      for (let r = 0; r <= 2; r++) {
-        const v = r / 2;
-        const cr = bloomScale * (0.18 + v * 0.16);
-        const cPos = addVectors(tipPos, scaleVector(axis, v * bloomScale * 0.20));
-        for (let s = 0; s <= cupSides; s++) {
-          const a = (TAU * (s % cupSides)) / cupSides;
-          const radial = addVectors(scaleVector(tanA, Math.cos(a)), scaleVector(tanB, Math.sin(a)));
-          const pt = addVectors(cPos, scaleVector(radial, cr));
-          appendMeshVertex(bodyMesh, pt, normalizeVector(addVectors(radial, scaleVector(axis, 0.25))), s / cupSides, v, primary, 0);
-        }
-      }
-      appendQuadGridIndices(bodyMesh, cupStart, 2, cupSides);
-
-      // 2 alternating overlapping whorls of broad rounded waxy funnel petals
-      const whorls = [
-        { count: recipe.lod === 0 ? 8 : 6, open: 0.94, len: bloomScale * 0.88, width: bloomScale * 0.44, phase: 0 },
-        { count: recipe.lod === 0 ? 7 : 5, open: 0.58, len: bloomScale * 0.76, width: bloomScale * 0.38, phase: 0.42 },
-      ];
-      for (const whorl of whorls) {
-        for (let p = 0; p < whorl.count; p++) {
-          const pa = (TAU * p) / whorl.count + whorl.phase;
-          const radial = addVectors(scaleVector(tanA, Math.cos(pa)), scaleVector(tanB, Math.sin(pa)));
-          const side = addVectors(scaleVector(tanA, -Math.sin(pa)), scaleVector(tanB, Math.cos(pa)));
-          const dir = normalizeVector(addVectors(scaleVector(radial, Math.sin(whorl.open)), scaleVector(axis, Math.cos(whorl.open))));
-          const up = normalizeVector(crossProduct(side, dir));
-          const bStart = bloomMesh.positions.length / 3;
-          for (let r = 0; r <= pRows; r++) {
-            const v = r / pRows;
-            const basal = Math.min(1, 0.30 + 0.70 * Math.pow(Math.min(1, v / 0.45), 0.75));
-            const apical = Math.pow(Math.max(0, 1 - v * v), 0.42);
-            const hw = whorl.width * 0.5 * Math.max(0.04, basal * apical);
-            const arch = bloomScale * 0.14 * Math.sin(Math.PI * v) - bloomScale * 0.12 * v * v;
-            const col = mixVectors(petalBase, petalTip, v);
-            for (let c = 0; c <= pCols; c++) {
-              const sVal = pCols === 1 ? (c === 0 ? -1 : 1) : (c / pCols - 0.5) * 2;
-              const cup = bloomScale * 0.09 * sVal * sVal * Math.sin(Math.PI * v);
-              const pt = addVectors(
-                baseOrigin,
-                addVectors(
-                  scaleVector(dir, whorl.len * v),
-                  addVectors(scaleVector(side, sVal * hw), scaleVector(up, arch + cup)),
-                ),
-              );
-              appendMeshVertex(bloomMesh, pt, up, c / pCols, v, col, 0.08);
-            }
-          }
-          appendQuadGridIndices(bloomMesh, bStart, pRows, pCols);
-        }
-      }
-
-      // Dense golden stamen cushion & central ring
-      const stCount = recipe.lod === 0 ? 10 : 6;
-      const stStart = bloomMesh.positions.length / 3;
-      const stR = bloomScale * 0.24;
-      const stH = bloomScale * 0.24;
-      for (let r = 0; r <= 2; r++) {
-        const v = r / 2;
-        const rad = stR * (0.45 + 0.55 * Math.sin(v * Math.PI * 0.78));
-        const ringCenter = addVectors(baseOrigin, scaleVector(axis, stH * v));
-        const col = mixVectors([0.84, 0.62, 0.10], stamenGold, v);
-        for (let s = 0; s <= stCount; s++) {
-          const a = (TAU * (s % stCount)) / stCount;
-          const radial = addVectors(scaleVector(tanA, Math.cos(a)), scaleVector(tanB, Math.sin(a)));
-          appendMeshVertex(bloomMesh, addVectors(ringCenter, scaleVector(radial, rad)), normalizeVector(addVectors(radial, axis)), s / stCount, v, col, 0.04);
-        }
-      }
-      appendQuadGridIndices(bloomMesh, stStart, 2, stCount);
+      appendSculptedStarFlower(bloomMesh, bodyMesh, {
+        center: addVectors(tipPos, scaleVector(normalizeVector(tiltDir), bloomScale * 0.16)),
+        normal: normalizeVector(tiltDir),
+        radius: bloomScale * 0.95,
+        petalCount: recipe.lod === 0 ? 10 : 7,
+        petalColorBase: mixVectors(accent, [0.96, 0.92, 0.65], 0.30),
+        petalColorTip: mixVectors(accent, [1.0, 0.99, 0.94], 0.55),
+        centerColor: [0.96, 0.78, 0.14],
+        sepalColor: primary,
+        reflex: -0.08,
+        cup: 0.22,
+        wind: 0.08,
+        rows: recipe.lod === 0 ? 5 : 3,
+        cols: recipe.lod === 0 ? 4 : 2,
+      });
     };
 
-    // Crown ring of waxy blossoms on the main column apex
     if (params.accentFactor > 0.25) {
       const apexY = h + baseR * 0.52;
       const crownCount = recipe.lod === 0 ? 3 : 2;
       for (let k = 0; k < crownCount; k++) {
         const ca = (TAU * k) / crownCount + 0.5;
-        const pos: Vector3Tuple = [Math.cos(ca) * baseR * 0.44, apexY, Math.sin(ca) * baseR * 0.44];
-        appendSaguaroBlossom(pos, [Math.cos(ca) * 0.42, 0.90, Math.sin(ca) * 0.42], Math.max(0.11, baseR * 0.68));
+        const pos: Vector3Tuple = [Math.cos(ca) * baseR * 0.42, apexY, Math.sin(ca) * baseR * 0.42];
+        appendSaguaroBlossom(pos, [Math.cos(ca) * 0.42, 0.90, Math.sin(ca) * 0.42], Math.max(0.11, baseR * 0.72));
       }
     }
 
-    // Classic curved saguaro arms
+    // Classic curved saguaro arms — EVERY arm tip cleanly capped with a ribbed dome!
     const armCount = Math.max(0, Math.min(5, Math.round(params.detailCount)));
     for (let i = 0; i < armCount; i++) {
       const a = (TAU * i) / Math.max(1, armCount) + 0.4 + (rng() - 0.5) * 0.4;
       const startY = h * (0.34 + (i / Math.max(1, armCount)) * 0.26);
       const armReach = params.width * (0.34 + rng() * 0.16);
       const armTopY = startY + h * (0.28 + params.formFactor * 0.24);
-      const armCurve: CubicBezierCurve = [
-        [Math.cos(a) * baseR * 0.55, startY, Math.sin(a) * baseR * 0.55],
-        [Math.cos(a) * armReach * 0.95, startY - 0.04, Math.sin(a) * armReach * 0.95],
-        [Math.cos(a) * armReach, startY + (armTopY - startY) * 0.45, Math.sin(a) * armReach],
-        [Math.cos(a) * armReach * 0.96, armTopY, Math.sin(a) * armReach * 0.96],
-      ];
-      appendTube(bodyMesh, armCurve, baseR * 0.62, baseR * 0.56, recipe.lod === 0 ? 10 : 6, Math.max(8, ribSides - 6), secondary, primary, 0.13, 8);
+      const armCurve: BezierPoints = {
+        p0: [Math.cos(a) * baseR * 0.55, startY, Math.sin(a) * baseR * 0.55],
+        p1: [Math.cos(a) * armReach * 0.95, startY - 0.04, Math.sin(a) * armReach * 0.95],
+        p2: [Math.cos(a) * armReach, startY + (armTopY - startY) * 0.45, Math.sin(a) * armReach],
+        p3: [Math.cos(a) * armReach * 0.96, armTopY, Math.sin(a) * armReach * 0.96],
+      };
+      const armSides = Math.max(8, ribSides - 6);
+      appendCappedBezierTube(bodyMesh, {
+        curve: armCurve,
+        segments: recipe.lod === 0 ? 10 : 6,
+        sides: armSides,
+        radiusStart: baseR * 0.62,
+        radiusEnd: baseR * 0.56,
+        colorStart: secondary,
+        colorEnd: primary,
+        radiusProfile: (_t, ang) => 1 + 0.13 * Math.cos(ang * 8),
+        capStart: false,
+        capEnd: false,
+      });
+      const tipSample = sampleBezierPoint(armCurve, 1);
+      appendCactusDomeCap(bodyMesh, tipSample.position, tipSample.tangent, baseR * 0.56, 8, 0.11, armSides, primary);
 
-      // Desert saguaro crown blossom on arm tip
       if (params.accentFactor > 0.25) {
-        const tip = armCurve[3];
-        appendSaguaroBlossom(tip, [Math.cos(a) * 0.28, 0.96, Math.sin(a) * 0.28], Math.max(0.10, baseR * 0.62));
+        appendSaguaroBlossom(
+          addVectors(tipSample.position, scaleVector(normalizeVector(tipSample.tangent), baseR * 0.38)),
+          [Math.cos(a) * 0.28, 0.96, Math.sin(a) * 0.28],
+          Math.max(0.10, baseR * 0.64),
+        );
       }
     }
 
@@ -400,89 +621,105 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
   if (variant === 'fallen-log') {
     const barkMesh = createPlantMeshBuffers<PropMeshSlot>('surface');
     const mossMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
+    const fungusMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
     const len = params.width;
     const rad = Math.min(0.45, params.height * 0.50);
-    const logCurve: CubicBezierCurve = [
-      [-len * 0.5, rad * 0.88, -0.08 * params.irregularity],
-      [-len * 0.16, rad * 0.92, 0.14 * params.irregularity],
-      [len * 0.20, rad * 0.86, -0.10 * params.irregularity],
-      [len * 0.5, rad * 0.72, 0.08 * params.irregularity],
-    ];
-    appendTube(barkMesh, logCurve, rad * 1.08, rad * 0.78, recipe.lod === 0 ? 12 : 7, recipe.lod === 0 ? 14 : 9, primary, scaleVector(primary, 0.88), 0.07 * params.irregularity, 7);
+    const logCurve: BezierPoints = {
+      p0: [-len * 0.5, rad * 0.88, -0.08 * params.irregularity],
+      p1: [-len * 0.16, rad * 0.92, 0.14 * params.irregularity],
+      p2: [len * 0.20, rad * 0.86, -0.10 * params.irregularity],
+      p3: [len * 0.5, rad * 0.72, 0.08 * params.irregularity],
+    };
+    appendCappedBezierTube(barkMesh, {
+      curve: logCurve,
+      segments: recipe.lod === 0 ? 14 : 8,
+      sides: recipe.lod === 0 ? 16 : 10,
+      radiusStart: rad * 1.08,
+      radiusEnd: rad * 0.78,
+      colorStart: primary,
+      colorEnd: scaleVector(primary, 0.88),
+      radiusProfile: (_t, a) => 1 + 0.065 * params.irregularity * Math.cos(a * 7),
+      capStart: false,
+      capEnd: false,
+    });
 
-    // Cut wood heartwood end-caps with concentric growth rings
-    for (const endIdx of [0, 1] as const) {
-      const center = endIdx === 0 ? logCurve[0] : logCurve[3];
-      const capR = endIdx === 0 ? rad * 1.04 : rad * 0.76;
-      const nx = endIdx === 0 ? -1 : 1;
-      const cIdx = appendMeshVertex(barkMesh, center, [nx, 0, 0], 0.5, 0.5, scaleVector(secondary, 0.85), 0);
-      const ringStart = barkMesh.positions.length / 3;
-      const sides = 12;
-      for (let s = 0; s <= sides; s++) {
-        const a = (TAU * (s % sides)) / sides;
-        appendMeshVertex(
-          barkMesh,
-          [center[0], center[1] + Math.sin(a) * capR, center[2] + Math.cos(a) * capR],
-          [nx, 0, 0],
-          0.5 + 0.5 * Math.cos(a),
-          0.5 + 0.5 * Math.sin(a),
-          secondary,
-          0,
-        );
-      }
-      for (let s = 0; s < sides; s++) {
-        if (endIdx === 0) barkMesh.indices.push(cIdx, ringStart + s + 1, ringStart + s);
-        else barkMesh.indices.push(cIdx, ringStart + s, ringStart + s + 1);
-      }
-    }
+    // Warm concentric heartwood cut end-caps closing both ends flush
+    const startSample = sampleBezierPoint(logCurve, 0);
+    const endSample = sampleBezierPoint(logCurve, 1);
+    appendFlatDiskCap(barkMesh, startSample.position, scaleVector(normalizeVector(startSample.tangent), -1), rad * 1.06, 16, secondary, 0);
+    appendFlatDiskCap(barkMesh, endSample.position, normalizeVector(endSample.tangent), rad * 0.77, 16, secondary, 0);
 
-    // Broken branch stubs & mossy cushions perched along upper log ridge
+    // Broken branch stubs with cleanly capped cut faces
     const stubCount = Math.max(1, Math.min(6, Math.round(params.detailCount)));
     for (let i = 0; i < stubCount; i++) {
       const t = 0.18 + (i / stubCount) * 0.65;
-      const p = sampleCubicBezier(logCurve, t);
+      const p = sampleBezierPoint(logCurve, t).position;
       const a = (i % 2 === 0 ? 1 : -1) * (0.4 + rng() * 0.6);
-      const stubEnd: Vector3Tuple = [p[0] + (rng() - 0.5) * 0.25, p[1] + rad * (1.2 + rng() * 0.7), p[2] + Math.sin(a) * rad * 1.2];
-      appendTube(barkMesh, [p, mixVectors(p, stubEnd, 0.35), mixVectors(p, stubEnd, 0.7), stubEnd], rad * 0.32, rad * 0.18, 4, 6, primary, secondary);
+      const stubEnd: Vector3Tuple = [p[0] + (rng() - 0.5) * 0.25, p[1] + rad * (1.15 + rng() * 0.65), p[2] + Math.sin(a) * rad * 1.15];
+      appendClosedPole(barkMesh, {
+        start: p,
+        end: stubEnd,
+        radiusStart: rad * 0.30,
+        radiusEnd: rad * 0.16,
+        sides: 8,
+        segments: 4,
+        colorStart: primary,
+        colorEnd: secondary,
+        chamferRatio: 0.14,
+      });
     }
 
+    // Volumetric velvety moss pillows + layered bracket shelf fungi along the log
     if (params.accentFactor > 0.15) {
       const patches = Math.max(3, Math.round(8 * params.accentFactor));
       for (let m = 0; m < patches; m++) {
         const t = 0.12 + (m / patches) * 0.76;
-        const p = sampleCubicBezier(logCurve, t);
-        const mStart = mossMesh.positions.length / 3;
-        const mR = rad * (0.55 + rng() * 0.35);
-        for (let lat = 0; lat <= 4; lat++) {
-          const v = lat / 4;
-          for (let lon = 0; lon <= 8; lon++) {
-            const phi = (TAU * (lon % 8)) / 8;
-            const px = p[0] + Math.cos(phi) * mR * 1.4 * Math.sin(v * Math.PI * 0.5);
-            const py = p[1] + rad * 0.72 + Math.cos(v * Math.PI * 0.5) * rad * 0.22;
-            const pz = p[2] + Math.sin(phi) * mR * 0.85 * Math.sin(v * Math.PI * 0.5);
-            appendMeshVertex(mossMesh, [px, py, pz], [0, 1, 0], lon / 8, v, scaleVector(accent, 0.82 + 0.28 * (1 - v)), 0);
-          }
-        }
-        appendQuadGridIndices(mossMesh, mStart, 4, 8);
+        const p = sampleBezierPoint(logCurve, t).position;
+        appendMossPillow(
+          mossMesh,
+          [p[0], p[1] + rad * 0.66, p[2] + (rng() - 0.5) * rad * 0.25],
+          rad * (0.62 + rng() * 0.35),
+          rad * (0.28 + rng() * 0.16),
+          rad * (0.48 + rng() * 0.25),
+          accent,
+          recipe.lod,
+          m * 2.7,
+        );
+      }
+      // Sculpted woodland bracket shelf fungi (orelhas-de-pau) clustering along the shaded flank
+      const shelfCount = recipe.lod === 0 ? 6 : 3;
+      const shelfInner = mixVectors(secondary, [0.76, 0.50, 0.24], 0.55);
+      const shelfRim: Vector3Tuple = [0.95, 0.90, 0.76];
+      for (let sh = 0; sh < shelfCount; sh++) {
+        const t = 0.22 + (sh / Math.max(1, shelfCount - 1)) * 0.56;
+        const p = sampleBezierPoint(logCurve, t).position;
+        const side = sh % 2 === 0 ? 1 : -1;
+        const origin: Vector3Tuple = [p[0], p[1] + (rng() - 0.3) * rad * 0.35, p[2] + side * rad * 0.84];
+        appendBracketFungus(fungusMesh, origin, [(rng() - 0.5) * 0.3, 0.1, side], rad * (0.34 + rng() * 0.24), shelfInner, shelfRim, recipe.lod);
       }
     }
 
-    alignMeshesToGround([barkMesh, mossMesh]);
-    return mossMesh.positions.length > 0 ? [barkMesh, mossMesh] : [barkMesh];
+    const out: PlantMeshBuffers<PropMeshSlot>[] = [barkMesh];
+    if (mossMesh.positions.length > 0) out.push(mossMesh);
+    if (fungusMesh.positions.length > 0) out.push(fungusMesh);
+    alignMeshesToGround(out, [barkMesh]);
+    return out;
   }
 
   if (variant === 'stump') {
     const barkMesh = createPlantMeshBuffers<PropMeshSlot>('surface');
     const foliageMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
+    const fungusMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
     const h = params.height;
     const baseR = params.width * 0.36;
     const topR = baseR * 0.68;
-    const sides = recipe.lod === 0 ? 18 : 12;
-    const rings = recipe.lod === 0 ? 8 : 5;
+    const sides = recipe.lod === 0 ? 20 : 12;
+    const rings = recipe.lod === 0 ? 9 : 5;
     const rootCount = Math.max(4, Math.min(9, Math.round(params.detailCount)));
 
     // Flared buttressed stump cylinder
-    const start = barkMesh.positions.length / 3;
+    const startV = barkMesh.positions.length / 3;
+    const startI = barkMesh.indices.length;
     for (let r = 0; r <= rings; r++) {
       const t = r / rings;
       const flare = Math.pow(1 - t, 2.2) * 0.55 * params.formFactor;
@@ -497,144 +734,177 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
         appendMeshVertex(barkMesh, [px, y, pz], normalizeVector([Math.cos(a), 0.15, Math.sin(a)]), s / sides, t, col, 0);
       }
     }
-    appendQuadGridIndices(barkMesh, start, rings, sides);
+    appendQuadGridIndices(barkMesh, startV, rings, sides);
+    recomputeSmoothGridNormals(barkMesh, startV, startI, rings, sides, { weldPeriodicColumn: true });
 
     // Cut wood top face with warm concentric heartwood rings
-    const ringSteps = 4;
+    const ringSteps = 5;
     const capStart = barkMesh.positions.length / 3;
     for (let r = 0; r <= ringSteps; r++) {
       const t = r / ringSteps;
-      const ringTone = 0.76 + 0.24 * Math.sin(t * Math.PI * 5);
+      const ringTone = 0.74 + 0.26 * Math.sin(t * Math.PI * 6);
       const col = scaleVector(secondary, ringTone);
       for (let s = 0; s <= sides; s++) {
         const a = (TAU * (s % sides)) / sides;
         const px = Math.cos(a) * topR * t;
         const pz = Math.sin(a) * topR * t;
-        appendMeshVertex(barkMesh, [px, h + 0.006 * (1 - t), pz], [0, 1, 0], 0.5 + 0.5 * t * Math.cos(a), 0.5 + 0.5 * t * Math.sin(a), col, 0);
+        appendMeshVertex(barkMesh, [px, h + 0.008 * (1 - t), pz], [0, 1, 0], 0.5 + 0.5 * t * Math.cos(a), 0.5 + 0.5 * t * Math.sin(a), col, 0);
       }
     }
     appendQuadGridIndices(barkMesh, capStart, ringSteps, sides);
 
-    // Radiating surface roots gripping the ground
+    // Radiating capped surface roots gripping y = 0 cleanly
     for (let i = 0; i < rootCount; i++) {
       const a = (TAU * i) / rootCount + (rng() - 0.5) * 0.22;
       const reach = params.width * (0.48 + rng() * 0.22);
-      const rootCurve: CubicBezierCurve = [
-        [Math.cos(a) * baseR * 0.52, h * 0.42, Math.sin(a) * baseR * 0.52],
-        [Math.cos(a) * reach * 0.48, h * 0.22, Math.sin(a) * reach * 0.48],
-        [Math.cos(a) * reach * 0.80, 0.08, Math.sin(a) * reach * 0.80],
-        [Math.cos(a) * reach, 0.02, Math.sin(a) * reach],
-      ];
-      appendTube(barkMesh, rootCurve, baseR * 0.28, baseR * 0.07, 6, 6, primary, scaleVector(primary, 0.78));
+      const rootCurve: BezierPoints = {
+        p0: [Math.cos(a) * baseR * 0.52, h * 0.42, Math.sin(a) * baseR * 0.52],
+        p1: [Math.cos(a) * reach * 0.48, h * 0.22, Math.sin(a) * reach * 0.48],
+        p2: [Math.cos(a) * reach * 0.80, 0.07, Math.sin(a) * reach * 0.80],
+        p3: [Math.cos(a) * reach, 0.018, Math.sin(a) * reach],
+      };
+      appendCappedBezierTube(barkMesh, {
+        curve: rootCurve,
+        segments: 7,
+        sides: 7,
+        radiusStart: baseR * 0.26,
+        radiusEnd: baseR * 0.06,
+        colorStart: primary,
+        colorEnd: scaleVector(primary, 0.78),
+        capStart: false,
+        capEnd: true,
+      });
     }
 
-    // Fresh green stump sprouts at base if accentFactor > 0.2
+    // Lush fern sprouts + woodland bracket shelf fungi at stump base
     if (params.accentFactor > 0.2) {
-      const sprouts = Math.max(2, Math.round(6 * params.accentFactor));
+      const sprouts = Math.max(2, Math.round(5 * params.accentFactor));
       for (let s = 0; s < sprouts; s++) {
         const a = s * GOLDEN_ANGLE;
-        appendFernFrond(foliageMesh, a, baseR * 1.15, h * 0.65, 0.45, scaleVector(accent, 0.72), accent, mixVectors(accent, [0.9, 1, 0.6], 0.25), recipe.lod);
+        appendFernFrond(
+          foliageMesh,
+          a,
+          baseR * 1.15,
+          h * 0.68,
+          0.42,
+          scaleVector(accent, 0.72),
+          accent,
+          mixVectors(accent, [0.9, 1, 0.6], 0.25),
+          recipe.lod,
+          [Math.cos(a) * baseR * 0.85, 0.02, Math.sin(a) * baseR * 0.85],
+          s * 2.1,
+        );
+      }
+      const shelfInner = mixVectors(secondary, [0.76, 0.50, 0.24], 0.55);
+      for (let sh = 0; sh < 3; sh++) {
+        const sa = sh * 0.45 + 1.1;
+        const shY = h * (0.28 + sh * 0.16);
+        appendBracketFungus(
+          fungusMesh,
+          [Math.cos(sa) * baseR * 0.82, shY, Math.sin(sa) * baseR * 0.82],
+          [Math.cos(sa), 0.1, Math.sin(sa)],
+          baseR * (0.42 - sh * 0.06),
+          shelfInner,
+          [0.95, 0.90, 0.76],
+          recipe.lod,
+        );
       }
     }
 
-    alignMeshesToGround([barkMesh, foliageMesh]);
-    return foliageMesh.positions.length > 0 ? [barkMesh, foliageMesh] : [barkMesh];
+    const out: PlantMeshBuffers<PropMeshSlot>[] = [barkMesh];
+    if (foliageMesh.positions.length > 0) out.push(foliageMesh);
+    if (fungusMesh.positions.length > 0) out.push(fungusMesh);
+    alignMeshesToGround(out, [barkMesh]);
+    return out;
   }
 
   if (variant === 'water-lily') {
-    // Water-lily / Vitória-régia floating notched lily pads + sculpted multi-layered lotus blossom
+    // High-res multi-ring curved botanical lily pads with V-sinus notch + multi-whorl cupped lotus blossom
     const padMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
     const lotusMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
     const padCount = Math.max(3, Math.min(12, Math.round(params.detailCount)));
-    const segs = recipe.lod === 0 ? 18 : 12;
+    const segs = recipe.lod === 0 ? 28 : recipe.lod === 1 ? 18 : 12;
+    const rings = recipe.lod === 0 ? 5 : 3;
 
     for (let i = 0; i < padCount; i++) {
       const isHero = i === 0;
       const a = i * GOLDEN_ANGLE + (rng() - 0.5) * 0.4;
       const dist = isHero ? 0 : params.width * (0.24 + rng() * 0.34);
-      const padR = params.depth * (isHero ? 0.24 : 0.14 + rng() * 0.12);
+      const padR = params.depth * (isHero ? 0.25 : 0.14 + rng() * 0.12);
       const cx = Math.cos(a) * dist;
       const cz = Math.sin(a) * dist;
       const notchYaw = rng() * TAU;
 
-      const cIdx = appendMeshVertex(padMesh, [cx, 0.015, cz], [0, 1, 0], 0.5, 0.5, secondary, 0);
-      const rimStart = padMesh.positions.length / 3;
-      for (let s = 0; s <= segs; s++) {
-        const frac = s / segs;
-        const ang = notchYaw + 0.16 + frac * (TAU - 0.32);
-        const lipLift = 0.018 + 0.025 * params.formFactor;
-        const px = cx + Math.cos(ang) * padR;
-        const pz = cz + Math.sin(ang) * padR;
-        appendMeshVertex(padMesh, [px, lipLift, pz], normalizeVector([-Math.cos(ang) * 0.12, 1, -Math.sin(ang) * 0.12]), 0.5 + 0.5 * Math.cos(ang), 0.5 + 0.5 * Math.sin(ang), primary, 0.08);
+      const startV = padMesh.positions.length / 3;
+      const startI = padMesh.indices.length;
+      for (let r = 0; r <= rings; r++) {
+        const rf = r / rings;
+        for (let s = 0; s <= segs; s++) {
+          const frac = s / segs;
+          const ang = notchYaw + 0.18 + frac * (TAU - 0.36);
+          const edgeWave = 1 + 0.025 * Math.sin(ang * 9 + i) * rf * rf;
+          const rad = padR * rf * edgeWave;
+          const cupRim = Math.pow(rf, 2.4) * (0.016 + 0.028 * params.formFactor);
+          const veinWave = 0.004 * Math.sin(ang * 14) * Math.sin(rf * Math.PI);
+          const px = cx + Math.cos(ang) * rad;
+          const pz = cz + Math.sin(ang) * rad;
+          const py = 0.012 + cupRim + veinWave;
+          const col = mixVectors(secondary, primary, Math.pow(rf, 0.7));
+          appendMeshVertex(padMesh, [px, py, pz], [0, 1, 0], 0.5 + 0.48 * rf * Math.cos(ang), 0.5 + 0.48 * rf * Math.sin(ang), col, 0.08 * rf);
+        }
       }
-      for (let s = 0; s < segs; s++) {
-        padMesh.indices.push(cIdx, rimStart + s + 1, rimStart + s);
-      }
+      appendQuadGridIndices(padMesh, startV, rings, segs);
+      recomputeSmoothGridNormals(padMesh, startV, startI, rings, segs, { weldPeriodicColumn: false });
     }
 
     if (params.accentFactor > 0.15) {
-      const lotusScale = Math.max(0.11, params.height * 0.85);
+      const lotusScale = Math.max(0.11, params.height * 0.88);
       const layers = 3;
-      const petalBright = mixVectors(accent, [1, 0.98, 0.98], 0.28);
+      const petalBright = mixVectors(accent, [1, 0.98, 0.98], 0.32);
       const petalDeep = scaleVector(accent, 0.72);
-      const pRows = recipe.lod === 0 ? 4 : 2;
-      const pCols = recipe.lod === 0 ? 2 : 1;
+      const pRows = recipe.lod === 0 ? 6 : 3;
+      const pCols = recipe.lod === 0 ? 4 : 2;
       for (let layer = 0; layer < layers; layer++) {
         const pCount = layer === 0 ? 6 : layer === 1 ? 8 : 10;
         const tilt = 0.30 + layer * 0.40;
-        const len = lotusScale * (0.74 + layer * 0.22);
-        const w = len * 0.56;
+        const len = lotusScale * (0.76 + layer * 0.22);
+        const w = len * 0.58;
         for (let p = 0; p < pCount; p++) {
           const pa = (TAU * p) / pCount + layer * 0.35;
           const dir = normalizeVector([Math.cos(pa) * Math.sin(tilt), Math.cos(tilt), Math.sin(pa) * Math.sin(tilt)]);
-          const side = normalizeVector(crossProduct(dir, [0, 1, 0]));
-          const up = normalizeVector(crossProduct(side, dir));
-          const start = lotusMesh.positions.length / 3;
-          for (let r = 0; r <= pRows; r++) {
-            const v = r / pRows;
-            const basal = Math.min(1, 0.26 + 0.74 * Math.pow(Math.min(1, v / 0.42), 0.72));
-            const apical = Math.pow(Math.max(0, 1 - v * v), 0.40);
-            const pw = w * 0.5 * Math.max(0.03, basal * apical);
-            const arch = 0.020 * Math.sin(Math.PI * v) - (layer === 2 ? 0.014 * v * v : 0);
-            const col = mixVectors(petalDeep, petalBright, v);
-            for (let c = 0; c <= pCols; c++) {
-              const sVal = pCols === 1 ? (c === 0 ? -1 : 1) : (c / pCols - 0.5) * 2;
-              const cup = 0.022 * sVal * sVal * Math.sin(Math.PI * v);
-              const pt = addVectors(
-                [0, 0.025, 0],
-                addVectors(scaleVector(dir, len * v), addVectors(scaleVector(side, sVal * pw), scaleVector(up, arch + cup))),
-              );
-              appendMeshVertex(lotusMesh, pt, up, c / pCols, v, col, 0.15);
-            }
-          }
-          appendQuadGridIndices(lotusMesh, start, pRows, pCols);
+          appendHighResBotanicalLeaf(lotusMesh, {
+            origin: [0, 0.028, 0],
+            direction: dir,
+            length: len,
+            width: w,
+            shape: 'ovate',
+            rows: pRows,
+            cols: pCols,
+            arch: 0.16,
+            droop: layer === 2 ? 0.12 : -0.06,
+            cup: 0.24,
+            vFold: 0.04,
+            colorBase: petalDeep,
+            colorTip: petalBright,
+            midribColor: petalDeep,
+            windBase: 0.06,
+            windTip: 0.18,
+          });
         }
       }
 
-      // Golden central lotus seed receptacle & stamen crown
-      const podStart = lotusMesh.positions.length / 3;
-      const podR = lotusScale * 0.24;
-      const podH = lotusScale * 0.28;
-      const podBaseCol: Vector3Tuple = [0.82, 0.68, 0.16];
-      const podTopCol: Vector3Tuple = [0.96, 0.84, 0.22];
-      const podSides = recipe.lod === 0 ? 10 : 6;
-      for (let row = 0; row <= 2; row++) {
-        const t = row / 2;
-        const r = podR * (0.55 + t * 0.45);
-        const y = 0.025 + podH * t;
-        const col = mixVectors(podBaseCol, podTopCol, t);
-        for (let s = 0; s <= podSides; s++) {
-          const a = (TAU * (s % podSides)) / podSides;
-          appendMeshVertex(lotusMesh, [Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a), 0.35, Math.sin(a)], s / podSides, t, col, 0.10);
-        }
-      }
-      appendQuadGridIndices(lotusMesh, podStart, 2, podSides);
-      const capCenter = lotusMesh.positions.length / 3;
-      appendMeshVertex(lotusMesh, [0, 0.025 + podH, 0], [0, 1, 0], 0.5, 0.5, podTopCol, 0.10);
-      for (let s = 0; s < podSides; s++) {
-        const ringIdx = podStart + 2 * (podSides + 1) + s;
-        lotusMesh.indices.push(ringIdx, ringIdx + 1, capCenter);
-      }
+      // Golden central lotus seed receptacle (seamless obconical pod)
+      appendSeamlessLatheSolid(lotusMesh, {
+        center: [0, 0.028 + lotusScale * 0.16, 0],
+        axis: [0, 1, 0],
+        height: lotusScale * 0.30,
+        rings: 6,
+        sides: recipe.lod === 0 ? 14 : 8,
+        radiusFn: t => lotusScale * 0.22 * lerp(0.52, 1.0, Math.pow(t, 0.7)),
+        colorFn: t => mixVectors([0.82, 0.68, 0.16], [0.98, 0.86, 0.22], t),
+        topCavityDepth: lotusScale * 0.03,
+        wind: 0.10,
+      });
     }
 
     alignMeshesToGround([padMesh, lotusMesh]);
@@ -642,7 +912,7 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
   }
 
   if (variant === 'vine') {
-    // Climbing & trailing vine curtain with winding stems, heart-shaped ivy leaves, and optional blossoms
+    // Climbing & trailing vine curtain: capped winding woody stems + 3-lobed sculpted ivy leaves + coiled tendrils + 5-petal blossoms
     const stemMesh = createPlantMeshBuffers<PropMeshSlot>('soil');
     const leafMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
     const bloomMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
@@ -653,85 +923,83 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
       const xBase = strandCount === 1 ? 0 : ((s / (strandCount - 1)) - 0.5) * params.width * 0.88;
       const sway = (rng() - 0.5) * params.width * 0.30 * params.irregularity;
       const zOut = (rng() - 0.5) * params.depth * 0.45;
-      const vineCurve: CubicBezierCurve = [
-        [xBase, 0, zOut * 0.3],
-        [xBase + sway, params.height * 0.35, zOut + 0.08 * params.formFactor],
-        [xBase - sway * 0.8, params.height * 0.72, -zOut * 0.5 + 0.12 * params.formFactor],
-        [xBase + sway * 0.4, params.height * (0.85 + rng() * 0.18), zOut * 0.6],
-      ];
-      appendTube(stemMesh, vineCurve, 0.016, 0.006, 10, 5, secondary, scaleVector(secondary, 1.15), 0, 0, 0.35);
+      const vineCurve: BezierPoints = {
+        p0: [xBase, 0, zOut * 0.3],
+        p1: [xBase + sway, params.height * 0.35, zOut + 0.08 * params.formFactor],
+        p2: [xBase - sway * 0.8, params.height * 0.72, -zOut * 0.5 + 0.12 * params.formFactor],
+        p3: [xBase + sway * 0.4, params.height * (0.85 + rng() * 0.18), zOut * 0.6],
+      };
+      appendCappedBezierTube(stemMesh, {
+        curve: vineCurve,
+        segments: 12,
+        sides: 6,
+        radiusStart: 0.015,
+        radiusEnd: 0.0055,
+        colorStart: secondary,
+        colorEnd: scaleVector(secondary, 1.15),
+        windStart: 0.05,
+        windEnd: 0.42,
+      });
 
       for (let i = 1; i <= leafRings; i++) {
         const t = i / (leafRings + 1);
-        const p = sampleCubicBezier(vineCurve, t);
+        const p = sampleBezierPoint(vineCurve, t).position;
         const sideSign = (i + s) % 2 === 0 ? 1 : -1;
         const yaw = sideSign * (0.7 + rng() * 1.1);
-        const lDir = normalizeVector([Math.cos(yaw) * 0.75, -0.35 * params.formFactor + 0.15, Math.sin(yaw) * 0.75]);
-        const lSide = normalizeVector(crossProduct(lDir, [0, 1, 0]));
-        const lUp = normalizeVector(crossProduct(lSide, lDir));
-        const lLen = 0.095 + rng() * 0.065;
-        const lW = lLen * 0.76;
-        const start = leafMesh.positions.length / 3;
-        const colA = scaleVector(primary, 0.80 + rng() * 0.30);
-        const colB = mixVectors(colA, [0.85, 0.96, 0.52], 0.18);
-        for (let r = 0; r <= 2; r++) {
-          const v = r / 2;
-          const w = lW * 0.5 * Math.sin(Math.PI * clamp(v, 0.06, 0.94));
-          for (let c = 0; c <= 1; c++) {
-            const pt = addVectors(p, addVectors(scaleVector(lDir, lLen * v), scaleVector(lSide, (c - 0.5) * 2 * w)));
-            appendMeshVertex(leafMesh, pt, lUp, c, v, mixVectors(colA, colB, v), t * 0.65);
-          }
-        }
-        appendQuadGridIndices(leafMesh, start, 2, 1);
+        const lDir = normalizeVector([Math.cos(yaw) * 0.78, -0.28 * params.formFactor + 0.12, Math.sin(yaw) * 0.78]);
+        const leafRad = 0.065 + rng() * 0.038;
+        const colA = scaleVector(primary, 0.80 + rng() * 0.28);
+        const colB = mixVectors(colA, [0.85, 0.96, 0.52], 0.22);
+
+        // Short petiole connecting stem cleanly to the 3-lobed palmate ivy leaf
+        const leafOrigin = addVectors(p, scaleVector(lDir, leafRad * 0.35));
+        appendClosedPole(stemMesh, {
+          start: p,
+          end: leafOrigin,
+          radiusStart: 0.0038,
+          radiusEnd: 0.0022,
+          sides: 4,
+          segments: 1,
+          colorStart: secondary,
+          colorEnd: colA,
+          capStart: false,
+          capEnd: true,
+        });
+
+        appendPalmateBotanicalLeaf(leafMesh, {
+          origin: leafOrigin,
+          direction: lDir,
+          radius: leafRad,
+          lobes: 3,
+          rings: recipe.lod === 0 ? 5 : 3,
+          angularSteps: recipe.lod === 0 ? 22 : 12,
+          droop: 0.22,
+          cup: 0.07,
+          veinDepth: 0.035,
+          colorCenter: colA,
+          colorMargin: colB,
+          windBase: t * 0.4,
+          windTip: t * 0.75,
+          roll: sideSign * 0.18,
+          seedPhase: s * 3.1 + i,
+        });
 
         if (params.accentFactor > 0.2 && rng() < params.accentFactor * 0.34) {
-          // 5-petal cupped star/funnel climbing vine blossom oriented outward with golden stamen throat
-          const bloomAxis = normalizeVector(addVectors(lDir, scaleVector(lUp, 0.45)));
-          const bTanA = normalizeVector(crossProduct(bloomAxis, [0, 1, 0]));
-          const bTanB = normalizeVector(crossProduct(bloomAxis, bTanA));
-          const bCenter = addVectors(p, scaleVector(bloomAxis, 0.028));
-          const br = 0.044 + rng() * 0.014;
-          const petalTip = mixVectors(accent, [1, 0.98, 0.98], 0.30);
-          const petalThroat = mixVectors(accent, [0.95, 0.80, 0.22], 0.32);
-          const vRows = recipe.lod === 0 ? 3 : 2;
-          for (let k = 0; k < 5; k++) {
-            const ka = (TAU * k) / 5 + s * 0.6;
-            const radial = addVectors(scaleVector(bTanA, Math.cos(ka)), scaleVector(bTanB, Math.sin(ka)));
-            const pSide = addVectors(scaleVector(bTanA, -Math.sin(ka)), scaleVector(bTanB, Math.cos(ka)));
-            const pDir = normalizeVector(addVectors(scaleVector(radial, 0.88), scaleVector(bloomAxis, 0.48)));
-            const pUp = normalizeVector(crossProduct(pSide, pDir));
-            const bStart = bloomMesh.positions.length / 3;
-            for (let r = 0; r <= vRows; r++) {
-              const v = r / vRows;
-              const basal = Math.min(1, 0.24 + 0.76 * Math.pow(Math.min(1, v / 0.45), 0.7));
-              const apical = Math.pow(Math.max(0, 1 - v * v), 0.42);
-              const hw = br * 0.44 * Math.max(0.05, basal * apical);
-              const col = mixVectors(petalThroat, petalTip, v);
-              for (let c = 0; c <= 1; c++) {
-                const pt = addVectors(
-                  bCenter,
-                  addVectors(scaleVector(pDir, br * v), addVectors(scaleVector(pSide, (c - 0.5) * 2 * hw), scaleVector(pUp, br * 0.14 * Math.sin(Math.PI * v)))),
-                );
-                appendMeshVertex(bloomMesh, pt, pUp, c, v, col, t * 0.65);
-              }
-            }
-            appendQuadGridIndices(bloomMesh, bStart, vRows, 1);
-          }
-          // Tiny golden center pistil/anther bud
-          const gStart = bloomMesh.positions.length / 3;
-          const gCol: Vector3Tuple = [0.96, 0.82, 0.18];
-          const gR = br * 0.16;
-          for (let r = 0; r <= 1; r++) {
-            const hOff = r * gR * 1.1;
-            const rad = r === 0 ? gR : gR * 0.35;
-            for (let c = 0; c <= 4; c++) {
-              const ca = (TAU * (c % 4)) / 4;
-              const radial = addVectors(scaleVector(bTanA, Math.cos(ca)), scaleVector(bTanB, Math.sin(ca)));
-              const pt = addVectors(addVectors(bCenter, scaleVector(bloomAxis, hOff)), scaleVector(radial, rad));
-              appendMeshVertex(bloomMesh, pt, bloomAxis, c / 4, r, gCol, t * 0.65);
-            }
-          }
-          appendQuadGridIndices(bloomMesh, gStart, 1, 4);
+          const bloomNormal = normalizeVector(addVectors(lDir, [0, 0.45, 0]));
+          appendSculptedStarFlower(bloomMesh, leafMesh, {
+            center: addVectors(p, scaleVector(bloomNormal, 0.032)),
+            normal: bloomNormal,
+            radius: 0.046 + rng() * 0.014,
+            petalCount: 5,
+            petalColorBase: mixVectors(accent, [0.95, 0.80, 0.22], 0.28),
+            petalColorTip: mixVectors(accent, [1, 0.98, 0.98], 0.32),
+            centerColor: [0.96, 0.82, 0.18],
+            sepalColor: primary,
+            cup: 0.16,
+            wind: t * 0.65,
+            rows: recipe.lod === 0 ? 4 : 2,
+            cols: recipe.lod === 0 ? 4 : 2,
+          });
         }
       }
     }
@@ -741,23 +1009,34 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
   }
 
   if (variant === 'fallen-branch') {
-    // Weathered bifurcated woodland branch resting horizontally with organic forks & twigs
+    // Weathered bifurcated woodland branch resting horizontally with capped organic forks, moss pillows & tiny shelf fungi
     const barkMesh = createPlantMeshBuffers<PropMeshSlot>('surface');
     const mossMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
     const len = params.width;
     const baseR = clamp(params.height * 0.24, 0.025, 0.12);
-    const mainCurve: CubicBezierCurve = [
-      [-len * 0.5, baseR, -0.06 * params.irregularity],
-      [-len * 0.15, baseR * 1.4 + params.formFactor * 0.12, 0.14 * params.irregularity],
-      [len * 0.18, baseR * 1.1, -0.12 * params.irregularity],
-      [len * 0.5, baseR * 0.45, 0.08 * params.irregularity],
-    ];
-    appendTube(barkMesh, mainCurve, baseR, baseR * 0.28, recipe.lod === 0 ? 12 : 7, 8, primary, scaleVector(primary, 0.86), 0.06 * params.irregularity, 6);
+    const mainCurve: BezierPoints = {
+      p0: [-len * 0.5, baseR, -0.06 * params.irregularity],
+      p1: [-len * 0.15, baseR * 1.4 + params.formFactor * 0.12, 0.14 * params.irregularity],
+      p2: [len * 0.18, baseR * 1.1, -0.12 * params.irregularity],
+      p3: [len * 0.5, baseR * 0.45, 0.08 * params.irregularity],
+    };
+    appendCappedBezierTube(barkMesh, {
+      curve: mainCurve,
+      segments: recipe.lod === 0 ? 14 : 8,
+      sides: recipe.lod === 0 ? 10 : 7,
+      radiusStart: baseR,
+      radiusEnd: baseR * 0.28,
+      colorStart: primary,
+      colorEnd: scaleVector(primary, 0.86),
+      radiusProfile: (_t, a) => 1 + 0.06 * params.irregularity * Math.cos(a * 6),
+      capStart: true,
+      capEnd: true,
+    });
 
     const forks = Math.max(2, Math.min(8, Math.round(params.detailCount)));
     for (let i = 0; i < forks; i++) {
       const t = 0.22 + (i / forks) * 0.62;
-      const p0 = sampleCubicBezier(mainCurve, t);
+      const p0 = sampleBezierPoint(mainCurve, t).position;
       const side = i % 2 === 0 ? 1 : -1;
       const fLen = len * (0.20 + rng() * 0.22);
       const pEnd: Vector3Tuple = [
@@ -765,38 +1044,45 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
         Math.max(0.02, p0[1] + (rng() - 0.25) * params.height * 0.7),
         p0[2] + side * fLen * (0.55 + rng() * 0.35),
       ];
-      appendTube(barkMesh, [p0, mixVectors(p0, pEnd, 0.35), mixVectors(p0, pEnd, 0.7), pEnd], baseR * (0.55 - t * 0.25), baseR * 0.12, 6, 5, primary, secondary);
+      appendCappedBezierTube(barkMesh, {
+        curve: { p0, p1: mixVectors(p0, pEnd, 0.35), p2: mixVectors(p0, pEnd, 0.7), p3: pEnd },
+        segments: 6,
+        sides: 6,
+        radiusStart: baseR * (0.55 - t * 0.25),
+        radiusEnd: baseR * 0.12,
+        colorStart: primary,
+        colorEnd: secondary,
+        capStart: false,
+        capEnd: true,
+      });
     }
 
     if (params.accentFactor > 0.2) {
       const patches = Math.max(2, Math.round(6 * params.accentFactor));
       for (let m = 0; m < patches; m++) {
         const t = 0.18 + (m / patches) * 0.64;
-        const p = sampleCubicBezier(mainCurve, t);
-        const mStart = mossMesh.positions.length / 3;
-        const mR = baseR * (0.75 + rng() * 0.45);
-        for (let lat = 0; lat <= 3; lat++) {
-          const v = lat / 3;
-          for (let lon = 0; lon <= 6; lon++) {
-            const phi = (TAU * (lon % 6)) / 6;
-            const px = p[0] + Math.cos(phi) * mR * 1.3 * Math.sin(v * Math.PI * 0.5);
-            const py = p[1] + baseR * 0.62 + Math.cos(v * Math.PI * 0.5) * baseR * 0.42;
-            const pz = p[2] + Math.sin(phi) * mR * 0.9 * Math.sin(v * Math.PI * 0.5);
-            appendMeshVertex(mossMesh, [px, py, pz], [0, 1, 0], lon / 6, v, scaleVector(accent, 0.80 + 0.28 * (1 - v)), 0);
-          }
-        }
-        appendQuadGridIndices(mossMesh, mStart, 3, 6);
+        const p = sampleBezierPoint(mainCurve, t).position;
+        appendMossPillow(
+          mossMesh,
+          [p[0], p[1] + baseR * 0.56, p[2]],
+          baseR * (0.95 + rng() * 0.45),
+          baseR * (0.48 + rng() * 0.22),
+          baseR * (0.72 + rng() * 0.32),
+          accent,
+          recipe.lod,
+          m * 3.5,
+        );
       }
     }
 
-    alignMeshesToGround([barkMesh, mossMesh]);
+    alignMeshesToGround([barkMesh, mossMesh], [barkMesh]);
     return mossMesh.positions.length > 0 ? [barkMesh, mossMesh] : [barkMesh];
   }
 
-  // Leaf-litter: scattered woodland carpet of curled 3D fallen leaves and arching twigs
+  // Leaf-litter: scattered woodland carpet of high-res 3D curled ovate/cordate autumn leaves + capped arching twigs
   const litterMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
   const twigMesh = createPlantMeshBuffers<PropMeshSlot>('soil');
-  const leafCount = Math.max(18, Math.round(params.detailCount * (recipe.lod === 0 ? 4 : recipe.lod === 1 ? 2.5 : 1.5)));
+  const leafCount = Math.max(18, Math.round(params.detailCount * (recipe.lod === 0 ? 3.5 : recipe.lod === 1 ? 2.2 : 1.4)));
   const maxR = params.width * 0.5;
 
   for (let i = 0; i < leafCount; i++) {
@@ -805,29 +1091,37 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
     const cx = Math.cos(a) * r;
     const cz = Math.sin(a) * r;
     const yaw = rng() * TAU;
-    const dir = normalizeVector([Math.cos(yaw), (rng() - 0.35) * 0.24 * params.formFactor, Math.sin(yaw)]);
-    const side = normalizeVector(crossProduct(dir, [0, 1, 0]));
-    const up = normalizeVector(crossProduct(side, dir));
-    const len = 0.095 + rng() * 0.085;
-    const wid = len * (0.54 + rng() * 0.28);
+    const dir = normalizeVector([Math.cos(yaw), (rng() - 0.35) * 0.22 * params.formFactor, Math.sin(yaw)]);
+    const len = 0.10 + rng() * 0.085;
+    const wid = len * (0.58 + rng() * 0.28);
     const moundFalloff = Math.pow(Math.max(0, 1 - r / Math.max(0.01, maxR)), 1.4);
-    const layerY = 0.008 + moundFalloff * params.height * 0.58 + (i % 5) * 0.006;
+    const layerY = 0.010 + moundFalloff * params.height * 0.52 + (i % 5) * 0.007;
     const baseCol = i % 3 === 0 ? primary : i % 3 === 1 ? accent : mixVectors(primary, secondary, 0.5);
-    const col = scaleVector(baseCol, 0.80 + rng() * 0.32);
-    const start = litterMesh.positions.length / 3;
-    for (let row = 0; row <= 2; row++) {
-      const v = row / 2;
-      const w = wid * 0.5 * Math.sin(Math.PI * clamp(v, 0.08, 0.92));
-      const curl = Math.pow(v - 0.5, 2) * 0.055 * params.formFactor;
-      for (let c = 0; c <= 1; c++) {
-        const pt = addVectors([cx, layerY + curl, cz], addVectors(scaleVector(dir, len * (v - 0.5)), scaleVector(side, (c - 0.5) * 2 * w)));
-        appendMeshVertex(litterMesh, pt, up, c, v, col, 0.12);
-      }
-    }
-    appendQuadGridIndices(litterMesh, start, 2, 1);
+    const colA = scaleVector(baseCol, 0.78 + rng() * 0.28);
+    const colB = mixVectors(colA, accent, 0.35);
+
+    appendHighResBotanicalLeaf(litterMesh, {
+      origin: [cx - Math.cos(yaw) * len * 0.45, layerY, cz - Math.sin(yaw) * len * 0.45],
+      direction: dir,
+      length: len,
+      width: wid,
+      shape: i % 2 === 0 ? 'ovate' : 'cordate',
+      rows: recipe.lod === 0 ? 5 : 3,
+      cols: recipe.lod === 0 ? 4 : 2,
+      arch: 0.14 * params.formFactor,
+      droop: -0.18 * params.formFactor, // curled autumn leaf tips!
+      cup: 0.20 * params.formFactor,
+      vFold: 0.08,
+      twist: (rng() - 0.5) * 0.45,
+      colorBase: colA,
+      colorTip: colB,
+      windBase: 0.05,
+      windTip: 0.16,
+      splitSeed: i * 1.7,
+    });
   }
 
-  // Scattered arching woodland twigs across the leaf pile
+  // Capped arching woodland twigs across the leaf pile
   const twigCount = Math.max(2, Math.round(4 * params.accentFactor));
   for (let t = 0; t < twigCount; t++) {
     const ang = rng() * TAU;
@@ -839,7 +1133,17 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
     const p0: Vector3Tuple = [cx - Math.cos(tyaw) * tlen * 0.5, 0.015, cz - Math.sin(tyaw) * tlen * 0.5];
     const pMid: Vector3Tuple = [cx, 0.045 + rng() * 0.035, cz];
     const p1: Vector3Tuple = [cx + Math.cos(tyaw) * tlen * 0.5, 0.025 + rng() * 0.03, cz + Math.sin(tyaw) * tlen * 0.5];
-    appendTube(twigMesh, [p0, mixVectors(p0, pMid, 0.6), mixVectors(pMid, p1, 0.6), p1], 0.011, 0.006, 4, 4, secondary, scaleVector(secondary, 0.8));
+    appendCappedBezierTube(twigMesh, {
+      curve: { p0, p1: mixVectors(p0, pMid, 0.6), p2: mixVectors(pMid, p1, 0.6), p3: p1 },
+      segments: 5,
+      sides: 5,
+      radiusStart: 0.011,
+      radiusEnd: 0.0055,
+      colorStart: secondary,
+      colorEnd: scaleVector(secondary, 0.8),
+      capStart: true,
+      capEnd: true,
+    });
   }
 
   alignMeshesToGround([litterMesh, twigMesh]);

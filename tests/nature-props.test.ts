@@ -12,9 +12,9 @@ import {
 } from '../src/model/assets/nature-prop';
 import { generateNaturePropPbrPixels } from '../src/rendering/props/prop-pbr';
 
-test('all 5 organic flora/nature categories and 31 variants have valid presets and round-trip JSON recipes', () => {
-  assert.equal(naturePropCategories.length, 5);
-  assert.equal(naturePropVariants.length, 31);
+test('all 7 organic flora/nature categories and 44 variants have valid presets and round-trip JSON recipes', () => {
+  assert.equal(naturePropCategories.length, 7);
+  assert.equal(naturePropVariants.length, 44);
 
   for (const category of naturePropCategories) {
     const meta = NATURE_PROP_CATEGORY_META[category];
@@ -40,7 +40,7 @@ test('all 5 organic flora/nature categories and 31 variants have valid presets a
   assert.throws(() => parseNaturePropRecipe(broken));
 });
 
-test('all 31 organic flora/nature variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
+test('all 44 organic flora/nature variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
   for (const variant of naturePropVariants) {
     const recipe = createNaturePropRecipe(variant);
     const buffersA = generateNaturePropBuffers(recipe);
@@ -96,6 +96,19 @@ test('all 7 art styles and LOD 0-2 build valid Three.js groups and respect LOD t
     'fern',
     'stump',
     'water-lily',
+    'tomato-plant',
+    'corn-stalk',
+    'broccoli-cauliflower',
+    'eggplant-pepper',
+    'leafy-greens',
+    'root-vegetables',
+    'bean-trellis',
+    'grapevine',
+    'banana-plant',
+    'strawberry-plant',
+    'melon-vine',
+    'pineapple-plant',
+    'tropical-orchard',
     'pumpkin',
     'crop-rows',
     'hay-bale',
@@ -151,6 +164,16 @@ test('5-channel tileable PBR pixel generator returns valid deterministic RGBA bu
     'fallen-log',
     'sunflower',
     'pampas',
+    'tomato-plant',
+    'corn-stalk',
+    'broccoli-cauliflower',
+    'root-vegetables',
+    'grapevine',
+    'banana-plant',
+    'strawberry-plant',
+    'melon-vine',
+    'pineapple-plant',
+    'tropical-orchard',
     'pumpkin',
     'garden-bed',
   ] as const;
@@ -205,3 +228,104 @@ test('wild-flora cactus and vine emit sculpted multi-petal 3D blossoms', () => {
   assert.ok(vinePetals, 'vine with high accentFactor must emit 5-petal blossoms');
   assert.ok(vinePetals.indices.length / 3 >= 100, `vine blossoms must be sculpted 5-petal flowers (got ${vinePetals.indices.length / 3} tris)`);
 });
+
+test('all 7 vegetables and legumes variants produce distinct multi-slot botanical 3D meshes', () => {
+  const vegIds = [
+    'tomato-plant',
+    'corn-stalk',
+    'broccoli-cauliflower',
+    'eggplant-pepper',
+    'leafy-greens',
+    'root-vegetables',
+    'bean-trellis',
+  ] as const;
+  const totalTriCounts = new Set<number>();
+
+  for (const variant of vegIds) {
+    const recipe = createNaturePropRecipe(variant);
+    assert.equal(recipe.category, 'vegetables', `${variant} must belong to vegetables category`);
+    const buffers = generateNaturePropBuffers(recipe);
+    const slotNames = new Set(buffers.map(b => b.name));
+    assert.ok(slotNames.has('surface'), `${variant} must emit surface buffer`);
+    assert.ok(slotNames.has('foliage'), `${variant} must emit foliage buffer`);
+    assert.ok(slotNames.has('soil'), `${variant} must emit soil/support buffer`);
+
+    const totalTris = buffers.reduce((sum, b) => sum + b.indices.length / 3, 0);
+    assert.ok(totalTris >= 450, `${variant} must have rich botanical detail (got ${totalTris} tris)`);
+    totalTriCounts.add(totalTris);
+  }
+
+  assert.equal(totalTriCounts.size, vegIds.length, 'all 7 vegetable models must generate distinct 3D geometries');
+});
+
+test('all 6 fruits and fruiting plant variants produce distinct multi-slot botanical 3D meshes', () => {
+  const fruitIds = [
+    'grapevine',
+    'banana-plant',
+    'strawberry-plant',
+    'melon-vine',
+    'pineapple-plant',
+    'tropical-orchard',
+  ] as const;
+  const totalTriCounts = new Set<number>();
+
+  for (const variant of fruitIds) {
+    const recipe = createNaturePropRecipe(variant);
+    assert.equal(recipe.category, 'fruits', `${variant} must belong to fruits category`);
+    const buffers = generateNaturePropBuffers(recipe);
+    const slotNames = new Set(buffers.map(b => b.name));
+    assert.ok(slotNames.has('surface'), `${variant} must emit surface buffer`);
+    assert.ok(slotNames.has('foliage'), `${variant} must emit foliage buffer`);
+    assert.ok(slotNames.has('soil'), `${variant} must emit soil/support buffer`);
+
+    const totalTris = buffers.reduce((sum, b) => sum + b.indices.length / 3, 0);
+    assert.ok(totalTris >= 450, `${variant} must have rich botanical detail (got ${totalTris} tris)`);
+    totalTriCounts.add(totalTris);
+  }
+
+  assert.equal(totalTriCounts.size, fruitIds.length, 'all 6 fruit models must generate distinct 3D geometries');
+});
+
+test('grapevine distributes fruit clusters symmetrically on both cordons within LOD0 triangle budget', () => {
+  const recipe = createNaturePropRecipe('grapevine');
+  const buffers = generateNaturePropBuffers(recipe);
+  const surface = buffers.find(b => b.name === 'surface');
+  assert.ok(surface, 'grapevine must emit a surface buffer for grape clusters');
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (let i = 0; i < surface.positions.length; i += 3) {
+    const x = surface.positions[i]!;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+  }
+  assert.ok(minX < -0.15, `grapevine clusters must hang on left cordon (minX=${minX.toFixed(3)})`);
+  assert.ok(maxX > 0.15, `grapevine clusters must hang on right cordon (maxX=${maxX.toFixed(3)})`);
+
+  const totalTris = buffers.reduce((sum, b) => sum + b.indices.length / 3, 0);
+  assert.ok(totalTris < 65_000, `grapevine LOD0 triangle budget must stay responsive (< 65k, got ${totalTris})`);
+});
+
+test('tomato-plant emits rich ripe crimson fruit coloration and pumpkin leaves stay above ground plane', () => {
+  const tomatoSurface = generateNaturePropBuffers(createNaturePropRecipe('tomato-plant')).find(b => b.name === 'surface');
+  assert.ok(tomatoSurface, 'tomato-plant must emit surface buffer');
+  let sumR = 0;
+  let sumG = 0;
+  const count = tomatoSurface.colors.length / 3;
+  for (let i = 0; i < tomatoSurface.colors.length; i += 3) {
+    sumR += tomatoSurface.colors[i]!;
+    sumG += tomatoSurface.colors[i + 1]!;
+  }
+  const avgR = sumR / count;
+  const avgG = sumG / count;
+  assert.ok(avgR > avgG * 1.8, `tomato-plant fruits must average ripe crimson red (avgR=${avgR.toFixed(3)}, avgG=${avgG.toFixed(3)})`);
+
+  const pumpkinFoliage = generateNaturePropBuffers(createNaturePropRecipe('pumpkin')).find(b => b.name === 'foliage');
+  assert.ok(pumpkinFoliage, 'pumpkin must emit foliage buffer');
+  let minY = Infinity;
+  for (let i = 1; i < pumpkinFoliage.positions.length; i += 3) {
+    if (pumpkinFoliage.positions[i]! < minY) minY = pumpkinFoliage.positions[i]!;
+  }
+  assert.ok(minY >= -0.025, `pumpkin vine leaves must not dip below ground (minY=${minY.toFixed(4)})`);
+});
+

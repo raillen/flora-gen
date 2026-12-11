@@ -1,3 +1,4 @@
+import { appendFlatDiskCap, recomputeSmoothGridNormals } from '../../core/geometry/botanical-primitives';
 import { createOrthonormalBasis, sampleCubicBezier } from '../../core/geometry/curve';
 import type { CubicBezierCurve } from '../../core/geometry/curve';
 import {
@@ -70,6 +71,10 @@ function appendTaperedStalk(
     }
   }
   appendQuadGridIndices(mesh, start, rings, sides);
+  const startTan = normalizeVector(subtractVectors(sampleCubicBezier(curve, 0.05), sampleCubicBezier(curve, 0)));
+  const endTan = normalizeVector(subtractVectors(sampleCubicBezier(curve, 1), sampleCubicBezier(curve, 0.95)));
+  appendFlatDiskCap(mesh, curve[0], scaleVector(startTan, -1), baseRadius, sides, scaleVector(baseColor, 0.86), 0);
+  appendFlatDiskCap(mesh, curve[3], endTan, tipRadius, sides, tipColor, windMax);
 }
 
 /**
@@ -179,9 +184,9 @@ function appendPampasPlume(
   lod: 0 | 1 | 2,
   random: () => number,
 ): void {
-  const tiers = lod === 0 ? 11 : lod === 1 ? 7 : 5;
-  const frondsPerTier = lod === 0 ? 6 : lod === 1 ? 4 : 3;
-  const frondSegsL = lod === 0 ? 3 : 2;
+  const tiers = lod === 0 ? 15 : lod === 1 ? 9 : 5;
+  const frondsPerTier = lod === 0 ? 8 : lod === 1 ? 5 : 3;
+  const frondSegsL = lod === 0 ? 4 : 2;
   const tipHighlight = scaleVector(plumeColor, 1.08);
 
   // Soft tapered inner plume core so the silhouette reads dense from all viewing angles
@@ -262,13 +267,14 @@ function appendCattailSpike(
   windMax: number,
   lod: 0 | 1 | 2,
 ): void {
-  const rings = lod === 0 ? 10 : lod === 1 ? 6 : 4;
-  const sides = lod === 0 ? 12 : lod === 1 ? 8 : 6;
+  const rings = lod === 0 ? 14 : lod === 1 ? 8 : 5;
+  const sides = lod === 0 ? 16 : lod === 1 ? 10 : 6;
   const darkVelvet = scaleVector(cigarColor, 0.74);
   const brightVelvet = scaleVector(cigarColor, 1.12);
 
-  // Female velvety brown cylinder along t = 0.72..0.91
+  // Female velvety brown cylinder along t = 0.72..0.91 with smooth welded seam normals
   const cigarStart = spikeMesh.positions.length / 3;
+  const cigarIndexStart = spikeMesh.indices.length;
   for (let row = 0; row <= rings; row++) {
     const f = row / rings;
     const t = lerp(0.72, 0.91, f);
@@ -277,15 +283,14 @@ function appendCattailSpike(
     const behind = sampleCubicBezier(curve, Math.max(0, t - 0.03));
     const frame = createOrthonormalBasis(subtractVectors(ahead, behind));
 
-    // Rounded capsule ends with full cylindrical belly
-    const endCap = Math.min(1, Math.sin(clamp(f, 0.01, 0.99) * Math.PI) * 3.1);
-    const radius = spikeRadius * Math.pow(endCap, 0.45);
+    const endCap = Math.min(1, Math.sin(clamp(f, 0.005, 0.995) * Math.PI) * 3.2);
+    const radius = row === 0 || row === rings ? spikeRadius * 0.25 : spikeRadius * Math.pow(endCap, 0.42);
     const wind = Math.pow(t, 1.7) * windMax;
 
     for (let side = 0; side <= sides; side++) {
       const angle = (TAU * (side % sides)) / sides;
       const radial = addVectors(scaleVector(frame.right, Math.cos(angle)), scaleVector(frame.up, Math.sin(angle)));
-      const velvetShade = 0.88 + 0.12 * Math.sin(f * Math.PI) + 0.06 * Math.cos(angle * 3 + f * 9);
+      const velvetShade = 0.88 + 0.12 * Math.sin(f * Math.PI) + 0.05 * Math.cos(angle * 3 + f * 9);
       const color = scaleVector(mixVectors(darkVelvet, brightVelvet, Math.sin(f * Math.PI)), velvetShade);
       appendMeshVertex(
         spikeMesh,
@@ -299,11 +304,13 @@ function appendCattailSpike(
     }
   }
   appendQuadGridIndices(spikeMesh, cigarStart, rings, sides);
+  recomputeSmoothGridNormals(spikeMesh, cigarStart, cigarIndexStart, rings, sides, { weldPeriodicColumn: true });
 
   // Slender upper male pollen spike along t = 0.91..1.0
-  const tipRings = lod === 0 ? 5 : 3;
-  const tipSides = Math.max(5, Math.floor(sides * 0.65));
+  const tipRings = lod === 0 ? 6 : 3;
+  const tipSides = Math.max(6, Math.floor(sides * 0.65));
   const tipStart = spikeMesh.positions.length / 3;
+  const tipIndexStart = spikeMesh.indices.length;
   for (let row = 0; row <= tipRings; row++) {
     const f = row / tipRings;
     const t = lerp(0.91, 1.0, f);
@@ -311,7 +318,7 @@ function appendCattailSpike(
     const ahead = sampleCubicBezier(curve, Math.min(1, t + 0.03));
     const behind = sampleCubicBezier(curve, Math.max(0, t - 0.03));
     const frame = createOrthonormalBasis(subtractVectors(ahead, behind));
-    const radius = spikeRadius * 0.24 * (1 - f * 0.82);
+    const radius = row === tipRings ? 0.001 : spikeRadius * 0.24 * (1 - f * 0.82);
     const wind = Math.pow(t, 1.75) * windMax;
     const color = mixVectors(cigarColor, pollenTipColor, 0.55 + f * 0.45);
 
@@ -330,6 +337,7 @@ function appendCattailSpike(
     }
   }
   appendQuadGridIndices(spikeMesh, tipStart, tipRings, tipSides);
+  recomputeSmoothGridNormals(spikeMesh, tipStart, tipIndexStart, tipRings, tipSides, { weldPeriodicColumn: true });
 }
 
 /**
@@ -406,8 +414,8 @@ export function generateGrassPropBuffers(recipe: NaturePropRecipe): PlantMeshBuf
 
   const lodScale = recipe.lod === 0 ? 1 : recipe.lod === 1 ? 0.6 : 0.36;
   const bladeCount = Math.max(12, Math.round(requestedBlades * lodScale));
-  const lengthSegments = recipe.lod === 0 ? 6 : recipe.lod === 1 ? 4 : 3;
-  const widthSegments = recipe.lod === 0 ? 2 : 1;
+  const lengthSegments = recipe.lod === 0 ? 8 : recipe.lod === 1 ? 5 : 3;
+  const widthSegments = recipe.lod === 0 ? 3 : 2;
 
   // 1. Generate organic radiating tuft of sculpted 3D grass blades
   for (let index = 0; index < bladeCount; index++) {

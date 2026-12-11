@@ -60,16 +60,113 @@ const PROP_SHADER_ITEMS: readonly ShaderOptionItem[] = [
   { value: 'retro-ps1', label: 'Retrô PS1', description: 'Grade clássica de vértices e acabamento retrô' },
 ];
 
-const PROP_FLOWER_SWATCH_OPTIONS: readonly (readonly [hex: string, label: string])[] = [
-  ['#f5b81d', 'Amarelo Girassol'],
-  ['#d62839', 'Vermelho Rosa'],
-  ['#f7f6f0', 'Branco Margarida'],
-  ['#eb4d84', 'Rosa Tulipa'],
-  ['#8f4fd8', 'Roxo real'],
-  ['#f2742c', 'Laranja coral'],
-  ['#4c82e6', 'Azul celeste'],
-  ['#c084f5', 'Lilás suave'],
-];
+const PROP_CATEGORY_SWATCHES: Record<
+  NaturePropCategory,
+  {
+    readonly title: string;
+    readonly hint: string;
+    readonly options: readonly (readonly [hex: string, label: string])[];
+  }
+> = {
+  flowers: {
+    title: 'Cor das flores',
+    hint: 'Personalize a tonalidade das pétalas de cada espécie.',
+    options: [
+      ['#f5b81d', 'Amarelo Girassol'],
+      ['#d62839', 'Vermelho Rosa'],
+      ['#f7f6f0', 'Branco Margarida'],
+      ['#eb4d84', 'Rosa Tulipa'],
+      ['#8f4fd8', 'Roxo real'],
+      ['#f2742c', 'Laranja coral'],
+      ['#4c82e6', 'Azul celeste'],
+      ['#c084f5', 'Lilás suave'],
+    ],
+  },
+  grasses: {
+    title: 'Tom da folhagem',
+    hint: 'Varie entre verde fresco, pasto seco e tons ornamentais.',
+    options: [
+      ['#5b9436', 'Verde Gramado'],
+      ['#729c3f', 'Campina Fresca'],
+      ['#4b7c42', 'Taboa Brejo'],
+      ['#859b5c', 'Capim-dos-Pampas'],
+      ['#a89d58', 'Trigo Dourado'],
+      ['#b89b52', 'Palha Seca'],
+      ['#3d6938', 'Esmeralda Densa'],
+      ['#688c6a', 'Azul-Glauco'],
+    ],
+  },
+  'wild-flora': {
+    title: 'Paleta silvestre',
+    hint: 'Alterne tons naturais de cogumelos, samambaias e musgos.',
+    options: [
+      ['#c9382b', 'Vermelho Amanita'],
+      ['#4b8539', 'Verde Samambaia'],
+      ['#3f7a49', 'Verde Cacto'],
+      ['#6e5641', 'Casca Tronco'],
+      ['#a8682c', 'Folhas Outono'],
+      ['#d6943c', 'Âmbar Floresta'],
+      ['#8c5a38', 'Castanho Galho'],
+      ['#427a58', 'Vitória Silvestre'],
+    ],
+  },
+  vegetables: {
+    title: 'Paleta da horta',
+    hint: 'Altere a cor principal da folhagem ou hortaliça em destaque.',
+    options: [
+      ['#4d8832', 'Verde Horta'],
+      ['#d93426', 'Tomate Maduro'],
+      ['#e57a24', 'Cenoura Viva'],
+      ['#643478', 'Berinjela Roxa'],
+      ['#5fa13c', 'Alface Crespa'],
+      ['#3e7a48', 'Brócolis Fresco'],
+      ['#e8c43a', 'Milho Dourado'],
+      ['#a62e4b', 'Beterraba Rubi'],
+    ],
+  },
+  fruits: {
+    title: 'Cor dos frutos',
+    hint: 'Explore cultivares e estágios de maturação de cada frutífera.',
+    options: [
+      ['#5f2c7a', 'Uva Roxa'],
+      ['#8db63b', 'Uva Verde Niágara'],
+      ['#e8c635', 'Banana Madura'],
+      ['#d92d34', 'Morango Rubi'],
+      ['#3c803b', 'Melancia Listada'],
+      ['#d99326', 'Abacaxi Dourado'],
+      ['#e65a2c', 'Caju Alaranjado'],
+      ['#e3a734', 'Manga & Goiaba'],
+    ],
+  },
+  crops: {
+    title: 'Paleta da lavoura',
+    hint: 'Ajuste o estágio de maturação de grãos, abóboras e colheitas.',
+    options: [
+      ['#d9a838', 'Trigo Maduro'],
+      ['#de6b22', 'Abóbora Moranga'],
+      ['#5a8f34', 'Lavoura Jovem'],
+      ['#d6b24c', 'Feno Dourado'],
+      ['#c94032', 'Colheita Pomar'],
+      ['#e38f2c', 'Abóbora Cabotiá'],
+      ['#4c7d3c', 'Canteiro Verde'],
+      ['#b8883a', 'Palha Seca'],
+    ],
+  },
+  rocks: {
+    title: 'Paleta mineral',
+    hint: 'Escolha variações de granito, arenito, quartzo e ametista.',
+    options: [
+      ['#7e8287', 'Granito Cinza'],
+      ['#9c7e62', 'Arenito Quente'],
+      ['#5c6168', 'Basalto Escuro'],
+      ['#b8afa2', 'Calcário Claro'],
+      ['#8c52d9', 'Quartzo Ametista'],
+      ['#46a8c9', 'Cristal Água'],
+      ['#42a86f', 'Esmeralda Bruta'],
+      ['#d98d32', 'Citrino Solar'],
+    ],
+  },
+};
 
 function getStyleDisplayLabel(style: NaturePropStyle): string {
   return style === 'stylized' ? 'PBR Estúdio' : styleNames[style];
@@ -128,14 +225,19 @@ function createPropLabMarkup(category: NaturePropCategory): string {
     .join('');
 
   const hasWind =
-    category === 'flowers' || category === 'grasses' || category === 'wild-flora' || category === 'crops';
-  const isFlowerCategory = category === 'flowers';
-  const flowerSwatchesMarkup = isFlowerCategory
-    ? `<div class="color-swatch-row">${PROP_FLOWER_SWATCH_OPTIONS.map(
-        ([hex, label]) =>
-          `<button type="button" class="color-swatch-chip" data-prop-flower-swatch="${hex}" style="background:${hex};" title="${label}" aria-label="Cor das flores: ${label}"></button>`,
-      ).join('')}</div>`
-    : '';
+    category === 'flowers' ||
+    category === 'grasses' ||
+    category === 'wild-flora' ||
+    category === 'vegetables' ||
+    category === 'fruits' ||
+    category === 'crops';
+  const swatchMeta = PROP_CATEGORY_SWATCHES[category];
+  const categorySwatchesMarkup = `<div class="color-swatch-row">${swatchMeta.options
+    .map(
+      ([hex, label]) =>
+        `<button type="button" class="color-swatch-chip" data-prop-flower-swatch="${hex}" style="background:${hex};" title="${label}" aria-label="${swatchMeta.title}: ${label}"></button>`,
+    )
+    .join('')}</div>`;
 
   return `<main class="tree-lab">
     <section class="tree-stage">
@@ -226,25 +328,25 @@ function createPropLabMarkup(category: NaturePropCategory): string {
       <form id="prop-form" class="tree-form" novalidate>
         <div class="nature-panel tab-content-stack" data-prop-panel="models">
           <div class="nature-catalog">${catalogButtons}</div>
-          ${isFlowerCategory ? `<details class="nature-card flower-color-card" open>
+          <details class="nature-card flower-color-card" open>
             <summary class="nature-card-head">
-              <span>Cor das flores</span>
+              <span>${swatchMeta.title}</span>
               <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
             </summary>
             <div class="nature-card-body">
               <div class="color-param-block">
                 <div class="color-param-row">
-                  <label for="prop-quick-flower-color">Tonalidade floral</label>
+                  <label for="prop-quick-flower-color">${meta.colorLabels.primary}</label>
                   <div class="color-input-group">
-                    <input id="prop-quick-flower-color" type="color" value="${defaultPreset.parameters.primaryColor}" aria-label="Cor das flores">
-                    <button id="prop-quick-flower-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da flor">Natural</button>
+                    <input id="prop-quick-flower-color" type="color" value="${defaultPreset.parameters.primaryColor}" aria-label="${swatchMeta.title}">
+                    <button id="prop-quick-flower-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão do modelo">Natural</button>
                   </div>
                 </div>
-                ${flowerSwatchesMarkup}
+                ${categorySwatchesMarkup}
               </div>
-              <p class="flower-color-hint">Escolha a cor das pétalas para personalizar cada espécie de flor.</p>
+              <p class="flower-color-hint">${swatchMeta.hint}</p>
             </div>
-          </details>` : ''}
+          </details>
           <details class="nature-card" open>
             <summary class="nature-card-head">
               <span>Semente e Qualidade (LOD)</span>
@@ -316,10 +418,10 @@ function createPropLabMarkup(category: NaturePropCategory): string {
                   <label for="prop-primary-color">${meta.colorLabels.primary}</label>
                   <div class="color-input-group">
                     <input id="prop-primary-color" type="color" value="${defaultPreset.parameters.primaryColor}">
-                    ${isFlowerCategory ? '<button id="prop-primary-color-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão da flor">Natural</button>' : ''}
+                    <button id="prop-primary-color-clear" type="button" class="color-reset-btn" title="Voltar à cor padrão do modelo">Natural</button>
                   </div>
                 </div>
-                ${flowerSwatchesMarkup}
+                ${categorySwatchesMarkup}
               </div>
               <div class="color-param-block">
                 <div class="color-param-row">
@@ -401,13 +503,11 @@ export function startNaturePropLab(category: NaturePropCategory): void {
     if (quickFlowerColorInput) quickFlowerColorInput.value = recipe.parameters.primaryColor;
     secondaryColorInput.value = recipe.parameters.secondaryColor;
     accentColorInput.value = recipe.parameters.accentColor;
-    if (category === 'flowers') {
-      const activeLower = recipe.parameters.primaryColor.toLowerCase();
-      for (const chip of form.querySelectorAll<HTMLButtonElement>('[data-prop-flower-swatch]')) {
-        const isMatch = chip.dataset.propFlowerSwatch?.toLowerCase() === activeLower;
-        chip.classList.toggle('is-active', isMatch);
-        chip.setAttribute('aria-pressed', String(isMatch));
-      }
+    const activeLower = recipe.parameters.primaryColor.toLowerCase();
+    for (const chip of form.querySelectorAll<HTMLButtonElement>('[data-prop-flower-swatch]')) {
+      const isMatch = chip.dataset.propFlowerSwatch?.toLowerCase() === activeLower;
+      chip.classList.toggle('is-active', isMatch);
+      chip.setAttribute('aria-pressed', String(isMatch));
     }
     roughnessInput.value = String(recipe.parameters.surfaceRoughness);
 
@@ -750,7 +850,7 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       const button = document.querySelector<HTMLButtonElement>(`.nature-preset-card[data-model="${variant}"]`);
       if (!button) return undefined;
       return {
-        key: `prop:v4:${category}:${variant}`,
+        key: `prop:v6:${category}:${variant}`,
         button,
         generate: () => {
           const previewRecipe = createNaturePropRecipe(variant);

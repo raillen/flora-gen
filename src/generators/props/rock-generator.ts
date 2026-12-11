@@ -1,3 +1,4 @@
+import { appendHighResBotanicalLeaf } from '../../core/geometry/botanical-primitives';
 import { createOrthonormalBasis } from '../../core/geometry/curve';
 import {
   alignMeshesToGround,
@@ -756,9 +757,9 @@ function generateCrystalClusterBuffers(
       : Math.max(5, requestedPrisms + 2);
 
   const facetCount = formFactor > 0.35 ? 6 : 5;
-  const rootColor = scaleVector(mixVectors(matrixColor, crystalColor, 0.45), 0.72);
-  const bodyColor = scaleVector(crystalColor, 0.92);
-  const tipColor = mixVectors(crystalColor, apexAccent, clamp(0.32 + tipGlow * 0.52, 0, 0.86));
+  const rootColor = scaleVector(mixVectors(matrixColor, crystalColor, 0.58), 0.56);
+  const bodyColor = scaleVector(crystalColor, 0.86);
+  const tipColor = mixVectors(crystalColor, apexAccent, clamp(0.16 + tipGlow * 0.28, 0, 0.48));
   const baseSpan = Math.min(width, depth);
 
   for (let index = 0; index < prismCount; index++) {
@@ -810,28 +811,29 @@ function generateCrystalClusterBuffers(
     );
   }
 
-  // Secondary collar of small sharp crystal druse points emerging around the base matrix
-  const babyCount = recipe.lod === 0 ? Math.max(4, Math.round(prismCount * 0.65)) : recipe.lod === 1 ? 3 : 0;
+  // Secondary & tertiary collar of sharp crystal druse points emerging around the base matrix
+  const babyCount = recipe.lod === 0 ? Math.max(8, Math.round(prismCount * 1.05)) : recipe.lod === 1 ? 5 : 0;
   for (let i = 0; i < babyCount; i++) {
     const azimuth = (i + 0.5) * GOLDEN_ANGLE + 1.1;
-    const tilt = lerp(0.55, 1.05, random());
+    const isOuterRing = i % 2 === 1;
+    const tilt = isOuterRing ? lerp(0.72, 1.14, random()) : lerp(0.36, 0.72, random());
     const dir = normalizeVector([
       Math.cos(azimuth) * Math.sin(tilt),
       Math.cos(tilt),
       Math.sin(azimuth) * Math.sin(tilt),
     ]);
-    const rOff = baseSpan * lerp(0.16, 0.31, random());
-    const anchor: Vector3Tuple = [Math.cos(azimuth) * rOff, matrixHeight * 0.02, Math.sin(azimuth) * rOff];
+    const rOff = baseSpan * (isOuterRing ? lerp(0.22, 0.36, random()) : lerp(0.11, 0.22, random()));
+    const anchor: Vector3Tuple = [Math.cos(azimuth) * rOff, matrixHeight * (isOuterRing ? -0.02 : 0.08), Math.sin(azimuth) * rOff];
     appendFacetedCrystalPrism(
       crystalMesh,
       anchor,
       dir,
       random() * TAU,
-      height * lerp(0.18, 0.32, random()),
-      baseSpan * lerp(0.034, 0.055, random()),
+      height * (isOuterRing ? lerp(0.14, 0.26, random()) : lerp(0.24, 0.38, random())),
+      baseSpan * (isOuterRing ? lerp(0.026, 0.044, random()) : lerp(0.036, 0.056, random())),
       facetCount,
       rootColor,
-      mixVectors(bodyColor, tipColor, 0.22),
+      mixVectors(bodyColor, tipColor, 0.28),
       tipColor,
       irregularity,
       random,
@@ -935,6 +937,39 @@ export function generateRockPropBuffers(recipe: NaturePropRecipe): PlantMeshBuff
       subSegments + 4,
       mossCoverage > 0.32,
     );
+
+    // Delicate rock-crevice fern micro-tufts sprouting from the mossy cleft between lobes
+    if (mossCoverage > 0.32 && recipe.lod < 2) {
+      const tuftOrigin: Vector3Tuple = [
+        lobeOffset[0] * 0.48,
+        height * 0.14,
+        lobeOffset[2] * 0.48,
+      ];
+      const bladeCount = recipe.lod === 0 ? 7 : 4;
+      const tipCol = mixVectors(mossColor, [0.76, 0.90, 0.34], 0.32);
+      for (let b = 0; b < bladeCount; b++) {
+        const ba = b * GOLDEN_ANGLE + lobeAngle;
+        const bLen = Math.min(width, height) * (0.20 + random() * 0.14);
+        appendHighResBotanicalLeaf(mossMesh, {
+          origin: tuftOrigin,
+          direction: normalizeVector([Math.cos(ba) * 0.72, 0.68, Math.sin(ba) * 0.72]),
+          length: bLen,
+          width: bLen * 0.26,
+          shape: 'serrated',
+          rows: recipe.lod === 0 ? 5 : 3,
+          cols: recipe.lod === 0 ? 4 : 2,
+          arch: 0.18,
+          droop: 0.34,
+          cup: 0.06,
+          vFold: 0.08,
+          colorBase: scaleVector(mossColor, 0.82),
+          colorTip: tipCol,
+          windBase: 0.05,
+          windTip: 0.22,
+          splitSeed: b * 2.1,
+        });
+      }
+    }
   }
 
   // Satellite stones / garden pebble cluster

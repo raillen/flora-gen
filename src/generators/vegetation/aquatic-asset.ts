@@ -308,7 +308,8 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
   let flowerFocus:VectorTuple|undefined;
   if(species==='victoria'||species==='nymphaea'||species==='lotus'){
     for(let i=0;i<count;i++){
-      const a=i*2.399963+random()*.22,r=(i===0?0:Math.sqrt((i+.2)/count))*p.spread*.42;
+      const spreadFactor=species==='victoria'?.50:.42;
+      const a=i*2.399963+random()*.22,r=(i===0?0:Math.sqrt((i+.2)/count))*p.spread*spreadFactor;
       const center=point(Math.cos(a)*r,species==='lotus'?p.height*(.45+random()*.5):.015,Math.sin(a)*r);
       const radius=p.leafSize*(.43+random()*.10);
       tube('stem',point(0,-p.depth,0),center,radius*.025);
@@ -358,7 +359,7 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
     for(let i=0;i<count;i++){
       const a=TAU*i/count+random()*.2,origin=point(Math.cos(a)*p.spread*.10,p.height*.23,Math.sin(a)*p.spread*.10);
       const bulb=origin.clone().multiplyScalar(.55);bulb.y=p.height*.11;
-      add('stem',new Three.SphereGeometry(p.leafSize*.19,Math.max(6,segments/2),4),bulb,a,point(.8,1.5,.8));
+      add('stem',new Three.SphereGeometry(p.leafSize*.19,Math.max(8,segments/3),lod===0?8:5),bulb,a,point(.82,1.48,.82));
       tube('stem',point(0,0,0),origin,p.leafSize*.05);blade(origin,a,p.leafSize,p.leafSize*.66,p.height*.38);
       const rootTip=point(Math.cos(a)*p.spread*.14,-p.depth*(.65+random()*.35),Math.sin(a)*p.spread*.14);
       tube('root',point(0,0,0),rootTip,p.leafSize*.015);
@@ -383,7 +384,7 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
   }else if(species==='duckweed'){
     for(let i=0;i<count;i++){
       const a=i*2.399963,r=Math.sqrt((i+.5)/count)*p.spread*.48,center=point(Math.cos(a)*r,random()*p.height*.1,Math.sin(a)*r);
-      add('leaf',pad(p.leafSize*.5,Math.max(6,segments/2),1,0,p.curl,false),center,a,point(1,1,.72));
+      add('leaf',pad(p.leafSize*.5,Math.max(8,segments/3),lod===0?2:1,0,p.curl*.65,false,botany?.variation??0),center,a,point(1,1,.74));
       if(lod<2)tube('root',center,center.clone().add(point(0,-p.depth*(.5+random()*.5),0)),p.leafSize*.035);
     }
   }else if(species==='cattail'){
@@ -392,9 +393,18 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
       const h=p.height*(.65+random()*.35);
       blade(base,a,p.spread*.55,p.leafSize,h+p.depth);
       if(i%3===0&&p.bloom>0){
-        const top=base.clone().add(point(0,h+p.depth,0));tube('stem',base,top,p.leafSize*.17);
-        const spikeHeight=h*.17*p.bloom;
-        add('rim',new Three.CylinderGeometry(p.flowerSize*.45,p.flowerSize*.45,spikeHeight,Math.max(6,segments/2)),top.clone().add(point(0,-spikeHeight*.55,0)));
+        const top=base.clone().add(point(0,h+p.depth,0));tube('stem',base,top,p.leafSize*.16);
+        const spikeHeight=h*.18*p.bloom;
+        const cigarRadius=p.flowerSize*.46;
+        const capBodyLen=Math.max(cigarRadius*.5,spikeHeight-cigarRadius*2);
+        // Rounded velvety female cattail cigar + slender golden-tan upper male pollen spike
+        const cigarCenter=top.clone().add(point(0,-spikeHeight*.56,0));
+        const cylSegs=Math.max(8,segments/3);
+        add('rim',new Three.CylinderGeometry(cigarRadius,cigarRadius,capBodyLen,cylSegs),cigarCenter);
+        add('rim',new Three.SphereGeometry(cigarRadius,cylSegs,lod===0?6:4),cigarCenter.clone().add(point(0,capBodyLen*.5,0)));
+        add('rim',new Three.SphereGeometry(cigarRadius,cylSegs,lod===0?6:4),cigarCenter.clone().add(point(0,-capBodyLen*.5,0)));
+        const maleLen=spikeHeight*.38;
+        add('center',new Three.ConeGeometry(cigarRadius*.28,maleLen,Math.max(6,segments/4)),top.clone().add(point(0,maleLen*.42,0)));
         if(!flowerFocus)flowerFocus=tuple(top);
       }
     }
@@ -426,9 +436,14 @@ export function generateAquaticAsset(input:AquaticRecipe,textureProvider?:Aquati
     if(map)textures.add(map);
     const normal=botany&&textureKind&&lod<2&&botany.surfaceRelief>0?textureProvider?.(textureKind,'normal'):undefined;
     if(normal)textures.add(normal);
-    const material=new Three.MeshStandardMaterial({color:colors[slot],map:map??null,normalMap:normal??null,
+    const isWetLeaf=slot==='leaf'&&species!=='lotus';
+    const material=new Three.MeshStandardMaterial({
+      color:colors[slot],map:map??null,normalMap:normal??null,
       normalScale:new Three.Vector2(botany?.surfaceRelief??0,botany?.surfaceRelief??0),
-      roughness:slot==='leaf'?(botany?.leafRoughness??(species==='lotus'?.8:.48)):.75,side:Three.DoubleSide,flatShading:lod===2});
+      roughness:slot==='leaf'?(botany?.leafRoughness??(isWetLeaf?.54:.80)):slot==='petal'||slot==='eye'?.78:.75,
+      envMapIntensity:isWetLeaf?.38:.22,
+      side:Three.DoubleSide,flatShading:lod===2,
+    });
     material.name=slot;const mesh=new Three.Mesh(geometry,material);mesh.name=slot;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
     triangles+=geometry.getAttribute('position').count/3;
   }

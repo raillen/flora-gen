@@ -1,3 +1,4 @@
+import { appendClosedPole, appendFlatDiskCap } from '../../core/geometry/botanical-primitives';
 import { createOrthonormalBasis, sampleCubicBezier } from '../../core/geometry/curve';
 import type { CubicBezierCurve } from '../../core/geometry/curve';
 import { alignMeshesToGround, appendMeshVertex, appendQuadGridIndices, createPlantMeshBuffers } from '../../core/geometry/mesh';
@@ -48,6 +49,10 @@ function appendCurvedTube(
     }
   }
   appendQuadGridIndices(mesh, start, rings, sides);
+  const startTan = normalizeVector(subtractVectors(sampleCubicBezier(curve, 0.05), sampleCubicBezier(curve, 0)));
+  const endTan = normalizeVector(subtractVectors(sampleCubicBezier(curve, 1), sampleCubicBezier(curve, 0.95)));
+  if (r0 > 1e-4) appendFlatDiskCap(mesh, curve[0], scaleVector(startTan, -1), r0, sides, scaleVector(baseColor, 0.88), windStart);
+  if (r1 > 1e-4) appendFlatDiskCap(mesh, curve[3], endTan, r1, sides, tipColor, windEnd);
 }
 
 /**
@@ -299,8 +304,8 @@ function appendSingleFlowerHead(
 ): void {
   const frame = createOrthonormalBasis(headAxis);
   const rad = diameter * 0.5;
-  const segsL = lod === 0 ? 6 : lod === 1 ? 4 : 3;
-  const segsW = lod === 0 ? 4 : lod === 1 ? 2 : 1;
+  const segsL = lod === 0 ? 8 : lod === 1 ? 5 : 3;
+  const segsW = lod === 0 ? 5 : lod === 1 ? 3 : 2;
 
   // Calyx / involucral phyllaries underneath receptacle
   appendCalyxSepals(
@@ -526,7 +531,7 @@ function appendSingleFlowerHead(
       const radial = addVectors(scaleVector(frame.right, Math.cos(angle)), scaleVector(frame.up, Math.sin(angle)));
       // Inner petals stand steep and curled inward to form the rose's signature high-centered spiral cone;
       // outer petals open into a lush goblet while keeping rounded, softly rolled lips.
-      const tilt = 0.06 + Math.pow(progress, 1.15) * (0.24 + bloomOpen * 0.68);
+      const tilt = 0.05 + Math.pow(progress, 1.18) * (0.20 + bloomOpen * 0.54);
       const dir = normalizeVector(addVectors(scaleVector(radial, Math.sin(tilt)), scaleVector(frame.forward, Math.cos(tilt))));
       const ringR = rad * (0.03 + progress * 0.28);
       const origin = addVectors(
@@ -548,8 +553,8 @@ function appendSingleFlowerHead(
         pLen,
         pWidth,
         0.24 * (1 - progress * 0.35),
-        (progress < 0.28 ? -0.14 : 0.26 * (progress - 0.15) * curvature), // Tight inward inner curl -> soft reflexed outer lip!
-        0.42 * (1 - progress * 0.28),
+        (progress < 0.28 ? -0.14 : 0.20 * (progress - 0.18) * curvature), // Tight inward inner curl -> soft cupped outer lip!
+        0.44 * (1 - progress * 0.24),
         v => {
           // Broad obovate-orbicular rose petal silhouette that stays wide across the rounded crown!
           if (v < 0.58) return 0.28 + 0.72 * Math.sin((v / 0.58) * Math.PI * 0.5);
@@ -682,7 +687,7 @@ function appendSingleFlowerHead(
   }
 }
 
-/** Appends a pinnate compound rose leaf (petiole + 1 terminal + 2 lateral oval-serrated leaflets). */
+/** Appends a pinnate compound rose leaf (petiole + 1 terminal + 2 pairs of lateral oval-serrated leaflets). */
 function appendCompoundRoseLeaf(
   foliageMesh: PlantMeshBuffers<PropMeshSlot>,
   attach: Vector3Tuple,
@@ -695,29 +700,30 @@ function appendCompoundRoseLeaf(
   windBase: number,
   windTip: number,
 ): void {
-  const dir = normalizeVector([Math.cos(leafYaw), 0.36, Math.sin(leafYaw)]);
+  const dir = normalizeVector([Math.cos(leafYaw), 0.34, Math.sin(leafYaw)]);
   const side = normalizeVector(crossProduct(dir, [0, 1, 0]));
-  const rachisEnd = addVectors(attach, scaleVector(dir, leafLen * 0.62));
-  const midNode = addVectors(attach, scaleVector(dir, leafLen * 0.36));
+  const rachisEnd = addVectors(attach, scaleVector(dir, leafLen * 0.68));
+  const lowerNode = addVectors(attach, scaleVector(dir, leafLen * 0.28));
+  const upperNode = addVectors(attach, scaleVector(dir, leafLen * 0.48));
 
   appendCurvedTube(
     foliageMesh,
-    [attach, mixVectors(attach, midNode, 0.5), midNode, rachisEnd],
+    [attach, lowerNode, upperNode, rachisEnd],
     leafLen * 0.022,
-    leafLen * 0.012,
-    3,
+    leafLen * 0.011,
     4,
+    5,
     stemBase,
     stemMid,
     windBase,
     windTip,
   );
 
-  const leafletSegsL = lod === 0 ? 5 : 3;
-  const leafletSegsW = lod === 0 ? 3 : 2;
+  const leafletSegsL = lod === 0 ? 6 : 3;
+  const leafletSegsW = lod === 0 ? 4 : 2;
   const leafletProfile = (v: number): number => {
     const base = Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.76));
-    const serr = 0.93 + 0.07 * Math.sin(v * Math.PI * 12);
+    const serr = 0.93 + 0.07 * Math.sin(v * Math.PI * 14);
     return base * serr;
   };
 
@@ -727,7 +733,7 @@ function appendCompoundRoseLeaf(
     rachisEnd,
     normalizeVector(addVectors(dir, [0, -0.14, 0])),
     [0, 1, 0],
-    leafLen * 0.56,
+    leafLen * 0.54,
     leafLen * 0.38,
     0.12,
     0.26,
@@ -743,29 +749,37 @@ function appendCompoundRoseLeaf(
     0.08,
   );
 
-  // Opposite pair of lateral leaflets
-  for (const s of [-1, 1] as const) {
-    const latDir = normalizeVector(addVectors(scaleVector(dir, 0.45), addVectors(scaleVector(side, s * 0.86), [0, -0.12, 0])));
-    appendBotanicalBlade(
-      foliageMesh,
-      midNode,
-      latDir,
-      [0, 1, 0],
-      leafLen * 0.44,
-      leafLen * 0.30,
-      0.10,
-      0.24,
-      0.16,
-      leafletProfile,
-      stemBase,
-      stemMid,
-      leafTip,
-      leafletSegsL,
-      leafletSegsW,
-      windBase,
-      windTip,
-      0.08,
-    );
+  // Two opposite pairs of lateral serrated leaflets (upper larger, lower smaller — classic Rosa leaf)
+  const nodePairs: readonly [Vector3Tuple, number][] = lod === 2
+    ? [[upperNode, 0.44]]
+    : [
+        [upperNode, 0.44],
+        [lowerNode, 0.34],
+      ];
+  for (const [node, scale] of nodePairs) {
+    for (const s of [-1, 1] as const) {
+      const latDir = normalizeVector(addVectors(scaleVector(dir, 0.45), addVectors(scaleVector(side, s * 0.86), [0, -0.12, 0])));
+      appendBotanicalBlade(
+        foliageMesh,
+        node,
+        latDir,
+        [0, 1, 0],
+        leafLen * scale,
+        leafLen * scale * 0.68,
+        0.10,
+        0.24,
+        0.16,
+        leafletProfile,
+        stemBase,
+        stemMid,
+        leafTip,
+        leafletSegsL,
+        leafletSegsW,
+        windBase,
+        windTip,
+        0.08,
+      );
+    }
   }
 }
 
@@ -820,6 +834,36 @@ export function generateFlowerPropBuffers(recipe: NaturePropRecipe): PlantMeshBu
     const stemCurve: CubicBezierCurve = [basePos, p1, p2, topPos];
     const stemR = Math.max(0.0045, headDiam * (variant === 'sunflower' ? 0.062 : 0.044));
     appendCurvedTube(foliageMesh, stemCurve, stemR * 1.25, stemR * 0.78, stemRings, stemSides, stemBase, stemMid, 0, 0.85);
+
+    // Authentic curved crimson-tinted prickles (thorns) along rose stems at LOD 0-1
+    if (variant === 'rose' && recipe.lod < 2) {
+      const thornCount = recipe.lod === 0 ? 7 : 4;
+      const thornCol = mixVectors(stemBase, [0.46, 0.14, 0.12], 0.55);
+      for (let th = 0; th < thornCount; th++) {
+        const thT = 0.14 + (th / thornCount) * 0.68;
+        const thBase = sampleCubicBezier(stemCurve, thT);
+        const thAng = th * GOLDEN_ANGLE + a;
+        const thTip: Vector3Tuple = [
+          thBase[0] + Math.cos(thAng) * stemR * 2.8,
+          thBase[1] - stemR * 1.1,
+          thBase[2] + Math.sin(thAng) * stemR * 2.8,
+        ];
+        appendClosedPole(foliageMesh, {
+          start: thBase,
+          end: thTip,
+          radiusStart: stemR * 0.48,
+          radiusEnd: stemR * 0.06,
+          sides: 4,
+          segments: 2,
+          colorStart: stemMid,
+          colorEnd: thornCol,
+          capStart: false,
+          capEnd: true,
+          windStart: thT * 0.5,
+          windEnd: thT * 0.5,
+        });
+      }
+    }
 
     // Species-specific leaves attached cleanly along each stem
     const leafCount = variant === 'tulip' ? 3 : variant === 'sunflower' ? 6 : variant === 'lily' ? 6 : 4;

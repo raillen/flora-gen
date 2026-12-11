@@ -50,6 +50,8 @@ export type StudioCategoryOption =
   | 'flowers'
   | 'grasses'
   | 'wild-flora'
+  | 'vegetables'
+  | 'fruits'
   | 'crops'
   | 'rocks';
 
@@ -60,6 +62,8 @@ const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
   ['flowers', 'Flores Botânicas (5)'],
   ['grasses', 'Gramíneas (5)'],
   ['wild-flora', 'Flora Silvestre (9)'],
+  ['vegetables', 'Verduras e Legumes (7)'],
+  ['fruits', 'Frutas e Frutíferas (6)'],
   ['crops', 'Lavoura e Colheita (6)'],
   ['rocks', 'Pedras e Cristais (6)'],
 ];
