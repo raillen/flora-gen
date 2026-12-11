@@ -30,10 +30,11 @@ test('all 5 organic flora/nature categories and 31 variants have valid presets a
     assert.deepEqual(parsed, recipe);
   }
 
-  // Invalid inputs and removed non-organic categories must be rejected strictly at boundary
+  // Invalid inputs and removed non-botanical categories must be rejected strictly at boundary
   assert.throws(() => parseNaturePropRecipe(null));
   assert.throws(() => parseNaturePropRecipe({ generatorId: 'nature-prop', generatorVersion: 2 }));
   assert.throws(() => parseNaturePropRecipe({ generatorId: 'nature-prop', generatorVersion: 1, category: 'lighting' }));
+  assert.throws(() => parseNaturePropRecipe({ generatorId: 'nature-prop', generatorVersion: 1, category: 'landscapes' }));
   const broken = createNaturePropRecipe('boulder');
   broken.parameters.width = 9999;
   assert.throws(() => parseNaturePropRecipe(broken));
@@ -204,4 +205,3 @@ test('wild-flora cactus and vine emit sculpted multi-petal 3D blossoms', () => {
   assert.ok(vinePetals, 'vine with high accentFactor must emit 5-petal blossoms');
   assert.ok(vinePetals.indices.length / 3 >= 100, `vine blossoms must be sculpted 5-petal flowers (got ${vinePetals.indices.length / 3} tris)`);
 });
-

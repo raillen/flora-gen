@@ -1440,16 +1440,16 @@ function appendGardenBloom(
   ];
   appendCurvedSweep(foliageMesh, stemCurve, bloomRadius * 0.14, bloomRadius * 0.09, 3, 4, scaleVector(stemColor, 0.8), stemColor, 0, 0, 0.35);
 
-  const petalCount = lod === 0 ? 8 : 5;
-  const deepBloom = scaleVector(bloomColor, 0.74);
+  const outerCount = lod === 0 ? 9 : 6;
+  const deepBloom = scaleVector(bloomColor, 0.72);
   const brightBloom = scaleVector(bloomColor, 1.14);
-  for (let p = 0; p < petalCount; p++) {
-    const yaw = (p * TAU) / petalCount;
+  for (let p = 0; p < outerCount; p++) {
+    const yaw = (p * TAU) / outerCount;
     appendBotanicalLeaf(
       flowerMesh,
       top,
       yaw,
-      0.24,
+      0.22,
       bloomRadius,
       bloomRadius * 0.72,
       0.34,
@@ -1462,6 +1462,47 @@ function appendGardenBloom(
       0.45,
     );
   }
+  if (lod < 2) {
+    const innerCount = lod === 0 ? 7 : 5;
+    for (let p = 0; p < innerCount; p++) {
+      const yaw = (p * TAU) / innerCount + 0.36;
+      appendBotanicalLeaf(
+        flowerMesh,
+        [top[0], top[1] + bloomRadius * 0.08, top[2]],
+        yaw,
+        0.62,
+        bloomRadius * 0.72,
+        bloomRadius * 0.54,
+        0.24,
+        0.10,
+        'rounded',
+        brightBloom,
+        mixVectors(brightBloom, [1.0, 0.88, 0.25], 0.35),
+        2,
+        2,
+        0.45,
+      );
+    }
+  }
+  // Golden-amber domed marigold floret cushion in the center
+  const centerR = bloomRadius * 0.34;
+  const centerH = bloomRadius * 0.26;
+  const centerSides = lod === 0 ? 8 : 5;
+  const cStart = flowerMesh.positions.length / 3;
+  const cBase: Vector3Tuple = [0.76, 0.38, 0.04];
+  const cTop: Vector3Tuple = [0.98, 0.76, 0.14];
+  for (let r = 0; r <= 2; r++) {
+    const v = r / 2;
+    const rad = centerR * Math.cos(v * Math.PI * 0.48);
+    const y = top[1] + centerH * Math.sin(v * Math.PI * 0.5);
+    const col = mixVectors(cBase, cTop, v);
+    for (let s = 0; s <= centerSides; s++) {
+      const a = (TAU * (s % centerSides)) / centerSides;
+      const n = normalizeVector([Math.cos(a) * (1 - v * 0.7), 0.35 + v * 0.65, Math.sin(a) * (1 - v * 0.7)], 1e-9);
+      appendMeshVertex(flowerMesh, [top[0] + Math.cos(a) * rad, y, top[2] + Math.sin(a) * rad], n, s / centerSides, v, col, 0.45);
+    }
+  }
+  appendQuadGridIndicesOutward(flowerMesh, cStart, 2, centerSides);
 }
 
 /**

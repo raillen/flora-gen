@@ -19,9 +19,9 @@ import type { ConiferSpecies, OrnamentalPreset, PalmSpecies, TreeRecipe, TreeSpe
 import { styleDetail, styleLeafCoverage } from '../../model/assets/vegetation-style';
 import { appendBonsaiPot } from './bonsai-tree';
 import {
-  blossom,
   crownPoint,
   crownVolume,
+  ornamentalStylizedBlossom,
   plantMesh,
   surfaceLeaves,
 } from './cartoon-geometry';
@@ -607,19 +607,28 @@ export function generateCartoonTree(recipe: TreeRecipe) {
                     : '#aa7447',
   );
   const leafColor = srgbHexToLinear(
-    parameters.health === 'dry'
-      ? '#a78f48'
-      : parameters.season === 'autumn' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
-        ? '#db9242'
-        : parameters.season === 'spring' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
-          ? '#8eb65a'
-          : parameters.species === 'eucalyptus'
-            ? '#5b9082'
-            : parameters.species === 'orange' || parameters.species === 'lemon' || parameters.species === 'mango' || parameters.species === 'jabuticaba'
-              ? '#438236'
-              : parameters.species === 'jatoba' || parameters.species === 'banyan'
-                ? '#4c883d'
-                : '#69a14b',
+    parameters.leafColor
+      ?? (parameters.health === 'dry'
+        ? '#a78f48'
+        : parameters.ornamental === 'acacia'
+          ? '#5e9a87'
+          : parameters.ornamental === 'magnolia'
+            ? '#2f6b36'
+            : parameters.ornamental === 'flamboyant'
+              ? '#489438'
+              : parameters.ornamental === 'quaresmeira' || parameters.ornamental === 'manaca'
+                ? '#3f7c37'
+                : parameters.season === 'autumn' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
+                  ? '#db9242'
+                  : parameters.season === 'spring' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
+                    ? '#8eb65a'
+                    : parameters.species === 'eucalyptus'
+                      ? '#5b9082'
+                      : parameters.species === 'orange' || parameters.species === 'lemon' || parameters.species === 'mango' || parameters.species === 'jabuticaba'
+                        ? '#438236'
+                        : parameters.species === 'jatoba' || parameters.species === 'banyan'
+                          ? '#4c883d'
+                          : '#69a14b'),
   );
   const stage = parameters.bloomStage ?? (parameters.ornamental ? 'bloom' : 'foliage');
   const isEvergreen = !parameters.ornamental && EVERGREEN_CARTOON_SPECIES.has(parameters.species);
@@ -731,12 +740,13 @@ export function generateCartoonTree(recipe: TreeRecipe) {
         const normal: Vec = [Math.cos(blossomAngle) * ringRadius, y, Math.sin(blossomAngle) * ringRadius];
         const spot = addVectors(crownPoint(center, radii, Math.acos(y), blossomAngle, angle, 0.85), scaleVector(normal, size * 0.025));
         const petalColor = isManaca ? manacaCartoonColors[(index + j) % manacaCartoonColors.length]! : bloomColor;
-        blossom(
+        ornamentalStylizedBlossom(
           flowers,
           spot,
           normal,
-          size * 0.32 * (parameters.flowerScale ?? 1) * (stage === 'buds' ? 0.45 : 1),
+          size * 0.34 * (parameters.flowerScale ?? 1) * (stage === 'buds' ? 0.45 : 1),
           petalColor,
+          parameters.ornamental,
         );
       }
     }

@@ -255,14 +255,28 @@ export function createNaturePropAsset(
         aoMap: !isRetro ? (tex?.aoMap ?? null) : null,
         aoMapIntensity: data.name === 'surface' ? 0.55 : 0.35,
         // Three.js multiplies material.roughness * roughnessMap; keep multiplier at 1.0 when map already stores target roughness.
-        roughness: isCartoon ? 0.80 : isHandPainted ? 0.84 : isLowPoly ? 0.86 : hasRoughMap ? 1.0 : slotRough,
+        roughness: isCartoon
+          ? 0.80
+          : isHandPainted
+            ? 0.84
+            : isLowPoly
+              ? 0.86
+              : hasRoughMap
+                ? 1.0
+                : slotRough,
         metalness: 0,
-        envMapIntensity: data.name === 'surface' ? (baseRough < 0.5 ? 0.48 : 0.22) : 0.11,
+        envMapIntensity:
+          data.name === 'surface'
+            ? baseRough < 0.5
+              ? 0.48
+              : 0.22
+            : 0.11,
         flatShading: isLowPoly || isRetro,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (std.normalMap) {
-        std.normalScale.set(isHandPainted ? 0.55 : isThinBotanical ? 0.62 : 0.82, isHandPainted ? 0.55 : isThinBotanical ? 0.62 : 0.82);
+        const ns = isHandPainted ? 0.55 : isThinBotanical ? 0.62 : 0.82;
+        std.normalScale.set(ns, ns);
       }
       material = std;
     }

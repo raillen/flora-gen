@@ -48,7 +48,6 @@ export const cropVariants = [
   'garden-bed',
   'hay-bale',
 ] as const;
-
 export const naturePropVariants = [
   ...flowerVariants,
   ...grassVariants,

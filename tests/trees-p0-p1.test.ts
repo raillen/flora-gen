@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as Three from 'three';
 import type { PlantMeshBuffers } from '../src/core/geometry/mesh';
+import { ornamentalStylizedBlossom, plantMesh } from '../src/generators/vegetation/cartoon-geometry';
 import { generateCartoonTree } from '../src/generators/vegetation/cartoon-tree';
 import { generateConiferTree } from '../src/generators/vegetation/conifer-tree';
+import { generateDeciduousTree } from '../src/generators/vegetation/deciduous-tree';
 import { generatePalmTree } from '../src/generators/vegetation/palm-tree';
 import { generateVegetationV5 } from '../src/generators/vegetation/vegetation-v5';
 import { generateVegetationV6 } from '../src/generators/vegetation/vegetation-v6';
@@ -16,6 +19,8 @@ import {
 } from '../src/model/assets/tree';
 import type { OrnamentalPreset, TreeRecipe, TreeSpecies } from '../src/model/assets/tree';
 import { treeStyles } from '../src/model/assets/vegetation-style';
+import { MaterialOverrideManager } from '../src/rendering/vegetation/material-overrides';
+import type { ProceduralSlotPack } from '../src/rendering/vegetation/material-overrides';
 import {
   generateBarkPbrPixels,
   generateFlowerPbrPixels,
@@ -381,4 +386,96 @@ test('all 9 flowering tree species emit distinct, botanically specific 3D coroll
   }
 });
 
+test('stylized cartoon blossoms emit distinct botanical 3D geometry by ornamental species', () => {
+  const speciesList: readonly OrnamentalPreset[] = [
+    'ipe-yellow',
+    'jacaranda',
+    'flamboyant',
+    'cherry',
+    'quaresmeira',
+    'magnolia',
+    'paineira',
+    'acacia',
+  ];
+  const signatures = new Set<string>();
+  for (const species of speciesList) {
+    const mesh = plantMesh('flowers');
+    ornamentalStylizedBlossom(mesh, [0, 0, 0], [0, 1, 0], 1, [0.85, 0.35, 0.55], species);
+    assert.ok(mesh.indices.length > 0, `${species}: stylized blossom must emit triangles`);
+    assert.ok(mesh.positions.every(Number.isFinite), `${species}: positions finite`);
+    assert.ok(mesh.normals.every(Number.isFinite), `${species}: normals finite`);
+    const sample = mesh.positions
+      .slice(0, 36)
+      .map(v => v.toFixed(3))
+      .join(',');
+    signatures.add(`${mesh.indices.length}:${sample}`);
+  }
+  assert.equal(signatures.size, speciesList.length, 'each ornamental species must emit a distinct stylized blossom silhouette');
+});
 
+test('MaterialOverrideManager preserves untextured solid Cartoon materials and restores baseline on clear', () => {
+  const recipe = parseTreeRecipe({
+    ...buildOrnamentalRecipe('magnolia', 'CARTOON-MAT-01', 2),
+    style: 'cartoon',
+  });
+  const dummyTex = new Three.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, Three.RGBAFormat);
+  const asset = generateDeciduousTree(recipe, () => dummyTex);
+
+  const pixelBytes = new Uint8ClampedArray([255, 255, 255, 255]);
+  const pack: ProceduralSlotPack = {
+    slotId: 'foliage',
+    pixels: {
+      size: 1,
+      albedo: pixelBytes,
+      normal: pixelBytes,
+      roughness: pixelBytes,
+      ao: pixelBytes,
+      height: pixelBytes,
+    },
+    textures: {
+      albedo: dummyTex,
+      normal: dummyTex,
+      roughness: dummyTex,
+      ao: dummyTex,
+      height: dummyTex,
+    },
+    dispose() {},
+  };
+  const overrides = new MaterialOverrideManager();
+  overrides.applyToGroup(asset.group, { bark: pack, foliage: pack, flowers: pack });
+
+  let foliageMat: Three.MeshStandardMaterial | undefined;
+  let flowersMat: Three.MeshStandardMaterial | undefined;
+  asset.group.traverse(obj => {
+    if (obj instanceof Three.Mesh && obj.material instanceof Three.MeshStandardMaterial) {
+      if (obj.name === 'foliage') foliageMat = obj.material;
+      if (obj.name === 'flowers') flowersMat = obj.material;
+    }
+  });
+
+  assert.ok(foliageMat && flowersMat, 'cartoon magnolia should emit foliage and flowers meshes');
+  assert.equal(foliageMat.map, null, 'cartoon foliage must not receive cutout PBR albedo atlas');
+  assert.equal(foliageMat.normalMap, null, 'cartoon foliage must not receive cutout PBR normal atlas');
+  assert.equal(flowersMat.map, null, 'cartoon flowers must not receive cutout PBR flower atlas');
+  assert.equal(flowersMat.aoMap, null, 'cartoon flowers must not receive cutout PBR AO atlas');
+
+  // Explicit custom upload still works and restores null baseline when cleared.
+  const customTex = new Three.DataTexture(new Uint8Array([200, 120, 80, 255]), 1, 1, Three.RGBAFormat);
+  overrides.setCustomChannel('flowers', 'albedo', {
+    texture: customTex,
+    fileName: 'custom.png',
+    previewDataUrl: 'data:image/png;base64,',
+    width: 1,
+    height: 1,
+  });
+  overrides.applyToGroup(asset.group, { bark: pack, foliage: pack, flowers: pack });
+  assert.equal(flowersMat.map, customTex, 'explicit custom albedo override should apply');
+
+  overrides.clearCustomChannel('flowers', 'albedo');
+  overrides.applyToGroup(asset.group, { bark: pack, foliage: pack, flowers: pack });
+  assert.equal(flowersMat.map, null, 'clearing custom albedo should restore null baseline on cartoon flowers');
+
+  asset.dispose();
+  dummyTex.dispose();
+  customTex.dispose();
+});

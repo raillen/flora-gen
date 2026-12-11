@@ -39,6 +39,8 @@
 - [x] Consolidar os 4 presets duplicados de Ipê (`Ipê-amarelo`, `Ipê-rosa`, `Ipê-roxo`, `Ipê-branco`) em um único modelo `Ipê` (catálogo enxugado para 31 árvores e 76 modelos em 8 categorias, preservando retrocompatibilidade de receitas JSON legadas), definir **Corolas 3D** (`flowerModel: 'corolla'`) como visualização inicial padrão para todas as árvores com flor e destacar o parâmetro **Cor das flores** em tempo real nos laboratórios de Árvores, Arbustos e Flores Botânicas, com suporte fiel em PBR e estilos estilizados/Cartoon.
 - [x] Implementar morfologia floral 3D botânica distinta por espécie para todas as 9 árvores floridas em `src/generators/vegetation/ornamental-flowers.ts` (`Ipê` em trombeta, `Jacarandá` em sino tubular bilabiado arqueado, `Flamboyant` com 5 pétalas unguiculadas + estandarte pintado + estames, `Cerejeira` com 5 pétalas chanfradas em coração + coroa de estames, `Quaresmeira` e `Manacá` em estrela de 5 pétalas obovadas arredondadas com estames dimórficos falciformes, `Magnólia` em cálice duplo de tépalas com cone central, `Paineira` com 5 pétalas recurvadas + coluna estaminal e `Acácia` em pompons globosos plumosos), além de silhuetas 2D específicas por espécie nos atlas PBR 2×2 (`pbr-engine.ts`) e aprimoramento botânico das 5 `Flores Botânicas` (`flower-generator.ts`) + correção da rugosidade fosca PBR (`nature-prop-mesh.ts`, `prop-pbr.ts`), validado com regressões em `tests/trees-p0-p1.test.ts`, `tests/pbr-engine.test.ts`, `tests/nature-props.test.ts` e close-ups WebGL.
 - [x] Diferenciar as 4 flores 3D das plantas aquáticas em `src/generators/vegetation/aquatic-asset.ts` (`Vitória-régia` em roseta ampla de múltiplos verticilos com cálice bordô, `Ninfeia` em estrela flutuante com 4 sépalas verdes planas, `Lótus` em taça de pétalas côncavas arredondadas com receptáculo de sementes e `Aguapé` em espiga de flores bilaterais voltadas para fora com tépala dorsal exibindo o olho azul-violeta e dourado), reconstruir flores de `Cacto Saguaro` e `Trepadeira` (+ pétalas arredondadas em `Vitória-Régia / Lótus`) em `wild-flora-generator.ts` e dotar as 9 árvores floridas de folhagem botânica autêntica por espécie em `pbr-engine.ts` + `botanical-textures-v4.ts` (frondes bipinadas em `Jacarandá`/`Flamboyant`/`Acácia`, folhas compostas palmadas em `Ipê`/`Paineira`, folhas de 3 nervuras em `Quaresmeira`/`Manacá`, serrilhadas em `Cerejeira` e obovadas brilhantes em `Magnólia`), validado com 132/132 testes (`aquatic.test.ts`, `pbr-engine.test.ts`, `nature-props.test.ts`) e inspeção WebGL em Chromium sem erros.
+- [x] Diferenciar as 9 flores 3D nos estilos estilizados (`Cartoon Cozy`, `Low-Poly`, `Toon`, `Voxel`, `Retrô PS1`) em `cartoon-geometry.ts` e `cartoon-tree.ts`, aprimorar flores V1 de arbustos e calêndulas do `Canteiro Cultivado` (`crop-generator.ts`), atualizar caches de miniaturas (`tree:v5`, `prop:v4`) e corrigir `MaterialOverrideManager.applyToGroup` (`material-overrides.ts`) para preservar o baseline sem textura de materiais estilizados sólidos (eliminando vazamento de atlas cutout preto sobre copas e flores em `Cartoon Cozy`), validado com 134/134 testes (`tests/trees-p0-p1.test.ts`) e inspeção WebGL em Chromium sem erros.
+- [x] Consolidar o foco exclusivo do roadmap em **plantas, verduras, legumes, frutas, flores e flora**: removida a categoria `Paisagens e Relevo` (`?props=landscapes`, `landscape-generator.ts` e slot `water`), retornando o estúdio a 76 modelos em 8 categorias e limpando todos os itens não botânicos (paisagens/relevo, mobiliário, arquitetura, veículos e infraestrutura) da lista de próximos modelos.
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural
@@ -72,31 +74,26 @@ Não recriar arquivos de vegetação na raiz de `src/rendering/` ou `src/ui/`, n
 
 As mudanças entregues estão no [changelog](CHANGELOG.md).
 
-## Expansão procedural de assets e ambientes (planejada)
+## Expansão procedural — Foco exclusivo em Plantas, Verduras, Legumes e Frutas
 
-138 famílias e composições. O [catálogo de expansão](docs/props/README.md) contém a fila de 25 prioridades, a distribuição e os guias. A [fundação técnica](docs/props/FUNDACAO_TECNICA.md) descreve contratos, seed, motores, LOD, exportação e critérios de validação; as [referências visuais](docs/props/REFERENCIAS_VISUAIS.md) orientam a qualidade artística. Todos os itens abaixo são propostas, não funcionalidades concluídas. Variantes são detalhadas nos guias.
+**Decisão de escopo**: o Flora Gen foca exclusivamente em **plantas, flores, verduras, legumes, frutas, ervas, árvores, arbustos, aquáticas, fungos/flora silvestre e composições botânicas**. Paisagens/relevo (terrenos, montanhas, cavernas, rios, lagos, praias, ilhas, cachoeiras, penhascos), mobiliário, edifícios, ruínas, infraestrutura, veículos e objetos urbanos foram excluídos da fila atual de criação e só serão reconsiderados em uma etapa futura, se desejado.
 
 ### Fundação mínima (pré-requisito)
 
-- [x] Contrato de asset, PRNG determinístico e receitas versionadas para árvores e arbustos, validados por testes e importação.
-- [ ] Conectores e superfícies de suporte para compor assets em cena.
+- [x] Contrato de asset, PRNG determinístico e receitas versionadas para árvores, arbustos, aquáticas e flora/lavoura, validados por testes e importação.
+- [ ] Conectores e superfícies de suporte para compor conjuntos botânicos (jardins, hortas, pomares e florestas) em cena.
 - [ ] Baseline visual, testes de geometria, LOD, desempenho e exportação.
 
-### P0 — Essencial (escopo Flora & Orgânicos concluído)
-
-[Instruções por gerador](docs/props/P0_ESSENCIAIS.md) — **Decisão de escopo**: o Flora Gen mantém apenas elementos de flora e natureza orgânica; itens artificiais/arquitetônicos (vasos, cercas, muros, portões, calçadas, ruas, escadas, rampas, pisos, plataformas e postes) estão fora do catálogo do produto.
+### P0 — Flora essencial (concluído)
 
 - [x] Árvores frondosas (geradores V8–V10 com fusão lenhosa, copa em lobos, 9 ornamentais floridas com `Ipê` unificado e cor floral personalizável, 6 frutíferas, 5 especiais e 7 estilos)
 - [x] Coníferas (`Pinheiro`, `Abeto`, `Cipreste`, `Araucária` e `Sequoia`, com `conifer-tree.ts`, atlas PBR de agulhas/escamas, 7 estilos e LOD 0–2)
 - [x] Arbustos (geradores V1–V3, 7 presets botânicos incluindo `Cerca viva`, 7 estilos e LOD 0–2)
 - [x] Flores (`?props=flowers` — `Margarida`, `Tulipa`, `Girassol`, `Rosa`, `Lírio` em `flower-generator.ts`)
 - [x] Gramíneas (`?props=grasses` — `Grama de Jardim`, `Capim-Alto`, `Tufo Seco`, `Capim-dos-Pampas`, `Junco / Taboa` em `grass-generator.ts`)
-- [x] Pedras naturais (`?props=rocks` — `Rocha de Campo`, `Seixos de Jardim`, `Rocha Estratificada`, `Afloramento Musgoso`, `Pedra de Rio` em `rock-generator.ts`)
 - [x] Cercas vivas (cobertas pelo preset botânico `Cerca viva` em `?props=shrubs`)
 
-### P1 — Alta reutilização (10/10 itens de Flora & Orgânicos concluídos)
-
-[Instruções por gerador](docs/props/P1_ALTA.md) — Mobiliário urbano e utilitários/recipientes artificiais ficam fora do escopo do Flora Gen.
+### P1 — Flora complementar e aquática (10/10 concluídos)
 
 - [x] Cogumelos (`?props=wild-flora` — `Cogumelos` em `wild-flora-generator.ts`)
 - [x] Samambaias (`?props=wild-flora` — `Samambaia` em `wild-flora-generator.ts`)
@@ -109,26 +106,8 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [x] Folhas caídas (`?props=wild-flora` — `Folhas Caídas` em `wild-flora-generator.ts`)
 - [x] Plantas aquáticas (`?props=aquatic` — laboratório dedicado com 7 espécies V1/V2, lagoa animada com reflexos/cáusticas/correnteza e compositor multi-exemplares em `aquatic-asset.ts` e `aquatic-lab.ts`, além de `Vitória-Régia / Lótus` em `?props=wild-flora`)
 
-### P2 — Temáticos (51)
+### P2 — Lavoura, horta e pomar já entregues (7/7 concluídos)
 
-[Instruções por gerador](docs/props/P2_TEMATICOS.md)
-
-- [ ] Mesas
-- [ ] Cadeiras
-- [ ] Bancos e banquetas
-- [ ] Sofás
-- [ ] Camas
-- [ ] Estantes
-- [ ] Armários
-- [ ] Cômodas
-- [ ] Balcões
-- [ ] Luminárias
-- [ ] Tapetes
-- [ ] Cortinas
-- [ ] Quadros e espelhos
-- [ ] Livros
-- [ ] Almofadas
-- [ ] Eletrodomésticos
 - [x] Plantações (`?props=crops` — `Plantações em Fileira` em `crop-generator.ts`)
 - [x] Hortaliças (`?props=crops` — `Hortaliças de Horta` em `crop-generator.ts`)
 - [x] Frutas (`?props=crops` — `Frutas de Colheita` em `crop-generator.ts`)
@@ -136,81 +115,35 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 - [x] Abóboras (`?props=crops` — `Abóboras e Morangas` em `crop-generator.ts`)
 - [x] Canteiros (`?props=crops` — `Canteiro Cultivado` em `crop-generator.ts`)
 - [x] Fardos de feno (`?props=crops` — `Fardos de Feno` em `crop-generator.ts`)
-- [ ] Espantalhos
-- [ ] Poços
-- [ ] Bebedouros
-- [ ] Carroças
-- [ ] Moinhos
-- [ ] Tochas e lanternas
-- [ ] Barracas de mercado
-- [ ] Placas medievais
-- [ ] Pilares
-- [ ] Arcos
-- [ ] Ruínas
-- [x] Cristais (`?props=rocks` — `Cristais e Drusas` em `rock-generator.ts`)
-- [ ] Altares
-- [ ] Lápides
-- [ ] Bandeiras e estandartes
-- [ ] Fogueiras
-- [ ] Pontes rústicas
-- [ ] Tendas
-- [ ] Máquinas de venda
-- [ ] Expositores
-- [ ] Letreiros
-- [ ] Tubulações
-- [ ] Dutos de ventilação
-- [ ] Tanques
-- [ ] Transformadores
-- [ ] Equipamentos de climatização
-- [ ] Andaimes
-- [ ] Barreiras
 
-### P3 — Complexos (20)
+### Próximos modelos para criar — Plantas, Verduras, Legumes e Frutas
 
-[Instruções por gerador](docs/props/P3_COMPLEXOS.md)
+- **Verduras, legumes e raízes (modelos dedicados)**
+  - [ ] Tomateiro (pé tutorado com cachos de tomates e folhas pinadas)
+  - [ ] Milharal / Pé de milho (colmo, folhas longas, espigas com palha e pendão)
+  - [ ] Brócolis e Couve-flor (floretes volumétricos e folhas basais)
+  - [ ] Berinjela e Pimentão (arbustos hortícolas com frutos pendentes)
+  - [ ] Alface, Couve e Repolho (rosetas folhosas detalhadas individuais)
+  - [ ] Cenoura, Beterraba, Rabanete, Batata, Cebola e Alho (raízes e bulbos com ramagem)
+  - [ ] Vagem / Feijão-de-corda e Ervilha (trepadeira com vagens pendentes)
+- **Frutas e frutíferas (plantas e frutos detalhados)**
+  - [ ] Videira / Parreira (cachos de uvas pendentes e gavinhas)
+  - [ ] Bananeira (pseudocaule, grandes folhas rasgadas e cacho de bananas com coração)
+  - [ ] Morangueiro (touceira rasteira com flores brancas e morangos pendentes)
+  - [ ] Melancia e Melão (rama rasteira com frutos listrados/rendados)
+  - [ ] Abacaxizeiro (roseta de folhas serrilhadas com fruto e coroa)
+  - [ ] Cajueiro, Goiabeira, Pitangueira e Coqueiro-anão com frutos detalhados
+- **Ervas aromáticas, temperos e medicinais**
+  - [ ] Manjericão, Alecrim, Hortelã, Salsinha/Coentro e Lavanda
+- **Flores, folhagens ornamentais e suculentas**
+  - [ ] Orquídea, Hibisco, Lavanda, Bromélia, Helicônia e Ave-do-paraíso
+  - [ ] Costela-de-adão (*Monstera*), Espada-de-são-jorge, Babosa (*Aloe vera*), Suculentas em roseta (*Echeveria*) e Bambu
+- **Composições exclusivamente botânicas**
+  - [ ] Jardins floridos
+  - [ ] Hortas e pomares compostos
+  - [ ] Florestas e bosques multi-espécies
 
-- [ ] Terrenos
-- [ ] Montanhas
-- [ ] Penhascos
-- [ ] Cavernas
-- [ ] Ilhas
-- [ ] Rios
-- [ ] Lagos
-- [ ] Cachoeiras
-- [ ] Praias
-- [ ] Pontes
-- [ ] Trilhos
-- [ ] Túneis
-- [ ] Redes de cabos
-- [ ] Automóveis
-- [ ] Caminhões
-- [ ] Motocicletas
-- [ ] Bicicletas
-- [ ] Barcos
-- [ ] Aeronaves
-- [ ] Robôs e drones
-
-### P4 — Composição de ambientes (15)
-
-[Instruções por gerador](docs/props/P4_AMBIENTES.md)
-
-- [ ] Jardins
-- [ ] Praças
-- [ ] Florestas
-- [ ] Fazendas
-- [ ] Acampamentos
-- [ ] Mercados
-- [ ] Vilas medievais
-- [ ] Quarteirões urbanos
-- [ ] Cidades
-- [ ] Masmorras
-- [ ] Castelos
-- [ ] Portos
-- [ ] Parques
-- [ ] Interiores completos
-- [ ] Dioramas
-
-A primeira entrega proposta é a árvore frondosa. A ordem artística das primeiras 25 famílias e as ondas de entrega estão no [índice do catálogo](docs/props/README.md). Marque um item concluído somente após implementação, revisão visual, testes e validação dos formatos de exportação.
+Marque um item concluído somente após implementação, revisão visual em WebGL, testes e validação dos formatos de exportação.
 
 ### Refinamento de vegetação antes da expansão (V5–V10 experimental)
 

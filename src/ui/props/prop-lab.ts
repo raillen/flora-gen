@@ -750,7 +750,7 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       const button = document.querySelector<HTMLButtonElement>(`.nature-preset-card[data-model="${variant}"]`);
       if (!button) return undefined;
       return {
-        key: `prop:v3:${category}:${variant}`,
+        key: `prop:v4:${category}:${variant}`,
         button,
         generate: () => {
           const previewRecipe = createNaturePropRecipe(variant);

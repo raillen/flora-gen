@@ -85,8 +85,8 @@ type SurfaceProfile =
 
 function resolveProfile(recipe: NaturePropRecipe, slot: PropMeshSlot): SurfaceProfile {
   if (recipe.style === 'hand-painted') return 'hand-painted';
-  if (slot === 'foliage' || slot === 'petals') return 'botanical-vein';
   const v = recipe.parameters.variant;
+  if (slot === 'foliage' || slot === 'petals') return 'botanical-vein';
   if (slot === 'soil') {
     return v === 'crystal-cluster' ? 'rock-granite' : 'soil';
   }
@@ -95,7 +95,9 @@ function resolveProfile(recipe: NaturePropRecipe, slot: PropMeshSlot): SurfacePr
   if (v === 'pebble' || v === 'river-stone' || v === 'crystal-cluster' || v === 'pumpkin' || v === 'fruit-harvest') {
     return 'rock-smooth';
   }
-  if (v === 'boulder' || v === 'mossy-outcrop') return 'rock-granite';
+  if (v === 'boulder' || v === 'mossy-outcrop') {
+    return 'rock-granite';
+  }
   if (v === 'fallen-log' || v === 'stump' || v === 'fallen-branch' || v === 'garden-bed' || v === 'hay-bale') {
     return 'organic-bark';
   }

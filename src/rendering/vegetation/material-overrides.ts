@@ -152,7 +152,14 @@ export function defaultSlotAdjustments(slotId: MaterialSlotId): MaterialSlotAdju
   const isRoughBase = slotId === 'bark' || slotId === 'soil' || slotId === 'surface';
   return {
     tintColor: '#ffffff',
-    roughness: slotId === 'bark' || slotId === 'soil' ? 0.92 : slotId === 'surface' ? 0.78 : slotId === 'foliage' ? 0.62 : 0.56,
+    roughness:
+      slotId === 'bark' || slotId === 'soil'
+        ? 0.92
+        : slotId === 'surface'
+          ? 0.78
+          : slotId === 'foliage'
+            ? 0.62
+            : 0.56,
     metalness: 0,
     normalScale: isRoughBase ? 1.05 : 0.85,
     repeat: 1,
@@ -341,8 +348,22 @@ export async function loadCustomTextureFromFile(
   };
 }
 
+interface MaterialBaseline {
+  map: Three.Texture | null;
+  normalMap: Three.Texture | null;
+  roughnessMap: Three.Texture | null;
+  aoMap: Three.Texture | null;
+  aoMapIntensity: number;
+  colorHex: number;
+  roughness: number;
+  metalness: number;
+  normalScaleX: number;
+  normalScaleY: number;
+}
+
 export class MaterialOverrideManager {
   private readonly states = new Map<MaterialSlotId, MaterialSlotState>();
+  private readonly baselines = new WeakMap<Three.MeshStandardMaterial, MaterialBaseline>();
   private resolution: 512 | 1024 = 512;
 
   getResolution(): 512 | 1024 {
@@ -430,10 +451,12 @@ export class MaterialOverrideManager {
   /**
    * Applies active custom textures and real-time PBR adjustments directly onto
    * live meshes inside a Three.js Group without rebuilding geometry.
+   * Preserves each material's generator-assigned baseline so untextured stylized
+   * modes (Cartoon, Low-Poly, Voxel, Toon, 3D corollas) never receive cutout atlases.
    */
   applyToGroup(
     group: Three.Object3D,
-    proceduralPacks: Partial<Record<MaterialSlotId, ProceduralSlotPack>>,
+    _proceduralPacks: Partial<Record<MaterialSlotId, ProceduralSlotPack>>,
   ): void {
     ensureAoUv2(group);
     group.traverse(object => {
@@ -441,50 +464,66 @@ export class MaterialOverrideManager {
       const slotId = resolveMeshSlotId(object.name);
       if (!slotId) return;
       const state = this.states.get(slotId);
-      const pack = proceduralPacks[slotId];
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
         if (!(material instanceof Three.MeshStandardMaterial)) continue;
-        const adj = state?.adjustments;
-        const customs = state?.customChannels;
 
-        // Bind custom or procedural PBR maps
-        const albedoTex = customs?.albedo?.texture ?? pack?.textures.albedo;
-        const normalTex = customs?.normal?.texture ?? pack?.textures.normal;
-        const roughTex = customs?.roughness?.texture ?? pack?.textures.roughness;
-        const aoTex = customs?.ao?.texture ?? pack?.textures.ao;
-
-        if (albedoTex && (customs?.albedo || !material.map)) {
-          material.map = albedoTex;
-        }
-        if (normalTex && (customs?.normal || !material.normalMap)) {
-          material.normalMap = normalTex;
-        }
-        if (roughTex && (customs?.roughness || !material.roughnessMap)) {
-          material.roughnessMap = roughTex;
-        }
-        if (aoTex) {
-          material.aoMap = aoTex;
-          material.aoMapIntensity = adj?.aoIntensity ?? defaultSlotAdjustments(slotId).aoIntensity;
+        let baseline = this.baselines.get(material);
+        if (!baseline) {
+          baseline = {
+            map: material.map,
+            normalMap: material.normalMap,
+            roughnessMap: material.roughnessMap,
+            aoMap: material.aoMap,
+            aoMapIntensity: material.aoMapIntensity,
+            colorHex: material.color.getHex(),
+            roughness: material.roughness,
+            metalness: material.metalness,
+            normalScaleX: material.normalScale.x,
+            normalScaleY: material.normalScale.y,
+          };
+          this.baselines.set(material, baseline);
         }
 
-        if (adj) {
-          if (adj.tintColor.toLowerCase() !== '#ffffff') {
-            material.color.set(adj.tintColor);
-          }
-          if (Math.abs(adj.roughness - defaultSlotAdjustments(slotId).roughness) > 0.01) {
-            material.roughness = adj.roughness;
-          }
-          material.metalness = adj.metalness;
+        if (!state) continue;
+
+        const def = defaultSlotAdjustments(slotId);
+        const adj = state.adjustments;
+        const customs = state.customChannels;
+
+        material.map = customs.albedo?.texture ?? baseline.map;
+        material.normalMap = customs.normal?.texture ?? baseline.normalMap;
+        material.roughnessMap = customs.roughness?.texture ?? baseline.roughnessMap;
+        material.aoMap = customs.ao?.texture ?? baseline.aoMap;
+        if (material.aoMap) {
+          material.aoMapIntensity =
+            Math.abs(adj.aoIntensity - def.aoIntensity) > 0.01 ? adj.aoIntensity : baseline.aoMapIntensity;
+        }
+
+        if (adj.tintColor.toLowerCase() !== def.tintColor.toLowerCase()) {
+          material.color.set(adj.tintColor);
+        } else {
+          material.color.setHex(baseline.colorHex);
+        }
+
+        material.roughness =
+          Math.abs(adj.roughness - def.roughness) > 0.01 ? adj.roughness : baseline.roughness;
+        material.metalness =
+          Math.abs(adj.metalness - def.metalness) > 0.01 ? adj.metalness : baseline.metalness;
+
+        if (Math.abs(adj.normalScale - def.normalScale) > 0.01) {
           material.normalScale.set(adj.normalScale, adj.normalScale);
-          if (Math.abs(adj.repeat - 1) > 0.01) {
-            for (const tex of [material.map, material.normalMap, material.roughnessMap, material.aoMap]) {
-              if (tex) {
-                tex.wrapS = Three.RepeatWrapping;
-                tex.wrapT = Three.RepeatWrapping;
-                tex.repeat.set(adj.repeat, adj.repeat);
-                tex.needsUpdate = true;
-              }
+        } else {
+          material.normalScale.set(baseline.normalScaleX, baseline.normalScaleY);
+        }
+
+        if (Math.abs(adj.repeat - 1) > 0.01) {
+          for (const tex of [material.map, material.normalMap, material.roughnessMap, material.aoMap]) {
+            if (tex) {
+              tex.wrapS = Three.RepeatWrapping;
+              tex.wrapT = Three.RepeatWrapping;
+              tex.repeat.set(adj.repeat, adj.repeat);
+              tex.needsUpdate = true;
             }
           }
         }

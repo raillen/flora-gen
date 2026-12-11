@@ -1820,7 +1820,7 @@ export function mountTreeLab(root: HTMLElement): void {
           : createSpeciesPresetParameters(species, 10),
       };
       return {
-        key: `tree:v4:${modelKey}`,
+        key: `tree:v5:${modelKey}`,
         button,
         generate: () => {
           const built = buildProceduralTextureFactory(previewRecipe, 256);
