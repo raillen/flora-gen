@@ -1,5 +1,6 @@
 import * as Three from 'three';
 import type { PlantMeshBuffers } from '../../core/geometry/mesh';
+import { clamp } from '../../core/geometry/vector';
 import type { NaturePropRecipe } from '../../model/assets/nature-prop';
 import { generateCropPropBuffers } from './crop-generator';
 import { generateFlowerPropBuffers } from './flower-generator';
@@ -232,22 +233,50 @@ export function createNaturePropAsset(
 
     const isThinBotanical = data.name === 'foliage' || data.name === 'petals';
     const tex = !isVoxel && !isCartoon && !isLowPoly ? getTextures?.(data.name) : undefined;
+    const variant = recipe.parameters.variant;
+    const subType = recipe.parameters.subType;
     const baseRough = recipe.parameters.surfaceRoughness;
+    const isMushroomCap = data.name === 'petals' && variant === 'mushroom';
+    const isBiolumMushroom = variant === 'mushroom' && subType === 'bioluminescent';
+    const isWoodBark =
+      data.name === 'surface' && (variant === 'fallen-log' || variant === 'stump' || variant === 'fallen-branch');
+    const isMossVelvet =
+      data.name === 'foliage'
+      && (variant === 'fallen-log'
+        || variant === 'stump'
+        || (variant === 'fallen-branch' && (!subType || subType === 'oak-gnarled' || subType === 'driftwood')));
+    const isLilyPad = data.name === 'foliage' && variant === 'water-lily';
+    const isDriedLeaf = data.name === 'foliage' && variant === 'leaf-litter';
+
     const slotRough =
       data.name === 'soil'
-        ? 0.92
-        : data.name === 'petals'
-          ? Math.max(0.76, baseRough)
-          : data.name === 'foliage'
-            ? Math.max(0.56, baseRough)
-            : baseRough;
+        ? variant === 'mushroom'
+          ? 0.72
+          : 0.90
+        : isMushroomCap
+          ? clamp(baseRough, 0.42, 0.80)
+          : data.name === 'petals'
+            ? Math.max(0.76, baseRough)
+            : isMossVelvet
+              ? 0.92
+              : isDriedLeaf
+                ? 0.82
+                : data.name === 'foliage'
+                  ? Math.max(0.50, baseRough)
+                  : baseRough;
     const hasRoughMap = !isRetro && Boolean(tex?.roughnessMap);
-    const isCrystalSurface = data.name === 'surface' && recipe.parameters.variant === 'crystal-cluster';
+    const isCrystalSurface = data.name === 'surface' && variant === 'crystal-cluster';
     const isWaxyBotanicalSurface =
       data.name === 'surface'
-      && (recipe.category === 'fruits' || recipe.category === 'vegetables' || recipe.parameters.variant === 'fruit-harvest' || recipe.parameters.variant === 'pumpkin' || recipe.parameters.variant === 'mushroom')
+      && (recipe.category === 'fruits'
+        || recipe.category === 'vegetables'
+        || variant === 'fruit-harvest'
+        || variant === 'pumpkin'
+        || (variant === 'fallen-branch' && subType === 'bamboo-cane'))
       && baseRough < 0.62;
-    const usePhysical = recipe.style === 'stylized' && (isCrystalSurface || isWaxyBotanicalSurface);
+    const isDewyAmanitaCap =
+      isMushroomCap && (!subType || subType === 'amanita' || subType === 'bolete') && recipe.style === 'stylized';
+    const usePhysical = recipe.style === 'stylized' && (isCrystalSurface || isWaxyBotanicalSurface || isDewyAmanitaCap);
 
     let material: Three.Material;
     if (isToon) {
@@ -265,17 +294,17 @@ export function createNaturePropAsset(
         normalMap: tex?.normalMap ?? null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: tex?.aoMap ?? null,
-        aoMapIntensity: isCrystalSurface ? 0.36 : 0.50,
+        aoMapIntensity: isCrystalSurface ? 0.36 : isDewyAmanitaCap ? 0.56 : 0.50,
         roughness: hasRoughMap ? 1.0 : slotRough,
         metalness: 0,
-        clearcoat: isCrystalSurface ? 0.36 : 0.10,
-        clearcoatRoughness: isCrystalSurface ? 0.14 : 0.26,
-        reflectivity: isCrystalSurface ? 0.72 : 0.42,
-        envMapIntensity: isCrystalSurface ? 0.42 : 0.28,
-        side: Three.FrontSide,
+        clearcoat: isCrystalSurface ? 0.36 : isDewyAmanitaCap ? 0.18 : 0.10,
+        clearcoatRoughness: isCrystalSurface ? 0.14 : isDewyAmanitaCap ? 0.32 : 0.26,
+        reflectivity: isCrystalSurface ? 0.72 : 0.44,
+        envMapIntensity: isCrystalSurface ? 0.42 : isDewyAmanitaCap ? 0.32 : 0.28,
+        side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (phys.normalMap) {
-        const ns = isCrystalSurface ? 0.45 : 0.58;
+        const ns = isCrystalSurface ? 0.45 : isDewyAmanitaCap ? 0.72 : 0.62;
         phys.normalScale.set(ns, ns);
       }
       material = phys;
@@ -287,7 +316,7 @@ export function createNaturePropAsset(
         normalMap: !isRetro && !isToon ? (tex?.normalMap ?? null) : null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: !isRetro ? (tex?.aoMap ?? null) : null,
-        aoMapIntensity: data.name === 'surface' ? 0.55 : data.name === 'soil' ? 0.52 : 0.34,
+        aoMapIntensity: isWoodBark ? 0.74 : isMossVelvet ? 0.68 : data.name === 'surface' ? 0.58 : data.name === 'soil' ? 0.60 : 0.42,
         // Three.js multiplies material.roughness * roughnessMap; keep multiplier at 1.0 when map already stores target roughness.
         roughness: isCartoon
           ? 0.78
@@ -299,19 +328,46 @@ export function createNaturePropAsset(
                 ? 1.0
                 : slotRough,
         metalness: 0,
-        envMapIntensity:
-          data.name === 'surface'
-            ? baseRough < 0.5
-              ? 0.48
-              : 0.24
-            : data.name === 'foliage'
-              ? 0.18
-              : 0.12,
+        emissive: isBiolumMushroom && (data.name === 'petals' || data.name === 'soil')
+          ? new Three.Color(recipe.parameters.accentColor)
+          : new Three.Color(0x000000),
+        emissiveIntensity: isBiolumMushroom ? (data.name === 'petals' ? 0.34 : 0.16) : 0,
+        envMapIntensity: isWoodBark
+          ? 0.22
+          : isMossVelvet
+            ? 0.10
+            : isLilyPad
+              ? 0.34
+              : data.name === 'surface'
+                ? baseRough < 0.5
+                  ? 0.48
+                  : 0.24
+                : data.name === 'foliage'
+                  ? isDriedLeaf
+                    ? 0.14
+                    : 0.22
+                  : 0.14,
         flatShading: isLowPoly || isRetro,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (std.normalMap) {
-        const ns = isHandPainted ? 0.55 : data.name === 'foliage' ? 0.78 : data.name === 'petals' ? 0.52 : 0.86;
+        const ns = isHandPainted
+          ? 0.55
+          : isWoodBark
+            ? 1.32
+            : isMossVelvet
+              ? 1.28
+              : isLilyPad
+                ? 1.18
+                : isDriedLeaf
+                  ? 1.12
+                  : data.name === 'soil'
+                    ? 1.05
+                    : data.name === 'foliage'
+                      ? 0.96
+                      : data.name === 'petals'
+                        ? 0.68
+                        : 0.92;
         std.normalScale.set(ns, ns);
       }
       material = std;

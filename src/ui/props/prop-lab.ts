@@ -8,6 +8,7 @@ import {
   NATURE_PROP_CATEGORY_META,
   NATURE_PROP_PRESETS,
   createNaturePropRecipe,
+  getNaturePropSubtypes,
   parseNaturePropRecipe,
 } from '../../model/assets/nature-prop';
 import type {
@@ -327,6 +328,19 @@ function createPropLabMarkup(category: NaturePropCategory): string {
 
       <form id="prop-form" class="tree-form" novalidate>
         <div class="nature-panel tab-content-stack" data-prop-panel="models">
+          <details id="prop-subtype-card" class="nature-card" open hidden>
+            <summary class="nature-card-head">
+              <span>Espécie / Variedade</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <label class="param-compact">
+                <span>Tipo botânico</span>
+                <select id="prop-subtype" aria-label="Espécie ou variedade botânica"></select>
+              </label>
+              <p id="prop-subtype-hint" class="flower-color-hint"></p>
+            </div>
+          </details>
           <div class="nature-catalog">${catalogButtons}</div>
           <details class="nature-card flower-color-card" open>
             <summary class="nature-card-head">
@@ -480,6 +494,10 @@ export function startNaturePropLab(category: NaturePropCategory): void {
   const primaryColorClearBtn = document.getElementById('prop-primary-color-clear') as HTMLButtonElement | null;
   const roughnessInput = requireControl<HTMLInputElement>('prop-surfaceRoughness');
   const windInput = document.getElementById('prop-wind-strength') as HTMLInputElement | null;
+  const subtypeCard = requireControl<HTMLDetailsElement>('prop-subtype-card');
+  const subtypeSelect = requireControl<HTMLSelectElement>('prop-subtype');
+  const subtypeHint = requireControl<HTMLElement>('prop-subtype-hint');
+  let renderedSubtypeVariant: NaturePropVariant | undefined;
 
   let recipe: NaturePropRecipe = createNaturePropRecipe(meta.defaultVariant);
   let activeAsset: NaturePropAsset | undefined;
@@ -524,9 +542,30 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       card.setAttribute('aria-pressed', String(active));
     }
 
+    const subtypes = getNaturePropSubtypes(recipe.parameters.variant);
+    let activeSubtypeLabel = '';
+    if (subtypes.length > 0) {
+      subtypeCard.hidden = false;
+      if (renderedSubtypeVariant !== recipe.parameters.variant) {
+        subtypeSelect.innerHTML = subtypes
+          .map(opt => `<option value="${opt.id}">${opt.label}</option>`)
+          .join('');
+        renderedSubtypeVariant = recipe.parameters.variant;
+      }
+      const activeSub = subtypes.find(opt => opt.id === recipe.parameters.subType) ?? subtypes[0]!;
+      subtypeSelect.value = activeSub.id;
+      subtypeHint.textContent = activeSub.subtitle;
+      activeSubtypeLabel = activeSub.label;
+    } else {
+      subtypeCard.hidden = true;
+      renderedSubtypeVariant = undefined;
+    }
+
     const preset = NATURE_PROP_PRESETS[recipe.parameters.variant];
     const styleLabel = getStyleDisplayLabel(recipe.style);
-    subtitle.textContent = `${preset.label} · ${styleLabel}`;
+    subtitle.textContent = activeSubtypeLabel
+      ? `${preset.label} · ${activeSubtypeLabel} · ${styleLabel}`
+      : `${preset.label} · ${styleLabel}`;
     if (styleLabelEl) styleLabelEl.textContent = styleLabel;
     syncShaderPopoverSelection(recipe.style);
   }
@@ -602,6 +641,10 @@ export function startNaturePropLab(category: NaturePropCategory): void {
     }
     next.seed = seed;
     next.lod = Number(lodSelect.value) as 0 | 1 | 2;
+    const subtypes = getNaturePropSubtypes(next.parameters.variant);
+    if (subtypes.length > 0 && subtypeSelect.value) {
+      next.parameters.subType = subtypeSelect.value;
+    }
     next.parameters.primaryColor = primaryColorInput.value;
     next.parameters.secondaryColor = secondaryColorInput.value;
     next.parameters.accentColor = accentColorInput.value;
@@ -740,8 +783,27 @@ export function startNaturePropLab(category: NaturePropCategory): void {
     if (quickFlowerColorInput) quickFlowerColorInput.value = primaryColorInput.value;
   });
 
+  subtypeSelect.addEventListener('change', event => {
+    event.stopPropagation();
+    const subtypes = getNaturePropSubtypes(recipe.parameters.variant);
+    const chosen = subtypes.find(opt => opt.id === subtypeSelect.value);
+    if (!chosen) return;
+    const next = structuredClone(recipe);
+    next.parameters.subType = chosen.id;
+    if (chosen.colors) {
+      next.parameters.primaryColor = chosen.colors.primary;
+      next.parameters.secondaryColor = chosen.colors.secondary;
+      next.parameters.accentColor = chosen.colors.accent;
+    }
+    recipe = next;
+    syncFormFromRecipe();
+    rebuildProp(true, true);
+  });
+
   const resetPropFlowerColor = (): void => {
-    const nativeHex = NATURE_PROP_PRESETS[recipe.parameters.variant].parameters.primaryColor;
+    const subtypes = getNaturePropSubtypes(recipe.parameters.variant);
+    const activeSub = subtypes.find(opt => opt.id === recipe.parameters.subType);
+    const nativeHex = activeSub?.colors?.primary ?? NATURE_PROP_PRESETS[recipe.parameters.variant].parameters.primaryColor;
     syncPropFlowerColor(nativeHex, true);
   };
   quickFlowerClearBtn?.addEventListener('click', resetPropFlowerColor);
@@ -850,7 +912,7 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       const button = document.querySelector<HTMLButtonElement>(`.nature-preset-card[data-model="${variant}"]`);
       if (!button) return undefined;
       return {
-        key: `prop:v6:${category}:${variant}`,
+        key: `prop:v8:${category}:${variant}`,
         button,
         generate: () => {
           const previewRecipe = createNaturePropRecipe(variant);

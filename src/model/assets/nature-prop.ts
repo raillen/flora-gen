@@ -90,8 +90,20 @@ export type NaturePropVariant = typeof naturePropVariants[number];
 export const naturePropStyles = shrubArtStyles;
 export type NaturePropStyle = ShrubArtStyle;
 
+export interface NaturePropSubtypeOption {
+  readonly id: string;
+  readonly label: string;
+  readonly subtitle: string;
+  readonly colors?: {
+    readonly primary: string;
+    readonly secondary: string;
+    readonly accent: string;
+  };
+}
+
 export interface NaturePropParameters {
   variant: NaturePropVariant;
+  subType?: string;
   width: number;
   height: number;
   depth: number;
@@ -302,6 +314,239 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
     },
   },
 };
+
+export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly NaturePropSubtypeOption[]>> = {
+  mushroom: [
+    {
+      id: 'amanita',
+      label: 'Amanita Muscaria',
+      subtitle: 'Chapéu rubro abobadado com verrugas brancas em 3D, anel e volva bulbosa',
+      colors: { primary: '#c42b22', secondary: '#e6dcc8', accent: '#f6f2e8' },
+    },
+    {
+      id: 'bolete',
+      label: 'Porcini / Boleto',
+      subtitle: 'Haste robusta em barril com chapéu castanho almofadado e poros amarelos',
+      colors: { primary: '#8c5328', secondary: '#dfc8a4', accent: '#c9b44c' },
+    },
+    {
+      id: 'chanterelle',
+      label: 'Cantarelo Dourado',
+      subtitle: 'Chapéu em funil ondulado com falsas lamelas decorrentes sobre o talo',
+      colors: { primary: '#e39d1e', secondary: '#e9ba42', accent: '#f7d972' },
+    },
+    {
+      id: 'morel',
+      label: 'Morchella (Colmeia)',
+      subtitle: 'Cabeça cônica esculpida em favos profundos sobre haste creme granulada',
+      colors: { primary: '#6d4c32', secondary: '#e2d4b8', accent: '#3d2818' },
+    },
+    {
+      id: 'inkcap',
+      label: 'Chapéu-de-Tinta (Coprinus)',
+      subtitle: 'Grupo alto e esbelto de cúpulas plissadas em sino com borda escura',
+      colors: { primary: '#d4ccbc', secondary: '#ebe6dc', accent: '#2e2a28' },
+    },
+    {
+      id: 'bioluminescent',
+      label: 'Mycena Bioluminescente',
+      subtitle: 'Agrupamento delicado de chapéus translúcidos ciano-esmeralda brilhantes',
+      colors: { primary: '#22c4a6', secondary: '#76e8d4', accent: '#a8fff0' },
+    },
+  ],
+  cactus: [
+    {
+      id: 'saguaro',
+      label: 'Saguaro Colunar',
+      subtitle: 'Coluna alta costelada com braços curvos, espinhos e flores no ápice',
+      colors: { primary: '#48793b', secondary: '#2c4f24', accent: '#f4c848' },
+    },
+    {
+      id: 'prickly-pear',
+      label: 'Palma / Opuntia',
+      subtitle: 'Raquetes carnudas ramificadas com espinhos, flores vibrantes e figos-da-índia',
+      colors: { primary: '#4f8540', secondary: '#345e29', accent: '#e03e6b' },
+    },
+    {
+      id: 'barrel',
+      label: 'Cacto Barril Dourado',
+      subtitle: 'Globo fortemente costelado com aréolas douradas, coroa lanosa e brotos laterais',
+      colors: { primary: '#447a38', secondary: '#2b5222', accent: '#eab62c' },
+    },
+    {
+      id: 'organ-pipe',
+      label: 'Mandacaru / Órgão',
+      subtitle: 'Candelabro de múltiplas colunas arqueadas saindo da mesma base lenhosa',
+      colors: { primary: '#3d7444', secondary: '#244b2b', accent: '#f5ead6' },
+    },
+    {
+      id: 'agave-succulent',
+      label: 'Agave / Suculenta',
+      subtitle: 'Roseta arquitetônica de folhas carnudas azul-esverdeadas com espinhos marginais',
+      colors: { primary: '#4b8676', secondary: '#2c594e', accent: '#c9a66b' },
+    },
+  ],
+  'fallen-log': [
+    {
+      id: 'broken-splintered',
+      label: 'Quebrado com Lascas',
+      subtitle: 'Extremidades rompidas com lascas 3D irregulares, musgo aderente e orelhas-de-pau',
+      colors: { primary: '#664a34', secondary: '#b89468', accent: '#446d28' },
+    },
+    {
+      id: 'cut-mossy',
+      label: 'Serrado Musgoso',
+      subtitle: 'Corte com anéis concêntricos, fissuras radiais e manto espesso de musgo',
+      colors: { primary: '#5e4532', secondary: '#c7a474', accent: '#3e6e24' },
+    },
+    {
+      id: 'hollow-log',
+      label: 'Tronco Oco',
+      subtitle: 'Cavidade interna escurecida com borda lascada, musgo e fungos laterais',
+      colors: { primary: '#573f2c', secondary: '#9a7852', accent: '#48732a' },
+    },
+  ],
+  stump: [
+    {
+      id: 'fresh-cut',
+      label: 'Toco Serrado com Anéis',
+      subtitle: 'Corte com borda de casca fechada, anéis concêntricos, rachaduras e entalhe',
+      colors: { primary: '#644932', secondary: '#c9a472', accent: '#48762c' },
+    },
+    {
+      id: 'splintered-storm',
+      label: 'Quebrado por Tempestade',
+      subtitle: 'Coroa irregular de lascas altas de madeira rompida e raízes aparentes',
+      colors: { primary: '#5c432e', secondary: '#b89062', accent: '#426e28' },
+    },
+    {
+      id: 'mossy-ancient',
+      label: 'Toco Antigo Musgoso',
+      subtitle: 'Miolo deprimido desgastado, manto de musgo sobre raízes, samambaias e fungos',
+      colors: { primary: '#543f2d', secondary: '#967752', accent: '#3d6e24' },
+    },
+  ],
+  'water-lily': [
+    {
+      id: 'victoria',
+      label: 'Vitória-Régia Amazônica',
+      subtitle: 'Discos flutuantes com nervuras radiais, borda vertical elevada e flor multicamadas',
+      colors: { primary: '#3d7d34', secondary: '#6b2f35', accent: '#f4c9d8' },
+    },
+    {
+      id: 'lotus',
+      label: 'Lótus Sagrado (Nelumbo)',
+      subtitle: 'Folhas peltadas côncavas com flor elevada em taça de pétalas arredondadas',
+      colors: { primary: '#45824b', secondary: '#2b5932', accent: '#f07aa6' },
+    },
+    {
+      id: 'nymphaea',
+      label: 'Nenúfar Clássico',
+      subtitle: 'Folhas flutuantes recortadas em V sem sobreposição com flores em estrela côncava',
+      colors: { primary: '#397830', secondary: '#23501c', accent: '#f6d8e4' },
+    },
+  ],
+  vine: [
+    {
+      id: 'ivy',
+      label: 'Hera Inglesa (Hedera)',
+      subtitle: 'Cortina densa de folhas lobadas verde-escuras com nervuras claras e raízes aéreas',
+      colors: { primary: '#356e2a', secondary: '#4c3824', accent: '#9cc95e' },
+    },
+    {
+      id: 'wisteria',
+      label: 'Glicínia (Wisteria)',
+      subtitle: 'Ramos lenhosos retorcidos com folhas pinadas e cachos pendentes lilás',
+      colors: { primary: '#457c32', secondary: '#5a422c', accent: '#9a72dc' },
+    },
+    {
+      id: 'bougainvillea',
+      label: 'Primavera / Buganvília',
+      subtitle: 'Ramos arqueados carregados de brácteas magenta vibrantes em cachos densos',
+      colors: { primary: '#3c742b', secondary: '#59402c', accent: '#d92678' },
+    },
+    {
+      id: 'monstera-philodendron',
+      label: 'Costela-de-Adão / Filodendro',
+      subtitle: 'Trepadeira tropical robusta com raízes aéreas e grandes folhas fenestradas',
+      colors: { primary: '#2d6e36', secondary: '#466434', accent: '#75a84c' },
+    },
+    {
+      id: 'morning-glory',
+      label: 'Ipomeia / Campainha',
+      subtitle: 'Ramos finos volúveis com folhas em coração, gavinhas e flores em trombeta',
+      colors: { primary: '#42842e', secondary: '#4f6e28', accent: '#5a6ce6' },
+    },
+  ],
+  'fallen-branch': [
+    {
+      id: 'oak-gnarled',
+      label: 'Carvalho / Floresta',
+      subtitle: 'Galho retorcido multi-nível com nós, quebra lascada, raminhos finos e musgo',
+      colors: { primary: '#634832', secondary: '#a8845c', accent: '#48762c' },
+    },
+    {
+      id: 'birch-pale',
+      label: 'Bétula / Casca Clara',
+      subtitle: 'Ramo claro esguio com lenticelas escuras, forquilhas delicadas e folhas secas',
+      colors: { primary: '#d4cdc0', secondary: '#4c4238', accent: '#c9882c' },
+    },
+    {
+      id: 'pine-conifer',
+      label: 'Pinheiro com Pinhas',
+      subtitle: 'Ramo resinoso de conífera com tufos de acículas verdes e pinhas esculpidas',
+      colors: { primary: '#6e4630', secondary: '#8c5a34', accent: '#366b2c' },
+    },
+    {
+      id: 'driftwood',
+      label: 'Madeira de Deriva',
+      subtitle: 'Galho prateado retorcido e esculpido pela água com pontas desgastadas',
+      colors: { primary: '#9e9588', secondary: '#766e64', accent: '#5e7348' },
+    },
+    {
+      id: 'bamboo-cane',
+      label: 'Bambu Quebrado',
+      subtitle: 'Colmo segmentado com nós salientes, ponta lascada e brotos foliares finos',
+      colors: { primary: '#7a9442', secondary: '#b8aa64', accent: '#447a2e' },
+    },
+  ],
+  'leaf-litter': [
+    {
+      id: 'autumn-mix',
+      label: 'Mix de Outono (Bordo e Carvalho)',
+      subtitle: 'Tapete variado de folhas de bordo, carvalho e bétula em tons outonais e galhos',
+      colors: { primary: '#b84c20', secondary: '#5c4128', accent: '#dea02c' },
+    },
+    {
+      id: 'maple-palmate',
+      label: 'Folhas de Bordo (Acer)',
+      subtitle: 'Folhas palmadas de 5 pontas com pecíolos longos em escarlate, cobre e ouro',
+      colors: { primary: '#c4321e', secondary: '#5e3d24', accent: '#e69828' },
+    },
+    {
+      id: 'oak-acorns',
+      label: 'Carvalho com Bolotas',
+      subtitle: 'Folhas lobadas sinuosas de carvalho acompanhadas por bolotas 3D com cúpula',
+      colors: { primary: '#9c5624', secondary: '#5a3d24', accent: '#cfa042' },
+    },
+    {
+      id: 'tropical-fronds',
+      label: 'Folhagem Tropical Seca',
+      subtitle: 'Folhas largas rasgadas, folíolos de palmeira e folhas cordadas da mata úmida',
+      colors: { primary: '#687830', secondary: '#5e462c', accent: '#a87d34' },
+    },
+    {
+      id: 'pine-needles',
+      label: 'Acículas de Pinheiro e Pinhas',
+      subtitle: 'Manto de agulhas cruzadas de pinheiro com pinhas 3D e lascas de casca',
+      colors: { primary: '#9e5828', secondary: '#5c3c22', accent: '#c9883c' },
+    },
+  ],
+};
+
+export function getNaturePropSubtypes(variant: NaturePropVariant): readonly NaturePropSubtypeOption[] {
+  return NATURE_PROP_SUBTYPES[variant] ?? [];
+}
 
 export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta> = {
   // ---- Flores Botânicas (5) ----
@@ -523,13 +768,14 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'mushroom',
     category: 'wild-flora',
     label: 'Cogumelos',
-    subtitle: 'Grupo florestal com chapéus cônicos, lamelas inferiores e pintas',
+    subtitle: 'Grupo florestal sem colisões com 6 espécies botânicas configuráveis',
     seed: 'FG-WILD-MUSH',
     parameters: {
       variant: 'mushroom',
-      width: 0.56,
+      subType: 'amanita',
+      width: 0.62,
       height: 0.42,
-      depth: 0.52,
+      depth: 0.56,
       irregularity: 0.40,
       formFactor: 0.58,
       accentFactor: 0.85,
@@ -544,7 +790,7 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'fern',
     category: 'wild-flora',
     label: 'Samambaia',
-    subtitle: 'Roseta de frondes pinadas arqueadas com folíolos individuais',
+    subtitle: 'Roseta de frondes pinadas arqueadas com folíolos individuais e báculos',
     seed: 'FG-WILD-FERN',
     parameters: {
       variant: 'fern',
@@ -564,11 +810,12 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
   cactus: {
     variant: 'cactus',
     category: 'wild-flora',
-    label: 'Cacto Saguaro',
-    subtitle: 'Coluna costelada desértica com braços curvos e flores no topo',
+    label: 'Cactos e Suculentas',
+    subtitle: 'Saguaro, palma opuntia, barril dourado, mandacaru e agave em 3D',
     seed: 'FG-WILD-CACT',
     parameters: {
       variant: 'cactus',
+      subType: 'saguaro',
       width: 1.15,
       height: 2.45,
       depth: 0.85,
@@ -586,10 +833,11 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'fallen-log',
     category: 'wild-flora',
     label: 'Tronco Caído',
-    subtitle: 'Madeira de floresta tombada com casca rugosa, nós e musgo',
+    subtitle: 'Madeira tombada com extremidades lascadas/serradas e musgo aderente',
     seed: 'FG-WILD-LOG',
     parameters: {
       variant: 'fallen-log',
+      subType: 'broken-splintered',
       width: 2.85,
       height: 0.58,
       depth: 0.82,
@@ -598,7 +846,7 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       accentFactor: 0.72,
       detailCount: 4,
       primaryColor: '#664a34',
-      secondaryColor: '#b5936a',
+      secondaryColor: '#b89468',
       accentColor: '#446d28',
       surfaceRoughness: 0.90,
     },
@@ -607,10 +855,11 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'stump',
     category: 'wild-flora',
     label: 'Toco com Raízes',
-    subtitle: 'Base cortada com raízes tubulares, anéis de crescimento e brotos',
+    subtitle: 'Base cortada ou lascada com anéis concêntricos, musgo e raízes firmes',
     seed: 'FG-WILD-STUMP',
     parameters: {
       variant: 'stump',
+      subType: 'fresh-cut',
       width: 1.18,
       height: 0.74,
       depth: 1.12,
@@ -619,7 +868,7 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       accentFactor: 0.64,
       detailCount: 6,
       primaryColor: '#644932',
-      secondaryColor: '#c4a070',
+      secondaryColor: '#c9a472',
       accentColor: '#48762c',
       surfaceRoughness: 0.88,
     },
@@ -628,20 +877,21 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'water-lily',
     category: 'wild-flora',
     label: 'Vitória-Régia / Lótus',
-    subtitle: 'Folhas flutuantes recortadas em V com flor de lótus multicamadas',
+    subtitle: 'Folhas flutuantes radiais sem colisões com flor de lótus multicamadas',
     seed: 'FG-WILD-LILY',
     parameters: {
       variant: 'water-lily',
-      width: 1.45,
+      subType: 'victoria',
+      width: 1.65,
       height: 0.24,
-      depth: 1.38,
+      depth: 1.55,
       irregularity: 0.34,
       formFactor: 0.58,
       accentFactor: 0.88,
-      detailCount: 7,
-      primaryColor: '#3a7a30',
-      secondaryColor: '#25521d',
-      accentColor: '#f27aa8',
+      detailCount: 5,
+      primaryColor: '#3d7d34',
+      secondaryColor: '#6b2f35',
+      accentColor: '#f4c9d8',
       surfaceRoughness: 0.52,
     },
   },
@@ -649,10 +899,11 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'vine',
     category: 'wild-flora',
     label: 'Trepadeira',
-    subtitle: 'Cortina de ramos sinuosos com folhas de hera e flores delicadas',
+    subtitle: 'Hera, glicínia, primavera, costela-de-adão e ipomeia em cortina 3D',
     seed: 'FG-WILD-VINE',
     parameters: {
       variant: 'vine',
+      subType: 'ivy',
       width: 1.55,
       height: 2.15,
       depth: 0.45,
@@ -660,9 +911,9 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       formFactor: 0.62,
       accentFactor: 0.65,
       detailCount: 12,
-      primaryColor: '#3a7a2c',
+      primaryColor: '#356e2a',
       secondaryColor: '#4c3824',
-      accentColor: '#e67cb2',
+      accentColor: '#9cc95e',
       surfaceRoughness: 0.60,
     },
   },
@@ -670,20 +921,21 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'fallen-branch',
     category: 'wild-flora',
     label: 'Galho Caído',
-    subtitle: 'Ramo bifurcado de floresta com forquilhas e musgo natural',
+    subtitle: 'Carvalho, bétula, pinheiro com pinhas, madeira de deriva e bambu',
     seed: 'FG-WILD-BRNCH',
     parameters: {
       variant: 'fallen-branch',
+      subType: 'oak-gnarled',
       width: 1.95,
       height: 0.34,
       depth: 0.92,
       irregularity: 0.60,
       formFactor: 0.52,
-      accentFactor: 0.35,
+      accentFactor: 0.45,
       detailCount: 5,
-      primaryColor: '#6d5038',
-      secondaryColor: '#987a58',
-      accentColor: '#4c7b2e',
+      primaryColor: '#634832',
+      secondaryColor: '#a8845c',
+      accentColor: '#48762c',
       surfaceRoughness: 0.88,
     },
   },
@@ -691,10 +943,11 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
     variant: 'leaf-litter',
     category: 'wild-flora',
     label: 'Folhas Caídas',
-    subtitle: 'Tapete outonal de folhas enroladas em 3D e gravetos no solo',
+    subtitle: 'Folhas 3D detalhadas de bordo, carvalho com bolotas, tropicais e pinheiro',
     seed: 'FG-WILD-LEAF',
     parameters: {
       variant: 'leaf-litter',
+      subType: 'autumn-mix',
       width: 1.65,
       height: 0.22,
       depth: 1.65,
@@ -702,9 +955,9 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       formFactor: 0.68,
       accentFactor: 0.72,
       detailCount: 14,
-      primaryColor: '#b85c24',
+      primaryColor: '#b84c20',
       secondaryColor: '#5c4128',
-      accentColor: '#d9982c',
+      accentColor: '#dea02c',
       surfaceRoughness: 0.74,
     },
   },
@@ -1298,9 +1551,19 @@ export function parseNaturePropRecipe(value: unknown): NaturePropRecipe {
     throw new Error('Cores ou rugosidade inválidas na receita.');
   }
 
+  const subtypes = getNaturePropSubtypes(variant);
+  let resolvedSubType = NATURE_PROP_PRESETS[variant].parameters.subType;
+  if (raw.subType !== undefined) {
+    if (typeof raw.subType !== 'string' || (subtypes.length > 0 && !subtypes.some(opt => opt.id === raw.subType))) {
+      throw new Error(`Subtipo inválido para ${variant}: ${String(raw.subType)}`);
+    }
+    resolvedSubType = raw.subType;
+  }
+
   const parsed: NaturePropParameters = {
     ...NATURE_PROP_PRESETS[variant].parameters,
     variant,
+    ...(resolvedSubType ? { subType: resolvedSubType } : {}),
     primaryColor: raw.primaryColor,
     secondaryColor: raw.secondaryColor,
     accentColor: raw.accentColor,

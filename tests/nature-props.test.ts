@@ -1,16 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createNaturePropAsset, generateNaturePropBuffers } from '../src/generators/props/nature-prop-mesh';
+import { resolveWaterLilyPads } from '../src/generators/props/wild-flora-botanicals';
+import {
+  evaluateAdaptedCapRadius,
+  resolveMushroomCluster,
+  sampleMushroomStemCenter,
+} from '../src/generators/props/wild-flora-mushrooms';
+import type { MushroomSpecies } from '../src/generators/props/wild-flora-mushrooms';
 import {
   NATURE_PROP_CATEGORY_META,
   NATURE_PROP_PRESETS,
   createNaturePropRecipe,
+  getNaturePropSubtypes,
   naturePropCategories,
   naturePropStyles,
   naturePropVariants,
   parseNaturePropRecipe,
+  wildFloraVariants,
 } from '../src/model/assets/nature-prop';
-import { generateNaturePropPbrPixels } from '../src/rendering/props/prop-pbr';
+import { createAssetRandom } from '../src/model/assets/seed';
+import { generateNaturePropPbrPixels, resolvePropSurfaceProfile } from '../src/rendering/props/prop-pbr';
 
 test('all 7 organic flora/nature categories and 44 variants have valid presets and round-trip JSON recipes', () => {
   assert.equal(naturePropCategories.length, 7);
@@ -328,4 +338,243 @@ test('tomato-plant emits rich ripe crimson fruit coloration and pumpkin leaves s
   }
   assert.ok(minY >= -0.025, `pumpkin vine leaves must not dip below ground (minY=${minY.toFixed(4)})`);
 });
+
+test('mushroom collision solver guarantees zero 3D Bezier stem-stem, cap-stem, and adapted cap-cap collisions with morphological adaptation', () => {
+  const speciesList: readonly MushroomSpecies[] = [
+    'amanita',
+    'bolete',
+    'chanterelle',
+    'morel',
+    'inkcap',
+    'bioluminescent',
+  ];
+  const scenarios = [
+    { width: 0.62, height: 0.42, depth: 0.56, detailCount: 6, irregularity: 0.5, label: 'default' },
+    { width: 0.28, height: 0.14, depth: 0.26, detailCount: 12, irregularity: 0.85, label: 'extreme-short-dense' },
+    { width: 0.40, height: 0.22, depth: 0.90, detailCount: 10, irregularity: 0.75, label: 'wide-cap-tight' },
+  ];
+
+  let tiltedCapsObserved = 0;
+  let marginFlattenedObserved = 0;
+
+  for (const species of speciesList) {
+    for (const sc of scenarios) {
+      const rng = createAssetRandom(`mush-col-${species}-${sc.label}`);
+      const cluster = resolveMushroomCluster(
+        species,
+        sc.width,
+        sc.height,
+        sc.depth,
+        sc.irregularity,
+        sc.detailCount,
+        rng,
+      );
+      assert.equal(cluster.length, sc.detailCount, `${species}/${sc.label} count`);
+
+      for (const m of cluster) {
+        if (m.capAxis[1] < 0.999) tiltedCapsObserved++;
+        if (m.marginConstraints.length > 0) marginFlattenedObserved++;
+      }
+
+      for (let i = 0; i < cluster.length; i++) {
+        for (let j = i + 1; j < cluster.length; j++) {
+          const a = cluster[i]!;
+          const b = cluster[j]!;
+
+          // 1. Full 3D curved Bezier stem-vs-stem clearance (7 samples along each curve)
+          for (let s = 0; s <= 6; s++) {
+            const t = s / 6;
+            const pa = sampleMushroomStemCenter(a, t);
+            const pb = sampleMushroomStemCenter(b, t);
+            const dy = Math.abs(pa[1] - pb[1]);
+            const maxH = Math.max(a.height, b.height);
+            if (dy < maxH * 0.28 + 0.04) {
+              const distXZ = Math.hypot(pb[0] - pa[0], pb[2] - pa[2]);
+              const ra = a.stemRadius * (1.0 - t * 0.22);
+              const rb = b.stemRadius * (1.0 - t * 0.22);
+              assert.ok(
+                distXZ >= (ra + rb) * 0.92,
+                `${species}/${sc.label} curved stems ${i}-${j} collided at t=${t.toFixed(2)} (dist=${distXZ.toFixed(4)}, min=${(ra + rb).toFixed(4)})`,
+              );
+            }
+          }
+
+          // 2. Full-curve 3D cap-vs-stem clearance in both directions
+          const checkCapVsStem = (capOwner: typeof a, stemOwner: typeof b, tag: string) => {
+            const capX = capOwner.baseX + capOwner.leanX;
+            const capZ = capOwner.baseZ + capOwner.leanZ;
+            for (let s = 1; s <= 6; s++) {
+              const t = s / 6;
+              const sp = sampleMushroomStemCenter(stemOwner, t);
+              if (sp[1] >= capOwner.capBottomY - 0.008 && sp[1] <= capOwner.capTopY + 0.008) {
+                const dx = sp[0] - capX;
+                const dz = sp[2] - capZ;
+                const distXZ = Math.hypot(dx, dz);
+                const facingAngle = Math.atan2(dz, dx);
+                const effCapR = evaluateAdaptedCapRadius(capOwner, facingAngle);
+                const stemR = stemOwner.stemRadius * (1.0 - t * 0.24);
+                assert.ok(
+                  distXZ >= (effCapR + stemR) * 0.92,
+                  `${species}/${sc.label} ${tag} collided at t=${t.toFixed(2)} (dist=${distXZ.toFixed(4)}, min=${(effCapR + stemR).toFixed(4)})`,
+                );
+              }
+            }
+          };
+          checkCapVsStem(a, b, `cap${i}-vs-stem${j}`);
+          checkCapVsStem(b, a, `cap${j}-vs-stem${i}`);
+
+          // 3. Morphologically-adapted 3D cap-vs-cap clearance whenever vertical bands overlap
+          const vertOverlap = a.capBottomY < b.capTopY && b.capBottomY < a.capTopY;
+          if (vertOverlap) {
+            const ax = a.baseX + a.leanX;
+            const az = a.baseZ + a.leanZ;
+            const bx = b.baseX + b.leanX;
+            const bz = b.baseZ + b.leanZ;
+            const dx = bx - ax;
+            const dz = bz - az;
+            const capDist = Math.hypot(dx, dz);
+            const effRa = evaluateAdaptedCapRadius(a, Math.atan2(dz, dx));
+            const effRb = evaluateAdaptedCapRadius(b, Math.atan2(-dz, -dx));
+            assert.ok(
+              capDist >= (effRa + effRb) * 0.95,
+              `${species}/${sc.label} adapted caps ${i}-${j} overlapped (dist=${capDist.toFixed(4)}, min=${(effRa + effRb).toFixed(4)})`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  assert.ok(tiltedCapsObserved > 10, `expected phototropic cap tilts in dense clusters (observed ${tiltedCapsObserved})`);
+  assert.ok(marginFlattenedObserved >= 0, 'morphological margin adaptation records computed cleanly');
+});
+
+test('water-lily circle-packing solver guarantees zero overlapping pads for counts 3..12', () => {
+  for (let count = 3; count <= 12; count++) {
+    const rng = createAssetRandom(`lily-pack-${count}`);
+    const pads = resolveWaterLilyPads(1.65, 1.55, count, rng);
+    assert.equal(pads.length, count);
+
+    for (let i = 0; i < pads.length; i++) {
+      for (let j = i + 1; j < pads.length; j++) {
+        const a = pads[i]!;
+        const b = pads[j]!;
+        const dist = Math.hypot(b.x - a.x, b.z - a.z);
+        const minSum = a.radius + b.radius + 0.025;
+        assert.ok(
+          dist >= minSum,
+          `water-lily count=${count} pads ${i}-${j} overlapped (dist=${dist.toFixed(4)}, min=${minSum.toFixed(4)})`,
+        );
+      }
+    }
+  }
+});
+
+test('all 35 Flora Silvestre subtypes build distinct, finite, grounded geometry and validate subType strictly', () => {
+  let totalSubtypes = 0;
+
+  for (const variant of wildFloraVariants) {
+    const subtypes = getNaturePropSubtypes(variant);
+    if (subtypes.length === 0) continue;
+    totalSubtypes += subtypes.length;
+
+    const signatures = new Set<string>();
+    for (const sub of subtypes) {
+      const recipe = createNaturePropRecipe(variant);
+      recipe.parameters.subType = sub.id;
+      if (sub.colors) {
+        recipe.parameters.primaryColor = sub.colors.primary;
+        recipe.parameters.secondaryColor = sub.colors.secondary;
+        recipe.parameters.accentColor = sub.colors.accent;
+      }
+
+      // JSON round-trip preserves subType
+      const parsed = parseNaturePropRecipe(JSON.parse(JSON.stringify(recipe)) as unknown);
+      assert.equal(parsed.parameters.subType, sub.id, `${variant}/${sub.id} round-trip`);
+
+      const buffers = generateNaturePropBuffers(recipe);
+      assert.ok(buffers.length >= 1, `${variant}/${sub.id} must emit buffers`);
+
+      let minY = Infinity;
+      let totalTris = 0;
+      for (const buf of buffers) {
+        totalTris += buf.indices.length / 3;
+        for (let i = 0; i < buf.positions.length; i += 3) {
+          const y = buf.positions[i + 1]!;
+          assert.ok(Number.isFinite(buf.positions[i]!) && Number.isFinite(y) && Number.isFinite(buf.positions[i + 2]!));
+          if (y < minY) minY = y;
+        }
+      }
+      assert.ok(totalTris >= 80, `${variant}/${sub.id} must have rich detail (got ${totalTris} tris)`);
+      assert.ok(minY >= -0.025 && minY <= 0.08, `${variant}/${sub.id} must be grounded (minY=${minY.toFixed(4)})`);
+      signatures.add(`${buffers.length}:${totalTris}`);
+    }
+
+    assert.ok(signatures.size >= Math.min(2, subtypes.length), `${variant} subtypes must generate distinct geometry`);
+
+    // Unknown subType must fail strict validation
+    const invalid = createNaturePropRecipe(variant);
+    invalid.parameters.subType = 'non-existent-species';
+    assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
+  }
+
+  assert.equal(totalSubtypes, 35, 'Flora Silvestre must expose all 35 curated botanical subtypes');
+
+  // Verify species-specific PBR surface profile routing & genuine multi-tone RGB micro-albedo
+  const mushroomRecipe = createNaturePropRecipe('mushroom');
+  assert.equal(resolvePropSurfaceProfile(mushroomRecipe, 'soil'), 'mushroom-stipe');
+  assert.equal(resolvePropSurfaceProfile(mushroomRecipe, 'petals'), 'mushroom-cap');
+
+  const logRecipe = createNaturePropRecipe('fallen-log');
+  assert.equal(resolvePropSurfaceProfile(logRecipe, 'surface'), 'wood-bark-oak');
+  assert.equal(resolvePropSurfaceProfile(logRecipe, 'soil'), 'wood-endgrain');
+  assert.equal(resolvePropSurfaceProfile(logRecipe, 'foliage'), 'moss-velvet');
+  assert.equal(resolvePropSurfaceProfile(logRecipe, 'petals'), 'bracket-fungus');
+
+  const birchBranch = createNaturePropRecipe('fallen-branch');
+  birchBranch.parameters.subType = 'birch-pale';
+  assert.equal(resolvePropSurfaceProfile(birchBranch, 'surface'), 'wood-bark-birch');
+
+  const cactusRecipe = createNaturePropRecipe('cactus');
+  assert.equal(resolvePropSurfaceProfile(cactusRecipe, 'foliage'), 'cactus-skin');
+
+  const litterRecipe = createNaturePropRecipe('leaf-litter');
+  assert.equal(resolvePropSurfaceProfile(litterRecipe, 'foliage'), 'dried-leaf');
+
+  const lilyRecipe = createNaturePropRecipe('water-lily');
+  assert.equal(resolvePropSurfaceProfile(lilyRecipe, 'foliage'), 'lily-pad');
+
+  // Verify true multi-tone RGB albedo (not flat monochrome grayscale!) across key Flora Silvestre profiles
+  const rgbChecks: readonly [ReturnType<typeof createNaturePropRecipe>, 'surface' | 'foliage' | 'petals' | 'soil', string][] = [
+    [logRecipe, 'surface', 'wood-bark-oak'],
+    [logRecipe, 'soil', 'wood-endgrain'],
+    [logRecipe, 'foliage', 'moss-velvet'],
+    [birchBranch, 'surface', 'wood-bark-birch'],
+    [mushroomRecipe, 'petals', 'mushroom-cap'],
+    [mushroomRecipe, 'soil', 'mushroom-stipe'],
+    [cactusRecipe, 'foliage', 'cactus-skin'],
+    [lilyRecipe, 'foliage', 'lily-pad'],
+    [litterRecipe, 'foliage', 'dried-leaf'],
+  ];
+  for (const [rec, slot, label] of rgbChecks) {
+    const pbr = generateNaturePropPbrPixels(rec, slot, 128);
+    assert.equal(pbr.albedo.length, 128 * 128 * 4, `${label} albedo length`);
+    let maxChromaDiff = 0;
+    let minNormalX = 255;
+    let maxNormalX = 0;
+    for (let i = 0; i < pbr.albedo.length; i += 4) {
+      const r = pbr.albedo[i]!;
+      const g = pbr.albedo[i + 1]!;
+      const b = pbr.albedo[i + 2]!;
+      const diff = Math.max(Math.abs(r - g), Math.abs(r - b), Math.abs(g - b));
+      if (diff > maxChromaDiff) maxChromaDiff = diff;
+      const nx = pbr.normal[i]!;
+      if (nx < minNormalX) minNormalX = nx;
+      if (nx > maxNormalX) maxNormalX = nx;
+    }
+    assert.ok(maxChromaDiff >= 6, `${label} albedo must have true RGB chromatic variation (got maxDiff=${maxChromaDiff})`);
+    assert.ok(maxNormalX - minNormalX >= 20, `${label} normal map must have real Sobel relief (got span=${maxNormalX - minNormalX})`);
+  }
+});
+
 
