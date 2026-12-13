@@ -19,7 +19,7 @@ test('pond controls animation independently and bounds surface displacement',()=
     assert.equal(water.isAnimated(),false);assert.equal(water.mesh.scale.x,6);
     assert.equal(water.mesh.material.uniforms.uOpacity!.value,.15);
     const modes=new Set<number>();for(const mode of pondModes){water.setStyle(mode);modes.add(water.mesh.material.uniforms.uMode!.value as number);}
-    assert.equal(modes.size,6);assert.equal(water.mesh.material.depthWrite,false);
+    assert.equal(modes.size,2);assert.equal(water.mesh.material.depthWrite,false);
   }finally{water.dispose();}
 });
 test('composition shaders do not mutate or export original plant materials or pond',()=>{
@@ -29,7 +29,11 @@ test('composition shaders do not mutate or export original plant materials or po
     const obj=serializeAssetObject(asset.group);
     for(const mode of pondModes){
       composition.configure(asset.group,mode);composition.draw(()=>{
-        if(mode!=='standard')assert.ok((asset.group.children[0] as Three.Mesh).material instanceof Three.ShaderMaterial);
+        if(mode!=='standard'){
+          const active=(asset.group.children[0] as Three.Mesh).material;
+          assert.ok(active instanceof Three.MeshStandardMaterial);
+          assert.notEqual(active,original[0]);
+        }
       });
       assert.deepEqual(asset.group.children.map(child=>(child as Three.Mesh).material),original);
     }

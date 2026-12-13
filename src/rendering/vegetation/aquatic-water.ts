@@ -7,11 +7,7 @@ export { pondDefaults,pondModes } from '../../model/assets/pond-settings';
 export type { PondSettings } from '../../model/assets/pond-settings';
 const styles: Record<ShaderMode,{ mode:number; base:string; shallow:string; highlight:string }> = {
   standard:{mode:0,base:'#195b63',shallow:'#70bdb1',highlight:'#def5ed'},
-  toon:{mode:1,base:'#237b99',shallow:'#62c5c0',highlight:'#e5fcf4'},
-  comic:{mode:2,base:'#174b72',shallow:'#5bb9d5',highlight:'#fff5e6'},
-  clay:{mode:3,base:'#a8a59c',shallow:'#ddd8cd',highlight:'#fffaf2'},
-  blueprint:{mode:4,base:'#234b82',shallow:'#8dc5e9',highlight:'#e3f6ff'},
-  holo:{mode:5,base:'#125483',shallow:'#30c4e4',highlight:'#b1fff4'},
+  cartoon:{mode:1,base:'#227a8e',shallow:'#6bc9be',highlight:'#e8fcf5'},
 };
 
 const vertexShader = `
@@ -81,25 +77,12 @@ void main(){
   float broad=.5+.5*sin(x*9.0+sin(z*7.0)*.8-uTime*.33);
   float shade=clamp(.25+.30*broad+.14*ripples*uAgitation,0.0,1.0);
   vec3 color=mix(uBase,uShallow,shade);
-  if(uMode<2.5){
-    color*=mix(vec3(1.0),uTint*1.5,.37);
-  }
-  if(uMode>.5 && uMode<2.5){
+  color*=mix(vec3(1.0),uTint*1.5,.37);
+  if(uMode>.5){
     float band=floor(shade*5.0)/5.0;
-    color=mix(uBase,uShallow,band);
+    color=mix(uBase,uShallow,band)*mix(vec3(1.0),uTint*1.5,.30);
     float stroke=smoothstep(.92,.99,ripples)*(.25+.75*uAgitation);
-    color=mix(color,uHighlight,stroke*.53);
-    if(uMode>1.5){
-      vec2 cell=mod(gl_FragCoord.xy,6.0)-3.0;
-      float ink=1.0-smoothstep(1.0,1.5,length(cell));
-      color*=1.0-ink*(1.0-band)*.35;
-    }
-  }else if(uMode>3.5 && uMode<4.5){
-    vec2 grid=abs(fract(vPond*12.0)-.5);
-    float line=smoothstep(.46,.49,max(grid.x,grid.y));
-    color=mix(color,uHighlight,line*.42);
-  }else if(uMode>4.5){
-    color=mix(color,uHighlight,pow(ripples,12.0)*.48+fresnel*.22);
+    color=mix(color,uHighlight,stroke*.48);
   }
   color=mix(color,uHighlight,clamp(fresnel*.48+glint*.24,0.0,.70));
   color*=mix(vec3(1.0),vec3(.35,.53,.75),uNight);
@@ -109,9 +92,7 @@ void main(){
     if(projection.w>0.0&&all(greaterThanEqual(reflectedUV,vec2(0.0)))&&all(lessThanEqual(reflectedUV,vec2(1.0)))){
       vec3 reflected=texture2D(uReflection,reflectedUV).rgb;
       float influence=(.18+.76*fresnel)*uReflectionStrength;
-      if(uMode>.5&&uMode<2.5)reflected=floor(reflected*7.0)/7.0;
-      if(uMode>2.5&&uMode<3.5)influence*=.35;
-      if(uMode>3.5)influence*=.6;
+      if(uMode>.5)influence*=.55;
       color=mix(color,reflected,clamp(influence,0.0,.9));
     }
   }

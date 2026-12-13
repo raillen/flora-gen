@@ -2,7 +2,6 @@ import * as Three from 'three';
 import type { PlantMeshBuffers } from '../../core/geometry/mesh';
 import { clamp } from '../../core/geometry/vector';
 import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
-import { generateCropPropBuffers } from './crop-generator';
 import { generateFlowerPropBuffers } from './flower-generator';
 import { generateFruitPropBuffers } from './fruit-generator';
 import { generateGrassPropBuffers } from './grass-generator';
@@ -57,117 +56,7 @@ export function generateNaturePropBuffers(recipe: NaturePropRecipe): PlantMeshBu
       return generateFruitPropBuffers(recipe);
     case 'herbs':
       return generateHerbPropBuffers(recipe);
-    case 'crops':
-      return generateCropPropBuffers(recipe);
   }
-}
-
-/** Converts a mesh buffer into a crisp voxelized block shell when Voxel art style is active. */
-function buildVoxelGeometryFromBuffer(data: PlantMeshBuffers<PropMeshSlot>, voxelSize: number): Three.BufferGeometry {
-  const occupied = new Map<string, [number, number, number, number, number, number, number]>();
-  const vertCount = data.positions.length / 3;
-  const inv = 1 / Math.max(0.015, voxelSize);
-
-  const addSample = (px: number, py: number, pz: number, r: number, g: number, b: number) => {
-    const gx = Math.round(px * inv);
-    const gy = Math.max(0, Math.round(py * inv));
-    const gz = Math.round(pz * inv);
-    const key = `${gx},${gy},${gz}`;
-    const existing = occupied.get(key);
-    if (existing) {
-      existing[3] += r;
-      existing[4] += g;
-      existing[5] += b;
-      existing[6] += 1;
-    } else {
-      occupied.set(key, [gx, gy, gz, r, g, b, 1]);
-    }
-  };
-
-  for (let i = 0; i < vertCount; i++) {
-    addSample(
-      data.positions[i * 3]!,
-      data.positions[i * 3 + 1]!,
-      data.positions[i * 3 + 2]!,
-      data.colors[i * 3]!,
-      data.colors[i * 3 + 1]!,
-      data.colors[i * 3 + 2]!,
-    );
-  }
-  for (let t = 0; t < data.indices.length; t += 3) {
-    const ia = data.indices[t]! * 3;
-    const ib = data.indices[t + 1]! * 3;
-    const ic = data.indices[t + 2]! * 3;
-    addSample(
-      (data.positions[ia]! + data.positions[ib]! + data.positions[ic]!) / 3,
-      (data.positions[ia + 1]! + data.positions[ib + 1]! + data.positions[ic + 1]!) / 3,
-      (data.positions[ia + 2]! + data.positions[ib + 2]! + data.positions[ic + 2]!) / 3,
-      (data.colors[ia]! + data.colors[ib]! + data.colors[ic]!) / 3,
-      (data.colors[ia + 1]! + data.colors[ib + 1]! + data.colors[ic + 1]!) / 3,
-      (data.colors[ia + 2]! + data.colors[ib + 2]! + data.colors[ic + 2]!) / 3,
-    );
-  }
-
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const colors: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  const h = voxelSize * 0.5;
-
-  const dirs: { d: [number, number, number]; v: [number, number, number][]; s: number }[] = [
-    { d: [1, 0, 0], v: [[h, -h, h], [h, -h, -h], [h, h, -h], [h, h, h]], s: 0.94 },
-    { d: [-1, 0, 0], v: [[-h, -h, -h], [-h, -h, h], [-h, h, h], [-h, h, -h]], s: 0.90 },
-    { d: [0, 1, 0], v: [[-h, h, h], [h, h, h], [h, h, -h], [-h, h, -h]], s: 1.06 },
-    { d: [0, -1, 0], v: [[-h, -h, -h], [h, -h, -h], [h, -h, h], [-h, -h, h]], s: 0.72 },
-    { d: [0, 0, 1], v: [[-h, -h, h], [h, -h, h], [h, h, h], [-h, h, h]], s: 0.98 },
-    { d: [0, 0, -1], v: [[h, -h, -h], [-h, -h, -h], [-h, h, -h], [h, h, -h]], s: 0.88 },
-  ];
-
-  for (const [gx, gy, gz, rSum, gSum, bSum, count] of occupied.values()) {
-    const cx = gx * voxelSize;
-    const cy = gy * voxelSize + h;
-    const cz = gz * voxelSize;
-    const r = rSum / count;
-    const g = gSum / count;
-    const b = bSum / count;
-
-    for (const face of dirs) {
-      const nKey = `${gx + face.d[0]},${gy + face.d[1]},${gz + face.d[2]}`;
-      if (occupied.has(nKey)) continue;
-      const base = positions.length / 3;
-      const faceUv: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
-      for (let i = 0; i < 4; i++) {
-        const corner = face.v[i]!;
-        positions.push(cx + corner[0], cy + corner[1], cz + corner[2]);
-        normals.push(face.d[0], face.d[1], face.d[2]);
-        colors.push(r * face.s, g * face.s, b * face.s);
-        uvs.push(faceUv[i]![0], faceUv[i]![1]);
-      }
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-  }
-
-  const geometry = new Three.BufferGeometry();
-  geometry.setAttribute('position', new Three.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new Three.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new Three.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute('uv', new Three.Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute('uv2', new Three.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
-function createToonGradientTexture(): Three.DataTexture {
-  const data = new Uint8Array([92, 92, 92, 255, 168, 168, 168, 255, 224, 224, 224, 255, 255, 255, 255, 255]);
-  const tex = new Three.DataTexture(data, 4, 1, Three.RGBAFormat);
-  tex.minFilter = Three.NearestFilter;
-  tex.magFilter = Three.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
 }
 
 export function createNaturePropAsset(
@@ -183,69 +72,62 @@ export function createNaturePropAsset(
   const activeSlots: PropMeshSlot[] = [];
   let triangleCount = 0;
 
-  const isVoxel = recipe.style === 'voxel';
-  const isToon = recipe.style === 'toon';
-  const isLowPoly = recipe.style === 'low-poly';
   const isCartoon = recipe.style === 'cartoon';
-  const isRetro = recipe.style === 'retro-ps1';
-  const isHandPainted = recipe.style === 'hand-painted';
-  const toonGrad = isToon ? createToonGradientTexture() : undefined;
-  if (toonGrad) disposables.push(toonGrad);
-
-  const refSpan = Math.max(0.25, recipe.parameters.width, recipe.parameters.height);
-  const voxelSize = refSpan / (recipe.lod === 0 ? 22 : recipe.lod === 1 ? 15 : 10);
 
   for (const data of buffers) {
     if (data.positions.length === 0 || data.indices.length === 0) continue;
     activeSlots.push(data.name);
 
-    let geometry: Three.BufferGeometry;
-    let windTarget: WindTarget | undefined;
+    const geometry = new Three.BufferGeometry();
+    const rest = new Float32Array(data.positions);
+    const live = rest.slice();
+    geometry.setAttribute('position', new Three.BufferAttribute(live, 3).setUsage(Three.DynamicDrawUsage));
+    geometry.setAttribute('normal', new Three.Float32BufferAttribute(data.normals, 3));
+    const uvAttr = new Three.Float32BufferAttribute(data.uvs, 2);
+    geometry.setAttribute('uv', uvAttr);
+    geometry.setAttribute('uv2', uvAttr);
+    geometry.setAttribute('color', new Three.Float32BufferAttribute(data.colors, 3));
+    geometry.setIndex(data.indices);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
 
-    if (isVoxel) {
-      geometry = buildVoxelGeometryFromBuffer(data, voxelSize);
-    } else {
-      geometry = new Three.BufferGeometry();
-      const rest = new Float32Array(data.positions);
-      if (isRetro) {
-        const snap = refSpan * 0.012;
-        for (let i = 0; i < rest.length; i++) {
-          rest[i] = Math.round(rest[i]! / snap) * snap;
-        }
-      }
-      const live = rest.slice();
-      geometry.setAttribute('position', new Three.BufferAttribute(live, 3).setUsage(Three.DynamicDrawUsage));
-      geometry.setAttribute('normal', new Three.Float32BufferAttribute(data.normals, 3));
-      const uvAttr = new Three.Float32BufferAttribute(data.uvs, 2);
-      geometry.setAttribute('uv', uvAttr);
-      geometry.setAttribute('uv2', uvAttr);
-      geometry.setAttribute('color', new Three.Float32BufferAttribute(data.colors, 3));
-      geometry.setIndex(data.indices);
-      geometry.computeBoundingBox();
-      geometry.computeBoundingSphere();
-
-      const hasWind = data.weights.some(w => w > 0.01);
-      if (hasWind) {
-        windTarget = { geometry, rest, live, weights: new Float32Array(data.weights) };
-      }
-    }
+    const windTarget: WindTarget | undefined = data.weights.some(w => w > 0.01)
+      ? { geometry, rest, live, weights: new Float32Array(data.weights) }
+      : undefined;
 
     const isThinBotanical = data.name === 'foliage' || data.name === 'petals';
-    const tex = !isVoxel && !isCartoon && !isLowPoly ? getTextures?.(data.name) : undefined;
+    const tex = !isCartoon ? getTextures?.(data.name) : undefined;
     const variant = recipe.parameters.variant;
     const subType = recipe.parameters.subType;
     const baseRough = recipe.parameters.surfaceRoughness;
     const isMushroomCap = data.name === 'petals' && variant === 'mushroom';
     const isBiolumMushroom = variant === 'mushroom' && subType === 'bioluminescent';
     const isWoodBark =
-      data.name === 'surface'
+      (data.name === 'surface'
+        || (data.name === 'soil' && (variant === 'hibiscus' || variant === 'cassava-sweet-potato')))
       && (variant === 'fallen-log'
         || variant === 'stump'
         || variant === 'fallen-branch'
         || variant === 'rosemary'
-        || variant === 'lavender');
-    const isGlossyHerbLeaf = data.name === 'foliage' && variant === 'basil';
-    const isVelvetHerbLeaf = data.name === 'foliage' && variant === 'lavender';
+        || variant === 'lavender'
+        || variant === 'hibiscus'
+        || variant === 'thyme-oregano'
+        || variant === 'sage-bay'
+        || variant === 'cassava-sweet-potato');
+    const isGlossyHerbLeaf =
+      data.name === 'foliage'
+      && (variant === 'basil' || variant === 'monstera' || variant === 'bromeliad' || (variant === 'sage-bay' && subType === 'bay-laurel'));
+    const isVelvetHerbLeaf =
+      data.name === 'foliage'
+      && (variant === 'lavender'
+        || (variant === 'sage-bay' && subType !== 'bay-laurel')
+        || variant === 'artichoke-asparagus');
+    const isSucculentWax =
+      (data.name === 'foliage' || data.name === 'surface')
+      && (variant === 'aloe-agave' || variant === 'rosette-succulent' || variant === 'snake-plant');
+    const isRhizomeSkin = data.name === 'surface' && variant === 'ginger-turmeric';
+    const isTuberBark = data.name === 'surface' && variant === 'cassava-sweet-potato';
+    const isArtichokeBract = data.name === 'surface' && variant === 'artichoke-asparagus';
     const isMossVelvet =
       data.name === 'foliage'
       && (variant === 'fallen-log'
@@ -253,54 +135,128 @@ export function createNaturePropAsset(
         || (variant === 'fallen-branch' && (!subType || subType === 'oak-gnarled' || subType === 'driftwood')));
     const isLilyPad = data.name === 'foliage' && variant === 'water-lily';
     const isDriedLeaf = data.name === 'foliage' && variant === 'leaf-litter';
-    const isFlowerStem = data.name === 'soil' && recipe.category === 'flowers';
-    const isFlowerDisc = data.name === 'surface' && recipe.category === 'flowers';
-    const isGrassBlade = data.name === 'foliage' && recipe.category === 'grasses';
+    const isBambooPole =
+      (data.name === 'soil' && (variant === 'bean-trellis' || variant === 'ornamental-bamboo' || variant === 'cucumber-zucchini'))
+      || (data.name === 'surface' && variant === 'ornamental-bamboo');
+    const isFlowerStem = data.name === 'soil' && recipe.category === 'flowers' && !isBambooPole && !isWoodBark;
+    const isFlowerDisc =
+      data.name === 'surface'
+      && ((recipe.category === 'flowers' && !isBambooPole && !isSucculentWax && !isWoodBark)
+        || variant === 'chamomile-calendula');
+    const isGrassBlade =
+      data.name === 'foliage'
+      && (recipe.category === 'grasses'
+        || (variant === 'lemongrass-melissa' && subType === 'citronella-lemongrass')
+        || variant === 'leek-scallion');
     const isGrassCulm = data.name === 'soil' && recipe.category === 'grasses';
     const isGrassPlume = data.name === 'petals' && recipe.category === 'grasses';
     const isCattailVelvet =
       data.name === 'surface' && variant === 'cattail' && subType !== 'marsh-rush-papyrus';
     const isGrassSurface = data.name === 'surface' && recipe.category === 'grasses' && !isCattailVelvet;
+    const isBrassicaCurd = data.name === 'surface' && variant === 'broccoli-cauliflower';
+    const isCornKernel = data.name === 'surface' && variant === 'corn-stalk';
+    const isVegetableSkin =
+      data.name === 'surface'
+      && (variant === 'leafy-greens' || variant === 'root-vegetables' || variant === 'leek-scallion');
+    const isHerbaceousVegStem =
+      (data.name === 'soil'
+        && (variant === 'broccoli-cauliflower'
+          || variant === 'leafy-greens'
+          || variant === 'melon-vine'
+          || variant === 'okra-jilo'
+          || variant === 'leafy-salad-herbs'
+          || variant === 'leek-scallion'
+          || variant === 'artichoke-asparagus'))
+      || (data.name === 'surface' && variant === 'leafy-salad-herbs');
+    const isBerrySkin = data.name === 'surface' && (variant === 'strawberry-plant' || variant === 'berry-bush');
+    const isMelonRind = data.name === 'surface' && variant === 'melon-vine';
+    const isPineappleSkin =
+      data.name === 'surface' && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis');
+    const isFibrousPseudostem =
+      data.name === 'soil'
+      && (variant === 'banana-plant'
+        || variant === 'pineapple-plant'
+        || variant === 'papaya-tree'
+        || variant === 'lemongrass-melissa');
+    const isFruitCactusFoliage =
+      data.name === 'foliage' && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis');
 
     const slotRough =
       data.name === 'soil'
-        ? isFlowerStem
-          ? 0.58
-          : isGrassCulm
-            ? Math.max(0.74, baseRough)
-            : variant === 'mushroom'
-              ? 0.72
-              : 0.90
+        ? isFlowerStem || isHerbaceousVegStem
+          ? 0.62
+          : isBambooPole
+            ? 0.48
+            : isFibrousPseudostem
+              ? 0.78
+              : isGrassCulm
+                ? Math.max(0.74, baseRough)
+                : variant === 'mushroom'
+                  ? 0.72
+                  : 0.90
         : isCattailVelvet
           ? 0.93
-          : isFlowerDisc || isGrassSurface
-            ? 0.80
-            : isMushroomCap
-              ? clamp(baseRough, 0.42, 0.80)
-              : isGrassPlume
-                ? Math.max(0.82, baseRough + 0.10)
-                : data.name === 'petals'
-                  ? Math.max(0.76, baseRough)
-                  : isMossVelvet
-                    ? 0.92
-                    : isDriedLeaf
-                      ? 0.82
-                      : isGlossyHerbLeaf
-                        ? clamp(baseRough, 0.42, 0.56)
-                        : isVelvetHerbLeaf
-                          ? Math.max(0.76, baseRough)
-                          : isGrassBlade
-                            ? clamp(baseRough, 0.52, 0.84)
-                            : data.name === 'foliage'
-                              ? Math.max(0.50, baseRough)
-                              : baseRough;
-    const hasRoughMap = !isRetro && Boolean(tex?.roughnessMap);
+          : isBrassicaCurd
+            ? Math.max(0.86, baseRough)
+            : isTuberBark
+              ? clamp(Math.max(0.76, baseRough), 0.74, 0.94)
+              : isArtichokeBract
+                ? clamp(baseRough, 0.64, 0.84)
+                : isRhizomeSkin
+                  ? clamp(baseRough + 0.12, 0.70, 0.86)
+                  : isSucculentWax
+                    ? clamp(baseRough, 0.46, 0.66)
+                    : isVegetableSkin || isMelonRind
+                      ? clamp(baseRough, 0.60, 0.78)
+                      : isPineappleSkin
+                        ? clamp(baseRough, 0.58, 0.82)
+                        : isBerrySkin
+                          ? clamp(baseRough, 0.36, 0.54)
+                          : isCornKernel
+                            ? clamp(baseRough, 0.44, 0.60)
+                            : isFlowerDisc || isGrassSurface
+                              ? 0.80
+                              : isMushroomCap
+                                ? clamp(baseRough, 0.42, 0.80)
+                                : isGrassPlume
+                                  ? Math.max(0.82, baseRough + 0.10)
+                                  : data.name === 'petals'
+                                    ? Math.max(0.74, baseRough)
+                                    : isMossVelvet
+                                      ? 0.92
+                                      : isDriedLeaf
+                                        ? 0.82
+                                        : isGlossyHerbLeaf
+                                          ? clamp(baseRough, 0.38, 0.54)
+                                          : isVelvetHerbLeaf
+                                            ? Math.max(0.78, baseRough)
+                                            : isFruitCactusFoliage
+                                              ? 0.64
+                                              : isGrassBlade
+                                                ? clamp(baseRough, 0.52, 0.84)
+                                                : data.name === 'foliage'
+                                                  ? Math.max(0.50, baseRough)
+                                                  : baseRough;
+    const hasRoughMap = Boolean(tex?.roughnessMap);
     const isWaxyBotanicalSurface =
       data.name === 'surface'
+      && !isBrassicaCurd
+      && !isVegetableSkin
+      && !isMelonRind
+      && !isPineappleSkin
+      && !isRhizomeSkin
+      && !isTuberBark
+      && !isArtichokeBract
+      && !isWoodBark
+      && variant !== 'banana-plant'
       && (recipe.category === 'fruits'
-        || recipe.category === 'vegetables'
-        || variant === 'fruit-harvest'
-        || variant === 'pumpkin'
+        || variant === 'tomato-plant'
+        || variant === 'eggplant-pepper'
+        || variant === 'corn-stalk'
+        || variant === 'bean-trellis'
+        || variant === 'cucumber-zucchini'
+        || variant === 'okra-jilo'
+        || variant === 'ornamental-bamboo'
         || (variant === 'fallen-branch' && subType === 'bamboo-cane'))
       && baseRough < 0.62;
     const isDewyAmanitaCap =
@@ -308,14 +264,7 @@ export function createNaturePropAsset(
     const usePhysical = recipe.style === 'stylized' && (isWaxyBotanicalSurface || isDewyAmanitaCap);
 
     let material: Three.Material;
-    if (isToon) {
-      material = new Three.MeshToonMaterial({
-        vertexColors: true,
-        color: '#ffffff',
-        gradientMap: toonGrad ?? null,
-        side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
-      });
-    } else if (usePhysical) {
+    if (usePhysical) {
       const phys = new Three.MeshPhysicalMaterial({
         vertexColors: true,
         color: '#ffffff',
@@ -323,17 +272,17 @@ export function createNaturePropAsset(
         normalMap: tex?.normalMap ?? null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: tex?.aoMap ?? null,
-        aoMapIntensity: isDewyAmanitaCap ? 0.56 : 0.50,
+        aoMapIntensity: isDewyAmanitaCap ? 0.56 : isBerrySkin ? 0.62 : 0.50,
         roughness: hasRoughMap ? 1.0 : slotRough,
         metalness: 0,
-        clearcoat: isDewyAmanitaCap ? 0.18 : 0.10,
-        clearcoatRoughness: isDewyAmanitaCap ? 0.32 : 0.26,
+        clearcoat: isDewyAmanitaCap ? 0.18 : isBerrySkin ? 0.08 : 0.10,
+        clearcoatRoughness: isDewyAmanitaCap ? 0.32 : isBerrySkin ? 0.34 : 0.26,
         reflectivity: 0.44,
-        envMapIntensity: isDewyAmanitaCap ? 0.32 : 0.28,
+        envMapIntensity: isDewyAmanitaCap ? 0.32 : isBerrySkin ? 0.24 : 0.28,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (phys.normalMap) {
-        const ns = isDewyAmanitaCap ? 0.72 : 0.62;
+        const ns = isDewyAmanitaCap ? 0.72 : isBerrySkin ? 1.12 : 0.62;
         phys.normalScale.set(ns, ns);
       }
       material = phys;
@@ -342,18 +291,18 @@ export function createNaturePropAsset(
         vertexColors: true,
         color: '#ffffff',
         map: tex?.map ?? null,
-        normalMap: !isRetro && !isToon ? (tex?.normalMap ?? null) : null,
+        normalMap: tex?.normalMap ?? null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
-        aoMap: !isRetro ? (tex?.aoMap ?? null) : null,
-        aoMapIntensity: isWoodBark
+        aoMap: tex?.aoMap ?? null,
+        aoMapIntensity: isWoodBark || isTuberBark
           ? 0.74
-          : isMossVelvet || isCattailVelvet
+          : isMossVelvet || isCattailVelvet || isBrassicaCurd || isPineappleSkin
             ? 0.68
-            : isFlowerDisc || isGrassCulm
+            : isFlowerDisc || isGrassCulm || isCornKernel || isFibrousPseudostem || isArtichokeBract
               ? 0.62
-              : isGrassPlume || isGrassSurface
-                ? 0.52
-                : isFlowerStem || isGrassBlade
+              : isGrassPlume || isGrassSurface || isVegetableSkin || isMelonRind
+                ? 0.54
+                : isFlowerStem || isGrassBlade || isHerbaceousVegStem
                   ? 0.44
                   : data.name === 'surface'
                     ? 0.58
@@ -361,68 +310,59 @@ export function createNaturePropAsset(
                       ? 0.60
                       : 0.42,
         // Three.js multiplies material.roughness * roughnessMap; keep multiplier at 1.0 when map already stores target roughness.
-        roughness: isCartoon
-          ? 0.78
-          : isHandPainted
-            ? 0.84
-            : isLowPoly
-              ? 0.86
-              : hasRoughMap
-                ? 1.0
-                : slotRough,
+        roughness: isCartoon ? 0.78 : hasRoughMap ? 1.0 : slotRough,
         metalness: 0,
         emissive: isBiolumMushroom && (data.name === 'petals' || data.name === 'soil')
           ? new Three.Color(recipe.parameters.accentColor)
           : new Three.Color(0x000000),
         emissiveIntensity: isBiolumMushroom ? (data.name === 'petals' ? 0.34 : 0.16) : 0,
-        envMapIntensity: isWoodBark
-          ? 0.22
-          : isMossVelvet || isCattailVelvet
+        envMapIntensity: isWoodBark || isFibrousPseudostem || isTuberBark
+          ? 0.18
+          : isMossVelvet || isCattailVelvet || isBrassicaCurd
             ? 0.08
-            : isGrassPlume || isGrassSurface
-              ? 0.12
+            : isGrassPlume || isGrassSurface || isArtichokeBract
+              ? 0.14
               : isLilyPad
                 ? 0.34
-                : isFlowerDisc || isGrassCulm
+                : isFlowerDisc || isGrassCulm || isPineappleSkin
                   ? 0.16
-                  : isFlowerStem
-                    ? 0.24
-                    : data.name === 'surface'
-                      ? baseRough < 0.5
-                        ? 0.48
-                        : 0.24
-                      : data.name === 'foliage'
-                        ? isDriedLeaf || isVelvetHerbLeaf
-                          ? 0.14
-                          : isGlossyHerbLeaf
-                            ? 0.34
-                            : isGrassBlade
-                              ? variant === 'dry-tuft'
-                                ? 0.14
+                  : isVegetableSkin || isMelonRind
+                    ? 0.18
+                    : isFlowerStem || isBambooPole || isHerbaceousVegStem || isFruitCactusFoliage
+                      ? 0.24
+                      : data.name === 'surface'
+                        ? baseRough < 0.5
+                          ? 0.42
+                          : 0.22
+                        : data.name === 'foliage'
+                          ? isDriedLeaf || isVelvetHerbLeaf
+                            ? 0.14
+                            : isGlossyHerbLeaf
+                              ? 0.34
+                              : isGrassBlade
+                                ? variant === 'dry-tuft'
+                                  ? 0.14
+                                  : 0.22
                                 : 0.22
-                              : 0.22
-                        : 0.14,
-        flatShading: isLowPoly || isRetro,
+                          : 0.14,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (std.normalMap) {
-        const ns = isHandPainted
-          ? 0.55
-          : isWoodBark
-            ? 1.32
-            : isMossVelvet || isCattailVelvet
+        const ns = isWoodBark || isTuberBark
+          ? 1.32
+            : isMossVelvet || isCattailVelvet || isBrassicaCurd || isPineappleSkin
               ? 1.28
-              : isLilyPad
+              : isLilyPad || isCornKernel || isFibrousPseudostem
                 ? 1.18
-                : isFlowerDisc || isGrassCulm
+                : isFlowerDisc || isGrassCulm || isMelonRind || isArtichokeBract
                   ? 1.12
                   : isDriedLeaf
                     ? 1.12
-                    : isGrassBlade
+                    : isGrassBlade || isFruitCactusFoliage
                       ? 1.02
-                      : isGrassPlume || isGrassSurface
+                      : isGrassPlume || isGrassSurface || isVegetableSkin
                         ? 0.90
-                        : isFlowerStem
+                        : isFlowerStem || isHerbaceousVegStem
                           ? 0.86
                           : data.name === 'soil'
                             ? 1.05

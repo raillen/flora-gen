@@ -236,11 +236,10 @@ test('manaca exhibits simultaneous tri-color bloom variation and paineira sculpt
   );
 });
 
-test('all conifers, palms, and new ornamentals support stylized cartoon/all 7 styles and 5-channel PBR textures', () => {
+test('all conifers, palms, and new ornamentals support PBR Estúdio, Cartoon Cozy, and 5-channel PBR textures', () => {
   const speciesList: readonly TreeSpecies[] = [...coniferSpecies, ...palmSpecies];
   for (const species of speciesList) {
     for (const style of treeStyles) {
-      if (style === 'faceted') continue;
       const recipe = parseTreeRecipe({
         ...createTreeRecipe(species, `STYLE-${species}-${style}`),
         style,

@@ -1,9 +1,6 @@
 import { styleFields, styleNames } from '../../model/assets/vegetation-style';
 import type { StyleOptions, VegetationStyle } from '../../model/assets/vegetation-style';
 
-const MATERIAL_ONLY_KEYS = ['brushScale', 'brushStrength', 'bands', 'textureSize'];
-const RETRO_TEXTURE_SIZES = [16, 32, 64, 128];
-
 export function styleOptionsMarkup(styles: readonly VegetationStyle[]): string {
   return styles.map(style => `<option value="${style}">${styleNames[style]}</option>`).join('');
 }
@@ -45,12 +42,6 @@ export function bindStyleControls(root: HTMLElement) {
     const fieldsMarkup = styleFields[style]
       .map(([key, label, minimum, maximum, step, defaultValue]) => {
         const value = options?.[key] ?? defaultValue;
-        if (key === 'textureSize') {
-          const sizeOptions = RETRO_TEXTURE_SIZES.map(
-            size => `<option value="${size}" ${value === size ? 'selected' : ''}>${size} px</option>`,
-          ).join('');
-          return `<label>${label}<select data-style-key="${key}">${sizeOptions}</select></label>`;
-        }
         return `<label><span>${label} <output>${value}</output></span><input data-style-key="${key}" type="range" min="${minimum}" max="${maximum}" step="${step}" value="${value}"></label>`;
       })
       .join('');
@@ -98,20 +89,17 @@ function formatRangeMessage(input: HTMLInputElement): string {
   return `Digite um número ${wholeOnly ? 'inteiro ' : ''}entre ${minText} e ${maxText}.`;
 }
 
-/** Live geometry edits coalesce; a material-only slider does not need to wait. */
+/** Coalesce live parameter edits before rebuilding vegetation geometry. */
 export function bindLiveVegetation(
   form: HTMLFormElement,
   apply: () => void,
   shouldSkip: (target: HTMLElement) => boolean,
 ) {
   let timer: number | undefined;
-  let frame = 0;
 
   function cancel(): void {
     if (timer !== undefined) window.clearTimeout(timer);
     timer = undefined;
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
   }
 
   function flush(): void {
@@ -142,10 +130,6 @@ export function bindLiveVegetation(
     }
     clearFieldError(target);
     cancel();
-    if (target.dataset.styleKey && MATERIAL_ONLY_KEYS.includes(target.dataset.styleKey)) {
-      frame = requestAnimationFrame(flush);
-      return;
-    }
     timer = window.setTimeout(flush, event.type === 'change' ? 0 : 140);
   }
 

@@ -48,17 +48,17 @@ import {
 import type { ShaderOptionItem } from '../vegetation/lab-shared';
 import { createMaterialStudioModal } from '../vegetation/material-studio';
 import { bindNatureExports } from '../vegetation/nature-exports';
+import {
+  ORCHARD_TREE_CARDS,
+  createOrchardCardArtSvg,
+  generateOrchardThumbnailAsset,
+} from '../vegetation/orchard-catalog';
 import { bindPresetThumbnails } from '../vegetation/preset-thumbnails';
 import { bindNumericSliders } from '../vegetation/vegetation-style-controls';
 
 const PROP_SHADER_ITEMS: readonly ShaderOptionItem[] = [
   { value: 'stylized', label: 'PBR Estúdio', description: 'Texturas procedurais 5-canais com relevo e iluminação realista' },
   { value: 'cartoon', label: 'Cartoon Cozy', description: 'Cores limpas e superfícies suaves estilizadas' },
-  { value: 'low-poly', label: 'Low-Poly Facetado', description: 'Planos geométricos nítidos em sombreamento flat' },
-  { value: 'hand-painted', label: 'Pintado à Mão', description: 'Pinceladas orgânicas com textura de ateliê' },
-  { value: 'toon', label: 'Toon Fantasia', description: 'Faixas cel-shaded com alto contraste artístico' },
-  { value: 'voxel', label: 'Voxel', description: 'Reconstrução volumétrica em blocos cúbicos' },
-  { value: 'retro-ps1', label: 'Retrô PS1', description: 'Grade clássica de vértices e acabamento retrô' },
 ];
 
 const PROP_CATEGORY_SWATCHES: Record<
@@ -70,17 +70,17 @@ const PROP_CATEGORY_SWATCHES: Record<
   }
 > = {
   flowers: {
-    title: 'Cor das flores',
-    hint: 'Personalize a tonalidade das pétalas de cada espécie.',
+    title: 'Cor principal (flores e folhagens)',
+    hint: 'Personalize a tonalidade das pétalas, brácteas tropicais ou folhagens ornamentais.',
     options: [
       ['#f5b81d', 'Amarelo Girassol'],
-      ['#d62839', 'Vermelho Rosa'],
-      ['#f7f6f0', 'Branco Margarida'],
-      ['#eb4d84', 'Rosa Tulipa'],
-      ['#8f4fd8', 'Roxo real'],
-      ['#f2742c', 'Laranja coral'],
-      ['#4c82e6', 'Azul celeste'],
-      ['#c084f5', 'Lilás suave'],
+      ['#d62839', 'Vermelho Hibisco'],
+      ['#f7f6f0', 'Branco Orquídea'],
+      ['#eb4d84', 'Rosa Bromélia'],
+      ['#b448c8', 'Púrpura Cattleya'],
+      ['#ec6c14', 'Laranja Strelitzia'],
+      ['#246632', 'Verde Monstera'],
+      ['#4c808e', 'Azul Agave'],
     ],
   },
   grasses: {
@@ -129,42 +129,28 @@ const PROP_CATEGORY_SWATCHES: Record<
     title: 'Cor dos frutos',
     hint: 'Explore cultivares e estágios de maturação de cada frutífera.',
     options: [
-      ['#5f2c7a', 'Uva Roxa'],
-      ['#8db63b', 'Uva Verde Niágara'],
-      ['#e8c635', 'Banana Madura'],
-      ['#d92d34', 'Morango Rubi'],
-      ['#3c803b', 'Melancia Listada'],
-      ['#d99326', 'Abacaxi Dourado'],
-      ['#e65a2c', 'Caju Alaranjado'],
-      ['#e3a734', 'Manga & Goiaba'],
+      ['#491d64', 'Uva Bordô'],
+      ['#8ab836', 'Uva Niágara'],
+      ['#ebb822', 'Banana & Maracujá'],
+      ['#d61e26', 'Morango & Romã'],
+      ['#225e26', 'Melancia & Abacate'],
+      ['#db961a', 'Abacaxi & Mamão'],
+      ['#d41c68', 'Pitaya Magenta'],
+      ['#2d4278', 'Mirtilo Índigo'],
     ],
   },
   herbs: {
-    title: 'Paleta aromática',
-    hint: 'Explore tonalidades de folhagens culinárias, roxas e prateadas.',
+    title: 'Paleta aromática e medicinal',
+    hint: 'Explore tonalidades de folhagens culinárias, chás, ervas prateadas e especiarias.',
     options: [
       ['#34832c', 'Manjericão Genovês'],
       ['#56214c', 'Manjericão Roxo'],
-      ['#3d6b42', 'Alecrim Toscano'],
-      ['#3c9038', 'Hortelã Fresca'],
-      ['#2c6c34', 'Hortelã-Pimenta'],
-      ['#3b8c2c', 'Salsinha Lisa'],
-      ['#449436', 'Coentro Vivo'],
-      ['#6f8b76', 'Lavanda Prateada'],
-    ],
-  },
-  crops: {
-    title: 'Paleta da lavoura',
-    hint: 'Ajuste o estágio de maturação de grãos, abóboras e colheitas.',
-    options: [
-      ['#d9a838', 'Trigo Maduro'],
-      ['#de6b22', 'Abóbora Moranga'],
-      ['#5a8f34', 'Lavoura Jovem'],
-      ['#d6b24c', 'Feno Dourado'],
-      ['#c94032', 'Colheita Pomar'],
-      ['#e38f2c', 'Abóbora Cabotiá'],
-      ['#4c7d3c', 'Canteiro Verde'],
-      ['#b8883a', 'Palha Seca'],
+      ['#3d6b42', 'Alecrim e Tomilho'],
+      ['#458432', 'Camomila e Melissa'],
+      ['#4e8c32', 'Capim-Limão'],
+      ['#2b642c', 'Louro Aromático'],
+      ['#6c8c78', 'Sálvia Prateada'],
+      ['#3a7e2e', 'Gengibre e Cúrcuma'],
     ],
   },
 };
@@ -205,15 +191,167 @@ function createPropLabMarkup(category: NaturePropCategory): string {
   const meta = NATURE_PROP_CATEGORY_META[category];
   const defaultPreset = NATURE_PROP_PRESETS[meta.defaultVariant];
 
-  const catalogButtons = meta.variants
-    .map(variant => {
-      const preset = NATURE_PROP_PRESETS[variant];
-      return `<button type="button" class="nature-preset-card" data-model="${variant}" title="${preset.subtitle}">
+  const renderVariantCards = (variants: readonly NaturePropVariant[]): string =>
+    variants
+      .map(variant => {
+        const preset = NATURE_PROP_PRESETS[variant];
+        return `<button type="button" class="nature-preset-card" data-model="${variant}" title="${preset.subtitle}">
         ${propCardPlaceholderSvg(variant)}
         <span>${preset.label}</span>
       </button>`;
-    })
-    .join('');
+      })
+      .join('');
+
+  const catalogButtons = renderVariantCards(meta.variants);
+
+  let catalogMarkup: string;
+  if (category === 'fruits') {
+    const totalFruitsCount = meta.variants.length + ORCHARD_TREE_CARDS.length;
+    catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar frutíferas por grupo">
+        <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${totalFruitsCount})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="fruit-plants" aria-pressed="false">Plantas e Trepadeiras (${meta.variants.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="orchard" aria-pressed="false">Árvores de Pomar (${ORCHARD_TREE_CARDS.length})</button>
+      </div>
+      <div id="prop-catalog" class="catalog-sections">
+        <section class="catalog-section" data-section-family="fruit-plants">
+          <div class="catalog-section-head">
+            <span>Plantas, Trepadeiras e Exóticas</span>
+            <span class="catalog-section-count">${meta.variants.length}</span>
+          </div>
+          <div class="nature-catalog">${catalogButtons}</div>
+        </section>
+        <section class="catalog-section" data-section-family="orchard">
+          <div class="catalog-section-head">
+            <span>Árvores de Pomar</span>
+            <span class="catalog-section-count">${ORCHARD_TREE_CARDS.length}</span>
+          </div>
+          <div class="nature-catalog">
+            ${ORCHARD_TREE_CARDS.map(
+              card => `<button type="button" class="nature-preset-card" data-orchard-tree="${card.id}" title="${card.subtitle}">
+                ${createOrchardCardArtSvg(card)}
+                <span>${card.name}</span>
+              </button>`,
+            ).join('')}
+          </div>
+        </section>
+      </div>`;
+  } else if (category === 'flowers') {
+    const classicFlowers: readonly NaturePropVariant[] = ['daisy', 'tulip', 'sunflower', 'rose', 'lily'];
+    const tropicalFlowers: readonly NaturePropVariant[] = ['orchid', 'hibiscus', 'bromeliad', 'bird-of-paradise'];
+    const ornamentalFoliages: readonly NaturePropVariant[] = [
+      'monstera',
+      'snake-plant',
+      'aloe-agave',
+      'rosette-succulent',
+      'ornamental-bamboo',
+    ];
+    catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar flores e ornamentais por grupo">
+        <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="classic-flowers" aria-pressed="false">Flores Clássicas (${classicFlowers.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="tropical-flowers" aria-pressed="false">Flores Tropicais (${tropicalFlowers.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="ornamental-foliage" aria-pressed="false">Folhagens e Suculentas (${ornamentalFoliages.length})</button>
+      </div>
+      <div id="prop-catalog" class="catalog-sections">
+        <section class="catalog-section" data-section-family="classic-flowers">
+          <div class="catalog-section-head">
+            <span>Flores Clássicas</span>
+            <span class="catalog-section-count">${classicFlowers.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(classicFlowers)}</div>
+        </section>
+        <section class="catalog-section" data-section-family="tropical-flowers">
+          <div class="catalog-section-head">
+            <span>Flores Tropicais</span>
+            <span class="catalog-section-count">${tropicalFlowers.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(tropicalFlowers)}</div>
+        </section>
+        <section class="catalog-section" data-section-family="ornamental-foliage">
+          <div class="catalog-section-head">
+            <span>Folhagens e Suculentas</span>
+            <span class="catalog-section-count">${ornamentalFoliages.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(ornamentalFoliages)}</div>
+        </section>
+      </div>`;
+  } else if (category === 'herbs') {
+    const culinaryHerbs: readonly NaturePropVariant[] = [
+      'basil',
+      'rosemary',
+      'mint',
+      'parsley-coriander',
+      'lavender',
+    ];
+    const medicinalHerbs: readonly NaturePropVariant[] = [
+      'chamomile-calendula',
+      'lemongrass-melissa',
+      'thyme-oregano',
+      'sage-bay',
+      'ginger-turmeric',
+    ];
+    catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar ervas por grupo">
+        <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="culinary-herbs" aria-pressed="false">Ervas e Temperos (${culinaryHerbs.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="medicinal-herbs" aria-pressed="false">Medicinais e Especiarias (${medicinalHerbs.length})</button>
+      </div>
+      <div id="prop-catalog" class="catalog-sections">
+        <section class="catalog-section" data-section-family="culinary-herbs">
+          <div class="catalog-section-head">
+            <span>Ervas e Temperos</span>
+            <span class="catalog-section-count">${culinaryHerbs.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(culinaryHerbs)}</div>
+        </section>
+        <section class="catalog-section" data-section-family="medicinal-herbs">
+          <div class="catalog-section-head">
+            <span>Medicinais, Chás e Especiarias</span>
+            <span class="catalog-section-count">${medicinalHerbs.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(medicinalHerbs)}</div>
+        </section>
+      </div>`;
+  } else if (category === 'vegetables') {
+    const classicVegetables: readonly NaturePropVariant[] = [
+      'tomato-plant',
+      'corn-stalk',
+      'broccoli-cauliflower',
+      'eggplant-pepper',
+      'leafy-greens',
+      'root-vegetables',
+      'bean-trellis',
+    ];
+    const complementaryVegetables: readonly NaturePropVariant[] = [
+      'cucumber-zucchini',
+      'okra-jilo',
+      'cassava-sweet-potato',
+      'leafy-salad-herbs',
+      'leek-scallion',
+      'artichoke-asparagus',
+    ];
+    catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar hortaliças por grupo">
+        <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="classic-vegetables" aria-pressed="false">Horta Clássica (${classicVegetables.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="complementary-vegetables" aria-pressed="false">Hortaliças Complementares (${complementaryVegetables.length})</button>
+      </div>
+      <div id="prop-catalog" class="catalog-sections">
+        <section class="catalog-section" data-section-family="classic-vegetables">
+          <div class="catalog-section-head">
+            <span>Horta Clássica</span>
+            <span class="catalog-section-count">${classicVegetables.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(classicVegetables)}</div>
+        </section>
+        <section class="catalog-section" data-section-family="complementary-vegetables">
+          <div class="catalog-section-head">
+            <span>Hortaliças Complementares</span>
+            <span class="catalog-section-count">${complementaryVegetables.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(complementaryVegetables)}</div>
+        </section>
+      </div>`;
+  } else {
+    catalogMarkup = `<div class="nature-catalog">${catalogButtons}</div>`;
+  }
 
   const geometryFields = meta.fields
     .filter(([, , , , , group]) => group === 'geometry')
@@ -231,8 +369,7 @@ function createPropLabMarkup(category: NaturePropCategory): string {
     category === 'wild-flora' ||
     category === 'vegetables' ||
     category === 'fruits' ||
-    category === 'herbs' ||
-    category === 'crops';
+    category === 'herbs';
   const swatchMeta = PROP_CATEGORY_SWATCHES[category];
   const categorySwatchesMarkup = `<div class="color-swatch-row">${swatchMeta.options
     .map(
@@ -342,7 +479,7 @@ function createPropLabMarkup(category: NaturePropCategory): string {
               <p id="prop-subtype-hint" class="flower-color-hint"></p>
             </div>
           </details>
-          <div class="nature-catalog">${catalogButtons}</div>
+          ${catalogMarkup}
           <details class="nature-card flower-color-card" open>
             <summary class="nature-card-head">
               <span>${swatchMeta.title}</span>
@@ -474,7 +611,7 @@ function createPropLabMarkup(category: NaturePropCategory): string {
   </main>`;
 }
 
-export function startNaturePropLab(category: NaturePropCategory): void {
+export function startNaturePropLab(category: NaturePropCategory, initialVariant?: string | null): void {
   const meta = NATURE_PROP_CATEGORY_META[category];
   document.title = `Flora Gen · ${meta.label}`;
   document.body.innerHTML = createPropLabMarkup(category);
@@ -500,7 +637,12 @@ export function startNaturePropLab(category: NaturePropCategory): void {
   const subtypeHint = requireControl<HTMLElement>('prop-subtype-hint');
   let renderedSubtypeVariant: NaturePropVariant | undefined;
 
-  let recipe: NaturePropRecipe = createNaturePropRecipe(meta.defaultVariant);
+  const resolvedInitialVariant: NaturePropVariant =
+    initialVariant && (meta.variants as readonly string[]).includes(initialVariant)
+      ? (initialVariant as NaturePropVariant)
+      : meta.defaultVariant;
+
+  let recipe: NaturePropRecipe = createNaturePropRecipe(resolvedInitialVariant);
   let activeAsset: NaturePropAsset | undefined;
   let activeBundle: ManagedPropTextureBundle | undefined;
   let pbrResolution: 512 | 1024 = 512;
@@ -753,13 +895,43 @@ export function startNaturePropLab(category: NaturePropCategory): void {
     });
   }
 
+  // Wire optional fruits group filter bar
+  const propCatalogFilters = document.getElementById('prop-catalog-filters');
+  if (propCatalogFilters) {
+    propCatalogFilters.addEventListener('click', event => {
+      const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-prop-filter]');
+      const family = btn?.dataset.propFilter;
+      if (!family) return;
+      for (const chip of propCatalogFilters.querySelectorAll<HTMLButtonElement>('[data-prop-filter]')) {
+        const active = chip.dataset.propFilter === family;
+        chip.classList.toggle('is-active', active);
+        chip.setAttribute('aria-pressed', String(active));
+      }
+      for (const section of document.querySelectorAll<HTMLElement>('#prop-catalog .catalog-section[data-section-family]')) {
+        section.hidden = family !== 'all' && section.dataset.sectionFamily !== family;
+      }
+    });
+  }
+
   // Wire catalog model cards
   for (const card of document.querySelectorAll<HTMLButtonElement>('.nature-preset-card[data-model]')) {
     card.addEventListener('click', () => {
       const variant = card.dataset.model as NaturePropVariant;
+      if (category === 'fruits') {
+        window.history.replaceState(null, '', `?props=fruits&model=${encodeURIComponent(variant)}`);
+      }
       recipe = createNaturePropRecipe(variant, undefined, recipe.style);
       syncFormFromRecipe();
       rebuildProp(true, true);
+    });
+  }
+
+  // Wire orchard tree cards inside Frutas e Frutíferas
+  for (const card of document.querySelectorAll<HTMLButtonElement>('.nature-preset-card[data-orchard-tree]')) {
+    card.addEventListener('click', () => {
+      const species = card.dataset.orchardTree;
+      if (!species) return;
+      window.location.assign(`?props=fruits&orchard=${encodeURIComponent(species)}`);
     });
   }
 
@@ -913,7 +1085,7 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       const button = document.querySelector<HTMLButtonElement>(`.nature-preset-card[data-model="${variant}"]`);
       if (!button) return undefined;
       return {
-        key: `prop:v12:${category}:${variant}`,
+        key: `prop:v17:${category}:${variant}`,
         button,
         generate: () => {
           const previewRecipe = createNaturePropRecipe(variant);
@@ -931,7 +1103,23 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       };
     })
     .filter((t): t is NonNullable<typeof t> => t !== undefined);
-  bindPresetThumbnails(thumbTasks);
+
+  const orchardThumbTasks =
+    category === 'fruits'
+      ? ORCHARD_TREE_CARDS.map(entry => {
+          const button = document.querySelector<HTMLButtonElement>(
+            `.nature-preset-card[data-orchard-tree="${entry.id}"]`,
+          );
+          if (!button) return undefined;
+          return {
+            key: `tree:v5:${entry.id}`,
+            button,
+            generate: () => generateOrchardThumbnailAsset(entry.id),
+          };
+        }).filter((t): t is NonNullable<typeof t> => t !== undefined)
+      : [];
+
+  bindPresetThumbnails([...thumbTasks, ...orchardThumbTasks]);
 
   syncFormFromRecipe();
   rebuildProp(true, false);

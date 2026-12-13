@@ -2,8 +2,6 @@ import * as Three from 'three';
 import type { CreateMaterial, MaterialOptions } from '../building/materials';
 import type { BuildingParameters } from '../model/parameters';
 import type { ShaderSettings, ViewportSettings } from '../model/settings';
-import { getSunDirection } from './lighting';
-import { outlineFragmentShader, outlineVertexShader, shaderDefinitions } from './shaders';
 import type { ProceduralTextures } from './textures';
 
 interface MaterialSettings {
@@ -16,64 +14,32 @@ interface MaterialSettings {
 
 export function createMaterialSet(settings: MaterialSettings) {
   const materials: Three.Material[] = [];
-  const shaderUniforms: ReturnType<typeof createShaderUniforms>[] = [];
-  const outlineColor = new Three.Color();
-  const outlineUniforms = { outlineWidth: { value: settings.shader.outlineWidth }, outlineColorValue: { value: outlineColor } };
-  const outlineMaterial = shaderDefinitions[settings.shader.mode].usesOutline && !settings.viewport.wireframe
-    ? new Three.ShaderMaterial({
-        vertexShader: outlineVertexShader,
-        fragmentShader: outlineFragmentShader,
-        side: Three.BackSide,
-        uniforms: outlineUniforms,
-      })
-    : null;
-  if (outlineMaterial) materials.push(outlineMaterial);
 
   const createMaterial: CreateMaterial = (colorValue, options = {}) => {
     const color = new Three.Color(colorValue);
     const textureKey = options.textureKey ?? 'none';
     const texture = settings.textures[textureKey];
     const textureStrength = textureKey === 'none' ? 0 : settings.parameters.textureStrength;
-    let material: Three.Material;
+    const isCartoon = settings.shader.mode === 'cartoon';
 
-    if (settings.shader.mode === 'standard') {
-      material = options.isGlass
-        ? createReflectiveGlass(color, options.opacity ?? 1, settings)
+    const material: Three.Material = options.isGlass
+      ? createReflectiveGlass(color, options.opacity ?? 1, settings)
+      : isCartoon
+        ? createCartoonMaterial(color, options, settings)
         : createStandardMaterial(color, options, texture, textureStrength, settings);
-    } else {
-      const uniforms = createShaderUniforms(color, texture.map, textureStrength, options);
-      shaderUniforms.push(uniforms);
-      material = createCustomMaterial(settings, options, uniforms);
-    }
     materials.push(material);
     return material;
   };
 
-  function updateUniforms(shader: ShaderSettings, isNight: boolean) {
-    if (shaderUniforms.length > 0) {
-      const sunDirection = getSunDirection(shader.sunAngle, isNight);
-      for (const uniforms of shaderUniforms) {
-        uniforms.sunDirection.value.copy(sunDirection);
-        uniforms.ambientLightColor.value.setHex(isNight ? 0x283556 : 0x8899b4);
-        uniforms.rimLightColor.value.setHex(isNight ? 0x60a5fa : 0xfffbeb);
-        uniforms.celBandCount.value = shader.celBands;
-        uniforms.rimLightStrength.value = shader.rimPower;
-        uniforms.nightEnabled.value = isNight ? 1 : 0;
-      }
-    }
-    outlineUniforms.outlineWidth.value = shader.outlineWidth;
-    outlineColor.setHex(shader.mode === 'blueprint' ? 0xe0f2fe : 0x1e293b);
-  }
+  function updateUniforms(_shader: ShaderSettings, _isNight: boolean) {}
 
-  function updateAnimationTime(elapsedSeconds: number) {
-    for (const uniforms of shaderUniforms) uniforms.elapsedTime.value = elapsedSeconds;
-  }
+  function updateAnimationTime(_elapsedSeconds: number) {}
 
   function dispose() {
     for (const material of materials) material.dispose();
   }
 
-  return { createMaterial, outlineMaterial, updateUniforms, updateAnimationTime, dispose };
+  return { createMaterial, outlineMaterial: null, updateUniforms, updateAnimationTime, dispose };
 }
 
 function createReflectiveGlass(color: Three.Color, opacity: number, { environment, viewport }: MaterialSettings) {
@@ -124,38 +90,24 @@ function createStandardMaterial(
   });
 }
 
-function createShaderUniforms(color: Three.Color, texture: Three.Texture, strength: number, options: MaterialOptions) {
-  return {
-    materialColor: { value: color },
-    surfaceTexture: { value: texture },
-    surfaceTextureStrength: { value: strength },
-    sunDirection: { value: new Three.Vector3() },
-    ambientLightColor: { value: new Three.Color() },
-    rimLightColor: { value: new Three.Color() },
-    celBandCount: { value: 0 },
-    rimLightStrength: { value: 0 },
-    emissiveStrength: { value: options.emissive ?? 0 },
-    materialOpacity: { value: options.opacity ?? 1 },
-    glassEnabled: { value: options.isGlass ? 1 : 0 },
-    nightEnabled: { value: 0 },
-    elapsedTime: { value: 0 },
-  };
-}
-
-function createCustomMaterial(
-  { shader, viewport }: MaterialSettings,
-  { opacity = 1, isGlass = false, side = Three.FrontSide }: MaterialOptions,
-  uniforms: ReturnType<typeof createShaderUniforms>,
+function createCartoonMaterial(
+  color: Three.Color,
+  options: MaterialOptions,
+  { environment, viewport }: MaterialSettings,
 ) {
-  const definition = shaderDefinitions[shader.mode];
-  const isHologram = shader.mode === 'holo';
-  return new Three.ShaderMaterial({
-    vertexShader: definition.vertexSource,
-    fragmentShader: definition.fragmentSource,
-    transparent: opacity < 1 || isGlass || isHologram,
-    side: isHologram || isGlass ? Three.DoubleSide : side,
+  const { opacity = 1, emissive = 0, side = Three.FrontSide } = options;
+  return new Three.MeshStandardMaterial({
+    color,
+    roughness: 0.78,
+    metalness: 0.02,
+    flatShading: false,
+    transparent: opacity < 1,
+    opacity,
+    side,
+    envMap: environment,
+    envMapIntensity: 0.22,
     wireframe: viewport.wireframe,
-    depthWrite: !isHologram && !isGlass && opacity >= 1,
-    uniforms,
+    emissive: emissive > 0 ? color.clone() : new Three.Color(0x000000),
+    emissiveIntensity: emissive * 0.9,
   });
 }

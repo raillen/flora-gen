@@ -19,7 +19,7 @@ export function updatePondUniforms(uniforms:PondUniforms,frame:PondFrame,effects
   uniforms.uPondWind.value.set(Math.cos(frame.windDirection),Math.sin(frame.windDirection)).multiplyScalar(frame.agitation*active);
   uniforms.uPondCurrent.value.set(Math.cos(currentDirection),Math.sin(currentDirection)).multiplyScalar(effects.current*active);
   uniforms.uPondMotion.value=effects.motion*active;uniforms.uPondCaustics.value=effects.quality==='off'?0:effects.caustics*active;
-  uniforms.uPondNight.value=Number(night);uniforms.uPondStyle.value=mode==='clay'?1:mode==='blueprint'?2:mode==='holo'?3:mode==='toon'||mode==='comic'?4:0;
+  uniforms.uPondNight.value=Number(night);uniforms.uPondStyle.value=mode==='cartoon'?1:0;
 }
 const common=`
 uniform float uPondClock;
@@ -63,12 +63,11 @@ float pondCaustic(vec3 world){
   float b=sin(p.y*2.9+cos(p.x*1.7-uPondClock*.53)*1.3);
   float c=sin((p.x+p.y)*1.7-uPondClock*.42);
   float ridge=pow(1.0-abs(a*b),10.0)*(.55+.45*c*c);
-  if(uPondStyle>3.5)ridge=smoothstep(.46,.61,ridge);
+  if(uPondStyle>.5)ridge=smoothstep(.46,.61,ridge);
   return ridge*edge*exp(-abs(world.y)/max(.02,radius*.55))*uPondCaustics*(1.0-uPondNight*.80);
 }
 vec3 pondCausticColor(){
-  if(uPondStyle>.5&&uPondStyle<1.5)return vec3(.93,.88,.79);
-  if(uPondStyle>1.5)return vec3(.38,.78,1.0);
+  if(uPondStyle>.5)return vec3(.68,.95,.92);
   return vec3(.76,1.0,.82);
 }
 `;
@@ -80,8 +79,7 @@ export function createPondBed(uniforms:PondUniforms){
       void main(){
         float edge=length(vPondWorld.xz)/max(.015,uPondRadius);
         vec3 base=mix(vec3(.065,.13,.11),vec3(.15,.24,.18),.5+.5*sin(vPondWorld.x*9.0)*sin(vPondWorld.z*8.0));
-        if(uPondStyle>.5&&uPondStyle<1.5)base=vec3(.31,.30,.26);
-        else if(uPondStyle>1.5&&uPondStyle<3.5)base=vec3(.05,.14,.25);
+        if(uPondStyle>.5)base=vec3(.09,.22,.22);
         base*=1.0-uPondNight*.65;
         gl_FragColor=vec4(base+pondCausticColor()*pondCaustic(vPondWorld)*.64,1.0-smoothstep(.82,1.0,edge));
         #include <encodings_fragment>

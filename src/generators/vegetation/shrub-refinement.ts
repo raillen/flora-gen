@@ -26,7 +26,6 @@ export function refinedLeafDetail(recipe: ShrubRecipe, leafLength: number, carto
   if (recipe.lod > 0) return 1;
   if (recipe.parameters.type === 'hydrangea') return isHighDetail ? 8 : 4;
   if (recipe.style === 'cartoon') return Math.max(2, Math.round(cartoonDetail / (isHighDetail ? 4 : 7)));
-  if (recipe.style === 'toon') return isHighDetail ? 3 : 2;
   return isHighDetail ? 4 : leafLength < 0.095 ? 2 : 3;
 }
 

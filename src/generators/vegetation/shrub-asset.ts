@@ -23,10 +23,6 @@ function defaultDisposeMaterial(material: Three.Material): void {
       texture?.dispose();
     }
   }
-  if (material instanceof Three.MeshToonMaterial) {
-    material.map?.dispose();
-    material.gradientMap?.dispose();
-  }
   material.dispose();
 }
 
@@ -116,11 +112,6 @@ export function generateShrubAsset(input: ShrubRecipe, materials?: ShrubMaterial
     flowerFocus: undefined,
     setWind(time: number, strength: number, direction: number) {
       for (const mesh of wind) {
-        if (recipe.generatorVersion === 3 && recipe.style === 'voxel') {
-          mesh.live.set(mesh.rest);
-          mesh.geometry.getAttribute('position').needsUpdate = true;
-          continue;
-        }
         deformVegetation(mesh.rest, mesh.weights, mesh.live, size.y, time, strength, direction);
         mesh.geometry.getAttribute('position').needsUpdate = true;
       }

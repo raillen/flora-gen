@@ -19,7 +19,6 @@ import {
 } from './cartoon-geometry';
 import type { Vec } from './cartoon-geometry';
 import { generateBotanicalShrubV3 } from './shrub-v3';
-import { applyStyleGeometry } from './style-geometry';
 import { appendOrganicWood } from './wood-v7';
 
 export function generateShrubGeometry(input: ShrubRecipe) {
@@ -125,5 +124,5 @@ export function generateShrubGeometry(input: ShrubRecipe) {
   }
   const meshes = [bark, foliage, flowers].filter(mesh => mesh.indices.length > 0);
   alignMeshesToGround(meshes);
-  return applyStyleGeometry(meshes, recipe.style, recipe.styleOptions, recipe.lod);
+  return meshes;
 }

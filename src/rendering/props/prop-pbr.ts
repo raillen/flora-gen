@@ -135,10 +135,21 @@ export type PropSurfaceProfile =
   | 'grass-culm'
   | 'grass-plume'
   | 'cattail-velvet'
-  | 'hand-painted';
+  | 'brassica-curd'
+  | 'corn-kernel'
+  | 'vegetable-skin'
+  | 'berry-skin'
+  | 'melon-rind'
+  | 'pineapple-skin'
+  | 'fibrous-pseudostem'
+  | 'succulent-wax'
+  | 'sansevieria-band'
+  | 'rhizome-skin'
+  | 'velvet-sage'
+  | 'tuber-bark'
+  | 'artichoke-bract';
 
 export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMeshSlot): PropSurfaceProfile {
-  if (recipe.style === 'hand-painted') return 'hand-painted';
   const v = recipe.parameters.variant;
   const sub = recipe.parameters.subType;
 
@@ -158,7 +169,11 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
 
   if (slot === 'foliage') {
     if (v === 'water-lily') return 'lily-pad';
-    if (v === 'cactus') return 'cactus-skin';
+    if (v === 'snake-plant') return 'sansevieria-band';
+    if (v === 'aloe-agave' || v === 'rosette-succulent') return 'succulent-wax';
+    if ((v === 'sage-bay' && sub !== 'bay-laurel') || v === 'artichoke-asparagus') return 'velvet-sage';
+    if ((v === 'lemongrass-melissa' && sub === 'citronella-lemongrass') || v === 'leek-scallion') return 'grass-blade';
+    if (v === 'cactus' || v === 'pineapple-plant' || v === 'dragonfruit-trellis') return 'cactus-skin';
     if (v === 'leaf-litter') return 'dried-leaf';
     if (v === 'fallen-log' || v === 'stump') return 'moss-velvet';
     if (v === 'fallen-branch' && (sub === 'oak-gnarled' || sub === 'driftwood' || !sub)) return 'moss-velvet';
@@ -166,16 +181,56 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
   }
 
   if (slot === 'soil') {
+    if (v === 'ornamental-bamboo' || v === 'bean-trellis' || v === 'cucumber-zucchini') return 'wood-bamboo';
+    if (v === 'hibiscus' || v === 'cassava-sweet-potato') return 'wood-bark-oak';
+    if (v === 'lemongrass-melissa') return 'fibrous-pseudostem';
     if (recipe.category === 'flowers') return 'herbaceous-stem';
+    if (
+      v === 'broccoli-cauliflower'
+      || v === 'leafy-greens'
+      || v === 'melon-vine'
+      || v === 'okra-jilo'
+      || v === 'leafy-salad-herbs'
+      || v === 'leek-scallion'
+      || v === 'artichoke-asparagus'
+    ) {
+      return 'herbaceous-stem';
+    }
+    if (v === 'banana-plant' || v === 'pineapple-plant' || v === 'papaya-tree') return 'fibrous-pseudostem';
+    if (
+      v === 'grapevine'
+      || v === 'tropical-orchard'
+      || v === 'passionfruit-vine'
+      || v === 'berry-bush'
+      || v === 'dragonfruit-trellis'
+      || v === 'pomegranate-avocado-persimmon'
+    ) {
+      return 'wood-bark-oak';
+    }
+    if (v === 'root-vegetables') return 'soil';
     if (v === 'mushroom') return 'mushroom-stipe';
     if (v === 'fallen-log' || v === 'stump' || v === 'fallen-branch') return 'wood-endgrain';
-    if (v === 'crop-rows' || v === 'garden-bed') return 'soil';
     if (v === 'leaf-litter') return 'wood-bark-oak';
     return 'organic-bark';
   }
 
   // slot === 'surface'
+  if (v === 'ornamental-bamboo') return 'wood-bamboo';
+  if (v === 'aloe-agave' || v === 'rosette-succulent') return 'succulent-wax';
+  if (v === 'snake-plant') return 'sansevieria-band';
+  if (v === 'hibiscus') return 'wood-bark-oak';
+  if (v === 'ginger-turmeric') return 'rhizome-skin';
+  if (v === 'cassava-sweet-potato') return 'tuber-bark';
+  if (v === 'artichoke-asparagus') return 'artichoke-bract';
+  if (v === 'chamomile-calendula') return 'floral-disc';
   if (recipe.category === 'flowers') return 'floral-disc';
+  if (v === 'broccoli-cauliflower') return 'brassica-curd';
+  if (v === 'corn-stalk') return 'corn-kernel';
+  if (v === 'leafy-greens' || v === 'root-vegetables' || v === 'leek-scallion') return 'vegetable-skin';
+  if (v === 'leafy-salad-herbs') return 'herbaceous-stem';
+  if (v === 'strawberry-plant' || v === 'berry-bush') return 'berry-skin';
+  if (v === 'melon-vine') return 'melon-rind';
+  if (v === 'pineapple-plant' || v === 'dragonfruit-trellis') return 'pineapple-skin';
   if (v === 'fallen-branch') {
     if (sub === 'birch-pale') return 'wood-bark-birch';
     if (sub === 'pine-conifer') return 'wood-bark-pine';
@@ -183,29 +238,35 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
     if (sub === 'bamboo-cane') return 'wood-bamboo';
     return 'wood-bark-oak';
   }
-  if (v === 'fallen-log' || v === 'stump' || v === 'rosemary' || v === 'lavender') {
+  if (
+    v === 'fallen-log'
+    || v === 'stump'
+    || v === 'rosemary'
+    || v === 'lavender'
+    || v === 'thyme-oregano'
+    || v === 'sage-bay'
+  ) {
     return 'wood-bark-oak';
   }
 
   if (
     v === 'tomato-plant'
     || v === 'eggplant-pepper'
-    || v === 'root-vegetables'
     || v === 'bean-trellis'
+    || v === 'cucumber-zucchini'
+    || v === 'okra-jilo'
     || v === 'grapevine'
     || v === 'banana-plant'
-    || v === 'strawberry-plant'
-    || v === 'melon-vine'
-    || v === 'pineapple-plant'
     || v === 'tropical-orchard'
-    || v === 'fruit-harvest'
-    || v === 'pumpkin'
+    || v === 'passionfruit-vine'
+    || v === 'papaya-tree'
+    || v === 'pomegranate-avocado-persimmon'
     || v === 'mushroom'
   ) {
     return 'waxy-fruit';
   }
 
-  if (v === 'garden-bed' || v === 'hay-bale' || v === 'vine') {
+  if (v === 'vine') {
     return 'organic-bark';
   }
 
@@ -238,22 +299,50 @@ export function generateNaturePropPbrPixels(
         : slot === 'foliage'
           ? profile === 'moss-velvet'
             ? 0.92
-            : profile === 'dried-leaf'
-              ? 0.82
-              : profile === 'cactus-skin'
-                ? 0.64
-                : profile === 'grass-blade'
-                  ? clamp(recipe.parameters.surfaceRoughness * 0.94, 0.50, 0.86)
-                  : clamp(recipe.parameters.surfaceRoughness * 0.92, 0.44, 0.82)
+            : profile === 'velvet-sage'
+              ? 0.84
+              : profile === 'dried-leaf'
+                ? 0.82
+                : profile === 'succulent-wax'
+                  ? clamp(recipe.parameters.surfaceRoughness, 0.48, 0.66)
+                  : profile === 'sansevieria-band'
+                    ? clamp(recipe.parameters.surfaceRoughness, 0.44, 0.60)
+                    : profile === 'cactus-skin'
+                      ? 0.64
+                      : profile === 'grass-blade'
+                        ? clamp(recipe.parameters.surfaceRoughness * 0.94, 0.50, 0.86)
+                        : clamp(recipe.parameters.surfaceRoughness * 0.92, 0.44, 0.82)
           : profile === 'cattail-velvet'
             ? 0.93
-            : profile === 'grass-plume'
-              ? clamp(recipe.parameters.surfaceRoughness + 0.12, 0.76, 0.94)
-              : profile === 'floral-disc'
-                ? clamp(recipe.parameters.surfaceRoughness + 0.18, 0.74, 0.90)
-                : recipe.parameters.surfaceRoughness;
+                : profile === 'rhizome-skin'
+                  ? clamp(recipe.parameters.surfaceRoughness + 0.12, 0.68, 0.86)
+                  : profile === 'tuber-bark'
+                    ? clamp(Math.max(0.76, recipe.parameters.surfaceRoughness), 0.74, 0.94)
+                    : profile === 'artichoke-bract'
+                      ? clamp(recipe.parameters.surfaceRoughness, 0.64, 0.84)
+                      : profile === 'succulent-wax'
+                        ? clamp(recipe.parameters.surfaceRoughness, 0.48, 0.66)
+                        : profile === 'sansevieria-band'
+                          ? clamp(recipe.parameters.surfaceRoughness, 0.44, 0.60)
+                          : profile === 'brassica-curd'
+                            ? clamp(Math.max(0.84, recipe.parameters.surfaceRoughness), 0.82, 0.96)
+                            : profile === 'corn-kernel'
+                              ? clamp(recipe.parameters.surfaceRoughness * 0.92, 0.44, 0.62)
+                              : profile === 'vegetable-skin'
+                                ? clamp(recipe.parameters.surfaceRoughness, 0.56, 0.78)
+                                : profile === 'berry-skin'
+                                  ? clamp(recipe.parameters.surfaceRoughness * 0.90, 0.34, 0.54)
+                                  : profile === 'melon-rind'
+                                    ? clamp(recipe.parameters.surfaceRoughness, 0.56, 0.78)
+                                    : profile === 'pineapple-skin'
+                                      ? clamp(recipe.parameters.surfaceRoughness, 0.58, 0.84)
+                                      : profile === 'grass-plume'
+                                        ? clamp(recipe.parameters.surfaceRoughness + 0.12, 0.76, 0.94)
+                                        : profile === 'floral-disc'
+                                          ? clamp(recipe.parameters.surfaceRoughness + 0.18, 0.74, 0.90)
+                                          : recipe.parameters.surfaceRoughness;
   const subKey = profile.startsWith('wood-') || profile === 'mushroom-cap' ? (recipe.parameters.subType ?? 'default') : 'std';
-  const key = `prop-pbr:v10:${size}:${profile}:${subKey}:${rough.toFixed(2)}`;
+  const key = `prop-pbr:v14:${size}:${profile}:${subKey}:${rough.toFixed(2)}`;
 
   return getCached(key, () => {
     const pixelCount = size * size;
@@ -679,6 +768,224 @@ export function generateNaturePropPbrPixels(
           cb = shade * (0.84 - crevice * 0.06);
           rVal = clamp(0.89 + crevice * 0.08 + (0.5 - velvetPore) * 0.05, 0.88, 0.99);
           aoVal = clamp(0.46 + h * 0.54 - crevice * 0.14, 0.30, 1);
+        } else if (profile === 'brassica-curd') {
+          // Dense matte broccoli & cauliflower micro-bud bead clusters (strictly matte 0.82-0.96, crisp granular AO & relief)
+          const budGridU = u * 26 + (fbmTile(u, v, 6, 6, 541, 2) - 0.5) * 1.4;
+          const budGridV = v * 26 + (fbmTile(u, v, 6, 6, 547, 2) - 0.5) * 1.4;
+          const cellX = ((budGridU % 1) + 1) % 1 - 0.5;
+          const cellY = ((budGridV % 1) + 1) % 1 - 0.5;
+          const budDome = clamp(1 - Math.hypot(cellX, cellY) * 2.15, 0, 1);
+          const budBead = Math.pow(budDome, 0.72);
+          const fineCluster = ridgedTile(u, v, 24, 24, 557, 3);
+          const microGranule = samplePeriodicNoise(u, v, 72, 72, 563);
+
+          h = clamp(0.18 + budBead * 0.46 + fineCluster * 0.24 + microGranule * 0.14, 0, 1);
+          const crevice = 1 - smoothstep(0.16, 0.64, h);
+          const shade = 0.70 + h * 0.36 - crevice * 0.14;
+          cr = shade * (0.98 + budBead * 0.04);
+          cg = shade * (1.01 + budBead * 0.03);
+          cb = shade * (0.95 - crevice * 0.05);
+          rVal = clamp(0.84 + crevice * 0.10 + (0.5 - microGranule) * 0.06, 0.82, 0.97);
+          aoVal = clamp(0.44 + h * 0.56 - crevice * 0.14, 0.30, 1);
+        } else if (profile === 'corn-kernel') {
+          // Crisp longitudinal & transverse rounded corn kernel rows with dimpled seams and fresh satin sheen
+          const rowWarp = (fbmTile(u, v, 4, 4, 571, 2) - 0.5) * 0.018;
+          const ku = (((u + rowWarp) * 16) % 1 + 1) % 1 - 0.5;
+          const kv = (((v + rowWarp * 0.5) * 22) % 1 + 1) % 1 - 0.5;
+          // Rounded pillow kernel silhouette (slightly wider along circumferential u than vertical v)
+          const radial = Math.hypot(ku * 1.85, kv * 2.05);
+          const pillow = clamp(1 - radial * radial, 0, 1);
+          const kernelDome = Math.pow(pillow, 0.58);
+          const crownDimple = Math.exp(-Math.pow(radial / 0.28, 2)) * 0.08;
+          const sheenMottle = fbmTile(u, v, 10, 14, 577, 2);
+
+          h = clamp(0.14 + kernelDome * 0.78 - crownDimple + (sheenMottle - 0.5) * 0.08, 0, 1);
+          const seam = 1 - smoothstep(0.08, 0.36, kernelDome);
+          const shade = 0.76 + kernelDome * 0.30 - seam * 0.18 + (sheenMottle - 0.5) * 0.06;
+          cr = shade * (1.03 - seam * 0.05);
+          cg = shade * (1.00 - seam * 0.08);
+          cb = shade * (0.91 - seam * 0.04);
+          rVal = clamp(0.45 + seam * 0.34 + (0.5 - sheenMottle) * 0.08, 0.40, 0.86);
+          aoVal = clamp(0.48 + kernelDome * 0.52 - seam * 0.16, 0.32, 1);
+        } else if (profile === 'vegetable-skin') {
+          // Organic satin-matte skin for cabbage heads, carrots, beets, onions & garlic: soft warped mottling + delicate veins (no corduroy banding)
+          const warpU = (fbmTile(u, v, 5, 5, 587, 3) - 0.5) * 0.14;
+          const warpV = (fbmTile(u, v, 5, 5, 593, 3) - 0.5) * 0.14;
+          const skinMottle = fbmTile(u + warpU * 0.5, v + warpV * 0.5, 9, 9, 599, 3);
+          const subtleRing = Math.pow(0.5 + 0.5 * Math.cos((v + warpV) * Math.PI * 16), 2.0);
+          const subtleVein = Math.pow(0.5 + 0.5 * Math.cos((u + warpU) * Math.PI * 18), 3.0);
+          const finePores = samplePeriodicNoise(u, v, 56, 56, 607);
+
+          h = clamp(
+            0.48 + (skinMottle - 0.5) * 0.34 + (subtleRing - 0.5) * 0.10 + (subtleVein - 0.5) * 0.12 + (finePores - 0.5) * 0.10,
+            0,
+            1,
+          );
+          const shade = 0.90 + (skinMottle - 0.5) * 0.14 + (subtleVein - 0.5) * 0.06 + (subtleRing - 0.5) * 0.04;
+          cr = shade * 1.02;
+          cg = shade * 0.99;
+          cb = shade * 0.97;
+          rVal = clamp(rough + (0.5 - skinMottle) * 0.10 + (0.5 - finePores) * 0.06, 0.56, 0.84);
+          aoVal = clamp(0.80 + h * 0.20, 0.62, 1);
+        } else if (profile === 'berry-skin') {
+          // Juicy dimpled berry skin with recessed achene seed craters & subtle taut satin highlights
+          const jitterU = (fbmTile(u, v, 5, 5, 613, 2) - 0.5) * 0.035;
+          const jitterV = (fbmTile(u, v, 5, 5, 617, 2) - 0.5) * 0.035;
+          const su = (u + jitterU) * 14;
+          const sv = (v + jitterV) * 12;
+          const rowShift = Math.floor(sv) % 2 === 0 ? 0 : 0.5;
+          const cellX = (((su + rowShift) % 1) + 1) % 1 - 0.5;
+          const cellY = ((sv % 1) + 1) % 1 - 0.5;
+          const dCrater = Math.hypot(cellX * 1.9, cellY * 2.25);
+          const crater = smoothstep(0.62, 0.16, dCrater);
+          const achenePip = smoothstep(0.24, 0.04, dCrater);
+          const skinMottle = fbmTile(u, v, 9, 9, 619, 3);
+          const micro = samplePeriodicNoise(u, v, 54, 54, 631);
+
+          h = clamp(0.66 - crater * 0.34 + achenePip * 0.24 + (skinMottle - 0.5) * 0.12 + (micro - 0.5) * 0.06, 0, 1);
+          const shade = 0.92 + (skinMottle - 0.5) * 0.12 - crater * 0.14 + achenePip * 0.18;
+          // Recessed dimple deepens berry color; tiny seed pip leans warm straw-gold
+          cr = shade * (1.03 + achenePip * 0.14 - crater * 0.04);
+          cg = shade * (0.98 + achenePip * 0.12 - crater * 0.08);
+          cb = shade * (0.95 - achenePip * 0.06 - crater * 0.04);
+          rVal = clamp(rough - (1 - crater) * 0.10 + crater * 0.22 + achenePip * 0.16, 0.26, 0.86);
+          aoVal = clamp(0.84 - crater * 0.34 + achenePip * 0.22, 0.44, 1);
+        } else if (profile === 'melon-rind') {
+          // Organic corky netted cantaloupe/melon reticulation + subtle waxy rind pores (strictly satin-matte, zero mirror sheen)
+          const warpU = (fbmTile(u, v, 6, 6, 641, 3) - 0.5) * 0.12;
+          const warpV = (fbmTile(u, v, 6, 6, 643, 3) - 0.5) * 0.12;
+          const netA = ridgedTile(u + warpU, v + warpV, 16, 16, 647, 3);
+          const netB = ridgedTile(u - warpV * 0.6, v + warpU * 0.6, 22, 18, 653, 2);
+          const corkNet = smoothstep(0.66, 0.88, clamp(netA * 0.65 + netB * 0.45, 0, 1));
+          const rindMottle = fbmTile(u, v, 8, 8, 659, 3);
+          const pores = samplePeriodicNoise(u, v, 48, 48, 661);
+
+          h = clamp(0.46 + corkNet * 0.38 + (rindMottle - 0.5) * 0.16 + (pores - 0.5) * 0.08, 0, 1);
+          const shade = 0.88 + (rindMottle - 0.5) * 0.14 + corkNet * 0.14;
+          cr = shade * (1.02 + corkNet * 0.07);
+          cg = shade * (1.00 + corkNet * 0.04);
+          cb = shade * (0.94 - corkNet * 0.05);
+          rVal = clamp(0.56 + corkNet * 0.28 + (0.5 - rindMottle) * 0.10 + (0.5 - pores) * 0.06, 0.48, 0.92);
+          aoVal = clamp(0.74 + h * 0.26 - corkNet * 0.08, 0.52, 1);
+        } else if (profile === 'pineapple-skin') {
+          // Deep intersecting diagonal hexagonal/diamond bract eyes for pineapple syncarps & scaled pitaya skins
+          const warp = (fbmTile(u, v, 5, 5, 673, 2) - 0.5) * 0.03;
+          const diagA = Math.sin(((u + warp) * 10 + (v + warp) * 14) * Math.PI);
+          const diagB = Math.sin(((u - warp) * 10 - (v + warp) * 14) * Math.PI);
+          const diamond = Math.abs(diagA * diagB);
+          const eyeBoss = Math.pow(clamp(diamond, 0, 1), 0.55);
+          const seam = 1 - smoothstep(0.06, 0.34, eyeBoss);
+          const fibrousScale = fbmTile(u, v, 24, 24, 677, 3);
+          const fineGrit = samplePeriodicNoise(u, v, 64, 64, 683);
+
+          h = clamp(0.18 + eyeBoss * 0.64 + (fibrousScale - 0.5) * 0.18 + (fineGrit - 0.5) * 0.06, 0, 1);
+          const shade = 0.72 + eyeBoss * 0.34 - seam * 0.22 + (fibrousScale - 0.5) * 0.10;
+          cr = shade * (1.04 - seam * 0.06);
+          cg = shade * (0.98 - seam * 0.10);
+          cb = shade * (0.88 - seam * 0.08);
+          rVal = clamp(0.58 + seam * 0.28 + (0.5 - fibrousScale) * 0.10, 0.50, 0.94);
+          aoVal = clamp(0.42 + eyeBoss * 0.58 - seam * 0.18, 0.26, 1);
+        } else if (profile === 'fibrous-pseudostem') {
+          // Overlapping fibrous banana leaf-sheath wraps & diamond leaf-scar ringed papaya trunks
+          const warpU = (fbmTile(u, v, 4, 4, 691, 2) - 0.5) * 0.06;
+          const longFibers = fbmTile(u + warpU, v, 32, 6, 701, 3);
+          const fineStrands = samplePeriodicNoise(u + warpU, v, 72, 14, 709);
+          const ringWave = (v * 9 + Math.sin(u * Math.PI * 6) * 0.18) % 1;
+          const scarLip = Math.exp(-Math.pow((ringWave - 0.5) / 0.085, 2));
+          const dryPatch = smoothstep(0.56, 0.84, fbmTile(u, v, 7, 10, 719, 3));
+
+          h = clamp(0.42 + (longFibers - 0.5) * 0.28 + scarLip * 0.32 + (fineStrands - 0.5) * 0.10, 0, 1);
+          const shade = 0.72 + (longFibers - 0.5) * 0.18 - scarLip * 0.18 + dryPatch * 0.10;
+          cr = shade * (1.03 + dryPatch * 0.08 - scarLip * 0.04);
+          cg = shade * (0.99 + dryPatch * 0.02 - scarLip * 0.08);
+          cb = shade * (0.86 - dryPatch * 0.08 - scarLip * 0.06);
+          rVal = clamp(0.76 + scarLip * 0.14 + dryPatch * 0.08 + (0.5 - fineStrands) * 0.08, 0.64, 0.97);
+          aoVal = clamp(0.56 + h * 0.44 - scarLip * 0.20, 0.34, 1);
+        } else if (profile === 'succulent-wax') {
+          // Powdery-waxy epicuticular bloom (pruina) of Echeveria, Aloe, Agave & Bromeliad rosettes
+          const bloom = fbmTile(u, v, 6, 6, 733, 3);
+          const cell = samplePeriodicNoise(u, v, 48, 48, 739);
+          const longitudinal = fbmTile(u, v, 14, 3, 743, 2);
+          const marginDist = Math.abs(u - 0.5) * 2;
+          const keel = Math.exp(-Math.pow(marginDist / 0.16, 2)) * 0.08;
+          h = clamp(0.48 + (bloom - 0.5) * 0.16 + (longitudinal - 0.5) * 0.10 + (cell - 0.5) * 0.08 + keel, 0, 1);
+          const powder = smoothstep(0.32, 0.82, bloom);
+          const shade = 0.88 + (bloom - 0.5) * 0.14 + powder * 0.06;
+          cr = shade * (0.98 + powder * 0.04);
+          cg = shade * (1.01 + powder * 0.03);
+          cb = shade * (1.03 + powder * 0.05);
+          rVal = clamp(rough * 0.92 + powder * 0.16 + (0.5 - cell) * 0.06, 0.42, 0.78);
+          aoVal = clamp(0.82 + h * 0.18, 0.68, 1);
+        } else if (profile === 'sansevieria-band') {
+          // Iconic horizontal mottled tiger banding on vertical Sansevieria / Dracaena trifasciata swords
+          const warpV = (fbmTile(u, v, 5, 10, 751, 3) - 0.5) * 0.14;
+          const bandWave = Math.sin((v + warpV) * Math.PI * 18) * 0.5 + 0.5;
+          const mottle = fbmTile(u, v, 10, 22, 757, 3);
+          const bandMask = smoothstep(0.28, 0.76, bandWave * 0.65 + mottle * 0.35);
+          const fineFibers = samplePeriodicNoise(u, v, 56, 8, 761);
+          h = clamp(0.48 + (fineFibers - 0.5) * 0.14 + (bandMask - 0.5) * 0.12, 0, 1);
+          const shade = 0.72 + bandMask * 0.30 + (fineFibers - 0.5) * 0.05;
+          cr = shade * (0.94 + bandMask * 0.08);
+          cg = shade * (1.02 + bandMask * 0.04);
+          cb = shade * (0.94 + bandMask * 0.10);
+          rVal = clamp(0.44 + (1 - bandMask) * 0.12 + (0.5 - fineFibers) * 0.06, 0.36, 0.66);
+          aoVal = clamp(0.76 + bandMask * 0.20, 0.62, 1);
+        } else if (profile === 'rhizome-skin') {
+          // Papery concentric ringed nodes & fibrous scales of fresh ginger & turmeric rhizomes
+          const warp = (fbmTile(u, v, 5, 5, 769, 2) - 0.5) * 0.08;
+          const rings = (v * 11 + warp * 4) % 1;
+          const nodeRidge = Math.exp(-Math.pow((rings - 0.5) / 0.075, 2));
+          const fibers = fbmTile(u + warp, v, 28, 8, 773, 3);
+          const grit = samplePeriodicNoise(u, v, 52, 24, 787);
+          h = clamp(0.44 + (fibers - 0.5) * 0.24 + nodeRidge * 0.36 + (grit - 0.5) * 0.10, 0, 1);
+          const shade = 0.80 + (fibers - 0.5) * 0.18 - nodeRidge * 0.22;
+          cr = shade * (1.04 - nodeRidge * 0.04);
+          cg = shade * (0.98 - nodeRidge * 0.08);
+          cb = shade * (0.86 - nodeRidge * 0.10);
+          rVal = clamp(0.70 + nodeRidge * 0.16 + (0.5 - grit) * 0.08, 0.58, 0.94);
+          aoVal = clamp(0.62 + h * 0.38 - nodeRidge * 0.22, 0.38, 1);
+        } else if (profile === 'velvet-sage') {
+          // Pebbled reticulated venation & soft silvery downy trichomes of Salvia officinalis leaves
+          const pebbles = ridgedTile(u, v, 24, 24, 797, 3);
+          const retic = fbmTile(u, v, 14, 14, 809, 3);
+          const down = samplePeriodicNoise(u, v, 72, 72, 811);
+          const midDist = Math.abs(u - 0.5);
+          const midrib = Math.exp(-Math.pow(midDist / 0.036, 2));
+          h = clamp(0.42 + pebbles * 0.28 + (retic - 0.5) * 0.16 + midrib * 0.26 + (down - 0.5) * 0.08, 0, 1);
+          const frost = 0.08 + down * 0.08;
+          const shade = 0.84 + pebbles * 0.14 + midrib * 0.08;
+          cr = shade * (0.96 + frost);
+          cg = shade * (1.02 + frost * 0.8);
+          cb = shade * (0.98 + frost * 1.1);
+          rVal = clamp(0.80 + (1 - pebbles) * 0.10 + down * 0.06, 0.72, 0.96);
+          aoVal = clamp(0.68 + pebbles * 0.28 + midrib * 0.06, 0.50, 1);
+        } else if (profile === 'tuber-bark') {
+          // Rough corky-papery cassava root periderm & lenticel ridges with subtle earthy soil crevices
+          const warpU = (fbmTile(u, v, 4, 4, 821, 2) - 0.5) * 0.08;
+          const corkPlates = ridgedTile(u + warpU, v, 9, 5, 823, 3);
+          const horizLenticels = Math.pow(Math.max(0, Math.sin((v * 14 + (fbmTile(u, v, 6, 6, 827, 2) - 0.5) * 0.55) * Math.PI * 2)), 6);
+          const grit = samplePeriodicNoise(u, v, 48, 36, 829);
+          h = clamp(0.36 + corkPlates * 0.34 + horizLenticels * 0.18 + (grit - 0.5) * 0.14, 0, 1);
+          const flakeCrevice = 1 - smoothstep(0.24, 0.66, corkPlates);
+          const shade = 0.76 + corkPlates * 0.24 - flakeCrevice * 0.14 + horizLenticels * 0.08;
+          cr = shade * (1.05 - flakeCrevice * 0.04);
+          cg = shade * (0.96 - flakeCrevice * 0.06);
+          cb = shade * (0.86 - flakeCrevice * 0.08);
+          rVal = clamp(0.78 + flakeCrevice * 0.14 + (0.5 - grit) * 0.08, 0.72, 0.96);
+          aoVal = clamp(0.56 + corkPlates * 0.38 - flakeCrevice * 0.14, 0.36, 1);
+        } else if (profile === 'artichoke-bract') {
+          // Silvery-sage waxy matte artichoke bract scales & asparagus shoot scales with fine parallel veins
+          const striations = Math.sin((u * 26 + (fbmTile(u, v, 4, 4, 839, 2) - 0.5) * 0.35) * Math.PI * 2) * 0.5 + 0.5;
+          const bloom = fbmTile(u, v, 10, 10, 853, 3);
+          const microWax = samplePeriodicNoise(u, v, 64, 64, 857);
+          const bractRim = smoothstep(0.72, 0.96, v);
+          h = clamp(0.45 + (striations - 0.5) * 0.24 + (bloom - 0.5) * 0.18 + (microWax - 0.5) * 0.08, 0, 1);
+          const shade = 0.86 + (striations - 0.5) * 0.12 + (bloom - 0.5) * 0.10;
+          cr = shade * (0.98 + bractRim * 0.06);
+          cg = shade * (1.02 - bractRim * 0.08);
+          cb = shade * (0.97 + bractRim * 0.08);
+          rVal = clamp(0.68 + bloom * 0.14 + (0.5 - striations) * 0.08, 0.58, 0.88);
+          aoVal = clamp(0.74 + striations * 0.20 + (1 - bractRim) * 0.06, 0.54, 1);
         } else if (profile === 'waxy-fruit') {
           const swell = fbmTile(u, v, 4, 4, 211, 3);
           const mottle = fbmTile(u, v, 10, 10, 223, 2);
@@ -703,7 +1010,8 @@ export function generateNaturePropPbrPixels(
           cb = shade * (0.92 + crevice * 0.04);
           rVal = clamp(rough + (0.5 - ridge) * 0.14, 0.58, 0.98);
           aoVal = clamp(0.48 + h * 0.52, 0.34, 1);
-        } else if (profile === 'soil') {
+        } else {
+          // soil
           const clumps = fbmTile(u, v, 10, 10, 127, 3);
           const grit = samplePeriodicNoise(u, v, 44, 44, 131);
           h = clamp(clumps * 0.62 + grit * 0.38, 0, 1);
@@ -713,17 +1021,6 @@ export function generateNaturePropPbrPixels(
           cb = shade * 0.92;
           rVal = clamp(0.88 + (0.5 - grit) * 0.10, 0.76, 0.99);
           aoVal = clamp(0.56 + h * 0.44, 0.40, 1);
-        } else {
-          // hand-painted
-          const stroke = fbmTile(u, v, 5, 14, 229, 3);
-          const dab = samplePeriodicNoise(u, v, 12, 12, 233);
-          h = clamp(stroke * 0.70 + dab * 0.30, 0, 1);
-          const shade = 0.89 + (h - 0.5) * 0.18;
-          cr = shade;
-          cg = shade;
-          cb = shade;
-          rVal = clamp(0.78 + (0.5 - stroke) * 0.12, 0.55, 0.95);
-          aoVal = clamp(0.78 + h * 0.22, 0.65, 1);
         }
 
         const px = i * 4;
@@ -751,25 +1048,29 @@ export function generateNaturePropPbrPixels(
                 ? 1.65 * scaleK
                 : profile === 'cactus-skin'
                   ? 1.35 * scaleK
-                  : profile === 'floral-disc' || profile === 'cattail-velvet'
-                    ? 2.10 * scaleK
-                    : profile === 'grass-culm'
-                      ? 1.60 * scaleK
-                      : profile === 'grass-blade'
-                        ? 1.38 * scaleK
-                        : profile === 'grass-plume'
-                          ? 1.28 * scaleK
-                          : profile === 'herbaceous-stem'
-                            ? 1.12 * scaleK
-                            : profile === 'mushroom-stipe'
-                              ? 1.15 * scaleK
-                              : profile === 'mushroom-cap' || profile === 'wood-bamboo'
-                                ? 0.92 * scaleK
-                                : profile === 'waxy-fruit'
-                                  ? 0.68 * scaleK
-                                  : profile === 'petal-velvet'
-                                    ? 1.05 * scaleK
-                                    : 2.15 * scaleK;
+                  : profile === 'floral-disc' || profile === 'cattail-velvet' || profile === 'brassica-curd' || profile === 'pineapple-skin'
+                    ? 2.15 * scaleK
+                    : profile === 'corn-kernel' || profile === 'berry-skin' || profile === 'fibrous-pseudostem' || profile === 'rhizome-skin' || profile === 'tuber-bark'
+                      ? 1.98 * scaleK
+                      : profile === 'melon-rind' || profile === 'velvet-sage' || profile === 'artichoke-bract'
+                        ? 1.72 * scaleK
+                        : profile === 'grass-culm'
+                          ? 1.60 * scaleK
+                          : profile === 'grass-blade'
+                            ? 1.38 * scaleK
+                            : profile === 'grass-plume' || profile === 'vegetable-skin' || profile === 'sansevieria-band'
+                              ? 1.28 * scaleK
+                              : profile === 'herbaceous-stem' || profile === 'succulent-wax'
+                                ? 1.12 * scaleK
+                                : profile === 'mushroom-stipe'
+                                  ? 1.15 * scaleK
+                                  : profile === 'mushroom-cap' || profile === 'wood-bamboo'
+                                    ? 0.92 * scaleK
+                                    : profile === 'waxy-fruit'
+                                      ? 0.68 * scaleK
+                                      : profile === 'petal-velvet'
+                                        ? 1.05 * scaleK
+                                        : 2.15 * scaleK;
 
     const wrapNormal =
       profile !== 'wood-endgrain'
@@ -777,6 +1078,7 @@ export function generateNaturePropPbrPixels(
       && profile !== 'mushroom-cap'
       && profile !== 'dried-leaf'
       && profile !== 'botanical-leaf'
+      && profile !== 'velvet-sage'
       && profile !== 'petal-velvet'
       && profile !== 'floral-disc'
       && profile !== 'grass-plume';
@@ -841,6 +1143,7 @@ export function createNaturePropTextureBundle(
       || profile === 'mushroom-cap'
       || profile === 'dried-leaf'
       || profile === 'botanical-leaf'
+      || profile === 'velvet-sage'
       || profile === 'petal-velvet'
       || profile === 'floral-disc'
       || profile === 'grass-plume'
@@ -856,10 +1159,23 @@ export function createNaturePropTextureBundle(
           || profile === 'cactus-skin'
           || profile === 'herbaceous-stem'
           || profile === 'cattail-velvet'
+          || profile === 'brassica-curd'
+          || profile === 'fibrous-pseudostem'
+          || profile === 'rhizome-skin'
+          || profile === 'tuber-bark'
         ? 2
-        : profile === 'grass-blade' || profile === 'grass-culm'
+        : profile === 'grass-blade'
+            || profile === 'grass-culm'
+            || profile === 'corn-kernel'
+            || profile === 'vegetable-skin'
+            || profile === 'artichoke-bract'
+            || profile === 'berry-skin'
+            || profile === 'melon-rind'
+            || profile === 'pineapple-skin'
+            || profile === 'succulent-wax'
+            || profile === 'sansevieria-band'
           ? 1
-          : slot === 'soil' && profile !== 'mushroom-stipe'
+          : slot === 'soil' && profile !== 'mushroom-stipe' && profile !== 'wood-bamboo'
             ? 2
             : 1;
 

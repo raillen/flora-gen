@@ -43,10 +43,12 @@ import * as Three from 'three';
 import { createPondAppearance } from '../src/model/assets/pond-settings';
 import { clampPondPosition,pickPondPlant } from '../src/rendering/vegetation/pond-interaction';
 test('V2 layout saves pond settings and rejects invalid appearance',()=>{
-  const appearance=createPondAppearance();appearance.shader='comic';appearance.night=true;appearance.water.agitation=.45;
+  const appearance=createPondAppearance();appearance.shader='cartoon';appearance.night=true;appearance.water.agitation=.45;
   const next={...layout,version:2,appearance};
   assert.deepEqual(parseAquaticLayout(JSON.parse(JSON.stringify(next))),next);
-  assert.throws(()=>parseAquaticLayout({...next,appearance:{...appearance,shader:'invalid'}}));
+  for(const removed of ['invalid','toon','comic','clay','blueprint','holo']){
+    assert.throws(()=>parseAquaticLayout({...next,appearance:{...appearance,shader:removed}}));
+  }
   assert.throws(()=>parseAquaticLayout({...next,appearance:{...appearance,water:{...appearance.water,opacity:2}}}));
   assert.equal(parseAquaticLayout(layout).version,1);
 });

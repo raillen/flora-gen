@@ -106,10 +106,6 @@ function disposeMaterialResources(material: Three.Material): void {
       texture?.dispose();
     }
   }
-  if (material instanceof Three.MeshToonMaterial) {
-    material.map?.dispose();
-    material.gradientMap?.dispose();
-  }
   material.dispose();
 }
 
@@ -259,9 +255,6 @@ export function populateTreeV3(
         useVertexColors = false;
       } else if (data.name === 'foliage' && recipe.parameters.leafColor) {
         baseColor = recipe.parameters.leafColor;
-        useVertexColors = false;
-      } else if ((data.name === 'flowers' || isCorolla) && recipe.parameters.flowerColor && recipe.style !== 'cartoon') {
-        baseColor = recipe.parameters.flowerColor;
         useVertexColors = false;
       }
     }

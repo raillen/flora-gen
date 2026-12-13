@@ -150,7 +150,7 @@ test('All 6 orchard fruit trees generate solid 3D fruit geometry, with Jabuticab
   }
 });
 
-test('P2 & orchard trees support all 7 art styles and produce distinct 5-channel PBR bark and foliage maps', () => {
+test('P2 & orchard trees support PBR Estúdio and Cartoon Cozy styles and produce distinct 5-channel PBR bark and foliage maps', () => {
   for (const style of treeStyles) {
     for (const species of ['sequoia', 'baobab', 'banyan', 'bonsai', 'apple', 'jabuticaba'] as const) {
       const asset = generateDeciduousTree({ ...createTreeRecipe(species, `P2-STY-${species}`), style, generatorVersion: 10, lod: 1 });

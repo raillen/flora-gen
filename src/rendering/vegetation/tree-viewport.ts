@@ -181,7 +181,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     scene.background = new Three.Color(preset.skyHorizon);
     scene.fog = new Three.FogExp2(preset.fogColor, preset.fogDensity);
 
-    const aquaticLightScale = aquaticScene.size > 0 || asset?.recipe.generatorId === 'aquatic' ? 0.56 : 1;
+    const aquaticLightScale = aquaticScene.size > 0 || asset?.recipe.generatorId === 'aquatic' ? 0.94 : 1;
     keyLight.color.set(preset.keyColor);
     keyLight.intensity = preset.keyIntensity * aquaticLightScale;
     hemiLight.color.set(preset.hemiSkyColor);

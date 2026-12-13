@@ -53,19 +53,19 @@ export type StudioCategoryOption =
   | 'vegetables'
   | 'fruits'
   | 'herbs'
-  | 'crops';
+  | 'composer';
 
 const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
-  ['trees', 'Árvores (31)'],
+  ['trees', 'Árvores (25)'],
   ['shrubs', 'Arbustos (7)'],
   ['aquatic', 'Aquáticas (7)'],
-  ['flowers', 'Flores Botânicas (5)'],
+  ['flowers', 'Flores e Ornamentais (14)'],
   ['grasses', 'Gramíneas (5)'],
   ['wild-flora', 'Flora Silvestre (9)'],
-  ['vegetables', 'Verduras e Legumes (7)'],
-  ['fruits', 'Frutas e Frutíferas (6)'],
-  ['herbs', 'Ervas e Temperos (5)'],
-  ['crops', 'Lavoura e Colheita (6)'],
+  ['vegetables', 'Verduras e Legumes (13)'],
+  ['fruits', 'Frutas e Frutíferas (17)'],
+  ['herbs', 'Ervas e Medicinais (10)'],
+  ['composer', 'Montar Mapa (4)'],
 ];
 
 export function createNatureCategoryMarkup(activeCategory: StudioCategoryOption): string {

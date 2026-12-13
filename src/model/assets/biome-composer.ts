@@ -1,0 +1,777 @@
+import {
+  isAssetLod,
+  isBoundedNumber,
+  isOption,
+  isRecord,
+  isValidSeed,
+} from './contract';
+import type { AssetLod } from './contract';
+import {
+  getCategoryForVariant,
+  naturePropVariants,
+} from './nature-prop';
+import type { NaturePropVariant } from './nature-prop';
+import { createAssetRandom } from './seed';
+import { shrubTypes } from './shrub';
+import type { ShrubType } from './shrub';
+import { ornamentalPresets, treeSpecies } from './tree';
+import type { OrnamentalPreset, TreeSpecies } from './tree';
+
+export const biomePresets = [
+  'flower-garden',
+  'vegetable-farm',
+  'fruit-orchard',
+  'mixed-forest',
+] as const;
+
+export const groundThemes = [
+  'garden-meadow',
+  'cultivated-beds',
+  'orchard-grass',
+  'forest-moss',
+] as const;
+
+export const mapStyles = ['stylized', 'cartoon'] as const;
+
+export type BiomePresetId = typeof biomePresets[number];
+export type GroundTheme = typeof groundThemes[number];
+export type MapStyle = typeof mapStyles[number];
+
+export const MAX_MAP_PLACEMENTS = 48;
+export const MAP_COORD_LIMIT = 20;
+
+export type MapAssetRef =
+  | {
+      readonly kind: 'tree';
+      readonly species: TreeSpecies;
+      readonly ornamental?: OrnamentalPreset;
+    }
+  | {
+      readonly kind: 'shrub';
+      readonly shrubType: ShrubType;
+    }
+  | {
+      readonly kind: 'prop';
+      readonly variant: NaturePropVariant;
+      readonly subType?: string;
+    };
+
+export interface MapPlacement {
+  readonly id: number;
+  readonly asset: MapAssetRef;
+  readonly label: string;
+  readonly x: number;
+  readonly z: number;
+  readonly rotation: number;
+  readonly scale: number;
+  readonly seed: string;
+}
+
+export interface MapCompositionRecipe {
+  readonly schema: 'flora-gen-map';
+  readonly version: 1;
+  readonly preset: BiomePresetId;
+  readonly style: MapStyle;
+  readonly lod: AssetLod;
+  readonly seed: string;
+  readonly plotRadius: number;
+  readonly density: number;
+  readonly showGround: boolean;
+  readonly groundTheme: GroundTheme;
+  readonly selectedId: number;
+  readonly placements: readonly MapPlacement[];
+}
+
+export interface BiomePresetMeta {
+  readonly id: BiomePresetId;
+  readonly name: string;
+  readonly shortName: string;
+  readonly subtitle: string;
+  readonly defaultGround: GroundTheme;
+  readonly defaultRadius: number;
+  readonly seedPrefix: string;
+  readonly accentColors: readonly [string, string, string];
+}
+
+export const BIOME_PRESET_META: Record<BiomePresetId, BiomePresetMeta> = {
+  'flower-garden': {
+    id: 'flower-garden',
+    name: 'Jardim Florido',
+    shortName: 'Jardim',
+    subtitle: 'Bordaduras e maciços multiespécies com flores, folhagens ornamentais e arbustos floridos',
+    defaultGround: 'garden-meadow',
+    defaultRadius: 6.5,
+    seedPrefix: 'MAP-JARDIM',
+    accentColors: ['#4d8c40', '#e5548c', '#f5c23b'],
+  },
+  'vegetable-farm': {
+    id: 'vegetable-farm',
+    name: 'Horta e Lavoura',
+    shortName: 'Horta',
+    subtitle: 'Canteiros cultivados e fileiras consorciadas de verduras, legumes, raízes e ervas',
+    defaultGround: 'cultivated-beds',
+    defaultRadius: 6.8,
+    seedPrefix: 'MAP-HORTA',
+    accentColors: ['#6e4f35', '#4c8e38', '#d94836'],
+  },
+  'fruit-orchard': {
+    id: 'fruit-orchard',
+    name: 'Pomar Composto',
+    shortName: 'Pomar',
+    subtitle: 'Grupos harmônicos de árvores frutíferas, parreiras, bananeiras e sub-bosque produtivo',
+    defaultGround: 'orchard-grass',
+    defaultRadius: 9.2,
+    seedPrefix: 'MAP-POMAR',
+    accentColors: ['#4b7f36', '#f28c28', '#d93848'],
+  },
+  'mixed-forest': {
+    id: 'mixed-forest',
+    name: 'Floresta Multi-espécies',
+    shortName: 'Floresta',
+    subtitle: 'Clareira estratificada com árvores, arbustos, samambaias, cogumelos, troncos e serapilheira',
+    defaultGround: 'forest-moss',
+    defaultRadius: 10.5,
+    seedPrefix: 'MAP-FLORESTA',
+    accentColors: ['#2e5c34', '#5c7f3b', '#7b583d'],
+  },
+};
+
+export type MapPaletteCategory =
+  | 'trees'
+  | 'shrubs'
+  | 'flowers'
+  | 'grasses'
+  | 'wild-flora'
+  | 'vegetables'
+  | 'fruits'
+  | 'herbs';
+
+export interface MapPaletteItem {
+  readonly id: string;
+  readonly category: MapPaletteCategory;
+  readonly label: string;
+  readonly asset: MapAssetRef;
+  readonly defaultScale: number;
+  readonly footprintRadius: number;
+  readonly swatch: string;
+}
+
+export const MAP_PALETTE_CATEGORIES: readonly [MapPaletteCategory, string][] = [
+  ['trees', 'Árvores'],
+  ['shrubs', 'Arbustos'],
+  ['flowers', 'Flores'],
+  ['grasses', 'Gramíneas'],
+  ['wild-flora', 'Silvestre'],
+  ['vegetables', 'Verduras'],
+  ['fruits', 'Frutas'],
+  ['herbs', 'Ervas'],
+];
+
+export const MAP_PALETTE_ITEMS: readonly MapPaletteItem[] = [
+  // Árvores & Pomar
+  { id: 'tree:oak', category: 'trees', label: 'Carvalho', asset: { kind: 'tree', species: 'oak' }, defaultScale: 0.72, footprintRadius: 2.1, swatch: '#4a7c3a' },
+  { id: 'tree:maple', category: 'trees', label: 'Bordo', asset: { kind: 'tree', species: 'maple' }, defaultScale: 0.70, footprintRadius: 2.0, swatch: '#c95c2e' },
+  { id: 'tree:birch', category: 'trees', label: 'Bétula', asset: { kind: 'tree', species: 'birch' }, defaultScale: 0.72, footprintRadius: 1.8, swatch: '#8ab852' },
+  { id: 'tree:pine', category: 'trees', label: 'Pinheiro', asset: { kind: 'tree', species: 'pine' }, defaultScale: 0.74, footprintRadius: 2.0, swatch: '#2e5d3a' },
+  { id: 'tree:araucaria', category: 'trees', label: 'Araucária', asset: { kind: 'tree', species: 'araucaria' }, defaultScale: 0.72, footprintRadius: 2.2, swatch: '#2b593c' },
+  { id: 'tree:ipe-yellow', category: 'trees', label: 'Ipê-amarelo', asset: { kind: 'tree', species: 'oak', ornamental: 'ipe-yellow' }, defaultScale: 0.68, footprintRadius: 2.0, swatch: '#f2c21a' },
+  { id: 'tree:cherry', category: 'trees', label: 'Cerejeira', asset: { kind: 'tree', species: 'oak', ornamental: 'cherry' }, defaultScale: 0.65, footprintRadius: 1.9, swatch: '#f29cb8' },
+  { id: 'tree:jacaranda', category: 'trees', label: 'Jacarandá', asset: { kind: 'tree', species: 'oak', ornamental: 'jacaranda' }, defaultScale: 0.68, footprintRadius: 2.0, swatch: '#7862d9' },
+  { id: 'tree:apple', category: 'trees', label: 'Macieira', asset: { kind: 'tree', species: 'apple' }, defaultScale: 0.72, footprintRadius: 2.0, swatch: '#d9363e' },
+  { id: 'tree:orange', category: 'trees', label: 'Laranjeira', asset: { kind: 'tree', species: 'orange' }, defaultScale: 0.72, footprintRadius: 2.0, swatch: '#f28b20' },
+  { id: 'tree:mango', category: 'trees', label: 'Mangueira', asset: { kind: 'tree', species: 'mango' }, defaultScale: 0.72, footprintRadius: 2.2, swatch: '#e69b2a' },
+  { id: 'tree:jabuticaba', category: 'trees', label: 'Jabuticabeira', asset: { kind: 'tree', species: 'jabuticaba' }, defaultScale: 0.72, footprintRadius: 1.9, swatch: '#522266' },
+  { id: 'tree:peach', category: 'trees', label: 'Pessegueiro', asset: { kind: 'tree', species: 'peach' }, defaultScale: 0.70, footprintRadius: 1.9, swatch: '#f07c5a' },
+
+  // Arbustos
+  { id: 'shrub:round', category: 'shrubs', label: 'Arbusto Arredondado', asset: { kind: 'shrub', shrubType: 'round' }, defaultScale: 1.0, footprintRadius: 0.95, swatch: '#4a7f36' },
+  { id: 'shrub:spreading', category: 'shrubs', label: 'Arbusto Rasteiro', asset: { kind: 'shrub', shrubType: 'spreading' }, defaultScale: 1.0, footprintRadius: 1.05, swatch: '#548a3e' },
+  { id: 'shrub:hedge', category: 'shrubs', label: 'Cerca Viva', asset: { kind: 'shrub', shrubType: 'hedge' }, defaultScale: 1.0, footprintRadius: 1.0, swatch: '#3d6e2d' },
+  { id: 'shrub:azalea', category: 'shrubs', label: 'Azaleia Florida', asset: { kind: 'shrub', shrubType: 'azalea' }, defaultScale: 1.0, footprintRadius: 0.95, swatch: '#e23b84' },
+  { id: 'shrub:hydrangea', category: 'shrubs', label: 'Hortênsia Azul', asset: { kind: 'shrub', shrubType: 'hydrangea' }, defaultScale: 1.0, footprintRadius: 1.0, swatch: '#5686e2' },
+
+  // Flores e Ornamentais
+  { id: 'prop:sunflower', category: 'flowers', label: 'Girassol', asset: { kind: 'prop', variant: 'sunflower' }, defaultScale: 1.05, footprintRadius: 0.65, swatch: '#f2c12e' },
+  { id: 'prop:rose', category: 'flowers', label: 'Roseira', asset: { kind: 'prop', variant: 'rose' }, defaultScale: 1.15, footprintRadius: 0.62, swatch: '#d9324e' },
+  { id: 'prop:tulip', category: 'flowers', label: 'Tulipas', asset: { kind: 'prop', variant: 'tulip' }, defaultScale: 1.25, footprintRadius: 0.55, swatch: '#e85b6a' },
+  { id: 'prop:daisy', category: 'flowers', label: 'Margaridas', asset: { kind: 'prop', variant: 'daisy' }, defaultScale: 1.25, footprintRadius: 0.55, swatch: '#f5ecc8' },
+  { id: 'prop:lily', category: 'flowers', label: 'Lírio', asset: { kind: 'prop', variant: 'lily' }, defaultScale: 1.15, footprintRadius: 0.6, swatch: '#ec6ea3' },
+  { id: 'prop:hibiscus', category: 'flowers', label: 'Hibisco', asset: { kind: 'prop', variant: 'hibiscus' }, defaultScale: 1.1, footprintRadius: 0.72, swatch: '#e5394c' },
+  { id: 'prop:orchid', category: 'flowers', label: 'Orquídea', asset: { kind: 'prop', variant: 'orchid' }, defaultScale: 1.2, footprintRadius: 0.55, swatch: '#d668c2' },
+  { id: 'prop:bromeliad', category: 'flowers', label: 'Bromélia', asset: { kind: 'prop', variant: 'bromeliad' }, defaultScale: 1.15, footprintRadius: 0.58, swatch: '#e04832' },
+  { id: 'prop:bird-of-paradise', category: 'flowers', label: 'Ave-do-paraíso', asset: { kind: 'prop', variant: 'bird-of-paradise' }, defaultScale: 1.05, footprintRadius: 0.78, swatch: '#f27824' },
+  { id: 'prop:monstera', category: 'flowers', label: 'Costela-de-adão', asset: { kind: 'prop', variant: 'monstera' }, defaultScale: 1.1, footprintRadius: 0.75, swatch: '#2e6e3e' },
+  { id: 'prop:snake-plant', category: 'flowers', label: 'Espada-de-são-jorge', asset: { kind: 'prop', variant: 'snake-plant' }, defaultScale: 1.15, footprintRadius: 0.55, swatch: '#3d7849' },
+  { id: 'prop:rosette-succulent', category: 'flowers', label: 'Suculentas', asset: { kind: 'prop', variant: 'rosette-succulent' }, defaultScale: 1.3, footprintRadius: 0.52, swatch: '#6ba292' },
+  { id: 'prop:ornamental-bamboo', category: 'flowers', label: 'Bambu Ornamental', asset: { kind: 'prop', variant: 'ornamental-bamboo' }, defaultScale: 0.95, footprintRadius: 0.85, swatch: '#5e8e38' },
+
+  // Gramíneas
+  { id: 'prop:lawn', category: 'grasses', label: 'Grama de Jardim', asset: { kind: 'prop', variant: 'lawn' }, defaultScale: 1.2, footprintRadius: 0.65, swatch: '#58943c' },
+  { id: 'prop:meadow', category: 'grasses', label: 'Capim-Alto', asset: { kind: 'prop', variant: 'meadow' }, defaultScale: 1.1, footprintRadius: 0.75, swatch: '#7ba34a' },
+  { id: 'prop:dry-tuft', category: 'grasses', label: 'Tufo Seco', asset: { kind: 'prop', variant: 'dry-tuft' }, defaultScale: 1.1, footprintRadius: 0.65, swatch: '#b99c58' },
+  { id: 'prop:pampas', category: 'grasses', label: 'Capim-dos-Pampas', asset: { kind: 'prop', variant: 'pampas' }, defaultScale: 1.0, footprintRadius: 0.85, swatch: '#ded2bc' },
+
+  // Flora Silvestre
+  { id: 'prop:fern', category: 'wild-flora', label: 'Samambaia', asset: { kind: 'prop', variant: 'fern' }, defaultScale: 1.15, footprintRadius: 0.75, swatch: '#3e7a34' },
+  { id: 'prop:mushroom', category: 'wild-flora', label: 'Cogumelos', asset: { kind: 'prop', variant: 'mushroom' }, defaultScale: 1.3, footprintRadius: 0.55, swatch: '#c94338' },
+  { id: 'prop:fallen-log', category: 'wild-flora', label: 'Tronco Caído', asset: { kind: 'prop', variant: 'fallen-log' }, defaultScale: 1.1, footprintRadius: 1.15, swatch: '#6e523a' },
+  { id: 'prop:stump', category: 'wild-flora', label: 'Toco com Raízes', asset: { kind: 'prop', variant: 'stump' }, defaultScale: 1.1, footprintRadius: 0.85, swatch: '#7a5c42' },
+  { id: 'prop:fallen-branch', category: 'wild-flora', label: 'Galho Caído', asset: { kind: 'prop', variant: 'fallen-branch' }, defaultScale: 1.1, footprintRadius: 0.75, swatch: '#7e634a' },
+  { id: 'prop:leaf-litter', category: 'wild-flora', label: 'Folhas Caídas', asset: { kind: 'prop', variant: 'leaf-litter' }, defaultScale: 1.25, footprintRadius: 0.7, swatch: '#b36b32' },
+
+  // Verduras e Legumes
+  { id: 'prop:tomato-plant', category: 'vegetables', label: 'Tomateiro', asset: { kind: 'prop', variant: 'tomato-plant' }, defaultScale: 1.05, footprintRadius: 0.75, swatch: '#d9382c' },
+  { id: 'prop:corn-stalk', category: 'vegetables', label: 'Milharal / Milho', asset: { kind: 'prop', variant: 'corn-stalk' }, defaultScale: 1.0, footprintRadius: 0.85, swatch: '#e8c438' },
+  { id: 'prop:broccoli-cauliflower', category: 'vegetables', label: 'Brócolis e Couve-flor', asset: { kind: 'prop', variant: 'broccoli-cauliflower' }, defaultScale: 1.25, footprintRadius: 0.7, swatch: '#4a8540' },
+  { id: 'prop:eggplant-pepper', category: 'vegetables', label: 'Berinjela e Pimentão', asset: { kind: 'prop', variant: 'eggplant-pepper' }, defaultScale: 1.15, footprintRadius: 0.7, swatch: '#6a2e7a' },
+  { id: 'prop:leafy-greens', category: 'vegetables', label: 'Alface e Repolho', asset: { kind: 'prop', variant: 'leafy-greens' }, defaultScale: 1.25, footprintRadius: 0.68, swatch: '#69a644' },
+  { id: 'prop:root-vegetables', category: 'vegetables', label: 'Raízes e Bulbos', asset: { kind: 'prop', variant: 'root-vegetables' }, defaultScale: 1.3, footprintRadius: 0.65, swatch: '#e67828' },
+  { id: 'prop:bean-trellis', category: 'vegetables', label: 'Vagem em Tutor', asset: { kind: 'prop', variant: 'bean-trellis' }, defaultScale: 1.0, footprintRadius: 0.85, swatch: '#5e9640' },
+  { id: 'prop:cucumber-zucchini', category: 'vegetables', label: 'Pepino e Abobrinha', asset: { kind: 'prop', variant: 'cucumber-zucchini' }, defaultScale: 1.05, footprintRadius: 0.82, swatch: '#48883a' },
+  { id: 'prop:okra-jilo', category: 'vegetables', label: 'Quiabo e Jiló', asset: { kind: 'prop', variant: 'okra-jilo' }, defaultScale: 1.1, footprintRadius: 0.72, swatch: '#629842' },
+  { id: 'prop:cassava-sweet-potato', category: 'vegetables', label: 'Mandioca e Batata-Doce', asset: { kind: 'prop', variant: 'cassava-sweet-potato' }, defaultScale: 1.1, footprintRadius: 0.78, swatch: '#8b5c3e' },
+  { id: 'prop:leafy-salad-herbs', category: 'vegetables', label: 'Espinafre e Rúcula', asset: { kind: 'prop', variant: 'leafy-salad-herbs' }, defaultScale: 1.25, footprintRadius: 0.65, swatch: '#4e8c3c' },
+  { id: 'prop:leek-scallion', category: 'vegetables', label: 'Alho-Poró e Cebolinha', asset: { kind: 'prop', variant: 'leek-scallion' }, defaultScale: 1.2, footprintRadius: 0.65, swatch: '#59944c' },
+  { id: 'prop:artichoke-asparagus', category: 'vegetables', label: 'Alcachofra e Aspargo', asset: { kind: 'prop', variant: 'artichoke-asparagus' }, defaultScale: 1.1, footprintRadius: 0.72, swatch: '#6d8a4e' },
+
+  // Frutas
+  { id: 'prop:grapevine', category: 'fruits', label: 'Videira / Parreira', asset: { kind: 'prop', variant: 'grapevine' }, defaultScale: 1.05, footprintRadius: 1.1, swatch: '#6a388c' },
+  { id: 'prop:banana-plant', category: 'fruits', label: 'Bananeira', asset: { kind: 'prop', variant: 'banana-plant' }, defaultScale: 1.05, footprintRadius: 1.2, swatch: '#e8c432' },
+  { id: 'prop:strawberry-plant', category: 'fruits', label: 'Morangueiro', asset: { kind: 'prop', variant: 'strawberry-plant' }, defaultScale: 1.35, footprintRadius: 0.6, swatch: '#e03642' },
+  { id: 'prop:melon-vine', category: 'fruits', label: 'Melancia e Melão', asset: { kind: 'prop', variant: 'melon-vine' }, defaultScale: 1.2, footprintRadius: 0.9, swatch: '#3d8242' },
+  { id: 'prop:pineapple-plant', category: 'fruits', label: 'Abacaxizeiro', asset: { kind: 'prop', variant: 'pineapple-plant' }, defaultScale: 1.2, footprintRadius: 0.7, swatch: '#e0a228' },
+  { id: 'prop:passionfruit-vine', category: 'fruits', label: 'Maracujazeiro', asset: { kind: 'prop', variant: 'passionfruit-vine' }, defaultScale: 1.05, footprintRadius: 1.1, swatch: '#f2c22e' },
+  { id: 'prop:berry-bush', category: 'fruits', label: 'Amora e Framboesa', asset: { kind: 'prop', variant: 'berry-bush' }, defaultScale: 1.1, footprintRadius: 0.85, swatch: '#4a3268' },
+  { id: 'prop:papaya-tree', category: 'fruits', label: 'Mamoeiro', asset: { kind: 'prop', variant: 'papaya-tree' }, defaultScale: 1.05, footprintRadius: 1.05, swatch: '#e88b2e' },
+  { id: 'prop:dragonfruit-trellis', category: 'fruits', label: 'Pitaya em Tutor', asset: { kind: 'prop', variant: 'dragonfruit-trellis' }, defaultScale: 1.05, footprintRadius: 0.9, swatch: '#db3678' },
+
+  // Ervas e Medicinais
+  { id: 'prop:basil', category: 'herbs', label: 'Manjericão', asset: { kind: 'prop', variant: 'basil' }, defaultScale: 1.3, footprintRadius: 0.55, swatch: '#4b8e3a' },
+  { id: 'prop:rosemary', category: 'herbs', label: 'Alecrim', asset: { kind: 'prop', variant: 'rosemary' }, defaultScale: 1.25, footprintRadius: 0.58, swatch: '#567c52' },
+  { id: 'prop:mint', category: 'herbs', label: 'Hortelã', asset: { kind: 'prop', variant: 'mint' }, defaultScale: 1.3, footprintRadius: 0.55, swatch: '#42985c' },
+  { id: 'prop:lavender', category: 'herbs', label: 'Lavanda', asset: { kind: 'prop', variant: 'lavender' }, defaultScale: 1.25, footprintRadius: 0.6, swatch: '#8b68cc' },
+  { id: 'prop:chamomile-calendula', category: 'herbs', label: 'Camomila e Calêndula', asset: { kind: 'prop', variant: 'chamomile-calendula' }, defaultScale: 1.25, footprintRadius: 0.58, swatch: '#f2b830' },
+  { id: 'prop:lemongrass-melissa', category: 'herbs', label: 'Capim-limão e Melissa', asset: { kind: 'prop', variant: 'lemongrass-melissa' }, defaultScale: 1.2, footprintRadius: 0.65, swatch: '#689e46' },
+  { id: 'prop:sage-bay', category: 'herbs', label: 'Sálvia e Louro', asset: { kind: 'prop', variant: 'sage-bay' }, defaultScale: 1.2, footprintRadius: 0.62, swatch: '#72947c' },
+  { id: 'prop:ginger-turmeric', category: 'herbs', label: 'Gengibre e Cúrcuma', asset: { kind: 'prop', variant: 'ginger-turmeric' }, defaultScale: 1.2, footprintRadius: 0.65, swatch: '#d69c42' },
+];
+
+export function clampMapCoordinate(value: number): number {
+  const rounded = Number(Math.max(-MAP_COORD_LIMIT, Math.min(MAP_COORD_LIMIT, value)).toFixed(2));
+  return rounded === 0 ? 0 : rounded;
+}
+
+export function normalizeMapRotation(degrees: number): number {
+  const normalized = ((degrees % 360) + 360) % 360;
+  const rounded = Number(normalized.toFixed(1));
+  return rounded === 0 ? 0 : rounded;
+}
+
+export function clampMapScale(scale: number): number {
+  return Number(Math.max(0.35, Math.min(2.5, scale)).toFixed(2));
+}
+
+export function getMapAssetKey(asset: MapAssetRef): string {
+  if (asset.kind === 'tree') {
+    return asset.ornamental ? `tree:${asset.species}:${asset.ornamental}` : `tree:${asset.species}`;
+  }
+  if (asset.kind === 'shrub') {
+    return `shrub:${asset.shrubType}`;
+  }
+  return asset.subType ? `prop:${asset.variant}:${asset.subType}` : `prop:${asset.variant}`;
+}
+
+export function findPaletteItemByAsset(asset: MapAssetRef): MapPaletteItem | undefined {
+  const key = getMapAssetKey(asset);
+  return MAP_PALETTE_ITEMS.find(item => getMapAssetKey(item.asset) === key);
+}
+
+export function getDefaultLabelForAsset(asset: MapAssetRef): string {
+  const match = findPaletteItemByAsset(asset);
+  if (match) return match.label;
+  if (asset.kind === 'tree') return asset.ornamental ?? asset.species;
+  if (asset.kind === 'shrub') return asset.shrubType;
+  return asset.variant;
+}
+
+interface PlacedFootprint {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+function hasClearance(
+  x: number,
+  z: number,
+  radius: number,
+  placed: readonly PlacedFootprint[],
+  plotRadius: number,
+): boolean {
+  if (Math.hypot(x, z) + radius * 0.45 > plotRadius * 0.96) return false;
+  for (const item of placed) {
+    const minDist = (radius + item.radius) * 0.78;
+    if (Math.hypot(x - item.x, z - item.z) < minDist) return false;
+  }
+  return true;
+}
+
+function pickFrom<T>(random: () => number, items: readonly T[]): T {
+  return items[Math.floor(random() * items.length)]!;
+}
+
+function paletteItemById(id: string): MapPaletteItem {
+  const found = MAP_PALETTE_ITEMS.find(item => item.id === id);
+  if (!found) throw new Error(`Item de paleta desconhecido: ${id}`);
+  return found;
+}
+
+export function generateBiomePlacements(
+  preset: BiomePresetId,
+  seed: string,
+  plotRadius: number,
+  density: number,
+): MapPlacement[] {
+  const random = createAssetRandom(`${seed}:${preset}`);
+  const placements: MapPlacement[] = [];
+  const footprints: PlacedFootprint[] = [];
+  let nextId = 1;
+
+  const pushItem = (
+    itemId: string,
+    x: number,
+    z: number,
+    scaleMultiplier = 1,
+    fixedRotation?: number,
+    ignoreClearance = false,
+  ): boolean => {
+    if (placements.length >= MAX_MAP_PLACEMENTS) return false;
+    const item = paletteItemById(itemId);
+    const scale = clampMapScale(item.defaultScale * scaleMultiplier);
+    const radius = item.footprintRadius * Math.sqrt(scaleMultiplier);
+    if (!ignoreClearance && !hasClearance(x, z, radius, footprints, plotRadius)) {
+      return false;
+    }
+    const id = nextId++;
+    placements.push({
+      id,
+      asset: item.asset,
+      label: item.label,
+      x: clampMapCoordinate(x),
+      z: clampMapCoordinate(z),
+      rotation: normalizeMapRotation(fixedRotation ?? random() * 360),
+      scale,
+      seed: `${seed}-${id}`,
+    });
+    footprints.push({ x, z, radius });
+    return true;
+  };
+
+  const scatterRing = (
+    itemIds: readonly string[],
+    count: number,
+    minRadius: number,
+    maxRadius: number,
+    angleStart = 0,
+    angleSpan = Math.PI * 2,
+    scaleRange: readonly [number, number] = [0.9, 1.12],
+  ): void => {
+    for (let i = 0; i < count; i++) {
+      const id = itemIds[i % itemIds.length]!;
+      for (let attempt = 0; attempt < 24; attempt++) {
+        const angle = angleStart + random() * angleSpan;
+        const r = minRadius + Math.sqrt(random()) * Math.max(0.1, maxRadius - minRadius);
+        const x = Math.cos(angle) * r;
+        const z = Math.sin(angle) * r;
+        const scaleMult = scaleRange[0] + random() * (scaleRange[1] - scaleRange[0]);
+        if (pushItem(id, x, z, scaleMult)) break;
+      }
+    }
+  };
+
+  const scaleCount = (base: number, min: number): number =>
+    Math.max(min, Math.min(MAX_MAP_PLACEMENTS, Math.round(base * density)));
+
+  if (preset === 'flower-garden') {
+    const heroTree = pickFrom(random, ['tree:cherry', 'tree:ipe-yellow', 'tree:jacaranda'] as const);
+    pushItem(heroTree, -plotRadius * 0.18, -plotRadius * 0.30, 0.96, random() * 360, true);
+    pushItem('shrub:hydrangea', plotRadius * 0.34, -plotRadius * 0.30, 1.15, random() * 360, true);
+    pushItem('shrub:azalea', -plotRadius * 0.46, -plotRadius * 0.04, 1.08, random() * 360, true);
+    pushItem('prop:ornamental-bamboo', plotRadius * 0.48, -plotRadius * 0.12, 1.04);
+
+    const tallMidPool = [
+      'prop:sunflower',
+      'prop:hibiscus',
+      'prop:bird-of-paradise',
+      'prop:monstera',
+      'prop:lily',
+    ] as const;
+    scatterRing(tallMidPool, scaleCount(10, 6), plotRadius * 0.16, plotRadius * 0.64, -Math.PI * 0.2, Math.PI * 1.55, [1.02, 1.24]);
+
+    const frontBorderPool = [
+      'prop:rose',
+      'prop:tulip',
+      'prop:daisy',
+      'prop:orchid',
+      'prop:bromeliad',
+      'prop:rosette-succulent',
+      'prop:snake-plant',
+      'prop:lavender',
+      'prop:lawn',
+    ] as const;
+    scatterRing(frontBorderPool, scaleCount(16, 8), plotRadius * 0.22, plotRadius * 0.85, 0, Math.PI * 2, [1.05, 1.30]);
+  } else if (preset === 'vegetable-farm') {
+    // 3 structured raised beds running horizontally across X, aligned with cultivated-beds ground theme
+    const bedSpanX = Math.min(plotRadius * 0.72, 4.9);
+    const bedZCoords = [-plotRadius * 0.42, 0, plotRadius * 0.42] as const;
+    const perRow = Math.max(4, Math.min(7, Math.round(6 * density)));
+
+    const backRowPool = [
+      'prop:corn-stalk',
+      'prop:tomato-plant',
+      'prop:bean-trellis',
+      'prop:cucumber-zucchini',
+      'prop:okra-jilo',
+      'prop:tomato-plant',
+      'prop:corn-stalk',
+    ] as const;
+    const midRowPool = [
+      'prop:broccoli-cauliflower',
+      'prop:eggplant-pepper',
+      'prop:cassava-sweet-potato',
+      'prop:artichoke-asparagus',
+      'prop:leek-scallion',
+      'prop:broccoli-cauliflower',
+      'prop:eggplant-pepper',
+    ] as const;
+    const frontRowPool = [
+      'prop:leafy-greens',
+      'prop:root-vegetables',
+      'prop:leafy-salad-herbs',
+      'prop:basil',
+      'prop:rosemary',
+      'prop:leafy-greens',
+      'prop:chamomile-calendula',
+    ] as const;
+    const rows = [backRowPool, midRowPool, frontRowPool] as const;
+
+    for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+      const pool = rows[rowIndex]!;
+      const baseZ = bedZCoords[rowIndex]!;
+      const rowScaleBoost = rowIndex === 2 ? 1.18 : rowIndex === 1 ? 1.08 : 1.0;
+      for (let col = 0; col < perRow; col++) {
+        const t = perRow === 1 ? 0 : col / (perRow - 1) - 0.5;
+        const x = t * bedSpanX * 2 + (random() - 0.5) * 0.16;
+        const z = baseZ + (random() - 0.5) * 0.16;
+        const itemId = pool[col % pool.length]!;
+        const scaleMult = rowScaleBoost * (0.94 + random() * 0.16);
+        pushItem(itemId, x, z, scaleMult, (random() - 0.5) * 32, true);
+      }
+    }
+
+    // Companion aromatic herb corners flanking the beds
+    const cornerHerbs = ['prop:lavender', 'prop:mint', 'prop:sage-bay', 'prop:lemongrass-melissa'] as const;
+    const cornerX = Math.min(plotRadius * 0.84, bedSpanX + 1.1);
+    pushItem(cornerHerbs[0], -cornerX, -plotRadius * 0.22, 1.16);
+    pushItem(cornerHerbs[1], cornerX, -plotRadius * 0.22, 1.16);
+    pushItem(cornerHerbs[2], -cornerX, plotRadius * 0.22, 1.16);
+    pushItem(cornerHerbs[3], cornerX, plotRadius * 0.22, 1.16);
+  } else if (preset === 'fruit-orchard') {
+    // 5 spacious orchard fruit trees forming a sunlit crescent
+    const orchardTrees = ['tree:apple', 'tree:orange', 'tree:mango', 'tree:jabuticaba', 'tree:peach'] as const;
+    const treeCount = Math.max(3, Math.min(5, Math.round(5 * density)));
+    for (let i = 0; i < treeCount; i++) {
+      const frac = treeCount === 1 ? 0.5 : i / (treeCount - 1);
+      const angle = Math.PI * (1.06 + frac * 0.88);
+      const r = plotRadius * (0.48 + (i % 2) * 0.16);
+      pushItem(
+        orchardTrees[i % orchardTrees.length]!,
+        Math.cos(angle) * r,
+        Math.sin(angle) * r,
+        0.95 + random() * 0.16,
+        random() * 360,
+        true,
+      );
+    }
+
+    // Mid-stratum fruit plants & trellises
+    const midFruits = [
+      'prop:grapevine',
+      'prop:banana-plant',
+      'prop:papaya-tree',
+      'prop:passionfruit-vine',
+      'prop:dragonfruit-trellis',
+      'prop:berry-bush',
+    ] as const;
+    scatterRing(midFruits, scaleCount(7, 4), plotRadius * 0.14, plotRadius * 0.62, -Math.PI * 0.15, Math.PI * 1.30, [1.0, 1.18]);
+
+    // Sunny foreground berries, melons, pineapples & groundcover
+    const lowFruits = [
+      'prop:strawberry-plant',
+      'prop:melon-vine',
+      'prop:pineapple-plant',
+      'prop:lawn',
+      'prop:basil',
+      'prop:mint',
+    ] as const;
+    scatterRing(lowFruits, scaleCount(12, 6), plotRadius * 0.14, plotRadius * 0.78, 0, Math.PI * 2, [1.14, 1.36]);
+  } else {
+    // mixed-forest: stratified woodland glade (canopy trees + shrubs + ferns/mushrooms/logs/litter)
+    const forestTrees = ['tree:oak', 'tree:pine', 'tree:birch', 'tree:maple', 'tree:araucaria', 'tree:ipe-yellow'] as const;
+    const canopyCount = Math.max(4, Math.min(6, Math.round(6 * density)));
+    for (let i = 0; i < canopyCount; i++) {
+      const frac = canopyCount === 1 ? 0.5 : i / (canopyCount - 1);
+      const angle = Math.PI * (0.92 + frac * 1.16);
+      const r = plotRadius * (0.50 + (i % 2) * 0.18);
+      pushItem(
+        forestTrees[i % forestTrees.length]!,
+        Math.cos(angle) * r,
+        Math.sin(angle) * r,
+        0.92 + random() * 0.22,
+        random() * 360,
+        true,
+      );
+    }
+
+    // Focal fallen log & stump near the glade center
+    pushItem('prop:fallen-log', -plotRadius * 0.12, plotRadius * 0.08, 1.14, 22 + random() * 35, true);
+    pushItem('prop:stump', plotRadius * 0.24, -plotRadius * 0.08, 1.12, random() * 360, true);
+
+    // Understory shrubs and tall meadow grass
+    const understory = ['shrub:round', 'shrub:spreading', 'shrub:azalea', 'prop:meadow', 'prop:pampas'] as const;
+    scatterRing(understory, scaleCount(7, 4), plotRadius * 0.26, plotRadius * 0.76, 0, Math.PI * 2, [1.0, 1.22]);
+
+    // Forest floor: ferns, mushrooms, fallen branches & leaf litter
+    const floorPool = [
+      'prop:fern',
+      'prop:mushroom',
+      'prop:leaf-litter',
+      'prop:fallen-branch',
+      'prop:fern',
+      'prop:mushroom',
+      'prop:dry-tuft',
+    ] as const;
+    scatterRing(floorPool, scaleCount(15, 8), plotRadius * 0.12, plotRadius * 0.82, 0, Math.PI * 2, [1.06, 1.32]);
+  }
+
+  return placements;
+}
+
+export function createMapCompositionRecipe(
+  preset: BiomePresetId = 'flower-garden',
+  seed?: string,
+  style: MapStyle = 'stylized',
+): MapCompositionRecipe {
+  const meta = BIOME_PRESET_META[preset];
+  const resolvedSeed = seed && isValidSeed(seed) ? seed : `${meta.seedPrefix}-001`;
+  const placements = generateBiomePlacements(preset, resolvedSeed, meta.defaultRadius, 1);
+  return {
+    schema: 'flora-gen-map',
+    version: 1,
+    preset,
+    style,
+    lod: 1,
+    seed: resolvedSeed,
+    plotRadius: meta.defaultRadius,
+    density: 1,
+    showGround: true,
+    groundTheme: meta.defaultGround,
+    selectedId: placements[0]?.id ?? 0,
+    placements,
+  };
+}
+
+function parseMapAssetRef(raw: unknown): MapAssetRef {
+  if (!isRecord(raw) || typeof raw.kind !== 'string') {
+    throw new Error('Referência de planta inválida no mapa.');
+  }
+  if (raw.kind === 'tree') {
+    if (!isOption(raw.species, treeSpecies)) {
+      throw new Error('Espécie de árvore inválida no mapa.');
+    }
+    if (raw.ornamental !== undefined && !isOption(raw.ornamental, ornamentalPresets)) {
+      throw new Error('Preset ornamental inválido no mapa.');
+    }
+    return raw.ornamental
+      ? { kind: 'tree', species: raw.species, ornamental: raw.ornamental }
+      : { kind: 'tree', species: raw.species };
+  }
+  if (raw.kind === 'shrub') {
+    if (!isOption(raw.shrubType, shrubTypes)) {
+      throw new Error('Tipo de arbusto inválido no mapa.');
+    }
+    return { kind: 'shrub', shrubType: raw.shrubType };
+  }
+  if (raw.kind === 'prop') {
+    if (!isOption(raw.variant, naturePropVariants)) {
+      throw new Error('Variante botânica inválida no mapa.');
+    }
+    // Confirm the variant resolves cleanly to an active botanical category
+    getCategoryForVariant(raw.variant);
+    if (raw.subType !== undefined && (typeof raw.subType !== 'string' || raw.subType.length > 64)) {
+      throw new Error('Subtipo botânico inválido no mapa.');
+    }
+    return raw.subType
+      ? { kind: 'prop', variant: raw.variant, subType: raw.subType }
+      : { kind: 'prop', variant: raw.variant };
+  }
+  throw new Error(`Tipo de asset não suportado no mapa: ${raw.kind}`);
+}
+
+export function parseMapCompositionRecipe(raw: unknown): MapCompositionRecipe {
+  if (!isRecord(raw)) {
+    throw new Error('Receita de mapa inválida.');
+  }
+  if (raw.schema !== 'flora-gen-map' || raw.version !== 1) {
+    throw new Error('Formato de mapa incompatível. Esperado schema flora-gen-map v1.');
+  }
+  if (!isOption(raw.preset, biomePresets)) {
+    throw new Error('Bioma inválido no mapa.');
+  }
+  if (!isOption(raw.style, mapStyles)) {
+    throw new Error('Estilo visual inválido no mapa. Use PBR Estúdio (stylized) ou Cartoon Cozy (cartoon).');
+  }
+  if (!isAssetLod(raw.lod)) {
+    throw new Error('Nível de detalhe (LOD) inválido no mapa.');
+  }
+  if (!isValidSeed(raw.seed)) {
+    throw new Error('Seed inválida no mapa.');
+  }
+  if (!isBoundedNumber(raw.plotRadius, 4, 16)) {
+    throw new Error('Raio do mapa fora do intervalo permitido (4 a 16 m).');
+  }
+  if (!isBoundedNumber(raw.density, 0.4, 1.4)) {
+    throw new Error('Densidade fora do intervalo permitido (0,4 a 1,4).');
+  }
+  if (typeof raw.showGround !== 'boolean') {
+    throw new Error('Indicador de terreno inválido.');
+  }
+  if (!isOption(raw.groundTheme, groundThemes)) {
+    throw new Error('Tema de solo inválido no mapa.');
+  }
+  if (!Array.isArray(raw.placements) || raw.placements.length > MAX_MAP_PLACEMENTS) {
+    throw new Error(`O mapa aceita entre 0 e ${MAX_MAP_PLACEMENTS} exemplares.`);
+  }
+
+  const seenIds = new Set<number>();
+  const placements: MapPlacement[] = [];
+  for (const item of raw.placements) {
+    if (!isRecord(item)) throw new Error('Exemplar inválido na lista do mapa.');
+    if (!Number.isInteger(item.id) || (item.id as number) <= 0 || seenIds.has(item.id as number)) {
+      throw new Error('Identificador de exemplar inválido ou duplicado no mapa.');
+    }
+    seenIds.add(item.id as number);
+    const asset = parseMapAssetRef(item.asset);
+    if (!isBoundedNumber(item.x, -MAP_COORD_LIMIT, MAP_COORD_LIMIT) || !isBoundedNumber(item.z, -MAP_COORD_LIMIT, MAP_COORD_LIMIT)) {
+      throw new Error('Posição X/Z de exemplar fora dos limites do mapa.');
+    }
+    if (!isBoundedNumber(item.rotation, 0, 360)) {
+      throw new Error('Rotação de exemplar fora do intervalo 0–360°.');
+    }
+    if (!isBoundedNumber(item.scale, 0.35, 2.5)) {
+      throw new Error('Escala de exemplar fora do intervalo 0,35–2,5.');
+    }
+    if (!isValidSeed(item.seed)) {
+      throw new Error('Seed de exemplar inválida no mapa.');
+    }
+    const label =
+      typeof item.label === 'string' && item.label.trim().length > 0 && item.label.length <= 80
+        ? item.label.trim()
+        : getDefaultLabelForAsset(asset);
+    placements.push({
+      id: item.id as number,
+      asset,
+      label,
+      x: clampMapCoordinate(item.x),
+      z: clampMapCoordinate(item.z),
+      rotation: normalizeMapRotation(item.rotation),
+      scale: clampMapScale(item.scale),
+      seed: item.seed,
+    });
+  }
+
+  const rawSelected = typeof raw.selectedId === 'number' && Number.isInteger(raw.selectedId) ? raw.selectedId : 0;
+  const selectedId = seenIds.has(rawSelected) ? rawSelected : (placements[0]?.id ?? 0);
+
+  return {
+    schema: 'flora-gen-map',
+    version: 1,
+    preset: raw.preset,
+    style: raw.style,
+    lod: raw.lod,
+    seed: raw.seed,
+    plotRadius: Number(raw.plotRadius.toFixed(2)),
+    density: Number(raw.density.toFixed(2)),
+    showGround: raw.showGround,
+    groundTheme: raw.groundTheme,
+    selectedId,
+    placements,
+  };
+}
+
+export function appendMapPlacement(
+  recipe: MapCompositionRecipe,
+  asset: MapAssetRef,
+  x: number,
+  z: number,
+): MapCompositionRecipe {
+  if (recipe.placements.length >= MAX_MAP_PLACEMENTS) {
+    throw new Error(`Limite de ${MAX_MAP_PLACEMENTS} exemplares no mapa atingido.`);
+  }
+  const nextId = recipe.placements.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+  const paletteItem = findPaletteItemByAsset(asset);
+  const random = createAssetRandom(`${recipe.seed}:add:${nextId}`);
+  const placement: MapPlacement = {
+    id: nextId,
+    asset,
+    label: paletteItem?.label ?? getDefaultLabelForAsset(asset),
+    x: clampMapCoordinate(x),
+    z: clampMapCoordinate(z),
+    rotation: normalizeMapRotation(random() * 360),
+    scale: paletteItem?.defaultScale ?? 1,
+    seed: `${recipe.seed}-${nextId}`,
+  };
+  return {
+    ...recipe,
+    selectedId: nextId,
+    placements: [...recipe.placements, placement],
+  };
+}
+
+export function updateMapPlacement(
+  recipe: MapCompositionRecipe,
+  id: number,
+  patch: Partial<Pick<MapPlacement, 'x' | 'z' | 'rotation' | 'scale'>>,
+): MapCompositionRecipe {
+  return {
+    ...recipe,
+    placements: recipe.placements.map(item =>
+      item.id !== id
+        ? item
+        : {
+            ...item,
+            x: patch.x !== undefined ? clampMapCoordinate(patch.x) : item.x,
+            z: patch.z !== undefined ? clampMapCoordinate(patch.z) : item.z,
+            rotation: patch.rotation !== undefined ? normalizeMapRotation(patch.rotation) : item.rotation,
+            scale: patch.scale !== undefined ? clampMapScale(patch.scale) : item.scale,
+          },
+    ),
+  };
+}
+
+export function removeMapPlacement(recipe: MapCompositionRecipe, id: number): MapCompositionRecipe {
+  const nextPlacements = recipe.placements.filter(item => item.id !== id);
+  const nextSelected =
+    recipe.selectedId === id ? (nextPlacements[0]?.id ?? 0) : recipe.selectedId;
+  return {
+    ...recipe,
+    selectedId: nextSelected,
+    placements: nextPlacements,
+  };
+}
+
+export function duplicateMapPlacement(recipe: MapCompositionRecipe, id: number): MapCompositionRecipe {
+  const source = recipe.placements.find(item => item.id === id);
+  if (!source) return recipe;
+  const offset = 1.15;
+  return appendMapPlacement(recipe, source.asset, source.x + offset, source.z + offset * 0.6);
+}

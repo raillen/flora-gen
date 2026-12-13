@@ -11,7 +11,6 @@ import {
   clearPbrEngineCache,
   generateBarkPbrPixels,
   generateFlowerPbrPixels,
-  generatePainterlyPbrPixels,
   generateShrubFlowerPbrPixels,
   generateShrubLeafPbrPixels,
   generateSingleFlowerPbrPixels,
@@ -180,18 +179,13 @@ test('V6-V10 baked 4x4 flower PBR atlas populates all 13 tiles, responds to cust
   assert.notDeepEqual(bundleV5.flowers.albedo, generateFlowerPbrPixels('ipe-yellow', undefined, yellowRecipe.parameters.surfaceRoughness, 128).albedo);
 });
 
-test('PBR shrub leaf, shrub flower, and painterly textures are deterministic and responsive', () => {
+test('PBR shrub leaf and shrub flower textures are deterministic and responsive', () => {
   const leafA = generateShrubLeafPbrPixels('hydrangea', '#3d7432', 0.4, undefined, 64);
   const leafB = generateShrubLeafPbrPixels('hydrangea', '#649e40', 0.4, undefined, 64);
   assert.notDeepEqual(leafA.albedo, leafB.albedo);
 
   const petal = generateShrubFlowerPbrPixels('azalea', '#d9487b', 0.5, 64);
   assert.equal(petal.roughness.length, 64 * 64 * 4);
-
-  const paintA = generatePainterlyPbrPixels(4, 0.65, 64);
-  const paintB = generatePainterlyPbrPixels(4, 0.65, 64);
-  assert.deepEqual(paintA, paintB);
-  assert.equal(paintA.normal.length, 64 * 64 * 4);
 });
 
 test('ZIP builder produces valid deterministic PKZIP 2.0 archives with accurate CRC32', () => {

@@ -39,7 +39,6 @@ import type { MaterialSlotId, ProceduralSlotPack, StudioMaterialSnapshot } from 
 import { createShrubMaterialProvider, createShrubPbrBundle } from '../../rendering/vegetation/shrub-v3-material';
 import type { ShrubPbrBundle } from '../../rendering/vegetation/shrub-v3-material';
 import { createTreeViewport } from '../../rendering/vegetation/tree-viewport';
-import { materialOnlyEdit, refreshArtMaterials } from '../../rendering/vegetation/vegetation-style-material';
 import { createArchiveModal } from './archive-modal';
 import {
   attachParameterLocks,
@@ -70,11 +69,6 @@ type ShrubAsset = ReturnType<typeof generateShrubAsset>;
 const SHRUB_SHADER_ITEMS: readonly ShaderOptionItem[] = [
   { value: 'stylized', label: 'PBR Estúdio', description: 'Casca lenhosa PBR, folhas nervuradas e translucidez' },
   { value: 'cartoon', label: 'Cartoon Cozy', description: 'Massas foliares suaves e silhueta estilizada' },
-  { value: 'low-poly', label: 'Low-Poly Facetado', description: 'Planos geométricos nítidos em sombreamento flat' },
-  { value: 'hand-painted', label: 'Pintado à Mão', description: 'Pinceladas orgânicas com textura de tela' },
-  { value: 'toon', label: 'Toon Fantasia', description: 'Faixas cel-shaded com alto contraste' },
-  { value: 'voxel', label: 'Voxel', description: 'Arbusto em blocos cúbicos quantizados' },
-  { value: 'retro-ps1', label: 'Retrô PS1', description: 'Grade clássica de vértices e dithering' },
 ];
 
 const SHRUB_LEAF_SWATCHES = ['#4a7b2f', '#3d6b28', '#5c8c38', '#6e9a45', '#4c7554', '#859c36'] as const;
@@ -864,16 +858,6 @@ export function mountShrubLab(root: HTMLElement): void {
   function render(target: ShrubRecipe, preserveCamera = false, pushHistory = true): void {
     try {
       const validated = parseShrubRecipe(target);
-      if (asset && materialOnlyEdit(recipe, validated)) {
-        recipe = validated;
-        refreshArtMaterials(asset.group, recipe.style, recipe.styleOptions);
-        overrides.applyToGroup(asset.group, currentPacks);
-        syncForm(recipe);
-        if (pushHistory) history.push(recipe);
-        workspace.updateHistoryButtons(history.canUndo(), history.canRedo());
-        viewport.redraw();
-        return;
-      }
 
       const next = generateShrubAsset(validated, materialProvider);
       const bundle = createShrubPbrBundle(validated, overrides.getResolution());

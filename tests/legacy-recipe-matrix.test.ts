@@ -28,7 +28,7 @@ import { styleFields, treeStyles } from '../src/model/assets/vegetation-style';
 import type { StyleOptions, TreeStyle } from '../src/model/assets/vegetation-style';
 
 const treeVersions: readonly TreeGeneratorVersion[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const shrubStyles: readonly ShrubStyle[] = ['cartoon', 'stylized', 'low-poly', 'hand-painted', 'toon', 'voxel', 'retro-ps1'];
+const shrubStyles: readonly ShrubStyle[] = ['cartoon', 'stylized'];
 const lods = [0, 1, 2] as const;
 
 function defaultStyleOptions(style: TreeStyle): StyleOptions | undefined {
@@ -119,7 +119,7 @@ test('ipês ornamentais são compatíveis de V4 a V10 e mantêm a receita', () =
   }
 });
 
-test('V1 e V3 de arbustos preservam 6 tipos × 7 estilos × 3 LODs', () => {
+test('V1 e V3 de arbustos preservam 6 tipos × 2 estilos × 3 LODs', () => {
   for (const type of shrubTypes) {
     for (const style of shrubStyles) {
       for (const lod of lods) {

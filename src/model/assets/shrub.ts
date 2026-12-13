@@ -158,7 +158,7 @@ const botanicalPresetsV3: Record<ShrubType, { parameters: Partial<ShrubParameter
 };
 
 export function supportsShrubSprays(style: ShrubStyle): boolean {
-  return style === 'stylized' || style === 'hand-painted' || style === 'retro-ps1';
+  return style === 'stylized';
 }
 
 export function createShrubRecipe(

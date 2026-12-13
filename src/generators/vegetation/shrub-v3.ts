@@ -37,7 +37,6 @@ import {
 } from './shrub-refinement';
 import { bakeShrubSprays } from './shrub-spray';
 import type { SprayAtlas } from './shrub-spray';
-import { applyStyleGeometry } from './style-geometry';
 import { appendOrganicWood, woodRadius } from './wood-v7';
 
 export type { ShrubBranch, ShrubLeafAnchor };
@@ -428,55 +427,6 @@ function appendDetailedShrubLeaf(
   appendBotanicalLeaf(mesh, { ...anchor, position: bladeOrigin, length: anchor.length - stemLength }, color, options.leafCurl, detail, isHydrangea);
 }
 
-/** A two-triangle card follows the leaf's actual orientation. Alpha silhouette is supplied by the renderer. */
-function appendLeafCard(mesh: PlantMesh, anchor: ShrubLeafAnchor, color: Vec): void {
-  const { position, direction, normal, length, width } = anchor;
-  const right = normalizeVector(crossProduct(direction, normal), 1e-9);
-  const base = mesh.positions.length / 3;
-  for (const [t, u] of [
-    [0, -1],
-    [0, 1],
-    [1, 1],
-    [1, -1],
-  ] as const) {
-    appendMeshVertex(
-      mesh,
-      addVectors(position, addVectors(scaleVector(direction, length * t), scaleVector(right, u * width * 0.52))),
-      normal,
-      (u + 1) / 2,
-      t,
-      color,
-      t * 0.7,
-    );
-  }
-  mesh.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-}
-
-function appendDiamondLeaf(mesh: PlantMesh, anchor: ShrubLeafAnchor, color: Vec): void {
-  const { position, direction, normal, length, width } = anchor;
-  const right = normalizeVector(crossProduct(direction, normal), 1e-9);
-  const base = mesh.positions.length / 3;
-  for (const [t, u] of [
-    [0, 0],
-    [0.45, -1],
-    [1, 0],
-    [0.45, 1],
-    [0.45, 0],
-  ] as const) {
-    const ridge = u === 0 && t === 0.45 ? length * 0.09 : 0;
-    appendMeshVertex(
-      mesh,
-      addVectors(position, addVectors(scaleVector(direction, length * t), addVectors(scaleVector(right, width * 0.5 * u), scaleVector(normal, ridge)))),
-      normal,
-      (u + 1) / 2,
-      t,
-      color,
-      t * 0.65,
-    );
-  }
-  mesh.indices.push(base, base + 4, base + 1, base + 1, base + 4, base + 2, base + 2, base + 4, base + 3, base + 3, base + 4, base);
-}
-
 function appendFlowerStem(mesh: PlantMesh, start: Vec, end: Vec, radius: number): void {
   appendOrganicWood(mesh, createShrubBranchCurve(start, end, 0.04), radius, radius * 0.55, 1, 3, {
     phase: 0,
@@ -494,7 +444,6 @@ function addFlowerClusters(recipe: ShrubRecipe, branches: readonly ShrubBranch[]
 
   const isHydrangea = parameters.type === 'hydrangea';
   const color = linearColor(parameters.flowerColor);
-  const isSimpleStyle = recipe.style === 'low-poly' || recipe.style === 'retro-ps1' || recipe.style === 'voxel';
   const candidates = branches.filter(branch => branch.level === (isHydrangea ? 0 : 1));
   const selected = candidates.filter(
     branch => createAssetRandom(deriveAssetSeed(recipe.seed, `${branch.id}-flower`))() < parameters.flowerDensity,
@@ -519,14 +468,14 @@ function addFlowerClusters(recipe: ShrubRecipe, branches: readonly ShrubBranch[]
       );
       const clusterBasis = createPerpendicularFrame(clusterAxis);
       const isAdaptive = recipe.refinement?.detail === 'adaptive';
-      const detail = isSimpleStyle || recipe.lod > 0
+      const detail = recipe.lod > 0
         ? 'simple'
         : isAdaptive
           ? 'standard'
           : 'high';
       const bloomCount = recipe.lod === 2
         ? 1
-        : recipe.lod === 1 || isSimpleStyle
+        : recipe.lod === 1
           ? 2
           : isAdaptive
             ? (rng() < 0.62 ? 2 : 3)
@@ -568,7 +517,7 @@ function addFlowerClusters(recipe: ShrubRecipe, branches: readonly ShrubBranch[]
       }
 
       // Add a pointed unopened magenta bud nestled on the edge of the terminal bouquet at LOD 0
-      if (recipe.lod === 0 && !isSimpleStyle && rng() < 0.68) {
+      if (recipe.lod === 0 && rng() < 0.68) {
         const budAngle = baseAngle + Math.PI / Math.max(1, bloomCount) + 0.5;
         const budSpread = addVectors(
           scaleVector(clusterBasis.right, Math.cos(budAngle)),
@@ -594,13 +543,13 @@ function addFlowerClusters(recipe: ShrubRecipe, branches: readonly ShrubBranch[]
 
     const basis = createPerpendicularFrame(axis);
     const isAdaptive = recipe.refinement?.detail === 'adaptive';
-    const floretDetail = isSimpleStyle || recipe.lod > 0
+    const floretDetail = recipe.lod > 0
       ? 'simple'
       : isAdaptive
         ? 'standard'
         : 'high';
     const floretCount = recipe.lod === 0
-      ? (isSimpleStyle ? 22 : isAdaptive ? 44 : 54)
+      ? (isAdaptive ? 44 : 54)
       : recipe.lod === 1
         ? 16
         : 8;
@@ -655,7 +604,7 @@ function addFlowerClusters(recipe: ShrubRecipe, branches: readonly ShrubBranch[]
         appendFlowerStem(bark, center, addVectors(center, scaleVector(direction, layerDepth * 0.72)), Math.max(0.00045, parameters.flowerSize * 0.0032));
       }
 
-      const floretSize = parameters.flowerSize * (isSimpleStyle ? 0.40 : 0.32 + 0.09 * rng());
+      const floretSize = parameters.flowerSize * (0.32 + 0.09 * rng());
       appendHydrangeaFloret(
         flowers,
         end,
@@ -751,17 +700,8 @@ function generateHybridShrub(recipe: ShrubRecipe, graph: ReturnType<typeof build
     bark.colors[i] = bark.colors[i]! * woodColor[i % 3]!;
   }
 
-  const isRetro = recipe.style === 'retro-ps1';
-  const isPainted = recipe.style === 'hand-painted';
   const baked = bakeShrubSprays([...groups.values()], {
-    tileSize: isRetro
-      ? styleValue(recipe.style, recipe.styleOptions, 'textureSize', 64)
-      : recipe.lod === 1 || parameters.stage === 'bloom'
-        ? 128
-        : 64,
-    paletteSteps: isRetro ? styleValue(recipe.style, recipe.styleOptions, 'paletteSteps', 12) : undefined,
-    brushStrength: isPainted ? styleValue(recipe.style, recipe.styleOptions, 'brushStrength', 0.55) : undefined,
-    brushScale: isPainted ? styleValue(recipe.style, recipe.styleOptions, 'brushScale', 3) : undefined,
+    tileSize: recipe.lod === 1 || parameters.stage === 'bloom' ? 128 : 64,
   });
 
   const meshes = [bark, ...(baked ? [baked.mesh] : []), flowers].filter(mesh => mesh.indices.length > 0);
@@ -794,13 +734,7 @@ export function generateBotanicalShrubV3(recipe: ShrubRecipe): {
   const flowers = plantMesh('flowers');
   const style = recipe.style;
   const isCartoon = style === 'cartoon';
-  const isLowPoly = style === 'low-poly';
-  const isCards = style === 'hand-painted' || style === 'retro-ps1';
-  const detail = isCartoon
-    ? styleValue(style, recipe.styleOptions, 'detail', 14)
-    : isLowPoly
-      ? styleValue(style, recipe.styleOptions, 'facets', 5)
-      : 6;
+  const detail = isCartoon ? styleValue(style, recipe.styleOptions, 'detail', 14) : 6;
   const woodColor = linearColor(parameters.type === 'hydrangea' ? '#7e8350' : '#8b7350');
   const leafColor = linearColor(parameters.leafColor);
 
@@ -815,17 +749,14 @@ export function generateBotanicalShrubV3(recipe: ShrubRecipe): {
     retainedIds.add(branch.id);
     retainedBranches.push(branch);
 
-    const vertexStart = bark.positions.length;
     const sides =
       branch.level === 0
         ? Math.max(4, Math.min(10, Math.round(detail * 0.65)))
-        : isLowPoly
-          ? 3
-          : isCartoon
-            ? 5
-            : recipe.refinement?.detail === 'adaptive' && branch.level >= 2
-              ? 3
-              : 4;
+        : isCartoon
+          ? 5
+          : recipe.refinement?.detail === 'adaptive' && branch.level >= 2
+            ? 3
+            : 4;
     const rings = branch.level === 0 ? (recipe.lod === 0 ? 4 : 2) : recipe.lod === 0 && branch.level === 1 ? 2 : 1;
     appendOrganicWood(bark, branch.curve, branch.radius * (isCartoon ? 1.22 : 1), branch.tipRadius, rings, sides, {
       phase: branch.level,
@@ -835,17 +766,6 @@ export function generateBotanicalShrubV3(recipe: ShrubRecipe): {
       rootExposure: 0,
       rootCount: 0,
     });
-
-    if (style === 'retro-ps1') {
-      // Bound the quantization by twig thickness to avoid deleting the supports of leaf cards.
-      const step = Math.min(
-        Math.max(parameters.height, parameters.width, parameters.depth) / styleValue(style, recipe.styleOptions, 'vertexGrid', 48),
-        branch.tipRadius * 0.40,
-      );
-      for (let index = vertexStart; index < bark.positions.length; index++) {
-        bark.positions[index] = Math.round(bark.positions[index]! / step) * step;
-      }
-    }
   }
 
   if (parameters.stage !== 'bare') {
@@ -853,30 +773,18 @@ export function generateBotanicalShrubV3(recipe: ShrubRecipe): {
       if (!retainedIds.has(leaf.branchId)) continue;
       const pairId = leaf.id.slice(0, leaf.id.lastIndexOf('-'));
       const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `${pairId}-representation`));
-      const coverage = isCartoon
-        ? styleValue(style, recipe.styleOptions, 'leafCoverage', 1)
-        : isLowPoly
-          ? 0.62
-          : style === 'toon'
-            ? 0.72
-            : isCards
-              ? 0.82
-              : 1;
+      const coverage = isCartoon ? styleValue(style, recipe.styleOptions, 'leafCoverage', 1) : 1;
       const lodKeep = recipe.lod === 0 ? 1 : recipe.lod === 1 ? 0.66 : 0.42;
       if (rng() > Math.min(1, coverage) * lodKeep) continue;
 
-      const enlargement = isCartoon ? 1.30 + 0.2 * coverage : isLowPoly ? 1.45 : style === 'toon' ? 1.30 : isCards ? 1.15 : 1;
+      const enlargement = isCartoon ? 1.30 + 0.2 * coverage : 1;
       const anchor = {
         ...leaf,
         length: leaf.length * enlargement,
         width: leaf.width * enlargement * (isCartoon ? 1.18 : 1),
       };
       const color = scaleVector(leafColor, leaf.tint);
-      if (isCards) {
-        appendLeafCard(foliage, anchor, color);
-      } else if (isLowPoly || style === 'voxel') {
-        appendDiamondLeaf(foliage, anchor, color);
-      } else if (recipe.refinement) {
+      if (recipe.refinement) {
         appendDetailedShrubLeaf(foliage, anchor, color, recipe, refinedLeafDetail(recipe, anchor.length, detail));
       } else {
         const leafDetail =
@@ -886,9 +794,7 @@ export function generateBotanicalShrubV3(recipe: ShrubRecipe): {
               ? 8
               : isCartoon
                 ? Math.max(2, Math.round(detail / 5))
-                : style === 'toon'
-                  ? 2
-                  : 3;
+                : 3;
         appendBotanicalLeaf(foliage, anchor, color, options.leafCurl, leafDetail, parameters.type === 'hydrangea');
       }
     }
@@ -899,20 +805,7 @@ export function generateBotanicalShrubV3(recipe: ShrubRecipe): {
     bark.colors[i] = bark.colors[i]! * woodColor[i % 3]!;
   }
 
-  let meshes = [bark, foliage, flowers].filter(mesh => mesh.indices.length > 0);
-  // Retro keeps cutout leaf cards intact; quantization applies to wood only.
-  if (style === 'retro-ps1') {
-    const steps = styleValue(style, recipe.styleOptions, 'paletteSteps', 12);
-    for (const mesh of meshes) {
-      mesh.colors = mesh.colors.map(
-        value => Math.pow(Math.round(Math.pow(Math.max(0, Math.min(1, value)), 1 / 2.2) * (steps - 1)) / (steps - 1), 2.2),
-      );
-    }
-    meshes = meshes.map(mesh => (mesh.name === 'bark' ? applyStyleGeometry([mesh], 'low-poly', { variation: 0.10 }, recipe.lod)[0]! : mesh));
-  } else {
-    meshes = applyStyleGeometry(meshes, style, recipe.styleOptions, recipe.lod);
-  }
-
+  const meshes = [bark, foliage, flowers].filter(mesh => mesh.indices.length > 0);
   alignMeshesToGround(meshes);
   return { meshes, graph, retainedBranches: retainedBranches.length };
 }

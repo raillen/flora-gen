@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createBotanicalShrubRecipe,createBoxwoodRecipe,createShrubRecipe,parseShrubRecipe,shrubTypes,shrubStyles} from '../src/model/assets/shrub';
 import {buildShrubSkeletonV3,generateBotanicalShrubV3} from '../src/generators/vegetation/shrub-v3';
-test('six habits and seven styles preserve valid recipes and geometry in three LODs',()=>{
+test('six habits and two styles preserve valid recipes and geometry in three LODs',()=>{
   for(const type of shrubTypes)for(const style of shrubStyles)for(const lod of [0,1,2] as const){
     const recipe={...createBotanicalShrubRecipe(type,'PC-V3-TEST',style),lod};
     assert.deepEqual(parseShrubRecipe(recipe),recipe);
@@ -19,7 +19,7 @@ test('six habits and seven styles preserve valid recipes and geometry in three L
 });
 test('style and LOD do not change the underlying graph; zero density removes leaves',()=>{
   const recipe=createBotanicalShrubRecipe();
-  assert.deepEqual(buildShrubSkeletonV3(recipe),buildShrubSkeletonV3({...recipe,style:'toon',lod:2}));
+  assert.deepEqual(buildShrubSkeletonV3(recipe),buildShrubSkeletonV3({...recipe,style:'cartoon',lod:2}));
   const bare=generateBotanicalShrubV3({...recipe,parameters:{...recipe.parameters,density:0}});
   assert.deepEqual(bare.meshes.map(m=>m.name),['bark']);
   assert.equal(parseShrubRecipe(createShrubRecipe()).generatorVersion,1);
@@ -42,7 +42,7 @@ test('hybrid LODs bake branch groups and retain a much smaller geometry',()=>{
     assert.deepEqual(hybrid,generateBotanicalShrubV3(recipe));
   }
   assert.equal(generateBotanicalShrubV3({...base,lod:0}).sprayAtlas,undefined);
-  assert.equal(generateBotanicalShrubV3({...base,style:'voxel',lod:1}).sprayAtlas,undefined);
+  assert.equal(generateBotanicalShrubV3({...base,style:'cartoon',lod:1}).sprayAtlas,undefined);
   assert.throws(()=>parseShrubRecipe({...base,foliageMode:'unknown'}));
 });
 
@@ -67,7 +67,7 @@ test('optional refinement preserves historical recipes and reduces closeup geome
     assert.ok(refined.graph.leaves.length>0);
     assert.ok(refined.meshes.reduce((n,m)=>n+m.indices.length,0)<previous.meshes.reduce((n,m)=>n+m.indices.length,0));
     assert.deepEqual(refined,generateBotanicalShrubV3(recipe));
-    assert.deepEqual(buildShrubSkeletonV3(recipe),buildShrubSkeletonV3({...recipe,lod:2,style:'toon'}));
+    assert.deepEqual(buildShrubSkeletonV3(recipe),buildShrubSkeletonV3({...recipe,lod:2,style:'cartoon'}));
   }
   const recipe=createBotanicalShrubRecipe();
   assert.throws(()=>parseShrubRecipe({...recipe,refinement:{baseFill:2,crownFill:.65,detail:'adaptive'}}));

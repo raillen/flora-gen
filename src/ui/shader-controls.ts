@@ -69,7 +69,7 @@ function bindShaderOptions(actions: ShaderActions) {
     const { mode } = actions.getShader();
     const definition = shaderDefinitions[mode];
     elementById('active-shader-label').textContent = definition.name;
-    elementById('ctrl-cel-bands').hidden = mode !== 'toon' && mode !== 'comic';
+    elementById('ctrl-cel-bands').hidden = true;
     elementById('ctrl-outline-width').hidden = !definition.usesOutline;
     for (const entry of buttons) {
       const selected = entry.mode === mode;

@@ -1,8 +1,15 @@
 import * as Three from 'three';
 import { downloadBlob } from '../../export/download';
+import { createNaturePropAsset } from '../../generators/props/nature-prop-mesh';
 import { generateDeciduousTree } from '../../generators/vegetation/deciduous-tree';
 import type { VegetationTextureFactory, VegetationTextureKind } from '../../generators/vegetation/deciduous-tree';
 import { createParameterLockStore, createRecipeHistory } from '../../model/assets/history';
+import {
+  NATURE_PROP_CATEGORY_META,
+  NATURE_PROP_PRESETS,
+  createNaturePropRecipe,
+} from '../../model/assets/nature-prop';
+import type { FruitVariant } from '../../model/assets/nature-prop';
 import {
   bloomStages,
   crownDefaultsV9,
@@ -25,6 +32,7 @@ import type {
   BloomStage,
   CrownShape,
   FlowerModel,
+  OrchardSpecies,
   OrnamentalPreset,
   TreeAge,
   TreeGeneratorVersion,
@@ -37,6 +45,7 @@ import type {
 import { supportsTreeStyle } from '../../model/assets/compatibility';
 import { styleNames, treeStyles } from '../../model/assets/vegetation-style';
 import type { TreeStyle } from '../../model/assets/vegetation-style';
+import { createNaturePropTextureBundle } from '../../rendering/props/prop-pbr';
 import { createTreePbrBundle } from '../../rendering/vegetation/botanical-textures-v4';
 import type { TreePbrBundle } from '../../rendering/vegetation/botanical-textures-v4';
 import {
@@ -48,12 +57,6 @@ import {
 } from '../../rendering/vegetation/material-overrides';
 import type { MaterialSlotId, ProceduralSlotPack, StudioMaterialSnapshot } from '../../rendering/vegetation/material-overrides';
 import { createTreeViewport } from '../../rendering/vegetation/tree-viewport';
-import {
-  createArtMaterial,
-  disposePlantMaterial,
-  materialOnlyEdit,
-  refreshArtMaterials,
-} from '../../rendering/vegetation/vegetation-style-material';
 import { createArchiveModal } from './archive-modal';
 import {
   attachParameterLocks,
@@ -76,6 +79,11 @@ import type { ShaderOptionItem } from './lab-shared';
 import { createMaterialStudioModal } from './material-studio';
 import { bindNatureExports } from './nature-exports';
 import { organizeNatureInspector } from './nature-inspector';
+import {
+  ORCHARD_TREE_CARDS,
+  createOrchardCardArtSvg,
+  isOrchardQuerySpecies,
+} from './orchard-catalog';
 import { bindPresetThumbnails } from './preset-thumbnails';
 import { bindLiveVegetation, bindNumericSliders, bindStyleControls } from './vegetation-style-controls';
 
@@ -84,29 +92,23 @@ type TreeAsset = ReturnType<typeof generateDeciduousTree>;
 const TREE_SHADER_ITEMS: readonly ShaderOptionItem[] = [
   { value: 'faceted', label: 'PBR Estúdio', description: 'Casca PBR, folhas botânicas com normais e translucidez' },
   { value: 'cartoon', label: 'Cartoon Cozy', description: 'Volumes lobados suaves e estética estilizada' },
-  { value: 'low-poly', label: 'Low-Poly Facetado', description: 'Planos geométricos marcados com sombreamento flat' },
-  { value: 'hand-painted', label: 'Pintado à Mão', description: 'Pinceladas direcionais com relevo de tela' },
-  { value: 'toon', label: 'Toon Fantasia', description: 'Sombreamento cel-shaded em faixas nítidas' },
-  { value: 'voxel', label: 'Voxel', description: 'Blocos cúbicos quantizados com paleta reduzida' },
-  { value: 'retro-ps1', label: 'Retrô PS1', description: 'Vértices em grade e textura com dithering clássico' },
 ];
 
-type TreeCatalogFamily = 'all' | 'deciduous' | 'ornamental' | 'conifer' | 'palm' | 'special' | 'orchard';
+type TreeCatalogFamily = 'all' | 'deciduous' | 'ornamental' | 'conifer' | 'palm' | 'special';
+type TreeSectionFamily = Exclude<TreeCatalogFamily, 'all'>;
 
 interface ModelCardEntry {
   readonly id: string;
   readonly name: string;
-  readonly family: Exclude<TreeCatalogFamily, 'all'>;
+  readonly family: TreeSectionFamily;
 }
 
-const CATALOG_FILTERS: readonly { id: TreeCatalogFamily; label: string }[] = [
-  { id: 'all', label: 'Todas' },
-  { id: 'deciduous', label: 'Frondosas' },
-  { id: 'ornamental', label: 'Floridas' },
-  { id: 'conifer', label: 'Coníferas' },
-  { id: 'palm', label: 'Palmeiras' },
-  { id: 'special', label: 'Especiais' },
-  { id: 'orchard', label: 'Frutíferas' },
+const TREE_FAMILY_SECTIONS: readonly { id: TreeSectionFamily; label: string; filterLabel: string }[] = [
+  { id: 'deciduous', label: 'Frondosas', filterLabel: 'Frondosas' },
+  { id: 'ornamental', label: 'Ornamentais Floridas', filterLabel: 'Floridas' },
+  { id: 'conifer', label: 'Coníferas', filterLabel: 'Coníferas' },
+  { id: 'palm', label: 'Palmeiras', filterLabel: 'Palmeiras' },
+  { id: 'special', label: 'Especiais e Monumentais', filterLabel: 'Especiais' },
 ];
 
 const MODEL_CARDS: readonly ModelCardEntry[] = [
@@ -135,13 +137,29 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'eucalyptus', name: 'Eucalipto', family: 'special' },
   { id: 'jatoba', name: 'Jatobá', family: 'special' },
   { id: 'bonsai', name: 'Bonsai', family: 'special' },
-  { id: 'apple', name: 'Macieira', family: 'orchard' },
-  { id: 'orange', name: 'Laranjeira', family: 'orchard' },
-  { id: 'lemon', name: 'Limoeiro', family: 'orchard' },
-  { id: 'mango', name: 'Mangueira', family: 'orchard' },
-  { id: 'jabuticaba', name: 'Jabuticabeira', family: 'orchard' },
-  { id: 'peach', name: 'Pessegueiro', family: 'orchard' },
 ];
+
+const CATALOG_FILTERS: readonly { id: TreeCatalogFamily; label: string }[] = [
+  { id: 'all', label: `Todas (${MODEL_CARDS.length})` },
+  ...TREE_FAMILY_SECTIONS.map(section => ({
+    id: section.id,
+    label: `${section.filterLabel} (${MODEL_CARDS.filter(card => card.family === section.id).length})`,
+  })),
+];
+
+function fruitPropCardPlaceholderSvg(variant: FruitVariant): string {
+  const preset = NATURE_PROP_PRESETS[variant];
+  const p = preset.parameters.primaryColor;
+  const s = preset.parameters.secondaryColor;
+  const a = preset.parameters.accentColor;
+  return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+    <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+    <ellipse cx="60" cy="58" rx="34" ry="7" fill="rgba(22,34,48,0.12)"/>
+    <rect x="38" y="24" width="44" height="32" rx="10" fill="${p}"/>
+    <circle cx="48" cy="34" r="10" fill="${s}" opacity="0.65"/>
+    <circle cx="72" cy="30" r="9" fill="${a}" opacity="0.88"/>
+  </svg>`;
+}
 
 const LEAF_SWATCHES = ['#3b6b28', '#528534', '#6fa03b', '#96a83a', '#c96f24', '#b8351e'] as const;
 const BARK_SWATCHES = ['#544030', '#44362c', '#6b5c4d', '#7c654d', '#d8d0c1', '#38302b'] as const;
@@ -536,7 +554,9 @@ function getTreeStyleDisplayLabel(style: TreeStyle): string {
 function getTreeModelTitle(recipe: TreeRecipe): string {
   const key = resolveCatalogModelId(recipe);
   const entry = MODEL_CARDS.find(card => card.id === key);
-  return entry ? entry.name : 'Carvalho';
+  if (entry) return entry.name;
+  const orchardEntry = ORCHARD_TREE_CARDS.find(card => card.id === key);
+  return orchardEntry ? orchardEntry.name : 'Carvalho';
 }
 
 function createNumberField(
@@ -554,16 +574,70 @@ function createNumberField(
   </label>`;
 }
 
-function createTreeLabMarkup(): string {
-  const filterButtons = CATALOG_FILTERS.map(
-    (filter, index) =>
-      `<button type="button" class="catalog-filter-btn${index === 0 ? ' is-active' : ''}" data-catalog-filter="${filter.id}" aria-pressed="${index === 0 ? 'true' : 'false'}">${filter.label}</button>`,
-  ).join('');
+function createTreeLabMarkup(orchardMode: boolean): string {
+  const fruitVariants = NATURE_PROP_CATEGORY_META.fruits.variants as readonly FruitVariant[];
+  const totalFruitsCount = ORCHARD_TREE_CARDS.length + fruitVariants.length;
 
-  const catalogButtons = MODEL_CARDS.map(
-    card =>
-      `<button type="button" class="nature-preset-card" data-model="${card.id}" data-family="${card.family}">${modelArtSvg(card.id)}<span>${card.name}</span></button>`,
-  ).join('');
+  const filterButtons = orchardMode
+    ? [
+        { id: 'all', label: `Todas (${totalFruitsCount})` },
+        { id: 'orchard', label: `Árvores de Pomar (${ORCHARD_TREE_CARDS.length})` },
+        { id: 'fruit-plants', label: `Plantas e Trepadeiras (${fruitVariants.length})` },
+      ]
+        .map(
+          (filter, index) =>
+            `<button type="button" class="catalog-filter-btn${index === 0 ? ' is-active' : ''}" data-catalog-filter="${filter.id}" aria-pressed="${index === 0 ? 'true' : 'false'}">${filter.label}</button>`,
+        )
+        .join('')
+    : CATALOG_FILTERS.map(
+        (filter, index) =>
+          `<button type="button" class="catalog-filter-btn${index === 0 ? ' is-active' : ''}" data-catalog-filter="${filter.id}" aria-pressed="${index === 0 ? 'true' : 'false'}">${filter.label}</button>`,
+      ).join('');
+
+  const catalogSections = orchardMode
+    ? `<section class="catalog-section" data-section-family="orchard">
+        <div class="catalog-section-head">
+          <span>Árvores de Pomar</span>
+          <span class="catalog-section-count">${ORCHARD_TREE_CARDS.length}</span>
+        </div>
+        <div class="nature-catalog">
+          ${ORCHARD_TREE_CARDS.map(
+            card =>
+              `<button type="button" class="nature-preset-card" data-model="${card.id}" data-family="orchard" title="${card.subtitle}">${createOrchardCardArtSvg(card)}<span>${card.name}</span></button>`,
+          ).join('')}
+        </div>
+      </section>
+      <section class="catalog-section" data-section-family="fruit-plants">
+        <div class="catalog-section-head">
+          <span>Plantas, Trepadeiras e Exóticas</span>
+          <span class="catalog-section-count">${fruitVariants.length}</span>
+        </div>
+        <div class="nature-catalog">
+          ${fruitVariants
+            .map(variant => {
+              const preset = NATURE_PROP_PRESETS[variant];
+              return `<button type="button" class="nature-preset-card" data-fruit-prop="${variant}" data-family="fruit-plants" title="${preset.subtitle}">${fruitPropCardPlaceholderSvg(variant)}<span>${preset.label}</span></button>`;
+            })
+            .join('')}
+        </div>
+      </section>`
+    : TREE_FAMILY_SECTIONS.map(section => {
+        const cards = MODEL_CARDS.filter(card => card.family === section.id);
+        return `<section class="catalog-section" data-section-family="${section.id}">
+          <div class="catalog-section-head">
+            <span>${section.label}</span>
+            <span class="catalog-section-count">${cards.length}</span>
+          </div>
+          <div class="nature-catalog">
+            ${cards
+              .map(
+                card =>
+                  `<button type="button" class="nature-preset-card" data-model="${card.id}" data-family="${card.family}">${modelArtSvg(card.id)}<span>${card.name}</span></button>`,
+              )
+              .join('')}
+          </div>
+        </section>`;
+      }).join('');
 
   const renderSwatches = (group: string, colors: readonly string[]) =>
     colors
@@ -584,7 +658,7 @@ function createTreeLabMarkup(): string {
       <div class="viewport-hud">
         ${createNatureHeaderMarkup()}
         <div class="viewport-controls">
-          ${createNatureCategoryMarkup('trees')}
+          ${createNatureCategoryMarkup(orchardMode ? 'fruits' : 'trees')}
           ${createShaderPopoverMarkup('PBR Estúdio', TREE_SHADER_ITEMS)}
           ${createNatureInspectorOpenMarkup()}
         </div>
@@ -635,10 +709,10 @@ function createTreeLabMarkup(): string {
     </section>
 
     ${createNatureInspectorBackdropMarkup()}
-    <aside id="nature-inspector" class="tree-panel" aria-label="Personalização de árvores">
+    <aside id="nature-inspector" class="tree-panel" aria-label="${orchardMode ? 'Personalização de árvores frutíferas' : 'Personalização de árvores'}">
       <div class="nature-inspector-head">
         <div class="nature-head-copy">
-          <p class="nature-eyebrow">FLORA GEN · ÁRVORES</p>
+          <p class="nature-eyebrow">${orchardMode ? 'FLORA GEN · FRUTAS E FRUTÍFERAS · POMAR' : 'FLORA GEN · ÁRVORES'}</p>
           <h1>Personalização</h1>
           <p id="tree-active-subtitle" class="nature-subtitle">Carvalho · PBR Estúdio</p>
         </div>
@@ -653,8 +727,8 @@ function createTreeLabMarkup(): string {
       <form id="tree-form" class="tree-form">
         <!-- TAB 0: MODELOS -->
         <div id="tree-tab-models-group" class="tab-content-stack">
-          <div id="tree-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar árvores por família">${filterButtons}</div>
-          <div id="tree-catalog" class="nature-catalog" role="group" aria-label="Modelos de árvores">${catalogButtons}</div>
+          <div id="tree-catalog-filters" class="catalog-filter-bar" role="group" aria-label="${orchardMode ? 'Filtrar frutíferas por grupo' : 'Filtrar árvores por família'}">${filterButtons}</div>
+          <div id="tree-catalog" class="catalog-sections" role="group" aria-label="${orchardMode ? 'Modelos de frutas e frutíferas' : 'Modelos de árvores'}">${catalogSections}</div>
 
           <details id="tree-quick-flower-card" class="nature-card flower-color-card" open hidden>
             <summary class="nature-card-head">
@@ -1030,8 +1104,15 @@ function createTreeLabMarkup(): string {
   </main>`;
 }
 
-export function mountTreeLab(root: HTMLElement): void {
-  root.innerHTML = createTreeLabMarkup();
+export interface TreeLabStartOptions {
+  readonly initialOrchardSpecies?: OrchardSpecies;
+}
+
+export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {}): void {
+  const orchardMode = Boolean(options.initialOrchardSpecies);
+  const initialSpecies: TreeSpecies = options.initialOrchardSpecies ?? 'oak';
+  document.title = orchardMode ? 'Flora Gen · Frutas e Frutíferas' : 'Flora Gen · Árvores';
+  root.innerHTML = createTreeLabMarkup(orchardMode);
 
   const canvas = requireControl<HTMLCanvasElement>('tree-canvas');
   const form = requireControl<HTMLFormElement>('tree-form');
@@ -1081,7 +1162,14 @@ export function mountTreeLab(root: HTMLElement): void {
   const locks = createParameterLockStore();
   attachParameterLocks(form, locks);
 
-  let recipe = createTreeRecipe('oak', 'PC-OAK-001');
+  const initialSeed = orchardMode ? `PC-${initialSpecies.slice(0, 4).toUpperCase()}-001` : 'PC-OAK-001';
+  let recipe = orchardMode
+    ? parseTreeRecipe({
+        ...createTreeRecipe(initialSpecies, initialSeed),
+        generatorVersion: 10,
+        parameters: createSpeciesPresetParameters(initialSpecies, 10),
+      })
+    : createTreeRecipe('oak', 'PC-OAK-001');
   let asset: TreeAsset | undefined;
   let currentBundle: TreePbrBundle | undefined;
   let currentPacks: Partial<Record<MaterialSlotId, ProceduralSlotPack>> = {};
@@ -1527,38 +1615,12 @@ export function mountTreeLab(root: HTMLElement): void {
     });
   }
 
-  function applyArtStyleIfNeeded(nextAsset: TreeAsset, target: TreeRecipe): void {
-    if (target.style === 'faceted' || target.style === 'cartoon') return;
-    nextAsset.group.traverse(object => {
-      if (!(object instanceof Three.Mesh)) return;
-      const oldMaterial = object.material;
-      if (!(oldMaterial instanceof Three.MeshStandardMaterial)) return;
-      const replacement = createArtMaterial(target.style, target.styleOptions, oldMaterial, object.name === 'bark');
-      if (replacement !== oldMaterial) {
-        replacement.name = object.name;
-        object.material = replacement;
-        disposePlantMaterial(oldMaterial);
-      }
-    });
-  }
-
   function render(target: TreeRecipe, preserveCamera = false, pushHistory = true): void {
     try {
       const validated = parseTreeRecipe(target);
-      if (asset && materialOnlyEdit(recipe, validated)) {
-        recipe = validated;
-        refreshArtMaterials(asset.group, recipe.style, recipe.styleOptions);
-        overrides.applyToGroup(asset.group, currentPacks);
-        syncForm(recipe);
-        if (pushHistory) history.push(recipe);
-        workspace.updateHistoryButtons(history.canUndo(), history.canRedo());
-        viewport.redraw();
-        return;
-      }
 
       const built = buildProceduralTextureFactory(validated, overrides.getResolution());
       const next = generateDeciduousTree(validated, built.factory);
-      applyArtStyleIfNeeded(next, validated);
 
       disposeCurrentPacks();
       currentBundle = built.bundle;
@@ -1654,24 +1716,29 @@ export function mountTreeLab(root: HTMLElement): void {
     render(readRecipe(), true, true);
   });
 
-  // Catalog family filter
+  // Catalog family filter (toggles grouped family sections)
   const catalogFilters = requireControl<HTMLElement>('tree-catalog-filters');
   catalogFilters.addEventListener('click', event => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-catalog-filter]');
-    const family = button?.dataset.catalogFilter as TreeCatalogFamily | undefined;
+    const family = button?.dataset.catalogFilter;
     if (!family) return;
     for (const chip of catalogFilters.querySelectorAll<HTMLButtonElement>('[data-catalog-filter]')) {
       const isSelected = chip.dataset.catalogFilter === family;
       chip.classList.toggle('is-active', isSelected);
       chip.setAttribute('aria-pressed', String(isSelected));
     }
-    for (const card of catalog.querySelectorAll<HTMLButtonElement>('[data-model]')) {
-      card.hidden = family !== 'all' && card.dataset.family !== family;
+    for (const section of catalog.querySelectorAll<HTMLElement>('.catalog-section[data-section-family]')) {
+      section.hidden = family !== 'all' && section.dataset.sectionFamily !== family;
     }
   });
 
   // Model catalog switcher
   catalog.addEventListener('click', event => {
+    const fruitPropBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-fruit-prop]');
+    if (fruitPropBtn?.dataset.fruitProp) {
+      window.location.assign(`?props=fruits&model=${encodeURIComponent(fruitPropBtn.dataset.fruitProp)}`);
+      return;
+    }
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-model]');
     const selection = button?.dataset.model;
     if (!selection) return;
@@ -1685,6 +1752,9 @@ export function mountTreeLab(root: HTMLElement): void {
     const targetVersion = (
       recipe.style === 'faceted' ? (ornamental ? Math.max(4, recipe.generatorVersion) : recipe.generatorVersion) : 10
     ) as TreeGeneratorVersion;
+    if (orchardMode && isOrchardQuerySpecies(selection)) {
+      window.history.replaceState(null, '', `?props=fruits&orchard=${encodeURIComponent(selection)}`);
+    }
     render(
       parseTreeRecipe({
         ...createTreeRecipe(species, recipe.seed),
@@ -1767,7 +1837,14 @@ export function mountTreeLab(root: HTMLElement): void {
       const icon = btn.querySelector('i');
       if (icon) icon.className = 'ph-bold ph-lock-simple-open';
     }
-    const base = createTreeRecipe('oak', 'PC-OAK-001');
+    const resetSpecies = orchardMode ? recipe.parameters.species : 'oak';
+    const base = orchardMode
+      ? parseTreeRecipe({
+          ...createTreeRecipe(resetSpecies, `PC-${resetSpecies.slice(0, 4).toUpperCase()}-001`),
+          generatorVersion: 10,
+          parameters: createSpeciesPresetParameters(resetSpecies, 10),
+        })
+      : createTreeRecipe('oak', 'PC-OAK-001');
     render(base, false, true);
     setNatureStatus(status, 'Parâmetros e materiais restaurados.');
   });
@@ -1806,36 +1883,57 @@ export function mountTreeLab(root: HTMLElement): void {
   );
 
   // Fast staggered 3D preset thumbnails (at LOD 2 + 256px textures so they never block startup)
-  const disposeThumbnails = bindPresetThumbnails(
-    [...catalog.querySelectorAll<HTMLButtonElement>('[data-model]')].map(button => {
-      const modelKey = button.dataset.model!;
-      const ornamental = ornamentalPresets.find(id => id === modelKey);
-      const species = ornamental ? 'oak' : (modelKey as TreeSpecies);
-      const previewRecipe: TreeRecipe = {
-        ...createTreeRecipe(species, `THUMB-${modelKey}`),
-        generatorVersion: 10,
-        lod: 2,
-        parameters: ornamental
-          ? createOrnamentalPresetParameters(ornamental, 10)
-          : createSpeciesPresetParameters(species, 10),
-      };
-      return {
-        key: `tree:v5:${modelKey}`,
-        button,
-        generate: () => {
-          const built = buildProceduralTextureFactory(previewRecipe, 256);
-          const generated = generateDeciduousTree(previewRecipe, built.factory);
-          return {
-            group: generated.group,
-            dispose() {
-              generated.dispose();
-              for (const pack of Object.values(built.packs)) pack?.dispose();
-            },
-          };
-        },
-      };
-    }),
-  );
+  const treeThumbTasks = [...catalog.querySelectorAll<HTMLButtonElement>('[data-model]')].map(button => {
+    const modelKey = button.dataset.model!;
+    const ornamental = ornamentalPresets.find(id => id === modelKey);
+    const species = ornamental ? 'oak' : (modelKey as TreeSpecies);
+    const previewRecipe: TreeRecipe = {
+      ...createTreeRecipe(species, `THUMB-${modelKey}`),
+      generatorVersion: 10,
+      lod: 2,
+      parameters: ornamental
+        ? createOrnamentalPresetParameters(ornamental, 10)
+        : createSpeciesPresetParameters(species, 10),
+    };
+    return {
+      key: `tree:v5:${modelKey}`,
+      button,
+      generate: () => {
+        const built = buildProceduralTextureFactory(previewRecipe, 256);
+        const generated = generateDeciduousTree(previewRecipe, built.factory);
+        return {
+          group: generated.group,
+          dispose() {
+            generated.dispose();
+            for (const pack of Object.values(built.packs)) pack?.dispose();
+          },
+        };
+      },
+    };
+  });
+
+  const fruitPropThumbTasks = [...catalog.querySelectorAll<HTMLButtonElement>('[data-fruit-prop]')].map(button => {
+    const variant = button.dataset.fruitProp as FruitVariant;
+    return {
+      key: `prop:v14:fruits:${variant}`,
+      button,
+      generate: () => {
+        const previewRecipe = createNaturePropRecipe(variant);
+        previewRecipe.lod = 1;
+        const bundle = createNaturePropTextureBundle(previewRecipe, ['surface', 'foliage', 'petals', 'soil'], 512);
+        const previewAsset = createNaturePropAsset(previewRecipe, slot => bundle.getTextureSet(slot));
+        return {
+          group: previewAsset.group,
+          dispose() {
+            previewAsset.dispose();
+            bundle.dispose();
+          },
+        };
+      },
+    };
+  });
+
+  const disposeThumbnails = bindPresetThumbnails([...treeThumbTasks, ...fruitPropThumbTasks]);
 
   // Keep unused constants referenced cleanly for TypeScript strict mode
   void bloomStages;
@@ -1864,6 +1962,6 @@ export function mountTreeLab(root: HTMLElement): void {
   workspace.updateHistoryButtons(false, false);
 }
 
-export function startTreeLab(): void {
-  mountTreeLab(document.body);
+export function startTreeLab(options?: TreeLabStartOptions): void {
+  mountTreeLab(document.body, options);
 }

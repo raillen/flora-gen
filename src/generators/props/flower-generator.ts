@@ -20,6 +20,9 @@ import {
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
 import type { FlowerVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
+import { buildOrnamentalFlowerProp } from './ornamental-flowers';
+import type { OrnamentalPropBuildContext } from './ornamental-flowers';
+import { buildOrnamentalFoliageProp } from './ornamental-foliage';
 
 interface FlowerTubeOptions {
   readonly radiusStart: number;
@@ -2204,6 +2207,47 @@ export function generateFlowerPropBuffers(recipe: NaturePropRecipe): PlantMeshBu
     case 'lily':
       buildLily(ctx);
       break;
+    case 'orchid':
+    case 'hibiscus':
+    case 'bromeliad':
+    case 'bird-of-paradise': {
+      const ornCtx: OrnamentalPropBuildContext = {
+        recipe,
+        subType,
+        lod: recipe.lod,
+        rng: ctx.rng,
+        stemMesh,
+        foliageMesh,
+        petalsMesh,
+        surfaceMesh,
+        primaryColor: petalPrimary,
+        secondaryColor: stemMid,
+        accentColor,
+      };
+      buildOrnamentalFlowerProp(variant, ornCtx);
+      break;
+    }
+    case 'monstera':
+    case 'snake-plant':
+    case 'aloe-agave':
+    case 'rosette-succulent':
+    case 'ornamental-bamboo': {
+      const ornCtx: OrnamentalPropBuildContext = {
+        recipe,
+        subType,
+        lod: recipe.lod,
+        rng: ctx.rng,
+        stemMesh,
+        foliageMesh,
+        petalsMesh,
+        surfaceMesh,
+        primaryColor: petalPrimary,
+        secondaryColor: stemMid,
+        accentColor,
+      };
+      buildOrnamentalFoliageProp(variant, ornCtx);
+      break;
+    }
   }
 
   const meshes: PlantMeshBuffers<PropMeshSlot>[] = [];

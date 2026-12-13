@@ -5,7 +5,7 @@ export interface PondSettings {
   agitation:number; speed:number; direction:number; size:number; opacity:number; tint:string;
 }
 export const pondDefaults:Readonly<PondSettings>={agitation:.28,speed:.7,direction:35,size:1.25,opacity:.68,tint:'#4e9c9c'};
-export const pondModes=['standard','toon','comic','clay','blueprint','holo'] as const;
+export const pondModes=['standard','cartoon'] as const;
 export const pondQualityLevels=['off','low','balanced','high'] as const;
 export type PondQuality=typeof pondQualityLevels[number];
 export interface PondEffects {quality:PondQuality;reflection:number;caustics:number;motion:number;current:number;currentDirection:number;}

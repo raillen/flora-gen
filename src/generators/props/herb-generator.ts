@@ -26,6 +26,7 @@ import {
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
 import type { HerbVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
+import { buildMedicinalHerbProp } from './herb-medicinals';
 
 interface HerbBuildContext {
   recipe: NaturePropRecipe;
@@ -1600,6 +1601,13 @@ export function generateHerbPropBuffers(recipe: NaturePropRecipe): PlantMeshBuff
       break;
     case 'lavender':
       buildLavender(ctx);
+      break;
+    case 'chamomile-calendula':
+    case 'lemongrass-melissa':
+    case 'thyme-oregano':
+    case 'sage-bay':
+    case 'ginger-turmeric':
+      buildMedicinalHerbProp(variant, ctx);
       break;
   }
 

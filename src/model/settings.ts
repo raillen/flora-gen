@@ -1,4 +1,4 @@
-export type ShaderMode = 'toon' | 'comic' | 'standard' | 'clay' | 'blueprint' | 'holo';
+export type ShaderMode = 'standard' | 'cartoon';
 
 export interface ShaderSettings {
   mode: ShaderMode;

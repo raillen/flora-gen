@@ -777,6 +777,44 @@ body {
   color: var(--fg-accent);
 }
 
+.catalog-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.catalog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.catalog-section[hidden] {
+  display: none;
+}
+
+.catalog-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 0;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-text-soft);
+}
+
+.catalog-section-count {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--fg-text-muted);
+  background: var(--fg-surface-muted);
+  border: 1px solid var(--fg-border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
 .nature-catalog {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2178,3 +2216,165 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ========================================================================== */
+/*  MAP COMPOSER (?props=composer)                                            */
+/* ========================================================================== */
+
+.map-tool-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface-muted);
+  font-size: 0.74rem;
+  line-height: 1.38;
+  color: var(--fg-text-muted);
+}
+
+.map-tool-hint strong {
+  color: var(--fg-text);
+}
+
+.map-checkbox-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 2px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--fg-text);
+  cursor: pointer;
+}
+
+.map-checkbox-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--fg-accent);
+  cursor: pointer;
+}
+
+.map-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.map-palette-list,
+.map-scene-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.map-palette-item,
+.map-scene-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+  font: inherit;
+  font-size: 0.77rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.map-palette-item:hover,
+.map-scene-item:hover {
+  border-color: var(--fg-border-strong);
+  background: var(--fg-surface-muted);
+}
+
+.map-palette-item.is-active,
+.map-scene-item.is-active {
+  border-color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+}
+
+.map-item-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.map-item-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.2);
+}
+
+.map-item-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.map-item-copy strong {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-item-copy small {
+  font-size: 0.69rem;
+  color: var(--fg-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-quick-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface-muted);
+  color: var(--fg-accent);
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.map-quick-add:hover {
+  background: var(--fg-accent);
+  border-color: var(--fg-accent);
+  color: #ffffff;
+}
+
+.map-empty-state {
+  margin: 0;
+  padding: 16px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--fg-border-strong);
+  background: var(--fg-surface-muted);
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--fg-text-muted);
+  line-height: 1.45;
+}
+
+.map-canvas-planting {
+  cursor: crosshair;
+}
+
+.map-canvas-moving {
+  cursor: grab;
+}
+

@@ -28,7 +28,6 @@ import {
 import type { PlantMesh, Vec } from './cartoon-geometry';
 import { appendBanyanAerialRoots, appendOrchardFruits } from './orchard-fruits';
 import type { OrchardFruitAnchor } from './orchard-fruits';
-import { applyStyleGeometry } from './style-geometry';
 import { appendOrganicWood } from './wood-v7';
 
 const speciesProfiles: Record<TreeSpecies, { spread: number; top: number; lobes: number; vertical: number }> = {
@@ -354,7 +353,7 @@ function generateCartoonConifer(recipe: TreeRecipe) {
   }
   const activeMeshes = [bark, foliage].filter(mesh => mesh.indices.length > 0);
   return {
-    meshes: applyStyleGeometry(activeMeshes, recipe.style, recipe.styleOptions, recipe.lod),
+    meshes: activeMeshes,
     flowerStats: undefined,
     flowerFocus: undefined,
   };
@@ -459,7 +458,7 @@ function generateCartoonPalm(recipe: TreeRecipe) {
 
   const activeMeshes = [bark, foliage].filter(mesh => mesh.indices.length > 0);
   return {
-    meshes: applyStyleGeometry(activeMeshes, recipe.style, recipe.styleOptions, recipe.lod),
+    meshes: activeMeshes,
     flowerStats: undefined,
     flowerFocus: undefined,
   };
@@ -535,7 +534,7 @@ function generateCartoonBonsai(recipe: TreeRecipe) {
   }
   const activeMeshes = [bark, foliage, pot].filter(mesh => mesh.indices.length > 0);
   return {
-    meshes: applyStyleGeometry(activeMeshes, recipe.style, recipe.styleOptions, recipe.lod),
+    meshes: activeMeshes,
     flowerStats: undefined,
     flowerFocus: undefined,
   };
@@ -765,7 +764,7 @@ export function generateCartoonTree(recipe: TreeRecipe) {
   }
   const activeMeshes = [bark, foliage, flowers].filter(mesh => mesh.indices.length > 0);
   return {
-    meshes: applyStyleGeometry(activeMeshes, recipe.style, recipe.styleOptions, recipe.lod),
+    meshes: activeMeshes,
     flowerStats: undefined,
     flowerFocus: undefined,
   };

@@ -160,7 +160,7 @@ function createMarkup(): string {
         <div class="nature-head-copy">
           <p class="nature-eyebrow">FLORA GEN · AQUÁTICAS</p>
           <h1>Personalização</h1>
-          <p id="aquatic-active-subtitle" class="nature-subtitle">Vitória-régia · Padrão</p>
+          <p id="aquatic-active-subtitle" class="nature-subtitle">Vitória-régia · PBR Estúdio</p>
         </div>
         <div class="nature-head-actions">
           <button id="aquatic-restore" type="button" class="inspector-reset-btn" title="Restaurar espécie padrão">
@@ -222,7 +222,7 @@ function createMarkup(): string {
           <label>Direção do vento (°) <input id="pond-direction" type="range" min="0" max="360" step="5" value="35"></label>
           <label>Tamanho relativo <input id="pond-size" type="range" min="1" max="3" step=".05" value="1.25"></label>
           <label>Opacidade <input id="pond-opacity" type="range" min=".15" max=".9" step=".01" value=".68"></label>
-          <label>Tonalidade (PBR) <input id="pond-tint" type="color" value="#4e9c9c"></label>
+          <label>Tonalidade da água <input id="pond-tint" type="color" value="#4e9c9c"></label>
           <label>Qualidade óptica<select id="pond-quality"><option value="off">Efeitos ópticos desligados</option><option value="low">Leve · 256 px</option><option value="balanced" selected>Equilibrada · 512 px</option><option value="high">Alta · 1024 px</option></select></label>
           <label>Reflexos reais<input id="pond-reflection" type="range" min="0" max="1" step=".05" value=".65"></label>
           <label>Cáusticas subaquáticas<input id="pond-caustics" type="range" min="0" max="1" step=".05" value=".55"></label>
@@ -691,7 +691,6 @@ export async function startAquaticLab(): Promise<void> {
     if (!mode) return;
     shaderSelect.value = mode;
     viewport.setCompositionMode(mode);
-    requireControl<HTMLInputElement>('pond-tint').disabled = mode !== 'standard';
     updateSubtitle();
   }
 
