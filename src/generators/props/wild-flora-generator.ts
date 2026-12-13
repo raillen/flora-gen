@@ -18,9 +18,8 @@ import {
   srgbHexToLinear,
 } from '../../core/geometry/vector';
 import type { Vector3Tuple } from '../../core/geometry/vector';
-import type { NaturePropRecipe, WildFloraVariant } from '../../model/assets/nature-prop';
+import type { NaturePropRecipe, PropMeshSlot, WildFloraVariant } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
-import type { PropMeshSlot } from './rock-generator';
 import {
   generateCactusBuffers,
   generateLeafLitterBuffers,

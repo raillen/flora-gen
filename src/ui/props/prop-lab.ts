@@ -2,7 +2,6 @@ import * as Three from 'three';
 import { downloadBlob } from '../../export/download';
 import { createNaturePropAsset } from '../../generators/props/nature-prop-mesh';
 import type { NaturePropAsset } from '../../generators/props/nature-prop-mesh';
-import type { PropMeshSlot } from '../../generators/props/rock-generator';
 import { createParameterLockStore, createRecipeHistory } from '../../model/assets/history';
 import {
   NATURE_PROP_CATEGORY_META,
@@ -16,6 +15,7 @@ import type {
   NaturePropRecipe,
   NaturePropStyle,
   NaturePropVariant,
+  PropMeshSlot,
 } from '../../model/assets/nature-prop';
 import { styleNames } from '../../model/assets/vegetation-style';
 import { createNaturePropTextureBundle } from '../../rendering/props/prop-pbr';
@@ -139,6 +139,20 @@ const PROP_CATEGORY_SWATCHES: Record<
       ['#e3a734', 'Manga & Goiaba'],
     ],
   },
+  herbs: {
+    title: 'Paleta aromática',
+    hint: 'Explore tonalidades de folhagens culinárias, roxas e prateadas.',
+    options: [
+      ['#34832c', 'Manjericão Genovês'],
+      ['#56214c', 'Manjericão Roxo'],
+      ['#3d6b42', 'Alecrim Toscano'],
+      ['#3c9038', 'Hortelã Fresca'],
+      ['#2c6c34', 'Hortelã-Pimenta'],
+      ['#3b8c2c', 'Salsinha Lisa'],
+      ['#449436', 'Coentro Vivo'],
+      ['#6f8b76', 'Lavanda Prateada'],
+    ],
+  },
   crops: {
     title: 'Paleta da lavoura',
     hint: 'Ajuste o estágio de maturação de grãos, abóboras e colheitas.',
@@ -151,20 +165,6 @@ const PROP_CATEGORY_SWATCHES: Record<
       ['#e38f2c', 'Abóbora Cabotiá'],
       ['#4c7d3c', 'Canteiro Verde'],
       ['#b8883a', 'Palha Seca'],
-    ],
-  },
-  rocks: {
-    title: 'Paleta mineral',
-    hint: 'Escolha variações de granito, arenito, quartzo e ametista.',
-    options: [
-      ['#7e8287', 'Granito Cinza'],
-      ['#9c7e62', 'Arenito Quente'],
-      ['#5c6168', 'Basalto Escuro'],
-      ['#b8afa2', 'Calcário Claro'],
-      ['#8c52d9', 'Quartzo Ametista'],
-      ['#46a8c9', 'Cristal Água'],
-      ['#42a86f', 'Esmeralda Bruta'],
-      ['#d98d32', 'Citrino Solar'],
     ],
   },
 };
@@ -231,6 +231,7 @@ function createPropLabMarkup(category: NaturePropCategory): string {
     category === 'wild-flora' ||
     category === 'vegetables' ||
     category === 'fruits' ||
+    category === 'herbs' ||
     category === 'crops';
   const swatchMeta = PROP_CATEGORY_SWATCHES[category];
   const categorySwatchesMarkup = `<div class="color-swatch-row">${swatchMeta.options
@@ -912,7 +913,7 @@ export function startNaturePropLab(category: NaturePropCategory): void {
       const button = document.querySelector<HTMLButtonElement>(`.nature-preset-card[data-model="${variant}"]`);
       if (!button) return undefined;
       return {
-        key: `prop:v8:${category}:${variant}`,
+        key: `prop:v12:${category}:${variant}`,
         button,
         generate: () => {
           const previewRecipe = createNaturePropRecipe(variant);

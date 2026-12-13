@@ -97,7 +97,7 @@ export const MATERIAL_SLOT_META: Record<MaterialSlotId, MaterialSlotMeta> = {
   surface: {
     id: 'surface',
     label: 'Superfície Principal',
-    description: 'Material estrutural principal do prop (rocha, madeira, metal, cerâmica ou alvenaria).',
+    description: 'Material estrutural principal da planta (frutos, casca, madeira, talos ou suporte).',
     isTileable: true,
     usesAlpha: false,
   },

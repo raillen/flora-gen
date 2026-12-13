@@ -24,9 +24,8 @@ import {
   srgbHexToLinear,
 } from '../../core/geometry/vector';
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
-import type { NaturePropRecipe } from '../../model/assets/nature-prop';
+import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
-import type { PropMeshSlot } from './rock-generator';
 
 export type FallenLogSubtype = 'broken-splintered' | 'cut-mossy' | 'hollow-log';
 export type StumpSubtype = 'fresh-cut' | 'splintered-storm' | 'mossy-ancient';
@@ -58,12 +57,16 @@ export function appendBracketFungus(
     const thickness = radius * 0.22 * Math.pow(1 - rFrac * 0.76, 0.85) * Math.sin(clamp(rFrac * 0.85 + 0.15, 0.08, 1) * Math.PI * 0.85);
     const archY = Math.sin(rFrac * Math.PI * 0.85) * radius * 0.10 - rFrac * rFrac * radius * 0.06;
     const yOff = isBottom ? archY - thickness : archY + thickness * 0.55;
-    const band = 0.5 + 0.5 * Math.sin(rFrac * Math.PI * 8);
+    const band = 0.5 + 0.5 * Math.sin(rFrac * Math.PI * 10);
+    const deepUmber = scaleVector(innerCol, 0.42);
+    const warmCinnamon = mixVectors(innerCol, [0.76, 0.46, 0.20], 0.52);
     const col = isBottom
-      ? scaleVector(poreCol, 0.84 + 0.14 * rFrac)
-      : rFrac > 0.84
+      ? scaleVector(poreCol, 0.80 + 0.16 * rFrac)
+      : rFrac > 0.86
         ? rimCol
-        : mixVectors(innerCol, rimCol, 0.14 + 0.42 * band);
+        : rFrac < 0.28
+          ? mixVectors(deepUmber, warmCinnamon, rFrac / 0.28 * 0.55)
+          : mixVectors(deepUmber, warmCinnamon, 0.24 + 0.72 * band);
 
     for (let c = 0; c <= cols; c++) {
       const a = (c / cols - 0.5) * Math.PI * 1.18;
@@ -752,8 +755,8 @@ export function generateStumpBuffers(
 
   const h = params.height;
   const baseR = params.width * 0.36;
-  const sides = recipe.lod === 0 ? 32 : 16;
-  const rings = recipe.lod === 0 ? 14 : 7;
+  const sides = recipe.lod === 0 ? 44 : 18;
+  const rings = recipe.lod === 0 ? 16 : 7;
   const rootCount = clamp(Math.round(params.detailCount), 4, 9);
   const seedVal = Math.round(rng() * 100);
 
@@ -975,13 +978,13 @@ export function generateStumpBuffers(
   // Organic multi-lobed creeping moss blankets hugging the stump bark shoulder & rim crevices
   if (params.accentFactor > 0.20 && subType !== 'splintered-storm') {
     const mossArcs = subType === 'mossy-ancient' ? 4 : 3;
-    const deepMoss = scaleVector(accent, 0.54);
-    const brightMoss = mixVectors(accent, [0.58, 0.84, 0.24], 0.26);
+    const deepMoss = scaleVector(accent, 0.44);
+    const brightMoss = mixVectors(accent, [0.64, 0.88, 0.26], 0.36);
     for (let m = 0; m < mossArcs; m++) {
       const a0 = m * GOLDEN_ANGLE + 0.45;
-      const span = subType === 'mossy-ancient' ? 1.50 : 0.96;
-      const mRows = recipe.lod === 0 ? 12 : 6;
-      const mCols = recipe.lod === 0 ? 15 : 8;
+      const span = subType === 'mossy-ancient' ? 1.56 : 1.04;
+      const mRows = recipe.lod === 0 ? 14 : 6;
+      const mCols = recipe.lod === 0 ? 18 : 8;
       const mStartV = foliageMesh.positions.length / 3;
       const mStartI = foliageMesh.indices.length;
       for (let r = 0; r <= mRows; r++) {
@@ -992,29 +995,29 @@ export function generateStumpBuffers(
           const du = (u - 0.5) * 2;
           const dv = (v - 0.5) * 2;
           const polarA = Math.atan2(dv, du);
-          const lobeBoundary = 0.74 + 0.18 * Math.sin(polarA * 3 + m * 2.1) + 0.10 * Math.cos(polarA * 5 - m * 1.4);
+          const lobeBoundary = 0.68 + 0.22 * Math.sin(polarA * 3 + m * 2.1) + 0.12 * Math.cos(polarA * 5 - m * 1.4);
           const radialNorm = Math.hypot(du, dv) / lobeBoundary;
           const mask = clamp(1 - Math.pow(radialNorm, 2.2), 0, 1);
-          const lift = mask < 0.04 ? -0.008 : Math.pow(mask, 0.60) * baseR * 0.095 * (0.72 + 0.28 * Math.sin(u * 14 + v * 11 + m));
+          const lift = mask < 0.04 ? -0.008 : Math.pow(mask, 0.60) * baseR * 0.105 * (0.70 + 0.30 * Math.sin(u * 16 + v * 13 + m));
 
           let px: number;
           let py: number;
           let pz: number;
           if (v <= 0.66) {
-            const ht = lerp(0.30, 1.0, v / 0.66);
+            const ht = lerp(0.28, 1.0, v / 0.66);
             const rr = stumpRadiusAt(ht, ang) + lift;
             px = Math.cos(ang) * rr;
             pz = Math.sin(ang) * rr;
             py = ht * topHeightAt(ang) + lift * 0.25;
           } else {
             const innerT = (v - 0.66) / 0.34;
-            const rr = stumpRadiusAt(1, ang) * lerp(1.0, 0.66, innerT);
+            const rr = stumpRadiusAt(1, ang) * lerp(1.0, 0.62, innerT);
             px = Math.cos(ang) * rr;
             pz = Math.sin(ang) * rr;
             py = topHeightAt(ang) + lift;
           }
-          const speckle = 0.5 + 0.5 * Math.sin(u * 18 + v * 15 + m * 3.1);
-          const col = mixVectors(deepMoss, brightMoss, clamp(0.18 + mask * 0.58 + speckle * 0.18, 0, 1));
+          const speckle = 0.5 + 0.5 * Math.sin(u * 20 + v * 17 + m * 3.1);
+          const col = mixVectors(deepMoss, brightMoss, clamp(0.14 + mask * 0.56 + speckle * 0.24, 0, 1));
           appendMeshVertex(foliageMesh, [px, py, pz], normalizeVector([Math.cos(ang), 0.7, Math.sin(ang)]), u * 1.4, v * 1.4, col, 0);
         }
       }
@@ -1523,6 +1526,29 @@ export function generateFallenBranchBuffers(recipe: NaturePropRecipe): PlantMesh
             colorEnd: scaleVector(accent, 0.52),
             capStart: true,
             capEnd: true,
+          });
+        }
+      } else if (subType === 'oak-gnarled' && params.accentFactor > 0.20 && recipe.lod === 0 && i % 2 === 0 && st === 0) {
+        // Dried russet curling autumn oak leaves clinging to fine gnarled branch tips
+        const dryBase = mixVectors(secondary, [0.58, 0.34, 0.14], 0.62);
+        const dryTip = mixVectors(dryBase, [0.76, 0.48, 0.18], 0.48);
+        for (let ol = 0; ol < 2; ol++) {
+          const lp = sampleBezierPoint(stCurve, 0.58 + ol * 0.34).position;
+          appendHighResBotanicalLeaf(foliageMesh, {
+            origin: lp,
+            direction: normalizeVector([stDir[0], -0.32 + ol * 0.14, stDir[2] + (ol === 0 ? 0.55 : -0.55)]),
+            length: len * 0.072,
+            width: len * 0.044,
+            shape: 'serrated',
+            rows: 5,
+            cols: 3,
+            arch: 0.12,
+            droop: 0.28,
+            cup: 0.14,
+            vFold: 0.08,
+            twist: ol === 0 ? 0.22 : -0.22,
+            colorBase: dryBase,
+            colorTip: dryTip,
           });
         }
       }

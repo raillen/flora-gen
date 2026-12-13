@@ -24,9 +24,8 @@ import {
   srgbHexToLinear,
 } from '../../core/geometry/vector';
 import type { Vector3Tuple } from '../../core/geometry/vector';
-import type { FruitVariant, NaturePropRecipe } from '../../model/assets/nature-prop';
+import type { FruitVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
-import type { PropMeshSlot } from './rock-generator';
 
 interface FruitBuildContext {
   recipe: NaturePropRecipe;

@@ -12,7 +12,10 @@ import {
   NATURE_PROP_CATEGORY_META,
   NATURE_PROP_PRESETS,
   createNaturePropRecipe,
+  flowerVariants,
   getNaturePropSubtypes,
+  grassVariants,
+  herbVariants,
   naturePropCategories,
   naturePropStyles,
   naturePropVariants,
@@ -22,9 +25,9 @@ import {
 import { createAssetRandom } from '../src/model/assets/seed';
 import { generateNaturePropPbrPixels, resolvePropSurfaceProfile } from '../src/rendering/props/prop-pbr';
 
-test('all 7 organic flora/nature categories and 44 variants have valid presets and round-trip JSON recipes', () => {
+test('all 7 organic flora/botanical categories and 43 variants have valid presets and round-trip JSON recipes', () => {
   assert.equal(naturePropCategories.length, 7);
-  assert.equal(naturePropVariants.length, 44);
+  assert.equal(naturePropVariants.length, 43);
 
   for (const category of naturePropCategories) {
     const meta = NATURE_PROP_CATEGORY_META[category];
@@ -45,12 +48,13 @@ test('all 7 organic flora/nature categories and 44 variants have valid presets a
   assert.throws(() => parseNaturePropRecipe({ generatorId: 'nature-prop', generatorVersion: 2 }));
   assert.throws(() => parseNaturePropRecipe({ generatorId: 'nature-prop', generatorVersion: 1, category: 'lighting' }));
   assert.throws(() => parseNaturePropRecipe({ generatorId: 'nature-prop', generatorVersion: 1, category: 'landscapes' }));
-  const broken = createNaturePropRecipe('boulder');
+  assert.throws(() => parseNaturePropRecipe({ generatorId: 'nature-prop', generatorVersion: 1, category: 'rocks' }));
+  const broken = createNaturePropRecipe('sunflower');
   broken.parameters.width = 9999;
   assert.throws(() => parseNaturePropRecipe(broken));
 });
 
-test('all 44 organic flora/nature variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
+test('all 43 organic flora/botanical variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
   for (const variant of naturePropVariants) {
     const recipe = createNaturePropRecipe(variant);
     const buffersA = generateNaturePropBuffers(recipe);
@@ -98,8 +102,8 @@ test('all 44 organic flora/nature variants generate finite, grounded, non-empty 
 
 test('all 7 art styles and LOD 0-2 build valid Three.js groups and respect LOD triangle budgets', () => {
   const sampleVariants = [
-    'boulder',
-    'crystal-cluster',
+    'basil',
+    'lavender',
     'sunflower',
     'pampas',
     'mushroom',
@@ -167,10 +171,9 @@ test('P2 crop-rows keeps soil ridges and plant anchor coordinates invariant when
 
 test('5-channel tileable PBR pixel generator returns valid deterministic RGBA buffers for organic profiles', () => {
   const variants = [
-    'boulder',
-    'stratified',
-    'river-stone',
-    'crystal-cluster',
+    'basil',
+    'rosemary',
+    'lavender',
     'fallen-log',
     'sunflower',
     'pampas',
@@ -201,18 +204,48 @@ test('5-channel tileable PBR pixel generator returns valid deterministic RGBA bu
   }
 });
 
-test('all 5 botanical flower variants produce distinct petal meshes and matte velvety PBR roughness', () => {
-  const flowerIds = ['daisy', 'tulip', 'sunflower', 'rose', 'lily'] as const;
+test('all 5 botanical flowers and 15 curated cultivars build grounded multi-slot 3D meshes, monotonic LODs, and floral PBR profiles', () => {
+  assert.equal(flowerVariants.length, 5);
   const petalTriCounts = new Set<number>();
+  let totalFlowerSubtypes = 0;
 
-  for (const variant of flowerIds) {
+  for (const variant of flowerVariants) {
+    const subtypes = getNaturePropSubtypes(variant);
+    assert.equal(subtypes.length, 3, `${variant} must expose 3 curated botanical cultivars`);
+    totalFlowerSubtypes += subtypes.length;
+
     const recipe = createNaturePropRecipe(variant);
+    assert.equal(recipe.category, 'flowers', `${variant} must belong to flowers category`);
+
+    // Verify monotonic LOD 0 -> 1 -> 2 triangle reduction and responsive LOD0 budget
+    const lodTris: number[] = [];
+    for (const lod of [0, 1, 2] as const) {
+      const lodRecipe = createNaturePropRecipe(variant);
+      lodRecipe.lod = lod;
+      const lodBuffers = generateNaturePropBuffers(lodRecipe);
+      lodTris.push(lodBuffers.reduce((sum, b) => sum + b.indices.length / 3, 0));
+    }
+    assert.ok(
+      lodTris[0]! > lodTris[1]! && lodTris[1]! > lodTris[2]!,
+      `${variant} must strictly reduce triangles across LOD 0->1->2 (${lodTris.join(' -> ')})`,
+    );
+    assert.ok(
+      lodTris[0]! >= 1_000 && lodTris[0]! <= 75_000,
+      `${variant} LOD0 triangle count must stay rich and responsive (got ${lodTris[0]})`,
+    );
+
     const buffers = generateNaturePropBuffers(recipe);
     const petals = buffers.find(b => b.name === 'petals');
     assert.ok(petals, `${variant} must emit a petals buffer`);
     const tris = petals.indices.length / 3;
-    assert.ok(tris >= 180, `${variant} petals must have rich botanical detail (got ${tris} tris)`);
+    assert.ok(tris >= 350, `${variant} petals must have rich sculpted botanical detail (got ${tris} tris)`);
     petalTriCounts.add(tris);
+
+    // Verify dedicated floral PBR routing
+    assert.equal(resolvePropSurfaceProfile(recipe, 'soil'), 'herbaceous-stem');
+    assert.equal(resolvePropSurfaceProfile(recipe, 'foliage'), 'botanical-leaf');
+    assert.equal(resolvePropSurfaceProfile(recipe, 'petals'), 'petal-velvet');
+    assert.equal(resolvePropSurfaceProfile(recipe, 'surface'), 'floral-disc');
 
     const pbr = generateNaturePropPbrPixels(recipe, 'petals', 64);
     let minRoughByte = 255;
@@ -220,9 +253,76 @@ test('all 5 botanical flower variants produce distinct petal meshes and matte ve
       if (pbr.roughness[i]! < minRoughByte) minRoughByte = pbr.roughness[i]!;
     }
     assert.ok(minRoughByte >= 160, `${variant} petal roughness must stay velvety matte (>= 0.63, got ${(minRoughByte / 255).toFixed(2)})`);
+
+    // Verify all 3 cultivars per species round-trip JSON, stay grounded at y=0, and produce distinct meshes
+    const cultivarSigs = new Set<string>();
+    for (const sub of subtypes) {
+      const subRecipe = createNaturePropRecipe(variant);
+      subRecipe.parameters.subType = sub.id;
+      if (sub.colors) {
+        subRecipe.parameters.primaryColor = sub.colors.primary;
+        subRecipe.parameters.secondaryColor = sub.colors.secondary;
+        subRecipe.parameters.accentColor = sub.colors.accent;
+      }
+      const parsed = parseNaturePropRecipe(JSON.parse(JSON.stringify(subRecipe)) as unknown);
+      assert.deepEqual(parsed, subRecipe, `${variant}/${sub.id} JSON round-trip`);
+
+      const subBuffers = generateNaturePropBuffers(subRecipe);
+      const slotNames = new Set(subBuffers.map(b => b.name));
+      assert.ok(slotNames.has('soil'), `${variant}/${sub.id} must emit herbaceous stem slot`);
+      assert.ok(slotNames.has('foliage'), `${variant}/${sub.id} must emit foliage slot`);
+      assert.ok(slotNames.has('petals'), `${variant}/${sub.id} must emit petals slot`);
+
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let totalTris = 0;
+      for (const buf of subBuffers) {
+        totalTris += buf.indices.length / 3;
+        for (let i = 1; i < buf.positions.length; i += 3) {
+          const y = buf.positions[i]!;
+          assert.ok(Number.isFinite(y), `${variant}/${sub.id} finite Y`);
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      assert.ok(Math.abs(minY) < 0.015, `${variant}/${sub.id} must rest cleanly on y=0 (minY=${minY.toFixed(4)})`);
+      assert.ok(maxY > 0.18, `${variant}/${sub.id} must have realistic vertical height (maxY=${maxY.toFixed(4)})`);
+      assert.ok(totalTris <= 75_000, `${variant}/${sub.id} triangle budget <= 75k (got ${totalTris})`);
+      cultivarSigs.add(`${subBuffers.length}:${totalTris}`);
+    }
+    assert.ok(cultivarSigs.size >= 2, `${variant} cultivars must produce distinct 3D meshes`);
+
+    const invalid = createNaturePropRecipe(variant);
+    invalid.parameters.subType = 'unknown-flower-cultivar';
+    assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
   }
 
+  assert.equal(totalFlowerSubtypes, 15, 'Flores Botânicas must expose 15 curated botanical cultivars');
   assert.ok(petalTriCounts.size >= 4, 'botanical flower species must have distinct 3D petal geometries');
+
+  // Verify floral-disc & herbaceous-stem PBR maps have genuine RGB variation and Sobel normal relief
+  for (const [slot, label] of [
+    ['soil', 'herbaceous-stem'],
+    ['surface', 'floral-disc'],
+    ['petals', 'petal-velvet'],
+  ] as const) {
+    const pbr = generateNaturePropPbrPixels(createNaturePropRecipe('sunflower'), slot, 128);
+    let maxChromaDiff = 0;
+    let minNormalX = 255;
+    let maxNormalX = 0;
+    for (let i = 0; i < pbr.albedo.length; i += 4) {
+      const r = pbr.albedo[i]!;
+      const g = pbr.albedo[i + 1]!;
+      const b = pbr.albedo[i + 2]!;
+      const diff = Math.max(Math.abs(r - g), Math.abs(r - b), Math.abs(g - b));
+      if (diff > maxChromaDiff) maxChromaDiff = diff;
+      const nx = pbr.normal[i]!;
+      if (nx < minNormalX) minNormalX = nx;
+      if (nx > maxNormalX) maxNormalX = nx;
+    }
+    assert.ok(maxChromaDiff >= 5, `${label} albedo must have subtle RGB chroma (got ${maxChromaDiff})`);
+    assert.ok(maxNormalX - minNormalX >= 18, `${label} normal map must have real Sobel relief (got span=${maxNormalX - minNormalX})`);
+  }
 });
 
 test('wild-flora cactus and vine emit sculpted multi-petal 3D blossoms', () => {
@@ -576,5 +676,224 @@ test('all 35 Flora Silvestre subtypes build distinct, finite, grounded geometry 
     assert.ok(maxNormalX - minNormalX >= 20, `${label} normal map must have real Sobel relief (got span=${maxNormalX - minNormalX})`);
   }
 });
+
+test('all 5 herbs and 15 curated botanical subtypes produce grounded, distinct multi-slot 3D meshes with valid LOD scaling', () => {
+  assert.equal(herbVariants.length, 5);
+  let totalHerbSubtypes = 0;
+  const variantTriCounts = new Set<number>();
+
+  for (const variant of herbVariants) {
+    const subtypes = getNaturePropSubtypes(variant);
+    assert.equal(subtypes.length, 3, `${variant} must expose 3 botanical subtypes`);
+    totalHerbSubtypes += subtypes.length;
+
+    const defaultRecipe = createNaturePropRecipe(variant);
+    assert.equal(defaultRecipe.category, 'herbs', `${variant} must belong to herbs category`);
+
+    const lodTris: number[] = [];
+    for (const lod of [0, 1, 2] as const) {
+      const lodRecipe = createNaturePropRecipe(variant, undefined, 'stylized');
+      lodRecipe.lod = lod;
+      const buffers = generateNaturePropBuffers(lodRecipe);
+      const tris = buffers.reduce((sum, b) => sum + b.indices.length / 3, 0);
+      lodTris.push(tris);
+    }
+    assert.ok(
+      lodTris[0]! > lodTris[1]! && lodTris[1]! > lodTris[2]!,
+      `${variant} must strictly reduce triangles across LOD 0->1->2 (${lodTris.join(' -> ')})`,
+    );
+    assert.ok(
+      lodTris[0]! >= 1_500 && lodTris[0]! <= 75_000,
+      `${variant} LOD0 triangle count should stay rich and responsive (got ${lodTris[0]})`,
+    );
+    variantTriCounts.add(lodTris[0]!);
+
+    for (const st of subtypes) {
+      const recipe = createNaturePropRecipe(variant);
+      recipe.parameters.subType = st.id;
+      if (st.colors) {
+        recipe.parameters.primaryColor = st.colors.primary;
+        recipe.parameters.secondaryColor = st.colors.secondary;
+        recipe.parameters.accentColor = st.colors.accent;
+      }
+      const parsed = parseNaturePropRecipe(JSON.parse(JSON.stringify(recipe)) as unknown);
+      assert.deepEqual(parsed, recipe, `${variant}/${st.id} must round-trip JSON`);
+
+      const buffers = generateNaturePropBuffers(recipe);
+      const slotNames = new Set(buffers.map(b => b.name));
+      assert.ok(slotNames.has('foliage'), `${variant}/${st.id} must emit foliage slot`);
+      assert.ok(slotNames.has('soil'), `${variant}/${st.id} must emit stem/petiole slot`);
+      if (variant === 'rosemary' || variant === 'lavender') {
+        assert.ok(slotNames.has('surface'), `${variant}/${st.id} must emit woody stem surface slot`);
+      }
+      if (variant === 'lavender' || st.id === 'coriander-cilantro') {
+        assert.ok(slotNames.has('petals'), `${variant}/${st.id} must emit floral petals slot`);
+      }
+
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const buf of buffers) {
+        for (let i = 1; i < buf.positions.length; i += 3) {
+          const y = buf.positions[i]!;
+          assert.ok(Number.isFinite(y), `${variant}/${st.id} vertex Y must be finite`);
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      assert.ok(Math.abs(minY) < 0.015, `${variant}/${st.id} must sit cleanly grounded at y=0 (minY=${minY.toFixed(4)})`);
+      assert.ok(maxY > 0.12, `${variant}/${st.id} must have realistic vertical height (maxY=${maxY.toFixed(4)})`);
+    }
+
+    const invalid = createNaturePropRecipe(variant);
+    invalid.parameters.subType = 'unknown-herb-cultivar';
+    assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
+  }
+
+  assert.equal(totalHerbSubtypes, 15, 'Ervas e Temperos must expose 15 botanical subtypes');
+  assert.equal(variantTriCounts.size, 5, 'all 5 herb variants must generate distinct 3D geometries');
+
+  // Verify woody PBR routing for rosemary & lavender and botanical leaf routing for basil
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('rosemary'), 'surface'), 'wood-bark-oak');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('lavender'), 'surface'), 'wood-bark-oak');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('basil'), 'foliage'), 'botanical-leaf');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('lavender'), 'petals'), 'petal-velvet');
+});
+
+test('all 5 grasses and 15 curated botanical species build grounded multi-slot 3D meshes, monotonic LODs, and graminoid PBR profiles', () => {
+  assert.equal(grassVariants.length, 5);
+  let totalGrassSubtypes = 0;
+  const variantTriCounts = new Set<number>();
+
+  for (const variant of grassVariants) {
+    const subtypes = getNaturePropSubtypes(variant);
+    assert.equal(subtypes.length, 3, `${variant} must expose 3 curated botanical grass subtypes`);
+    totalGrassSubtypes += subtypes.length;
+
+    const defaultRecipe = createNaturePropRecipe(variant);
+    assert.equal(defaultRecipe.category, 'grasses', `${variant} must belong to grasses category`);
+
+    // Verify monotonic LOD 0 -> 1 -> 2 triangle reduction and responsive LOD0 budget
+    const lodTris: number[] = [];
+    for (const lod of [0, 1, 2] as const) {
+      const lodRecipe = createNaturePropRecipe(variant);
+      lodRecipe.lod = lod;
+      const lodBuffers = generateNaturePropBuffers(lodRecipe);
+      lodTris.push(lodBuffers.reduce((sum, b) => sum + b.indices.length / 3, 0));
+    }
+    assert.ok(
+      lodTris[0]! > lodTris[1]! && lodTris[1]! > lodTris[2]!,
+      `${variant} must strictly reduce triangles across LOD 0->1->2 (${lodTris.join(' -> ')})`,
+    );
+    assert.ok(
+      lodTris[0]! >= 1_000 && lodTris[0]! <= 75_000,
+      `${variant} LOD0 triangle count must stay rich and responsive (got ${lodTris[0]})`,
+    );
+    variantTriCounts.add(lodTris[0]!);
+
+    // Verify dedicated graminoid PBR routing on default species
+    assert.equal(resolvePropSurfaceProfile(defaultRecipe, 'foliage'), 'grass-blade');
+    assert.equal(resolvePropSurfaceProfile(defaultRecipe, 'soil'), 'grass-culm');
+    assert.equal(resolvePropSurfaceProfile(defaultRecipe, 'petals'), 'grass-plume');
+    assert.equal(
+      resolvePropSurfaceProfile(defaultRecipe, 'surface'),
+      variant === 'cattail' ? 'cattail-velvet' : 'grass-plume',
+    );
+
+    const subtypeSigs = new Set<string>();
+    for (const sub of subtypes) {
+      const subRecipe = createNaturePropRecipe(variant);
+      subRecipe.parameters.subType = sub.id;
+      if (sub.colors) {
+        subRecipe.parameters.primaryColor = sub.colors.primary;
+        subRecipe.parameters.secondaryColor = sub.colors.secondary;
+        subRecipe.parameters.accentColor = sub.colors.accent;
+      }
+
+      const parsed = parseNaturePropRecipe(JSON.parse(JSON.stringify(subRecipe)) as unknown);
+      assert.deepEqual(parsed, subRecipe, `${variant}/${sub.id} JSON round-trip`);
+
+      const subBuffers = generateNaturePropBuffers(subRecipe);
+      const slotNames = new Set(subBuffers.map(b => b.name));
+      assert.ok(slotNames.has('soil'), `${variant}/${sub.id} must emit tiller sheath/culm slot`);
+      assert.ok(slotNames.has('foliage'), `${variant}/${sub.id} must emit graminoid foliage slot`);
+      if (variant === 'pampas' || variant === 'meadow' || sub.id === 'clover-meadow-lawn') {
+        assert.ok(
+          slotNames.has('petals') || slotNames.has('surface'),
+          `${variant}/${sub.id} must emit inflorescence/plume slot`,
+        );
+      }
+      if (variant === 'cattail') {
+        assert.ok(slotNames.has('surface'), `${variant}/${sub.id} must emit cattail/umbel surface slot`);
+      }
+
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let totalTris = 0;
+      for (const buf of subBuffers) {
+        totalTris += buf.indices.length / 3;
+        for (let i = 1; i < buf.positions.length; i += 3) {
+          const y = buf.positions[i]!;
+          assert.ok(Number.isFinite(y), `${variant}/${sub.id} finite Y`);
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      assert.ok(Math.abs(minY) < 0.015, `${variant}/${sub.id} must rest cleanly on y=0 (minY=${minY.toFixed(4)})`);
+      assert.ok(maxY > 0.14, `${variant}/${sub.id} must have realistic vertical height (maxY=${maxY.toFixed(4)})`);
+      assert.ok(totalTris <= 75_000, `${variant}/${sub.id} triangle budget <= 75k (got ${totalTris})`);
+      subtypeSigs.add(`${subBuffers.length}:${totalTris}`);
+    }
+    assert.ok(subtypeSigs.size >= 2, `${variant} subtypes must produce distinct 3D meshes`);
+
+    const invalid = createNaturePropRecipe(variant);
+    invalid.parameters.subType = 'unknown-grass-species';
+    assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
+  }
+
+  assert.equal(totalGrassSubtypes, 15, 'Gramíneas must expose 15 curated botanical species');
+  assert.equal(variantTriCounts.size, 5, 'all 5 grass variants must produce distinct 3D geometries');
+
+  // Verify Papyrus uses grass-plume surface instead of cattail-velvet
+  const papyrusRecipe = createNaturePropRecipe('cattail');
+  papyrusRecipe.parameters.subType = 'marsh-rush-papyrus';
+  assert.equal(resolvePropSurfaceProfile(papyrusRecipe, 'surface'), 'grass-plume');
+
+  // Verify genuine multi-tone RGB albedo, Sobel normal relief, and velvety matte roughness on graminoid PBR maps
+  const pampasRecipe = createNaturePropRecipe('pampas');
+  const cattailRecipe = createNaturePropRecipe('cattail');
+  const pbrChecks: readonly [ReturnType<typeof createNaturePropRecipe>, 'foliage' | 'soil' | 'petals' | 'surface', string, number][] = [
+    [pampasRecipe, 'foliage', 'grass-blade', 0.40],
+    [pampasRecipe, 'soil', 'grass-culm', 0.55],
+    [pampasRecipe, 'petals', 'grass-plume', 0.72],
+    [cattailRecipe, 'surface', 'cattail-velvet', 0.84],
+  ];
+  for (const [rec, slot, label, minExpectedRough] of pbrChecks) {
+    const pbr = generateNaturePropPbrPixels(rec, slot, 128);
+    let maxChromaDiff = 0;
+    let minNormalX = 255;
+    let maxNormalX = 0;
+    let minRoughByte = 255;
+    for (let i = 0; i < pbr.albedo.length; i += 4) {
+      const r = pbr.albedo[i]!;
+      const g = pbr.albedo[i + 1]!;
+      const b = pbr.albedo[i + 2]!;
+      const diff = Math.max(Math.abs(r - g), Math.abs(r - b), Math.abs(g - b));
+      if (diff > maxChromaDiff) maxChromaDiff = diff;
+      const nx = pbr.normal[i]!;
+      if (nx < minNormalX) minNormalX = nx;
+      if (nx > maxNormalX) maxNormalX = nx;
+      const rb = pbr.roughness[i]!;
+      if (rb < minRoughByte) minRoughByte = rb;
+    }
+    assert.ok(maxChromaDiff >= 5, `${label} albedo must have subtle RGB chroma (got ${maxChromaDiff})`);
+    assert.ok(maxNormalX - minNormalX >= 16, `${label} normal map must have real Sobel relief (got span=${maxNormalX - minNormalX})`);
+    assert.ok(
+      minRoughByte / 255 >= minExpectedRough,
+      `${label} roughness must stay natural matte (>= ${minExpectedRough}, got ${(minRoughByte / 255).toFixed(2)})`,
+    );
+  }
+});
+
+
 
 

@@ -45,6 +45,11 @@
 - [x] Implementar e validar em WebGL o Grupo 2 — **`Frutas e Frutíferas (6)`** (`?props=fruits` em `src/generators/props/fruit-generator.ts`, elevando o catálogo para **89 modelos em 10 categorias**): `Videira / Parreira`, `Bananeira`, `Morangueiro`, `Melancia e Melão`, `Abacaxizeiro` e `Frutíferas Tropicais` (coqueiro-anão, cajueiro com castanha, goiabeira e pitangueira), além de adicionar filtro interativo de categorias e destaque automático do capítulo visível no scroll em `docs/pesquisa/index.html`, validado com 136/136 testes (`tests/nature-props.test.ts`) e 2 rodadas WebGL em Chromium sem erros.
 - [x] Refatorar modelagem 3D, calibração PBR e paletas rápidas de personalização nas **8 categorias fora de Árvores/Arbustos** (`Verduras e Legumes`, `Frutas e Frutíferas`, `Lavoura e Colheita`, `Flores Botânicas`, `Gramíneas`, `Flora Silvestre`, `Pedras e Cristais` e `Aquáticas`), extraindo primitivas botânicas fechadas e suaves em `src/core/geometry/botanical-primitives.ts`, removendo tufos artificiais de terra em modelos individuais (base limpa em `y = 0`), equilibrando cachos bilaterais/orçamento de triângulos na `Videira` e eliminando reflexo esbranquiçado de `clearcoat`, validado com 138/138 testes e 2 rodadas WebGL em Chromium sem erros.
 - [x] Reconstruir integralmente a categoria **`Flora Silvestre`** (`wild-flora-{mushrooms,wood,botanicals,generator}.ts`, `nature-prop.ts`, `prop-pbr.ts`, `prop-lab.ts`) com **35 espécies/variedades personalizáveis** no seletor **Espécie / Variedade** no topo da aba `Modelos`: solver 3D fototrópico anti-colisão em 6 espécies de cogumelos + PBR `mushroom-cap`, 5 espécies de cactos, tampas de madeira herméticas com anéis/rachaduras/lascas quebradas + musgo conformado à curvatura em `fallen-log` (3) e `stump` (3), empacotamento circular sem sobreposição + PBR radial `lily-pad` em `water-lily` (3), 5 trepadeiras sinuosas entrelaçadas, 5 galhos caídos orgânicos (incluindo pinheiro com agulhas densas e pinhas 3D) e 5 tipos de folhas caídas 3D botânicas (bordo, carvalho + bolotas, bétula, tropicais, agulhas de pinheiro), validado com 141/141 testes (`tests/nature-props.test.ts`) e 2 rodadas de Gauntlet WebGL sem erros de console.
+- [x] Elevar realismo PBR 5-canais (`prop-pbr.ts`, `nature-prop-mesh.ts`) e refinar modelagem/colisão 3D da **`Flora Silvestre`** em Gauntlet WebGL: normais Sobel 3×3 e albedos RGB multitom dedicados por espécie/slot (`wood-bark-{oak,birch,pine,driftwood}`, `wood-bamboo`, `wood-endgrain`, `moss-velvet`, `bracket-fungus`, `mushroom-{stipe,cap}`, `cactus-skin`, `lily-pad`, `dried-leaf`); detecção de colisões 3D ao longo de toda a curva Bézier dos caules e chapéus com adaptação morfológica da borda (`wild-flora-mushrooms.ts`), lamelas radiais 3D, base dextrógira sem artefato no ápice, silhuetas corrigidas em `morel` e `inkcap`; contraste em faixas nos fungos-orelha, lascas em fita e musgo aveludado em `wild-flora-wood.ts`; e acabamento botânico em `wild-flora-botanicals.ts` (Saguaro sem z-fighting basal, Barril com coroa compacta, pétalas obovadas cheias em `water-lily`, cortina densa pareada em `ivy` e acúmulo orgânico com sâmaras 3D em `leaf-litter`), validado com 141/141 testes e inspeção WebGL em Chromium sem erros.
+- [x] Implementar e validar em WebGL o Grupo 3 — **`Ervas e Temperos (5)`** (`?props=herbs` em `src/generators/props/herb-generator.ts`, com **15 subtipos botânicos**): `Manjericão` (genovês, roxo opal e tailandês), `Alecrim` (toscano ereto, pendente e florido azul), `Hortelã` (comum, pimenta e chocolate), `Salsinha e Coentro` (lisa italiana, crespa e coentro com umbelas brancas) e `Lavanda` (inglesa, francesa com brácteas apicais e branca), com base limpa em `y = 0`, cores sRGB→lineares calibradas, PBR 5-canais (`wood-bark-oak`, `botanical-leaf`, `petal-velvet`), vento ao vivo, LOD 0–2 e regressões em `tests/nature-props.test.ts` (142/142).
+- [x] Remover completamente a categoria **`Pedras e Cristais (6)`** (`?props=rocks`, `src/generators/props/rock-generator.ts` e perfis PBR minerais) mantendo o Flora Gen estritamente focado em **plantas, verduras, legumes, frutas, ervas, flores e flora** (**88 modelos em 10 categorias**, com `PropMeshSlot` centralizado em `src/model/assets/nature-prop.ts` e validação estrita rejeitando `'rocks'`).
+- [x] Concluir **Etapa 1 do Gauntlet Loop Visual — `Flores Botânicas (5)`** (`?props=flowers` em `src/generators/props/flower-generator.ts`, `nature-prop.ts`, `prop-pbr.ts`, `nature-prop-mesh.ts`, `prop-lab.ts`): reconstrução anatômica completa de `Girassol`, `Margarida`, `Tulipa`, `Rosa` e `Lírio` com **15 cultivares botânicos (`subType`)**, 4 slots PBR dedicados (`herbaceous-stem`, `floral-disc`, `botanical-leaf`, `petal-velvet` com nervuras radiantes e rugosidade fosca), base limpa em `y = 0`, regressões em `tests/nature-props.test.ts` (142/142) e evolução WebGL verificada em Chromium (Baseline `4.2/10` → Rodada 1 `7.1/10` → Rodada 2 `9.5/10`, zero erros de console).
+- [x] Concluir **Etapa 2 do Gauntlet Loop Visual — `Gramíneas (5)`** (`?props=grasses` em `src/generators/props/grass-generator.ts`, `nature-prop.ts`, `prop-pbr.ts`, `nature-prop-mesh.ts`, `prop-lab.ts`): reconstrução botânica completa de `Grama de Jardim`, `Capim-Alto`, `Tufo Seco`, `Capim-dos-Pampas` e `Junco / Taboa` com **15 espécies/variedades (`subType`)**, bainhas basais foliares sobrepostas em `y = 0` (sem discos de solo nem colares cilíndricos), lâminas com nervuras paralelas em quilha V, colmos articulados, plumas sedosas, espigas aveludadas, algodão em dispersão, guarda-chuvas de papiro e trevos/margaridinhas, 4 perfis PBR graminoides dedicados (`grass-blade`, `grass-culm`, `grass-plume`, `cattail-velvet`), regressões em `tests/nature-props.test.ts` (143/143) e evolução WebGL verificada em Chromium (Baseline `4.4/10` → Rodada 1 `7.4/10` → Rodada 2 `9.5/10`, zero erros de console).
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural
@@ -80,7 +85,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 ## Expansão procedural — Foco exclusivo em Plantas, Verduras, Legumes e Frutas
 
-**Decisão de escopo**: o Flora Gen foca exclusivamente em **plantas, flores, verduras, legumes, frutas, ervas, árvores, arbustos, aquáticas, fungos/flora silvestre e composições botânicas**. Paisagens/relevo (terrenos, montanhas, cavernas, rios, lagos, praias, ilhas, cachoeiras, penhascos), mobiliário, edifícios, ruínas, infraestrutura, veículos e objetos urbanos foram excluídos da fila atual de criação e só serão reconsiderados em uma etapa futura, se desejado.
+**Decisão de escopo**: o Flora Gen foca exclusivamente em **plantas, flores, verduras, legumes, frutas, ervas, árvores, arbustos, aquáticas, fungos/flora silvestre e composições botânicas**. Pedras, rochas, cristais, paisagens/relevo (terrenos, montanhas, cavernas, rios, lagos, praias, ilhas, cachoeiras, penhascos), mobiliário, edifícios, ruínas, infraestrutura, veículos e objetos urbanos foram excluídos do produto e da fila de criação.
 
 ### Fundação mínima (pré-requisito)
 
@@ -137,15 +142,59 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
   - [x] Melancia e Melão (`melon-vine` — ramas rasteiras com folhas lobadas, gavinhas, flores amarelas, melancia rajada, melão cantaloupe rendilhado e melão amarelo)
   - [x] Abacaxizeiro (`pineapple-plant` — roseta rígida de folhas em espada verde-azuladas, sincarpo dourado com escamas em losango cruzado e coroa foliar ereta)
   - [x] Cajueiro, Goiabeira, Pitangueira e Coqueiro-anão (`tropical-orchard` — quarteto tropical com coqueiro-anão de frondes pinadas e cocos, cajueiro com cajus e castanhas curvas, goiabeira e pitangueira com frutos costelados de 8 gomos)
-- **Ervas aromáticas, temperos e medicinais**
-  - [ ] Manjericão, Alecrim, Hortelã, Salsinha/Coentro e Lavanda
-- **Flores, folhagens ornamentais e suculentas**
-  - [ ] Orquídea, Hibisco, Lavanda, Bromélia, Helicônia e Ave-do-paraíso
-  - [ ] Costela-de-adão (*Monstera*), Espada-de-são-jorge, Babosa (*Aloe vera*), Suculentas em roseta (*Echeveria*) e Bambu
-- **Composições exclusivamente botânicas**
-  - [ ] Jardins floridos
-  - [ ] Hortas e pomares compostos
-  - [ ] Florestas e bosques multi-espécies
+- **Ervas aromáticas, temperos e medicinais (5/5 concluídos em `?props=herbs`, `herb-generator.ts` — 15 subtipos botânicos)**
+  - [x] Manjericão (`basil` — `sweet-genovese`, `purple-basil`, `thai-basil` com folhas opostas decussadas côncavas e espigas florais terminais)
+  - [x] Alecrim (`rosemary` — `upright-tuscan`, `prostrate-trailing`, `flowering-blue` com ramos lenhosos PBR, agulhas verde-oliva/prateadas e flores azuis)
+  - [x] Hortelã (`mint` — `spearmint`, `peppermint-dark`, `chocolate-mint` com folhas serrilhadas, caules quadrados e estolões rasteiros)
+  - [x] Salsinha e Coentro (`parsley-coriander` — `flat-leaf-parsley`, `curly-parsley` e `coriander-cilantro` com umbelas compostas de flores brancas)
+  - [x] Lavanda (`lavender` — `english-lavender`, `french-topped` com brácteas apicais magenta e `white-lavender` sobre moita verde-prateada)
+- **Grupo 4 — Flores, folhagens ornamentais e suculentas (próximos modelos)**
+  - [ ] Orquídea (*Phalaenopsis*, *Cattleya*, *Dendrobium*)
+  - [ ] Hibisco (*Hibiscus rosa-sinensis*, dobrado e tropical)
+  - [ ] Bromélia (*Guzmania*, *Aechmea*, *Neoregelia*)
+  - [ ] Helicônia e Ave-do-paraíso (*Strelitzia reginae*)
+  - [ ] Costela-de-adão (*Monstera deliciosa* e *Adansonii*)
+  - [ ] Espada-de-são-jorge (*Dracaena trifasciata* verde e variegação dourada)
+  - [ ] Babosa (*Aloe vera*) e Agave ornamental
+  - [ ] Suculentas em roseta (*Echeveria*, *Sedum*, *Sempervivum*)
+  - [ ] Bambu ornamental em touceira (*Bambusa*, *Phyllostachys* verde, dourado e negro)
+- **Grupo 5 — Verduras, legumes e hortaliças complementares (próximos modelos)**
+  - [ ] Pepino e Abobrinha (rama rasteira e tutor vertical com flores amarelas e frutos)
+  - [ ] Quiabo e Jiló (hastes eretas com flores creme de centro vinho e frutos)
+  - [ ] Mandioca e Batata-doce (folhagem palmada/rasteira e raízes tuberosas de colheita)
+  - [ ] Espinafre, Rúcula e Agrião (tufos folhosos delicados de horta)
+  - [ ] Alho-poró e Cebolinha (feixes tubulares e hastes folhosas com base branca)
+  - [ ] Alcachofra e Aspargo (roseta escultural com capítulos escamosos e turíons eretos)
+- **Grupo 6 — Ervas medicinais, chás e especiarias (próximos modelos)**
+  - [ ] Camomila e Calêndula medicinal (ramagem delicada com capítulos florais)
+  - [ ] Erva-cidreira / Melissa e Capim-limão (touceiras aromáticas folhosas)
+  - [ ] Tomilho, Orégano e Manjerona (subarbustos rasteiros e aromáticos de folhas miúdas)
+  - [ ] Sálvia e Louro (folhagem aveludada verde-prateada e ramos aromáticos brilhantes)
+  - [ ] Gengibre e Cúrcuma / Açafrão-da-terra (hastes folhosas tropicais, inflorescência e rizomas)
+- **Grupo 7 — Frutas pequenas, trepadeiras frutíferas e exóticas (próximos modelos)**
+  - [ ] Maracujazeiro em parreira (folhas trilobadas, gavinhas, flor-da-paixão 3D e frutos)
+  - [ ] Amoreira, Framboeseira e Mirtilo (arbustos frutíferos com bagas em cachos)
+  - [ ] Mamoeiro (tronco anelado com coroa de folhas palmadas e frutos no caule)
+  - [ ] Pitaya em tutor (ramos triangulares suculentos, flor noturna e frutos escamosos)
+  - [ ] Romãzeira, Abacateiro e Caquizeiro (frutíferas detalhadas de pomar)
+- **Grupo 8 — Composições exclusivamente botânicas (próximos modelos)**
+  - [ ] Jardins floridos compostos (bordaduras e maciços multiespécies)
+  - [ ] Hortas e canteiros compostos (consórcios de verduras, legumes e ervas)
+  - [ ] Pomares compostos (grupos harmônicos de frutíferas e sub-bosque)
+  - [ ] Florestas e bosques multi-espécies (árvores, arbustos, samambaias, fungos e serapilheira)
+
+### Fila de Gauntlet Loop Visual (Categoria por Categoria)
+
+Refatoração sistemática de modelagem 3D, variedades botânicas (`subType`) e texturas PBR 5-canais com avaliação honesta em navegador WebGL até atingir o padrão das Árvores/Arbustos e da Flora Silvestre:
+
+- [x] `Flora Silvestre (9)` — concluída (35 subtipos botânicos, solver anti-colisão 3D e PBR Sobel por espécie)
+- [x] `Ervas e Temperos (5)` — concluída (15 subtipos botânicos, base limpa `y = 0` e calibração linear RGB)
+- [x] **Etapa 1 — `Flores Botânicas (5)` (`?props=flowers`)**: concluída em Gauntlet WebGL (`4.2/10` → `7.1/10` → `9.5/10`) — reconstrução anatômica completa de `Girassol`, `Margarida`, `Tulipa`, `Rosa` e `Lírio` + 15 cultivares (`subType`) + perfis PBR florais dedicados (`herbaceous-stem`, `floral-disc`, `petal-velvet`)
+- [x] **Etapa 2 — `Gramíneas (5)` (`?props=grasses`)**: concluída em Gauntlet WebGL (`4.4/10` → `7.4/10` → `9.5/10`) — reconstrução botânica completa de `Grama de Jardim`, `Capim-Alto`, `Tufo Seco`, `Capim-dos-Pampas` e `Junco / Taboa` + 15 espécies (`subType`) + 4 perfis PBR graminoides dedicados (`grass-blade`, `grass-culm`, `grass-plume`, `cattail-velvet`)
+- [ ] **Etapa 3 — `Verduras e Legumes (7)` (`?props=vegetables`)**: upgrade anatômico, subtipos hortícolas e PBR foliar/frutífero
+- [ ] **Etapa 4 — `Frutas e Frutíferas (6)` (`?props=fruits`)**: upgrade anatômico, subtipos frutíferos e PBR
+- [ ] **Etapa 5 — `Lavoura e Colheita (6)` (`?props=crops`)**: upgrade geométrico, composição natural e PBR
+- [ ] **Etapa 6 — `Aquáticas (7)` (`?props=aquatic`)**: revisão visual de folhagem, floração e materiais sobre a lagoa
 
 Marque um item concluído somente após implementação, revisão visual em WebGL, testes e validação dos formatos de exportação.
 

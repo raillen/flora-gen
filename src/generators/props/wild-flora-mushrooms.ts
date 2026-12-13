@@ -22,9 +22,8 @@ import {
   srgbHexToLinear,
 } from '../../core/geometry/vector';
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
-import type { NaturePropRecipe } from '../../model/assets/nature-prop';
+import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
-import type { PropMeshSlot } from './rock-generator';
 
 export type MushroomSpecies = 'amanita' | 'bolete' | 'chanterelle' | 'morel' | 'inkcap' | 'bioluminescent';
 
@@ -918,7 +917,7 @@ function appendMorelMushroom(
     return clamp(1 - (d2 - d1) * 3.1, 0, 1);
   };
 
-  const deepCavityCol = scaleVector(pitDark, 0.32);
+  const deepCavityCol = scaleVector(pitDark, 0.44);
   appendSeamlessLatheSolid(capMesh, {
     center: headCenter,
     axis: headAxis,
@@ -927,15 +926,18 @@ function appendMorelMushroom(
     sides: lod === 0 ? 34 : 16,
     radiusFn: (t, a) => {
       const adaptedR = evaluateAdaptedCapRadius(m, a);
-      // Natural rounded-ovoid Morchella profile (plump lower-mid belly, gently rounded dome apex — never a sharp spike!)
-      const ovoid = Math.pow(Math.sin(Math.pow(t, 0.70) * Math.PI), 0.72) * lerp(1.06, 0.66, t);
+      // True blunt rounded-ovoid Morchella silhouette (vertical tangent at apex — never a pointy beak!)
+      const sphere = Math.sqrt(Math.max(0, 1 - Math.pow(2 * t - 1, 2)));
+      const ovoid = Math.pow(sphere, 0.76) * lerp(1.06, 0.70, t);
       const ridge = evaluateMorelCell(t, a);
-      const pitDepth = 1 - ridge;
-      return adaptedR * ovoid * (1.16 - 0.38 * pitDepth);
+      const pitDepth = (1 - ridge) * Math.pow(Math.sin(t * Math.PI), 0.48);
+      return adaptedR * ovoid * (1.12 - 0.30 * pitDepth);
     },
     colorFn: (t, a) => {
       const ridge = evaluateMorelCell(t, a);
-      return mixVectors(deepCavityCol, ridgeHighlight, Math.pow(ridge, 0.68));
+      const poleSoft = 1 - 0.45 * Math.pow(Math.max(0, (t - 0.84) / 0.16), 2);
+      const effectiveRidge = lerp(1, ridge, poleSoft);
+      return mixVectors(deepCavityCol, ridgeHighlight, Math.pow(effectiveRidge, 0.65));
     },
   });
 }
@@ -978,68 +980,100 @@ function appendInkcapMushroom(
     });
   }
 
-  // Tall slender bullet-bell Shaggy Mane (Coprinus comatus) cap with softly deliquescing scalloped black-ink margin
-  const bellH = m.capHeight * 1.24;
-  const bellCenter = addVectors(top, scaleVector(up, bellH * 0.20));
-  const capWarmCrown = mixVectors(primary, [0.74, 0.56, 0.40], 0.46);
-  const inkBlack = scaleVector(inkRim, 0.48);
+  // Tall slender bullet-bell Shaggy Mane (Coprinus comatus) cap built cleanly apex-down-to-lip-to-underside
+  const bellH = m.capHeight * 1.28;
+  const capWarmCrown = mixVectors(primary, [0.74, 0.56, 0.38], 0.52);
+  const inkBlack = scaleVector(inkRim, 0.42);
+  const rings = lod === 0 ? 22 : 11;
+  const sides = lod === 0 ? 32 : 16;
+  const startV = capMesh.positions.length / 3;
+  const startI = capMesh.indices.length;
 
-  appendSeamlessLatheSolid(capMesh, {
-    center: bellCenter,
-    axis: m.capAxis,
-    height: bellH,
-    rings: lod === 0 ? 22 : 11,
-    sides: lod === 0 ? 32 : 16,
-    bottomCavityDepth: bellH * 0.44,
-    radiusFn: (t, a) => {
-      const adaptedR = evaluateAdaptedCapRadius(m, a) * 0.88;
-      // Tall cylindrical-ovoid Shaggy Mane bullet bell
-      const bullet = Math.pow(1 - Math.pow(t, 1.35), 0.44) * lerp(1.02, 0.74, t);
-      const pleats = 1 + 0.052 * (1 - t * 0.82) * Math.cos(a * 28);
-      // Softly ragged/scalloped deliquescing bottom edge (no hard protruding belt!)
-      const raggedLip = t < 0.14 ? 1 + (0.14 - t) * 0.42 * Math.sin(a * 9 + m.seedInt) : 1;
-      const shaggyRidge = 1 + 0.045 * Math.max(0, Math.sin(t * Math.PI * 6 + Math.sin(a * 7))) * (1 - t * 0.4);
-      return adaptedR * bullet * pleats * raggedLip * shaggyRidge;
-    },
-    colorFn: (t, a) => {
-      const pleat = 0.5 + 0.5 * Math.cos(a * 28);
-      const raggedInk = 0.16 + 0.08 * Math.sin(a * 7 + m.seedInt);
-      if (t < raggedInk) {
-        const inkMix = clamp(t / raggedInk, 0, 1);
-        return mixVectors(inkBlack, mixVectors(inkRim, primary, 0.45), inkMix);
+  const sampleBellRadius = (k: number, a: number): number => {
+    const adaptedR = evaluateAdaptedCapRadius(m, a) * 0.84;
+    // Smooth rounded egg-bullet silhouette: rounded dome at k=0 widening gently to tall pleated cylinder at k=1
+    const bullet = Math.pow(Math.sin(k * Math.PI * 0.54), 0.64) * lerp(0.84, 1.04, k);
+    const pleats = 1 + 0.042 * k * Math.cos(a * 28);
+    const shaggyTier = 1 + 0.035 * Math.max(0, Math.sin(k * Math.PI * 5 + Math.sin(a * 5))) * k * (1 - k * 0.25);
+    return adaptedR * bullet * pleats * shaggyTier;
+  };
+  const sampleBellY = (k: number): number => bellH * (0.76 - k * 1.06);
+
+  for (let row = 0; row <= rings; row++) {
+    const t = row / rings;
+    const isUnder = t > 0.78;
+    for (let s = 0; s <= sides; s++) {
+      const a = (s / sides) * TAU;
+      let r: number;
+      let yOff: number;
+      let col: Vector3Tuple;
+
+      if (!isUnder) {
+        const k = t / 0.78; // 0 = rounded apex, 1 = bottom deliquescing ink lip
+        r = sampleBellRadius(k, a);
+        const raggedWave = k > 0.82 ? ((k - 0.82) / 0.18) * bellH * 0.045 * Math.sin(a * 9 + m.seedInt) : 0;
+        yOff = sampleBellY(k) + raggedWave;
+        const pleat = 0.5 + 0.5 * Math.cos(a * 28);
+        const inkThreshold = 0.82 - 0.07 * Math.sin(a * 7 + m.seedInt);
+        if (k > inkThreshold) {
+          const inkFrac = clamp((k - inkThreshold) / Math.max(0.05, 1 - inkThreshold), 0, 1);
+          col = mixVectors(mixVectors(primary, inkRim, 0.35), inkBlack, Math.pow(inkFrac, 0.85));
+        } else if (k < 0.26) {
+          col = mixVectors(capWarmCrown, primary, k / 0.26);
+        } else {
+          col = scaleVector(primary, 0.90 + 0.10 * pleat);
+        }
+      } else {
+        const k = (t - 0.78) / 0.22;
+        const lipR = sampleBellRadius(1, a);
+        r = lerp(lipR, m.stemRadius * 0.68, k);
+        yOff = sampleBellY(1) + Math.sin(k * Math.PI * 0.5) * bellH * 0.42;
+        col = mixVectors(inkBlack, scaleVector(stemCream, 0.65), k);
       }
-      const crown = t > 0.72 ? mixVectors(primary, capWarmCrown, (t - 0.72) / 0.28) : primary;
-      const scaleTint = 0.90 + 0.10 * pleat;
-      return scaleVector(crown, scaleTint);
-    },
+
+      const radDir = addVectors(scaleVector(right, Math.cos(a)), scaleVector(forward, Math.sin(a)));
+      const pos = addVectors(top, addVectors(scaleVector(radDir, r), scaleVector(up, yOff)));
+      const radNorm = clamp(r / Math.max(1e-4, m.capRadius), 0, 1);
+      appendMeshVertex(
+        capMesh,
+        pos,
+        isUnder ? scaleVector(up, -1) : up,
+        0.5 + 0.45 * radNorm * Math.cos(a),
+        0.5 + 0.45 * radNorm * Math.sin(a),
+        col,
+        0,
+      );
+    }
+  }
+  appendQuadGridIndices(capMesh, startV, rings, sides);
+  recomputeSmoothGridNormals(capMesh, startV, startI, rings, sides, {
+    weldPeriodicColumn: true,
+    southPoleNormal: up,
   });
 
-  // Shaggy downward-overlapping flat fibrous scale shingles hugging the Coprinus bell (NEVER spiky sticks!)
+  // Shaggy downward-overlapping flat fibrous scale shingles hugging the mid-bell (Coprinus comatus curls)
   if (lod === 0) {
-    const scaleRows = 4;
+    const scaleRows = 3;
     for (let sr = 0; sr < scaleRows; sr++) {
-      const tRow = lerp(0.24, 0.76, sr / (scaleRows - 1));
-      const scalesInRow = 10;
+      const kRow = lerp(0.32, 0.68, sr / (scaleRows - 1));
+      const scalesInRow = 9;
       for (let sc = 0; sc < scalesInRow; sc++) {
-        const a = (sc / scalesInRow) * TAU + sr * 0.34 + m.seedInt * 0.2;
-        const adaptedR = evaluateAdaptedCapRadius(m, a) * 0.88;
-        const rSurf = adaptedR * Math.pow(1 - Math.pow(tRow, 1.35), 0.44) * lerp(1.02, 0.74, tRow) * 0.97;
+        const a = (sc / scalesInRow) * TAU + sr * 0.36 + m.seedInt * 0.2;
+        const rSurf = sampleBellRadius(kRow, a) * 0.985;
         const radDir = addVectors(scaleVector(right, Math.cos(a)), scaleVector(forward, Math.sin(a)));
         const tanDir = addVectors(scaleVector(right, -Math.sin(a)), scaleVector(forward, Math.cos(a)));
-        const yLocal = (tRow - 0.5) * bellH;
-        const baseS = addVectors(bellCenter, addVectors(scaleVector(radDir, rSurf), scaleVector(up, yLocal)));
-        const flapLen = bellH * 0.16;
-        const flapW = m.capRadius * 0.20;
-        const startV = stemMesh.positions.length / 3;
-        const startI = stemMesh.indices.length;
-        // Thin curved fibrous scale shingle peeling only slightly outward at its bottom tip
+        const baseS = addVectors(top, addVectors(scaleVector(radDir, rSurf), scaleVector(up, sampleBellY(kRow))));
+        const flapLen = bellH * 0.14;
+        const flapW = m.capRadius * 0.18;
+        const sStartV = stemMesh.positions.length / 3;
+        const sStartI = stemMesh.indices.length;
         for (let r = 0; r <= 2; r++) {
           const rf = r / 2;
-          const outLift = m.capRadius * (0.01 + 0.08 * rf * rf);
+          const outLift = m.capRadius * (0.008 + 0.055 * rf * rf);
           const downDrop = -flapLen * rf;
-          const hw = flapW * 0.5 * (1 - rf * 0.55);
+          const hw = flapW * 0.5 * (1 - rf * 0.52);
           for (let c = 0; c <= 2; c++) {
-            const cf = (c - 1);
+            const cf = c - 1;
             const pos = addVectors(
               baseS,
               addVectors(
@@ -1047,25 +1081,25 @@ function appendInkcapMushroom(
                 addVectors(scaleVector(up, downDrop), scaleVector(tanDir, cf * hw)),
               ),
             );
-            const col = mixVectors(primary, capWarmCrown, rf * 0.75);
+            const col = mixVectors(primary, capWarmCrown, 0.25 + rf * 0.65);
             appendMeshVertex(stemMesh, pos, radDir, c / 2, rf, col, 0);
           }
         }
-        appendQuadGridIndices(stemMesh, startV, 2, 2);
-        recomputeSmoothGridNormals(stemMesh, startV, startI, 2, 2, { weldPeriodicColumn: false });
+        appendQuadGridIndices(stemMesh, sStartV, 2, 2);
+        recomputeSmoothGridNormals(stemMesh, sStartV, sStartI, 2, 2, { weldPeriodicColumn: false });
       }
     }
   }
 
-  // Dark inky-edged 3D radial gills peeking from the bell underside
+  // Dark inky-edged 3D radial gills tucked cleanly inside the bell underside
   appendRadial3DGills(
     capMesh,
     m,
-    addVectors(top, scaleVector(up, -bellH * 0.24)),
+    addVectors(top, scaleVector(up, sampleBellY(0.95))),
     m.capAxis,
-    m.stemRadius * 0.76,
+    m.stemRadius * 0.72,
     0,
-    bellH * 0.15,
+    bellH * 0.16,
     24,
     scaleVector(stemCream, 0.72),
     inkBlack,

@@ -28,9 +28,8 @@ import {
   srgbHexToLinear,
 } from '../../core/geometry/vector';
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
-import type { NaturePropRecipe } from '../../model/assets/nature-prop';
+import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
-import type { PropMeshSlot } from './rock-generator';
 import { appendPinecone } from './wild-flora-wood';
 
 export type CactusSpecies = 'saguaro' | 'prickly-pear' | 'barrel' | 'organ-pipe' | 'agave-succulent';
@@ -592,21 +591,21 @@ export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffer
       },
       colorFn: (t, a) => {
         const crest = 0.5 + 0.5 * Math.cos(a * ribCount);
-        const base = mixVectors(scaleVector(secondary, 0.80), primary, 0.22 + 0.72 * crest);
-        return t > 0.82 ? mixVectors(base, [0.95, 0.88, 0.56], (t - 0.82) / 0.18) : base;
+        const base = mixVectors(scaleVector(secondary, 0.76), primary, 0.24 + 0.70 * crest);
+        return t > 0.90 ? mixVectors(base, [0.88, 0.78, 0.42], (t - 0.90) / 0.10) : base;
       },
       topCavityDepth: barrelH * 0.06,
     });
 
-    // Sculpted woolly golden apical crown cushion
+    // Sculpted woolly golden apical crown cushion (compact & warm amber-gold)
     appendSeamlessLatheSolid(bodyMesh, {
-      center: [0, barrelH * 0.92, 0],
+      center: [0, barrelH * 0.915, 0],
       axis: [0, 1, 0],
-      height: barrelH * 0.12,
+      height: barrelH * 0.095,
       rings: 5,
       sides: recipe.lod === 0 ? 18 : 10,
-      radiusFn: (t, a) => barrelR * 0.30 * Math.pow(Math.sin(t * Math.PI), 0.55) * (1 + 0.10 * Math.cos(a * 9)),
-      colorFn: t => mixVectors([0.86, 0.78, 0.44], [0.97, 0.92, 0.68], t),
+      radiusFn: (t, a) => barrelR * 0.23 * Math.pow(Math.sin(t * Math.PI), 0.58) * (1 + 0.10 * Math.cos(a * 9)),
+      colorFn: t => mixVectors([0.76, 0.65, 0.30], [0.92, 0.84, 0.52], t),
     });
 
     // Interlocking golden spine halos down all 20 rib crests
@@ -658,8 +657,8 @@ export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffer
         sides: recipe.lod === 0 ? 28 : 14,
         radiusFn: (t, a) => pupR * Math.pow(Math.sin(t * Math.PI), 0.66) * (1 + 0.13 * Math.sin(t * Math.PI) * Math.cos(a * 14)),
         colorFn: (t, a) => {
-          const base = mixVectors(secondary, primary, 0.32 + 0.60 * (0.5 + 0.5 * Math.cos(a * 14)));
-          return t > 0.85 ? mixVectors(base, [0.95, 0.88, 0.58], (t - 0.85) / 0.15) : base;
+          const base = mixVectors(scaleVector(secondary, 0.82), primary, 0.30 + 0.62 * (0.5 + 0.5 * Math.cos(a * 14)));
+          return t > 0.91 ? mixVectors(base, [0.88, 0.78, 0.44], (t - 0.91) / 0.09) : base;
         },
         topCavityDepth: pupR * 0.08,
       });
@@ -688,7 +687,6 @@ export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffer
     const baseR = clamp(params.depth * 0.13, 0.055, 0.14);
     const ribSides = recipe.lod === 0 ? 27 : 12;
     const ribCount = 9;
-    const corkCol: Vector3Tuple = [0.34, 0.28, 0.20];
 
     for (let i = 0; i < colCount; i++) {
       const isCenter = i === 0;
@@ -710,7 +708,7 @@ export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffer
         sides: ribSides,
         radiusStart: colR * 0.92,
         radiusEnd: colR * 0.78,
-        colorStart: mixVectors(corkCol, secondary, 0.45),
+        colorStart: scaleVector(secondary, 0.86),
         colorEnd: primary,
         radiusProfile: (t, ang) => {
           const growthJoint = 1 - 0.055 * Math.pow(Math.sin(t * Math.PI * 3), 6);
@@ -811,7 +809,6 @@ export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffer
   const baseR = Math.min(0.24, params.depth * 0.26);
   const ribSides = recipe.lod === 0 ? 36 : recipe.lod === 1 ? 20 : 12;
   const ribCount = 12;
-  const corkCol: Vector3Tuple = [0.36, 0.29, 0.20];
 
   const mainCurve: BezierPoints = {
     p0: [0, 0, 0],
@@ -825,7 +822,7 @@ export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffer
     sides: ribSides,
     radiusStart: baseR * 0.94,
     radiusEnd: baseR * 0.80,
-    colorStart: mixVectors(corkCol, secondary, 0.42),
+    colorStart: scaleVector(secondary, 0.86),
     colorEnd: primary,
     radiusProfile: (t, a) => {
       const growthWaist = 1 - 0.045 * Math.pow(Math.sin(t * Math.PI * 3.2), 6);
@@ -1059,21 +1056,22 @@ function appendCuppedSpoonPetal(
 
   for (let r = 0; r <= rows; r++) {
     const v = r / rows;
+    // Broad obovate botanical spoon silhouette: plump rounded tip, gentle tapered claw base
     const spoonW =
-      Math.pow(Math.sin(Math.pow(v, 0.58) * Math.PI), 0.44) * lerp(0.58, 1.08, Math.sin(v * Math.PI * 0.62));
+      Math.pow(Math.sin(Math.pow(v, 0.40) * Math.PI), 0.34) * lerp(0.54, 1.12, Math.sin(v * Math.PI * 0.68));
     const halfW = width * 0.5 * spoonW;
     const along = length * v;
-    const bowlArch = length * arch * Math.sin(v * Math.PI * 0.94);
+    const bowlArch = length * arch * Math.sin(v * Math.PI * 0.92);
 
     for (let c = 0; c <= cols; c++) {
       const u = c / cols;
       const side = (u - 0.5) * 2;
-      const cupLift = width * cupDepth * (side * side) * Math.sin(v * Math.PI * 0.96);
+      const cupLift = width * cupDepth * (side * side) * Math.sin(v * Math.PI * 0.90);
       const pos = addVectors(
         origin,
         addVectors(scaleVector(fwd, along), addVectors(scaleVector(right, side * halfW), scaleVector(up, bowlArch + cupLift))),
       );
-      const col = mixVectors(colorBase, colorTip, Math.pow(v, 0.85));
+      const col = mixVectors(colorBase, colorTip, Math.pow(v, 0.78));
       appendMeshVertex(mesh, pos, up, u, v, col, 0.08 * v);
     }
   }
@@ -1188,11 +1186,11 @@ function appendLotusOrLilyBloom(
   species: WaterLilySpecies,
   lod: 0 | 1 | 2,
 ): void {
-  const petalBright = mixVectors(accent, [1, 0.97, 0.98], species === 'victoria' ? 0.46 : 0.28);
+  const petalBright = mixVectors(accent, [1, 0.94, 0.96], species === 'victoria' ? 0.34 : 0.22);
   const petalBase =
-    species === 'victoria' ? mixVectors(accent, [0.88, 0.28, 0.52], 0.62) : scaleVector(accent, 0.72);
-  const pRows = lod === 0 ? 7 : 4;
-  const pCols = lod === 0 ? 5 : 3;
+    species === 'victoria' ? mixVectors(accent, [0.84, 0.24, 0.48], 0.68) : mixVectors(scaleVector(accent, 0.66), [0.82, 0.28, 0.48], 0.34);
+  const pRows = lod === 0 ? 9 : 4;
+  const pCols = lod === 0 ? 6 : 3;
 
   // 4 sculpted outer dark-green / burgundy calyx sepals cradling the petals!
   const sepalCount = 4;
@@ -1205,7 +1203,7 @@ function appendLotusOrLilyBloom(
       calyxBase,
       sDir,
       scale * 1.12,
-      scale * 0.44,
+      scale * 0.48,
       0.16,
       0.08,
       scaleVector(sepalCol, 0.65),
@@ -1218,17 +1216,17 @@ function appendLotusOrLilyBloom(
   const whorls = species === 'victoria' ? 4 : 3;
   for (let w = 0; w < whorls; w++) {
     const pCount = species === 'victoria' ? 8 + w * 3 : 7 + w * 2;
-    const tilt = lerp(0.28, species === 'lotus' ? 1.06 : 1.24, w / Math.max(1, whorls - 1));
+    const tilt = lerp(0.32, species === 'lotus' ? 1.04 : 1.20, w / Math.max(1, whorls - 1));
     const len = scale * lerp(0.68, 1.14, w / Math.max(1, whorls - 1));
-    const wid = len * (species === 'lotus' ? 0.64 : 0.54);
-    const cup = species === 'lotus' ? 0.36 : 0.28;
-    const colA = w <= 1 ? mixVectors(petalBase, [0.92, 0.38, 0.58], 0.48) : petalBase;
-    const colB = w === whorls - 1 ? mixVectors(petalBright, [1, 0.98, 0.99], 0.30) : petalBright;
+    const wid = len * (species === 'lotus' ? 0.72 : 0.60);
+    const cup = species === 'lotus' ? 0.38 : 0.30;
+    const colA = w <= 1 ? mixVectors(petalBase, [0.88, 0.32, 0.54], 0.52) : petalBase;
+    const colB = w === whorls - 1 ? mixVectors(petalBright, [1, 0.96, 0.98], 0.24) : petalBright;
 
     for (let p = 0; p < pCount; p++) {
       const pa = (TAU * p) / pCount + w * 0.42;
       const dir = normalizeVector([Math.cos(pa) * Math.sin(tilt), Math.cos(tilt), Math.sin(pa) * Math.sin(tilt)]);
-      appendCuppedSpoonPetal(lotusMesh, center, dir, len, wid, cup, 0.16, colA, colB, pRows, pCols);
+      appendCuppedSpoonPetal(lotusMesh, center, dir, len, wid, cup, 0.18, colA, colB, pRows, pCols);
     }
   }
 
@@ -1634,19 +1632,20 @@ export function generateVineBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<
   const bloomMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
 
   const strandCount = clamp(
-    Math.round(params.detailCount * (species === 'monstera-philodendron' ? 0.32 : 0.46)),
-    species === 'monstera-philodendron' ? 2 : 3,
+    Math.round(params.detailCount * (species === 'monstera-philodendron' ? 0.32 : species === 'ivy' ? 0.58 : 0.46)),
+    species === 'monstera-philodendron' ? 2 : species === 'ivy' ? 5 : 3,
     species === 'monstera-philodendron' ? 5 : 7,
   );
 
   for (let s = 0; s < strandCount; s++) {
     const frac = strandCount === 1 ? 0.5 : s / (strandCount - 1);
-    const xBase = (frac - 0.5) * params.width * 0.72 + (rng() - 0.5) * params.width * 0.14;
+    const spreadScale = species === 'ivy' ? 0.54 : 0.72;
+    const xBase = (frac - 0.5) * params.width * spreadScale + (rng() - 0.5) * params.width * 0.10;
     const swaySign = s % 2 === 0 ? 1 : -1;
-    const swayAmp = params.width * (0.22 + 0.18 * params.irregularity);
-    const zOut = (rng() - 0.5) * params.depth * 0.52;
+    const swayAmp = params.width * (species === 'ivy' ? 0.16 + 0.14 * params.irregularity : 0.22 + 0.18 * params.irregularity);
+    const zOut = (rng() - 0.5) * params.depth * (species === 'ivy' ? 0.36 : 0.52);
     const topH = params.height * (0.84 + rng() * 0.20);
-    const archOver = (frac - 0.5) * params.width * 0.30 + swaySign * swayAmp * 0.55;
+    const archOver = (frac - 0.5) * params.width * (species === 'ivy' ? 0.20 : 0.30) + swaySign * swayAmp * 0.55;
     const vineCurve: BezierPoints = {
       p0: [xBase, 0, zOut * 0.25],
       p1: [xBase + swaySign * swayAmp * 1.15, topH * 0.32, zOut + 0.16 * params.formFactor],
@@ -1719,25 +1718,25 @@ export function generateVineBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<
           s * 11.3,
         );
       } else if (species === 'ivy' && recipe.lod === 0) {
-        // Trailing ivy leaves along the lateral runner shoot
-        for (const rt of [0.35, 0.68, 0.92]) {
+        // Dense overlapping trailing ivy leaves bridging gaps along every lateral runner shoot
+        for (const rt of [0.22, 0.48, 0.74, 0.95]) {
           const rp = sampleBezierPoint(runnerCurve, rt).position;
           appendPalmateBotanicalLeaf(leafMesh, {
             origin: rp,
-            direction: normalizeVector([swaySign * 0.55, -0.35, 0.75]),
-            radius: 0.062 + rng() * 0.025,
-            lobes: 3,
+            direction: normalizeVector([swaySign * 0.42, -0.28, 0.85]),
+            radius: 0.088 + rng() * 0.034,
+            lobes: rt > 0.5 ? 5 : 3,
             rings: 4,
-            angularSteps: 20,
-            droop: 0.22,
+            angularSteps: 22,
+            droop: 0.20,
             cup: 0.06,
-            veinDepth: 0.032,
+            veinDepth: 0.036,
             colorCenter: primary,
-            colorMargin: mixVectors(primary, accent, 0.28),
-            veinColor: mixVectors(accent, [0.92, 0.98, 0.76], 0.48),
+            colorMargin: mixVectors(primary, accent, 0.26),
+            veinColor: mixVectors(accent, [0.92, 0.98, 0.76], 0.52),
             windBase: 0.35,
             windTip: 0.72,
-            roll: swaySign * 0.18,
+            roll: swaySign * 0.16,
             seedPhase: s * 5 + rt * 10,
           });
         }
@@ -1987,31 +1986,12 @@ export function generateVineBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<
       continue;
     }
 
-    // Default: English Ivy (Hedera) — lush light-facing mosaic of 3- & 5-lobed palmate leaves + clinging aerial rootlets
-    const leafRings = recipe.lod === 0 ? 15 : recipe.lod === 1 ? 9 : 5;
+    // Default: English Ivy (Hedera) — lush dense light-facing overlapping mosaic of 3- & 5-lobed palmate leaves + clinging aerial rootlets
+    const leafRings = recipe.lod === 0 ? 18 : recipe.lod === 1 ? 10 : 6;
     for (let i = 1; i <= leafRings; i++) {
       const t = i / (leafRings + 1);
       const p = sampleBezierPoint(vineCurve, t).position;
       const sideSign = (i + s) % 2 === 0 ? 1 : -1;
-      const yaw = sideSign * (0.62 + rng() * 1.05);
-      const lDir = normalizeVector([Math.cos(yaw) * 0.78, -0.24 * params.formFactor + 0.12, Math.sin(yaw) * 0.78]);
-      const leafRad = 0.076 + rng() * 0.036;
-      const colA = scaleVector(primary, 0.78 + rng() * 0.26);
-      const colB = mixVectors(colA, accent, 0.28);
-
-      const leafOrigin = addVectors(p, scaleVector(lDir, leafRad * 0.36));
-      appendClosedPole(stemMesh, {
-        start: p,
-        end: leafOrigin,
-        radiusStart: 0.0038,
-        radiusEnd: 0.0022,
-        sides: 4,
-        segments: 1,
-        colorStart: secondary,
-        colorEnd: colA,
-        capStart: false,
-        capEnd: true,
-      });
 
       // Tiny clinging ivy aerial rootlets along back of stem
       if (recipe.lod === 0 && i % 2 === 0) {
@@ -2029,24 +2009,55 @@ export function generateVineBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<
         });
       }
 
-      appendPalmateBotanicalLeaf(leafMesh, {
-        origin: leafOrigin,
-        direction: lDir,
-        radius: leafRad,
-        lobes: i % 3 === 0 ? 5 : 3,
-        rings: recipe.lod === 0 ? 5 : 3,
-        angularSteps: recipe.lod === 0 ? 24 : 14,
-        droop: 0.20,
-        cup: 0.06,
-        veinDepth: 0.034,
-        colorCenter: colA,
-        colorMargin: colB,
-        veinColor: mixVectors(accent, [0.92, 0.98, 0.76], 0.48),
-        windBase: t * 0.35,
-        windTip: t * 0.72,
-        roll: sideSign * 0.16,
-        seedPhase: s * 3.1 + i,
-      });
+      // Paired staggered forward-facing leaves per node so the vine reads as a lush living ivy curtain
+      const pairCount = recipe.lod === 0 ? 2 : 1;
+      let lDir: Vector3Tuple = [0, 0, 1];
+      for (let pair = 0; pair < pairCount; pair++) {
+        const pSign = pair === 0 ? sideSign : -sideSign;
+        const spreadX = pSign * (0.48 + rng() * 0.48);
+        const forwardZ = 0.56 + rng() * 0.42;
+        const leafPitchY = -0.22 * params.formFactor + (pair === 0 ? 0.06 : -0.10) + (rng() - 0.5) * 0.16;
+        const curDir = normalizeVector([spreadX, leafPitchY, forwardZ]);
+        if (pair === 0) lDir = curDir;
+
+        const leafRad = pair === 0 ? 0.098 + rng() * 0.042 : 0.076 + rng() * 0.032;
+        const colA = scaleVector(primary, (pair === 0 ? 0.78 : 0.68) + rng() * 0.26);
+        const colB = mixVectors(colA, accent, 0.26);
+        const nodePos: Vector3Tuple = pair === 0 ? p : [p[0], p[1] - 0.022, p[2] + 0.012];
+        const leafOrigin = addVectors(nodePos, scaleVector(curDir, leafRad * 0.34));
+
+        appendClosedPole(stemMesh, {
+          start: nodePos,
+          end: leafOrigin,
+          radiusStart: 0.0038,
+          radiusEnd: 0.0022,
+          sides: 4,
+          segments: 1,
+          colorStart: secondary,
+          colorEnd: colA,
+          capStart: false,
+          capEnd: true,
+        });
+
+        appendPalmateBotanicalLeaf(leafMesh, {
+          origin: leafOrigin,
+          direction: curDir,
+          radius: leafRad,
+          lobes: (i + pair) % 2 === 0 ? 5 : 3,
+          rings: recipe.lod === 0 ? 4 : 3,
+          angularSteps: recipe.lod === 0 ? 16 : 12,
+          droop: 0.18,
+          cup: 0.06,
+          veinDepth: 0.036,
+          colorCenter: colA,
+          colorMargin: colB,
+          veinColor: mixVectors(accent, [0.92, 0.98, 0.76], 0.50),
+          windBase: t * 0.35,
+          windTip: t * 0.72,
+          roll: pSign * 0.18,
+          seedPhase: s * 3.1 + i + pair * 1.7,
+        });
+      }
 
       if (params.accentFactor > 0.35 && rng() < params.accentFactor * 0.30) {
         const bloomNormal = normalizeVector(addVectors(lDir, [0, 0.45, 0]));
@@ -2450,27 +2461,34 @@ export function generateLeafLitterBuffers(recipe: NaturePropRecipe): PlantMeshBu
     return [litterMesh, twigMesh];
   }
 
-  // Broadleaf botanical litter modes: dense multi-layered understory + curled hero leaves
-  const densityMult = species === 'tropical-fronds' ? 2.4 : 4.2;
+  // Broadleaf botanical litter modes: cohesive 3-lobe wind-blown overlapping drift + rich humus understory
+  const densityMult = species === 'tropical-fronds' ? 2.6 : 4.8;
   const leafCount = clamp(
     Math.round(params.detailCount * (recipe.lod === 0 ? densityMult : recipe.lod === 1 ? densityMult * 0.68 : densityMult * 0.42)),
-    22,
-    96,
+    26,
+    112,
   );
+  const driftCenters: ReadonlyArray<readonly [number, number, number]> = [
+    [0, 0, maxR * 0.64],
+    [maxR * 0.26, maxR * 0.18, maxR * 0.48],
+    [-maxR * 0.24, -maxR * 0.15, maxR * 0.46],
+  ];
 
   for (let i = 0; i < leafCount; i++) {
-    const isUnderstory = i < Math.floor(leafCount * 0.32);
-    const a = i * GOLDEN_ANGLE + (rng() - 0.5) * 0.38;
-    const driftShift = Math.sin(a * 2 + 0.5) * 0.14 * params.irregularity;
-    const r = Math.pow((i + 0.25) / leafCount, 0.60) * maxR * (0.90 + driftShift);
-    const cx = Math.cos(a) * r;
-    const cz = Math.sin(a) * r;
+    const isUnderstory = i < Math.floor(leafCount * 0.42);
+    const drift = driftCenters[i % driftCenters.length]!;
+    const a = i * GOLDEN_ANGLE + (rng() - 0.5) * 0.42;
+    const localFrac = Math.pow(((i + 0.35) / leafCount), 0.56);
+    const r = localFrac * drift[2] * (0.86 + 0.18 * Math.sin(a * 2 + 0.5) * params.irregularity);
+    const cx = drift[0] + Math.cos(a) * r;
+    const cz = drift[1] + Math.sin(a) * r;
+    const distFromOrigin = Math.hypot(cx, cz);
     const yaw = rng() * TAU;
     const dir = normalizeVector([Math.cos(yaw), (rng() - 0.44) * 0.12 * curl, Math.sin(yaw)]);
-    const moundFalloff = Math.pow(Math.max(0, 1 - r / Math.max(0.05, maxR)), 1.35);
+    const moundFalloff = Math.pow(Math.max(0, 1 - distFromOrigin / Math.max(0.05, maxR * 0.85)), 1.25);
     const layerY = isUnderstory
-      ? 0.004 + moundFalloff * params.height * 0.20 + (i % 3) * 0.003
-      : 0.014 + moundFalloff * params.height * 0.48 + (i % 6) * 0.006;
+      ? 0.004 + moundFalloff * params.height * 0.22 + (i % 3) * 0.003
+      : 0.015 + moundFalloff * params.height * 0.50 + (i % 6) * 0.006;
 
     const palettePick = i % 5;
     const baseTone =
@@ -2483,15 +2501,15 @@ export function generateLeafLitterBuffers(recipe: NaturePropRecipe): PlantMeshBu
             : palettePick === 3
               ? mixVectors(primary, secondary, 0.45)
               : mixVectors(primary, [0.74, 0.14, 0.06], 0.38);
-    // Understory decomposing leaves are darker/humus-stained for rich natural depth!
+    // Understory decomposing leaves are darker/humus-stained for rich natural woodland bed depth!
     const colA = isUnderstory
-      ? scaleVector(mixVectors(baseTone, secondary, 0.48), 0.58 + rng() * 0.16)
+      ? scaleVector(mixVectors(baseTone, secondary, 0.52), 0.54 + rng() * 0.16)
       : scaleVector(baseTone, 0.78 + rng() * 0.26);
     const colB = isUnderstory ? scaleVector(colA, 1.12) : mixVectors(colA, accent, 0.32);
-    const effCurl = isUnderstory ? curl * 0.45 : curl;
+    const effCurl = isUnderstory ? curl * 0.42 : curl;
 
     if (species === 'maple-palmate' || (species === 'autumn-mix' && i % 3 === 0)) {
-      const rad = 0.090 + rng() * 0.048;
+      const rad = 0.110 + rng() * 0.056;
       appendMapleLeaf(
         litterMesh,
         twigMesh,
@@ -2507,8 +2525,8 @@ export function generateLeafLitterBuffers(recipe: NaturePropRecipe): PlantMeshBu
         i * 1.9,
       );
     } else if (species === 'oak-acorns' || (species === 'autumn-mix' && i % 3 === 1)) {
-      const len = 0.158 + rng() * 0.068;
-      const wid = len * (0.56 + rng() * 0.14);
+      const len = 0.192 + rng() * 0.078;
+      const wid = len * (0.58 + rng() * 0.14);
       appendOakLeaf(
         litterMesh,
         twigMesh,
@@ -2525,7 +2543,7 @@ export function generateLeafLitterBuffers(recipe: NaturePropRecipe): PlantMeshBu
         i * 2.3,
       );
     } else if (species === 'tropical-fronds') {
-      const len = 0.24 + rng() * 0.14;
+      const len = 0.27 + rng() * 0.15;
       const isSplit = i % 2 === 0;
       const wid = isSplit ? len * 0.68 : len * 0.42;
       const petOrigin: Vector3Tuple = [cx - Math.cos(yaw) * len * 0.55, layerY, cz - Math.sin(yaw) * len * 0.55];
@@ -2564,7 +2582,7 @@ export function generateLeafLitterBuffers(recipe: NaturePropRecipe): PlantMeshBu
         splitSeed: i * 2.7,
       });
     } else {
-      const len = 0.128 + rng() * 0.055;
+      const len = 0.154 + rng() * 0.064;
       const wid = len * (0.64 + rng() * 0.14);
       const petOrigin: Vector3Tuple = [cx - Math.cos(yaw) * len * 0.5, layerY, cz - Math.sin(yaw) * len * 0.5];
       const bladeOrigin = addVectors(petOrigin, scaleVector(dir, len * 0.18));

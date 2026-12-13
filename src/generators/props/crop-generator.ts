@@ -25,9 +25,8 @@ import {
   srgbHexToLinear,
 } from '../../core/geometry/vector';
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
-import type { CropVariant, NaturePropRecipe } from '../../model/assets/nature-prop';
+import type { CropVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
-import type { PropMeshSlot } from './rock-generator';
 
 interface CropBuildContext {
   recipe: NaturePropRecipe;

@@ -1,13 +1,12 @@
 import * as Three from 'three';
 import type { PlantMeshBuffers } from '../../core/geometry/mesh';
 import { clamp } from '../../core/geometry/vector';
-import type { NaturePropRecipe } from '../../model/assets/nature-prop';
+import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { generateCropPropBuffers } from './crop-generator';
 import { generateFlowerPropBuffers } from './flower-generator';
 import { generateFruitPropBuffers } from './fruit-generator';
 import { generateGrassPropBuffers } from './grass-generator';
-import { generateRockPropBuffers } from './rock-generator';
-import type { PropMeshSlot } from './rock-generator';
+import { generateHerbPropBuffers } from './herb-generator';
 import { generateVegetablePropBuffers } from './vegetable-generator';
 import { generateWildFloraPropBuffers } from './wild-flora-generator';
 
@@ -56,10 +55,10 @@ export function generateNaturePropBuffers(recipe: NaturePropRecipe): PlantMeshBu
       return generateVegetablePropBuffers(recipe);
     case 'fruits':
       return generateFruitPropBuffers(recipe);
+    case 'herbs':
+      return generateHerbPropBuffers(recipe);
     case 'crops':
       return generateCropPropBuffers(recipe);
-    case 'rocks':
-      return generateRockPropBuffers(recipe);
   }
 }
 
@@ -239,7 +238,14 @@ export function createNaturePropAsset(
     const isMushroomCap = data.name === 'petals' && variant === 'mushroom';
     const isBiolumMushroom = variant === 'mushroom' && subType === 'bioluminescent';
     const isWoodBark =
-      data.name === 'surface' && (variant === 'fallen-log' || variant === 'stump' || variant === 'fallen-branch');
+      data.name === 'surface'
+      && (variant === 'fallen-log'
+        || variant === 'stump'
+        || variant === 'fallen-branch'
+        || variant === 'rosemary'
+        || variant === 'lavender');
+    const isGlossyHerbLeaf = data.name === 'foliage' && variant === 'basil';
+    const isVelvetHerbLeaf = data.name === 'foliage' && variant === 'lavender';
     const isMossVelvet =
       data.name === 'foliage'
       && (variant === 'fallen-log'
@@ -247,25 +253,48 @@ export function createNaturePropAsset(
         || (variant === 'fallen-branch' && (!subType || subType === 'oak-gnarled' || subType === 'driftwood')));
     const isLilyPad = data.name === 'foliage' && variant === 'water-lily';
     const isDriedLeaf = data.name === 'foliage' && variant === 'leaf-litter';
+    const isFlowerStem = data.name === 'soil' && recipe.category === 'flowers';
+    const isFlowerDisc = data.name === 'surface' && recipe.category === 'flowers';
+    const isGrassBlade = data.name === 'foliage' && recipe.category === 'grasses';
+    const isGrassCulm = data.name === 'soil' && recipe.category === 'grasses';
+    const isGrassPlume = data.name === 'petals' && recipe.category === 'grasses';
+    const isCattailVelvet =
+      data.name === 'surface' && variant === 'cattail' && subType !== 'marsh-rush-papyrus';
+    const isGrassSurface = data.name === 'surface' && recipe.category === 'grasses' && !isCattailVelvet;
 
     const slotRough =
       data.name === 'soil'
-        ? variant === 'mushroom'
-          ? 0.72
-          : 0.90
-        : isMushroomCap
-          ? clamp(baseRough, 0.42, 0.80)
-          : data.name === 'petals'
-            ? Math.max(0.76, baseRough)
-            : isMossVelvet
-              ? 0.92
-              : isDriedLeaf
-                ? 0.82
-                : data.name === 'foliage'
-                  ? Math.max(0.50, baseRough)
-                  : baseRough;
+        ? isFlowerStem
+          ? 0.58
+          : isGrassCulm
+            ? Math.max(0.74, baseRough)
+            : variant === 'mushroom'
+              ? 0.72
+              : 0.90
+        : isCattailVelvet
+          ? 0.93
+          : isFlowerDisc || isGrassSurface
+            ? 0.80
+            : isMushroomCap
+              ? clamp(baseRough, 0.42, 0.80)
+              : isGrassPlume
+                ? Math.max(0.82, baseRough + 0.10)
+                : data.name === 'petals'
+                  ? Math.max(0.76, baseRough)
+                  : isMossVelvet
+                    ? 0.92
+                    : isDriedLeaf
+                      ? 0.82
+                      : isGlossyHerbLeaf
+                        ? clamp(baseRough, 0.42, 0.56)
+                        : isVelvetHerbLeaf
+                          ? Math.max(0.76, baseRough)
+                          : isGrassBlade
+                            ? clamp(baseRough, 0.52, 0.84)
+                            : data.name === 'foliage'
+                              ? Math.max(0.50, baseRough)
+                              : baseRough;
     const hasRoughMap = !isRetro && Boolean(tex?.roughnessMap);
-    const isCrystalSurface = data.name === 'surface' && variant === 'crystal-cluster';
     const isWaxyBotanicalSurface =
       data.name === 'surface'
       && (recipe.category === 'fruits'
@@ -276,7 +305,7 @@ export function createNaturePropAsset(
       && baseRough < 0.62;
     const isDewyAmanitaCap =
       isMushroomCap && (!subType || subType === 'amanita' || subType === 'bolete') && recipe.style === 'stylized';
-    const usePhysical = recipe.style === 'stylized' && (isCrystalSurface || isWaxyBotanicalSurface || isDewyAmanitaCap);
+    const usePhysical = recipe.style === 'stylized' && (isWaxyBotanicalSurface || isDewyAmanitaCap);
 
     let material: Three.Material;
     if (isToon) {
@@ -294,17 +323,17 @@ export function createNaturePropAsset(
         normalMap: tex?.normalMap ?? null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: tex?.aoMap ?? null,
-        aoMapIntensity: isCrystalSurface ? 0.36 : isDewyAmanitaCap ? 0.56 : 0.50,
+        aoMapIntensity: isDewyAmanitaCap ? 0.56 : 0.50,
         roughness: hasRoughMap ? 1.0 : slotRough,
         metalness: 0,
-        clearcoat: isCrystalSurface ? 0.36 : isDewyAmanitaCap ? 0.18 : 0.10,
-        clearcoatRoughness: isCrystalSurface ? 0.14 : isDewyAmanitaCap ? 0.32 : 0.26,
-        reflectivity: isCrystalSurface ? 0.72 : 0.44,
-        envMapIntensity: isCrystalSurface ? 0.42 : isDewyAmanitaCap ? 0.32 : 0.28,
+        clearcoat: isDewyAmanitaCap ? 0.18 : 0.10,
+        clearcoatRoughness: isDewyAmanitaCap ? 0.32 : 0.26,
+        reflectivity: 0.44,
+        envMapIntensity: isDewyAmanitaCap ? 0.32 : 0.28,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (phys.normalMap) {
-        const ns = isCrystalSurface ? 0.45 : isDewyAmanitaCap ? 0.72 : 0.62;
+        const ns = isDewyAmanitaCap ? 0.72 : 0.62;
         phys.normalScale.set(ns, ns);
       }
       material = phys;
@@ -316,7 +345,21 @@ export function createNaturePropAsset(
         normalMap: !isRetro && !isToon ? (tex?.normalMap ?? null) : null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: !isRetro ? (tex?.aoMap ?? null) : null,
-        aoMapIntensity: isWoodBark ? 0.74 : isMossVelvet ? 0.68 : data.name === 'surface' ? 0.58 : data.name === 'soil' ? 0.60 : 0.42,
+        aoMapIntensity: isWoodBark
+          ? 0.74
+          : isMossVelvet || isCattailVelvet
+            ? 0.68
+            : isFlowerDisc || isGrassCulm
+              ? 0.62
+              : isGrassPlume || isGrassSurface
+                ? 0.52
+                : isFlowerStem || isGrassBlade
+                  ? 0.44
+                  : data.name === 'surface'
+                    ? 0.58
+                    : data.name === 'soil'
+                      ? 0.60
+                      : 0.42,
         // Three.js multiplies material.roughness * roughnessMap; keep multiplier at 1.0 when map already stores target roughness.
         roughness: isCartoon
           ? 0.78
@@ -334,19 +377,31 @@ export function createNaturePropAsset(
         emissiveIntensity: isBiolumMushroom ? (data.name === 'petals' ? 0.34 : 0.16) : 0,
         envMapIntensity: isWoodBark
           ? 0.22
-          : isMossVelvet
-            ? 0.10
-            : isLilyPad
-              ? 0.34
-              : data.name === 'surface'
-                ? baseRough < 0.5
-                  ? 0.48
-                  : 0.24
-                : data.name === 'foliage'
-                  ? isDriedLeaf
-                    ? 0.14
-                    : 0.22
-                  : 0.14,
+          : isMossVelvet || isCattailVelvet
+            ? 0.08
+            : isGrassPlume || isGrassSurface
+              ? 0.12
+              : isLilyPad
+                ? 0.34
+                : isFlowerDisc || isGrassCulm
+                  ? 0.16
+                  : isFlowerStem
+                    ? 0.24
+                    : data.name === 'surface'
+                      ? baseRough < 0.5
+                        ? 0.48
+                        : 0.24
+                      : data.name === 'foliage'
+                        ? isDriedLeaf || isVelvetHerbLeaf
+                          ? 0.14
+                          : isGlossyHerbLeaf
+                            ? 0.34
+                            : isGrassBlade
+                              ? variant === 'dry-tuft'
+                                ? 0.14
+                                : 0.22
+                              : 0.22
+                        : 0.14,
         flatShading: isLowPoly || isRetro,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
@@ -355,19 +410,27 @@ export function createNaturePropAsset(
           ? 0.55
           : isWoodBark
             ? 1.32
-            : isMossVelvet
+            : isMossVelvet || isCattailVelvet
               ? 1.28
               : isLilyPad
                 ? 1.18
-                : isDriedLeaf
+                : isFlowerDisc || isGrassCulm
                   ? 1.12
-                  : data.name === 'soil'
-                    ? 1.05
-                    : data.name === 'foliage'
-                      ? 0.96
-                      : data.name === 'petals'
-                        ? 0.68
-                        : 0.92;
+                  : isDriedLeaf
+                    ? 1.12
+                    : isGrassBlade
+                      ? 1.02
+                      : isGrassPlume || isGrassSurface
+                        ? 0.90
+                        : isFlowerStem
+                          ? 0.86
+                          : data.name === 'soil'
+                            ? 1.05
+                            : data.name === 'foliage'
+                              ? 0.96
+                              : data.name === 'petals'
+                                ? 0.76
+                                : 0.92;
         std.normalScale.set(ns, ns);
       }
       material = std;

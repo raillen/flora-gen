@@ -2,8 +2,7 @@ import * as Three from 'three';
 import { clamp } from '../../core/geometry/vector';
 import { samplePeriodicNoise } from '../../core/noise';
 import type { PropTextureSet } from '../../generators/props/nature-prop-mesh';
-import type { PropMeshSlot } from '../../generators/props/rock-generator';
-import type { NaturePropRecipe } from '../../model/assets/nature-prop';
+import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import type { MaterialSlotId, ProceduralSlotPack } from '../vegetation/material-overrides';
 import type { PbrPixelSet } from '../vegetation/pbr-engine';
 
@@ -112,10 +111,6 @@ function scalarToRgba(field: Float32Array, size: number): Uint8ClampedArray {
 }
 
 export type PropSurfaceProfile =
-  | 'rock-granite'
-  | 'rock-strata'
-  | 'rock-smooth'
-  | 'crystal-mineral'
   | 'organic-bark'
   | 'wood-bark-oak'
   | 'wood-bark-birch'
@@ -134,12 +129,26 @@ export type PropSurfaceProfile =
   | 'dried-leaf'
   | 'botanical-leaf'
   | 'petal-velvet'
+  | 'herbaceous-stem'
+  | 'floral-disc'
+  | 'grass-blade'
+  | 'grass-culm'
+  | 'grass-plume'
+  | 'cattail-velvet'
   | 'hand-painted';
 
 export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMeshSlot): PropSurfaceProfile {
   if (recipe.style === 'hand-painted') return 'hand-painted';
   const v = recipe.parameters.variant;
   const sub = recipe.parameters.subType;
+
+  if (recipe.category === 'grasses') {
+    if (slot === 'foliage') return 'grass-blade';
+    if (slot === 'soil') return 'grass-culm';
+    if (slot === 'petals') return 'grass-plume';
+    if (v === 'cattail' && sub !== 'marsh-rush-papyrus') return 'cattail-velvet';
+    return 'grass-plume';
+  }
 
   if (slot === 'petals') {
     if (v === 'mushroom') return 'mushroom-cap';
@@ -157,20 +166,16 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
   }
 
   if (slot === 'soil') {
+    if (recipe.category === 'flowers') return 'herbaceous-stem';
     if (v === 'mushroom') return 'mushroom-stipe';
     if (v === 'fallen-log' || v === 'stump' || v === 'fallen-branch') return 'wood-endgrain';
-    if (v === 'crystal-cluster') return 'rock-granite';
     if (v === 'crop-rows' || v === 'garden-bed') return 'soil';
     if (v === 'leaf-litter') return 'wood-bark-oak';
     return 'organic-bark';
   }
 
   // slot === 'surface'
-  if (v === 'crystal-cluster') return 'crystal-mineral';
-  if (v === 'stratified') return 'rock-strata';
-  if (v === 'pebble' || v === 'river-stone') return 'rock-smooth';
-  if (v === 'boulder' || v === 'mossy-outcrop') return 'rock-granite';
-
+  if (recipe.category === 'flowers') return 'floral-disc';
   if (v === 'fallen-branch') {
     if (sub === 'birch-pale') return 'wood-bark-birch';
     if (sub === 'pine-conifer') return 'wood-bark-pine';
@@ -178,7 +183,7 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
     if (sub === 'bamboo-cane') return 'wood-bamboo';
     return 'wood-bark-oak';
   }
-  if (v === 'fallen-log' || v === 'stump') {
+  if (v === 'fallen-log' || v === 'stump' || v === 'rosemary' || v === 'lavender') {
     return 'wood-bark-oak';
   }
 
@@ -215,15 +220,21 @@ export function generateNaturePropPbrPixels(
   const profile = resolvePropSurfaceProfile(recipe, slot);
   const rough =
     slot === 'soil'
-      ? profile === 'mushroom-stipe'
-        ? clamp(recipe.parameters.surfaceRoughness * 0.92, 0.56, 0.84)
-        : Math.max(0.82, recipe.parameters.surfaceRoughness)
+      ? profile === 'herbaceous-stem'
+        ? clamp(recipe.parameters.surfaceRoughness * 0.86, 0.52, 0.72)
+        : profile === 'grass-culm'
+          ? clamp(recipe.parameters.surfaceRoughness + 0.10, 0.72, 0.92)
+          : profile === 'mushroom-stipe'
+            ? clamp(recipe.parameters.surfaceRoughness * 0.92, 0.56, 0.84)
+            : Math.max(0.82, recipe.parameters.surfaceRoughness)
       : slot === 'petals'
         ? profile === 'mushroom-cap'
           ? clamp(recipe.parameters.surfaceRoughness, 0.34, 0.84)
           : profile === 'bracket-fungus'
             ? 0.84
-            : Math.max(0.76, recipe.parameters.surfaceRoughness + 0.16)
+            : profile === 'grass-plume'
+              ? clamp(recipe.parameters.surfaceRoughness + 0.14, 0.78, 0.95)
+              : Math.max(0.76, recipe.parameters.surfaceRoughness + 0.16)
         : slot === 'foliage'
           ? profile === 'moss-velvet'
             ? 0.92
@@ -231,10 +242,18 @@ export function generateNaturePropPbrPixels(
               ? 0.82
               : profile === 'cactus-skin'
                 ? 0.64
-                : clamp(recipe.parameters.surfaceRoughness * 0.92, 0.44, 0.82)
-          : recipe.parameters.surfaceRoughness;
+                : profile === 'grass-blade'
+                  ? clamp(recipe.parameters.surfaceRoughness * 0.94, 0.50, 0.86)
+                  : clamp(recipe.parameters.surfaceRoughness * 0.92, 0.44, 0.82)
+          : profile === 'cattail-velvet'
+            ? 0.93
+            : profile === 'grass-plume'
+              ? clamp(recipe.parameters.surfaceRoughness + 0.12, 0.76, 0.94)
+              : profile === 'floral-disc'
+                ? clamp(recipe.parameters.surfaceRoughness + 0.18, 0.74, 0.90)
+                : recipe.parameters.surfaceRoughness;
   const subKey = profile.startsWith('wood-') || profile === 'mushroom-cap' ? (recipe.parameters.subType ?? 'default') : 'std';
-  const key = `prop-pbr:v8:${size}:${profile}:${subKey}:${rough.toFixed(2)}`;
+  const key = `prop-pbr:v10:${size}:${profile}:${subKey}:${rough.toFixed(2)}`;
 
   return getCached(key, () => {
     const pixelCount = size * size;
@@ -536,16 +555,130 @@ export function generateNaturePropPbrPixels(
           rVal = clamp(rough - 0.10 + veinMask * 0.18 + (0.5 - fineNet) * 0.10, 0.38, 0.88);
           aoVal = clamp(0.78 + h * 0.22 - lateralVein * 0.08, 0.64, 1);
         } else if (profile === 'petal-velvet') {
-          // Silky velvet longitudinal floral striations radiating base-to-tip with guaranteed matte roughness (>= 0.72)
-          const striation = Math.sin((u * 22 + fbmTile(u, v, 5, 5, 193, 2) * 0.26) * Math.PI * 2) * 0.5 + 0.5;
-          const microVelvet = fbmTile(u, v, 16, 30, 199, 3);
-          h = clamp(striation * 0.46 + microVelvet * 0.54, 0, 1);
-          const shade = 0.90 + (h - 0.5) * 0.14;
-          cr = shade * 1.01;
-          cg = shade * 0.99;
-          cb = shade * 1.00;
-          rVal = clamp(Math.max(0.72, rough) + (0.5 - striation) * 0.08, 0.72, 0.95);
-          aoVal = clamp(0.84 + h * 0.16, 0.72, 1);
+          // Radiating base-to-tip botanical petal venation + soft papillose velvet epidermis with guaranteed matte roughness (>= 0.72)
+          const centerOffset = u - 0.5;
+          const fanU = 0.5 + centerOffset / (0.58 + 0.52 * v);
+          const veinWarp = (fbmTile(u, v, 5, 6, 193, 2) - 0.5) * 0.045;
+          const primaryVeins = Math.pow(0.5 + 0.5 * Math.cos((fanU + veinWarp) * Math.PI * 26), 4);
+          const fineStriations = Math.sin((fanU * 54 + veinWarp * 16) * Math.PI) * 0.5 + 0.5;
+          const microVelvet = fbmTile(u, v, 18, 32, 199, 3);
+          const cellularNap = samplePeriodicNoise(u, v, 64, 64, 203);
+          const baseDepth = smoothstep(0.28, 0.0, v);
+          const veinMask = clamp(primaryVeins * 0.64 + fineStriations * 0.36, 0, 1);
+
+          h = clamp(0.46 + veinMask * 0.28 + (microVelvet - 0.5) * 0.18 + (cellularNap - 0.5) * 0.08, 0, 1);
+          const shade = 0.88 + veinMask * 0.10 + (microVelvet - 0.5) * 0.08 - baseDepth * 0.07;
+          // Warm delicate translucent-feeling tint on raised veins, subtle cool shadow in troughs
+          cr = shade * (1.02 + veinMask * 0.03 - baseDepth * 0.02);
+          cg = shade * (0.99 + veinMask * 0.01);
+          cb = shade * (0.96 - veinMask * 0.03 + baseDepth * 0.02);
+          rVal = clamp(Math.max(0.74, rough) + (0.5 - veinMask) * 0.08 + (0.5 - cellularNap) * 0.05, 0.72, 0.96);
+          aoVal = clamp(0.82 + h * 0.18 - baseDepth * 0.12, 0.66, 1);
+        } else if (profile === 'herbaceous-stem') {
+          // Smooth green herbaceous flower stem epidermis: fine vertical vascular fibers, slight waxy cuticle & subtle pale fuzz
+          const warp = (fbmTile(u, v, 4, 5, 241, 2) - 0.5) * 0.035;
+          const ribs = Math.sin((u + warp) * Math.PI * 28) * 0.5 + 0.5;
+          const vascular = fbmTile(u + warp, v, 24, 5, 251, 3);
+          const fuzz = samplePeriodicNoise(u, v, 64, 18, 257);
+          const mottle = fbmTile(u, v, 7, 7, 263, 2);
+
+          h = clamp(0.48 + (ribs - 0.5) * 0.24 + (vascular - 0.5) * 0.22 + (fuzz - 0.5) * 0.08, 0, 1);
+          const shade = 0.86 + (ribs - 0.5) * 0.10 + (vascular - 0.5) * 0.12 + (mottle - 0.5) * 0.08;
+          cr = shade * (0.97 + (mottle - 0.5) * 0.05);
+          cg = shade * (1.03 + (ribs - 0.5) * 0.04);
+          cb = shade * (0.91 - (mottle - 0.5) * 0.04);
+          rVal = clamp(rough + (0.5 - ribs) * 0.10 + (0.5 - fuzz) * 0.06, 0.48, 0.80);
+          aoVal = clamp(0.76 + h * 0.24, 0.60, 1);
+        } else if (profile === 'floral-disc') {
+          // Concentric phyllotactic seed-disc / pollen-cushion micro-relief for sunflower heads, daisy discs & anthers
+          const dx = (u - 0.5) * 2;
+          const dy = (v - 0.5) * 2;
+          const rad = Math.hypot(dx, dy);
+          const ang = Math.atan2(dy, dx);
+          const warp = (fbmTile(u, v, 8, 8, 379, 2) - 0.5) * 0.14;
+          // Crossing Fibonacci-like spiral parastichies (13 CW + 21 CCW) creating authentic achene pockets
+          const spiralA = Math.sin(ang * 13 + rad * 26 + warp * 8) * 0.5 + 0.5;
+          const spiralB = Math.sin(-ang * 21 + rad * 34 - warp * 8) * 0.5 + 0.5;
+          const achene = Math.pow(clamp(spiralA * spiralB * 1.45, 0, 1), 0.72);
+          const pollenGrain = samplePeriodicNoise(u, v, 58, 58, 389);
+          const ringZone = smoothstep(0.28, 0.78, rad) * (1 - smoothstep(0.86, 1.0, rad));
+
+          h = clamp(0.24 + achene * 0.56 + (pollenGrain - 0.5) * 0.18 + ringZone * 0.08, 0, 1);
+          const pocket = 1 - smoothstep(0.26, 0.68, achene);
+          const shade = 0.62 + h * 0.48 - pocket * 0.18;
+          // Warm golden-amber pollen dust on raised florets, rich dark shadow in achene crevices
+          cr = shade * (1.06 + ringZone * 0.08 - pocket * 0.08);
+          cg = shade * (0.98 + ringZone * 0.04 - pocket * 0.10);
+          cb = shade * (0.82 - ringZone * 0.08 + pocket * 0.04);
+          rVal = clamp(0.76 + pocket * 0.18 + (0.5 - pollenGrain) * 0.08, 0.68, 0.96);
+          aoVal = clamp(0.46 + achene * 0.54 - pocket * 0.14, 0.30, 1);
+        } else if (profile === 'grass-blade') {
+          // Authentic monocot parallel longitudinal venation: crisp pale keel midrib + fine parallel vascular ribs + organic silica micro-mottling
+          const distCenter = Math.abs(u - 0.5) * 2;
+          const warp = (fbmTile(u, v, 3, 6, 421, 2) - 0.5) * 0.025;
+          const midrib = Math.exp(-Math.pow(distCenter / 0.075, 2));
+          const parallelRibs = Math.pow(0.5 + 0.5 * Math.cos((u + warp) * Math.PI * 26), 2.4);
+          const fineFibers = Math.sin((u + warp * 0.6) * Math.PI * 64) * 0.5 + 0.5;
+          const longitudinalMottle = fbmTile(u, v, 6, 12, 433, 3);
+          const silicaGrain = samplePeriodicNoise(u, v, 48, 36, 443);
+          const marginEdge = smoothstep(0.84, 0.99, distCenter);
+
+          const veinMask = clamp(midrib * 0.92 + parallelRibs * 0.46 + fineFibers * 0.14, 0, 1);
+          h = clamp(0.42 + midrib * 0.32 + parallelRibs * 0.22 + (longitudinalMottle - 0.5) * 0.14 + (silicaGrain - 0.5) * 0.06, 0, 1);
+          const shade = 0.84 + veinMask * 0.14 + (longitudinalMottle - 0.5) * 0.14 - marginEdge * 0.06;
+          // Raised midrib & vascular veins lean subtle pale straw-chartreuse; intercostal lamina stays rich & saturated
+          cr = shade * (0.98 + midrib * 0.11 + parallelRibs * 0.04);
+          cg = shade * (1.03 + midrib * 0.08 + parallelRibs * 0.03);
+          cb = shade * (0.92 - midrib * 0.04 + marginEdge * 0.03);
+          rVal = clamp(rough - 0.06 + (1 - parallelRibs) * 0.12 + midrib * 0.10 + (0.5 - silicaGrain) * 0.06, 0.44, 0.90);
+          aoVal = clamp(0.76 + h * 0.24 - (1 - parallelRibs) * 0.08, 0.58, 1);
+        } else if (profile === 'grass-culm') {
+          // Fibrous jointed grass culms & papery dry basal leaf sheaths with longitudinal straw ribs & node rings
+          const warp = (fbmTile(u, v, 4, 6, 457, 2) - 0.5) * 0.035;
+          const strawRibs = Math.pow(0.5 + 0.5 * Math.cos((u + warp) * Math.PI * 30), 2.0);
+          const fiber = fbmTile(u + warp, v, 26, 7, 461, 3);
+          const nodeRing = Math.exp(-Math.pow(((v * 3.0) % 1 - 0.5) / 0.055, 2));
+          const drySpeck = samplePeriodicNoise(u, v, 52, 24, 467);
+
+          h = clamp(0.46 + (strawRibs - 0.5) * 0.30 + (fiber - 0.5) * 0.22 - nodeRing * 0.16 + (drySpeck - 0.5) * 0.08, 0, 1);
+          const shade = 0.78 + (strawRibs - 0.5) * 0.16 + (fiber - 0.5) * 0.16 - nodeRing * 0.16;
+          cr = shade * (1.04 - nodeRing * 0.06);
+          cg = shade * (0.98 - nodeRing * 0.08);
+          cb = shade * (0.86 - nodeRing * 0.04);
+          rVal = clamp(rough + (0.5 - strawRibs) * 0.10 + nodeRing * 0.10 + (0.5 - drySpeck) * 0.06, 0.68, 0.96);
+          aoVal = clamp(0.66 + h * 0.34 - nodeRing * 0.18, 0.44, 1);
+        } else if (profile === 'grass-plume') {
+          // Silky feathery pampas/foxtail barbules & chaff panicle hairs radiating gently upward along v (strictly matte, zero plastic shine)
+          const fanU = 0.5 + (u - 0.5) / (0.64 + 0.46 * v);
+          const warp = (fbmTile(u, v, 6, 8, 479, 2) - 0.5) * 0.055;
+          const silkyBarbules = Math.pow(0.5 + 0.5 * Math.cos((fanU + warp) * Math.PI * 44), 1.8);
+          const fluffCloud = fbmTile(u, v, 14, 18, 487, 3);
+          const fineHair = samplePeriodicNoise(u + warp, v, 72, 36, 491);
+          const baseWarmth = smoothstep(0.32, 0.0, v);
+
+          h = clamp(0.38 + silkyBarbules * 0.34 + (fluffCloud - 0.5) * 0.24 + (fineHair - 0.5) * 0.12, 0, 1);
+          const shade = 0.84 + silkyBarbules * 0.14 + (fluffCloud - 0.5) * 0.12 - baseWarmth * 0.09;
+          cr = shade * (1.03 + baseWarmth * 0.03);
+          cg = shade * (1.00 + baseWarmth * 0.01);
+          cb = shade * (0.94 - baseWarmth * 0.05);
+          rVal = clamp(Math.max(0.78, rough) + (0.5 - silkyBarbules) * 0.10 + (0.5 - fineHair) * 0.06, 0.76, 0.97);
+          aoVal = clamp(0.68 + h * 0.32 - baseWarmth * 0.12, 0.46, 1);
+        } else if (profile === 'cattail-velvet') {
+          // Ultra-dense plush Typha cigar velvet micro-nap: deep fuzzy cellular fuzz, subtle longitudinal seam creases & matte roughness >= 0.88
+          const macroFuzz = fbmTile(u, v, 14, 18, 503, 3);
+          const microNap = ridgedTile(u, v, 38, 42, 509, 3);
+          const velvetPore = samplePeriodicNoise(u, v, 84, 84, 521);
+          const longitudinalPack = Math.sin(u * Math.PI * 24 + (macroFuzz - 0.5) * 3.0) * 0.5 + 0.5;
+
+          h = clamp(0.30 + microNap * 0.42 + macroFuzz * 0.20 + velvetPore * 0.14 + (longitudinalPack - 0.5) * 0.08, 0, 1);
+          const crevice = 1 - smoothstep(0.24, 0.68, h);
+          const shade = 0.64 + h * 0.42 - crevice * 0.12;
+          // Rich warm velvety cocoa-umber depth (eliminates any smooth plastic hotdog sheen!)
+          cr = shade * (1.05 - crevice * 0.08);
+          cg = shade * (0.95 - crevice * 0.10);
+          cb = shade * (0.84 - crevice * 0.06);
+          rVal = clamp(0.89 + crevice * 0.08 + (0.5 - velvetPore) * 0.05, 0.88, 0.99);
+          aoVal = clamp(0.46 + h * 0.54 - crevice * 0.14, 0.30, 1);
         } else if (profile === 'waxy-fruit') {
           const swell = fbmTile(u, v, 4, 4, 211, 3);
           const mottle = fbmTile(u, v, 10, 10, 223, 2);
@@ -558,50 +691,6 @@ export function generateNaturePropPbrPixels(
           cb = shade * 0.98;
           rVal = clamp(rough * 0.86 + (0.5 - swell) * 0.12 + poreDimple * 0.18, 0.22, 0.84);
           aoVal = clamp(0.86 + h * 0.14, 0.74, 1);
-        } else if (profile === 'crystal-mineral') {
-          const stria = Math.sin((v * 26 + fbmTile(u, v, 3, 6, 251, 2) * 0.2) * Math.PI * 2) * 0.5 + 0.5;
-          const internal = fbmTile(u, v, 6, 12, 257, 3);
-          h = clamp(0.52 + (stria - 0.5) * 0.24 + (internal - 0.5) * 0.22, 0, 1);
-          const shade = 0.94 + (internal - 0.5) * 0.10;
-          cr = shade;
-          cg = shade;
-          cb = shade * 1.02;
-          rVal = clamp(rough * 0.72 + (0.5 - stria) * 0.09, 0.12, 0.45);
-          aoVal = clamp(0.88 + h * 0.12, 0.78, 1);
-        } else if (profile === 'rock-granite') {
-          const macro = fbmTile(u, v, 4, 4, 11, 3);
-          const mid = fbmTile(u, v, 12, 12, 43, 3);
-          const speck = samplePeriodicNoise(u, v, 36, 36, 97);
-          const fine = samplePeriodicNoise(u, v, 64, 64, 131);
-          h = clamp(macro * 0.44 + mid * 0.32 + speck * 0.16 + fine * 0.08, 0, 1);
-          const shade = 0.84 + (macro - 0.5) * 0.16 + (mid - 0.5) * 0.10 + (speck - 0.5) * 0.12;
-          cr = shade * 1.01;
-          cg = shade;
-          cb = shade * 0.98;
-          rVal = clamp(rough + (0.5 - speck) * 0.16, 0.30, 0.98);
-          aoVal = clamp(0.62 + h * 0.38, 0.44, 1);
-        } else if (profile === 'rock-strata') {
-          const warp = fbmTile(u, v, 4, 4, 21, 2) * 0.07;
-          const band = Math.sin((v + warp) * Math.PI * 12) * 0.5 + 0.5;
-          const crack = Math.pow(Math.abs(Math.sin((v + warp) * Math.PI * 6)), 0.45);
-          const grain = fbmTile(u, v, 16, 8, 61, 3);
-          h = clamp(band * 0.38 + crack * 0.22 + grain * 0.40, 0, 1);
-          const shade = 0.82 + (band - 0.5) * 0.20 + (grain - 0.5) * 0.10;
-          cr = shade * 1.02;
-          cg = shade * 0.99;
-          cb = shade * 0.95;
-          rVal = clamp(rough + (0.5 - band) * 0.14, 0.35, 0.98);
-          aoVal = clamp(0.58 + h * 0.42, 0.42, 1);
-        } else if (profile === 'rock-smooth') {
-          const swell = fbmTile(u, v, 5, 5, 31, 3);
-          const fine = samplePeriodicNoise(u, v, 28, 28, 73);
-          h = clamp(swell * 0.72 + fine * 0.28, 0, 1);
-          const shade = 0.90 + (h - 0.5) * 0.14;
-          cr = shade;
-          cg = shade;
-          cb = shade;
-          rVal = clamp(rough * 0.85 + (0.5 - swell) * 0.14, 0.22, 0.85);
-          aoVal = clamp(0.84 + h * 0.16, 0.72, 1);
         } else if (profile === 'organic-bark') {
           const warpU = (fbmTile(u, v, 4, 4, 53, 2) - 0.5) * 0.10;
           const ridge = ridgedTile(u + warpU, v, 12, 3, 59, 3);
@@ -662,22 +751,35 @@ export function generateNaturePropPbrPixels(
                 ? 1.65 * scaleK
                 : profile === 'cactus-skin'
                   ? 1.35 * scaleK
-                  : profile === 'mushroom-stipe'
-                    ? 1.15 * scaleK
-                    : profile === 'mushroom-cap' || profile === 'wood-bamboo'
-                      ? 0.92 * scaleK
-                      : profile === 'waxy-fruit' || profile === 'crystal-mineral'
-                        ? 0.68 * scaleK
-                        : profile === 'petal-velvet'
-                          ? 0.88 * scaleK
-                          : 2.15 * scaleK;
+                  : profile === 'floral-disc' || profile === 'cattail-velvet'
+                    ? 2.10 * scaleK
+                    : profile === 'grass-culm'
+                      ? 1.60 * scaleK
+                      : profile === 'grass-blade'
+                        ? 1.38 * scaleK
+                        : profile === 'grass-plume'
+                          ? 1.28 * scaleK
+                          : profile === 'herbaceous-stem'
+                            ? 1.12 * scaleK
+                            : profile === 'mushroom-stipe'
+                              ? 1.15 * scaleK
+                              : profile === 'mushroom-cap' || profile === 'wood-bamboo'
+                                ? 0.92 * scaleK
+                                : profile === 'waxy-fruit'
+                                  ? 0.68 * scaleK
+                                  : profile === 'petal-velvet'
+                                    ? 1.05 * scaleK
+                                    : 2.15 * scaleK;
 
     const wrapNormal =
       profile !== 'wood-endgrain'
       && profile !== 'lily-pad'
       && profile !== 'mushroom-cap'
       && profile !== 'dried-leaf'
-      && profile !== 'botanical-leaf';
+      && profile !== 'botanical-leaf'
+      && profile !== 'petal-velvet'
+      && profile !== 'floral-disc'
+      && profile !== 'grass-plume';
 
     return {
       size,
@@ -740,6 +842,8 @@ export function createNaturePropTextureBundle(
       || profile === 'dried-leaf'
       || profile === 'botanical-leaf'
       || profile === 'petal-velvet'
+      || profile === 'floral-disc'
+      || profile === 'grass-plume'
       || profile === 'bracket-fungus';
 
     const repeat = isCenteredAtlas
@@ -750,10 +854,12 @@ export function createNaturePropTextureBundle(
           || profile === 'wood-bark-driftwood'
           || profile === 'moss-velvet'
           || profile === 'cactus-skin'
+          || profile === 'herbaceous-stem'
+          || profile === 'cattail-velvet'
         ? 2
-        : slot === 'soil' && profile !== 'mushroom-stipe'
-          ? 2
-          : slot === 'surface' && recipe.category === 'rocks'
+        : profile === 'grass-blade' || profile === 'grass-culm'
+          ? 1
+          : slot === 'soil' && profile !== 'mushroom-stipe'
             ? 2
             : 1;
 
