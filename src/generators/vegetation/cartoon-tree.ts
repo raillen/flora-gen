@@ -221,16 +221,18 @@ function generateCartoonConifer(recipe: TreeRecipe) {
   appendOrganicWood(bark, trunkCurve, radius, radius * (species === 'araucaria' ? 0.28 : species === 'sequoia' ? 0.20 : 0.08), detail * 2, detail * 2, woodOpts);
 
   const woodColor = srgbHexToLinear(
-    species === 'sequoia'
-      ? '#944428'
-      : species === 'pine'
-        ? '#9e5c3a'
-        : species === 'araucaria'
-          ? '#7b523b'
-          : '#7a5944',
+    parameters.barkColor
+      ?? (species === 'sequoia'
+        ? '#944428'
+        : species === 'pine'
+          ? '#9e5c3a'
+          : species === 'araucaria'
+            ? '#7b523b'
+            : '#7a5944'),
   );
   const needleHex =
-    parameters.health === 'dry'
+    parameters.leafColor
+    ?? (parameters.health === 'dry'
       ? '#948647'
       : species === 'sequoia'
         ? '#2e6032'
@@ -240,7 +242,7 @@ function generateCartoonConifer(recipe: TreeRecipe) {
             ? '#36683f'
             : species === 'araucaria'
               ? '#2f6134'
-              : '#42783e';
+              : '#42783e');
   const needleColor = srgbHexToLinear(needleHex);
   const stage = parameters.bloomStage ?? 'foliage';
   const hasNeedles = parameters.health !== 'dead' && stage !== 'bare' && (parameters.leafDensity ?? 1) > 0.02;
@@ -397,14 +399,14 @@ function generateCartoonPalm(recipe: TreeRecipe) {
     rootCount: 5,
   });
 
-  const woodColor = srgbHexToLinear(isCoconut ? '#9c8568' : '#a89b87');
+  const woodColor = srgbHexToLinear(parameters.barkColor ?? (isCoconut ? '#9c8568' : '#a89b87'));
   for (let i = 0; i < bark.colors.length; i++) {
     bark.colors[i] = bark.colors[i]! * woodColor[i % 3]!;
   }
 
   const apex = sampleCubicBezier(trunkCurve, 1);
   const leafColor = srgbHexToLinear(
-    parameters.health === 'dry' ? '#a69649' : isCoconut ? '#5ca23d' : '#438f3a',
+    parameters.leafColor ?? (parameters.health === 'dry' ? '#a69649' : isCoconut ? '#5ca23d' : '#438f3a'),
   );
 
   // Stylized coconuts tucked beneath coconut crown, or smooth green crownshaft on royal palm
@@ -492,7 +494,7 @@ function generateCartoonBonsai(recipe: TreeRecipe) {
 
   const spread = parameters.crownWidth * (parameters.branchSpread ?? 1);
   const leafColor = srgbHexToLinear(
-    parameters.health === 'dry' ? '#9e8d47' : parameters.season === 'autumn' ? '#cf7734' : '#407c3c',
+    parameters.leafColor ?? (parameters.health === 'dry' ? '#9e8d47' : parameters.season === 'autumn' ? '#cf7734' : '#407c3c'),
   );
   const stage = parameters.bloomStage ?? 'foliage';
   const hasLeaves = parameters.health !== 'dead' && stage !== 'bare' && (parameters.leafDensity ?? 1) > 0.02;
@@ -528,7 +530,7 @@ function generateCartoonBonsai(recipe: TreeRecipe) {
     }
   }
 
-  const woodColor = srgbHexToLinear('#7d6148');
+  const woodColor = srgbHexToLinear(parameters.barkColor ?? '#7d6148');
   for (let i = 0; i < bark.colors.length; i++) {
     bark.colors[i] = bark.colors[i]! * woodColor[i % 3]!;
   }
@@ -587,23 +589,24 @@ export function generateCartoonTree(recipe: TreeRecipe) {
   appendOrganicWood(bark, trunkCurve, radius, radius * (parameters.species === 'baobab' ? 0.36 : 0.13), detail * 2, detail * 2, wood);
 
   const woodColor = srgbHexToLinear(
-    parameters.ornamental === 'cherry'
-      ? '#6b4238'
-      : parameters.ornamental === 'paineira'
-        ? '#7f8368'
-        : parameters.species === 'birch'
-          ? '#c6b99a'
-          : parameters.species === 'baobab'
-            ? '#9b8b7a'
-            : parameters.species === 'eucalyptus'
-              ? '#c4c0a8'
-              : parameters.species === 'jabuticaba'
-                ? '#b38366'
-                : parameters.species === 'banyan'
-                  ? '#8a7e6e'
-                  : parameters.species === 'jatoba'
-                    ? '#664a37'
-                    : '#aa7447',
+    parameters.barkColor
+      ?? (parameters.ornamental === 'cherry'
+        ? '#6b4238'
+        : parameters.ornamental === 'paineira'
+          ? '#7f8368'
+          : parameters.species === 'birch'
+            ? '#c6b99a'
+            : parameters.species === 'baobab'
+              ? '#9b8b7a'
+              : parameters.species === 'eucalyptus'
+                ? '#c4c0a8'
+                : parameters.species === 'jabuticaba'
+                  ? '#b38366'
+                  : parameters.species === 'banyan'
+                    ? '#8a7e6e'
+                    : parameters.species === 'jatoba'
+                      ? '#664a37'
+                      : '#aa7447'),
   );
   const leafColor = srgbHexToLinear(
     parameters.leafColor

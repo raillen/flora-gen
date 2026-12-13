@@ -66,8 +66,8 @@ function buildTreePrototype(
 ): CachedPrototype {
   const base = createTreeRecipe(asset.species, `MAP-TREE-${asset.ornamental ?? asset.species}`);
   const preset = treePresets[asset.species];
-  const effectiveLod: AssetLod = lod === 0 ? 1 : 2;
   const isOrnamental = asset.ornamental && (ornamentalPresets as readonly string[]).includes(asset.ornamental);
+  const effectiveLod: AssetLod = isOrnamental ? Math.min(lod, 1) as AssetLod : lod === 0 ? 1 : 2;
   const recipe: TreeRecipe = parseTreeRecipe({
     ...base,
     generatorVersion: 10,
@@ -82,8 +82,9 @@ function buildTreePrototype(
         ? {
             ornamental: asset.ornamental,
             bloomStage: 'bloom' as const,
-            flowerModel: lod === 0 ? ('corolla' as const) : ('cards' as const),
+            flowerModel: lod === 0 ? ('corolla' as const) : ('baked' as const),
             flowerDensity: 1,
+            flowerScale: 1.32,
           }
         : {}),
     },

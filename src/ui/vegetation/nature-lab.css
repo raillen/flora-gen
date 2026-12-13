@@ -144,6 +144,8 @@ body {
   color: var(--fg-text);
   font-size: 0.92rem;
   letter-spacing: -0.015em;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nature-brand-mark {
@@ -2179,6 +2181,26 @@ body {
   .history-pill {
     display: none;
   }
+  .viewport-hud {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .viewport-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .nature-category-control select {
+    max-width: 196px;
+    text-overflow: ellipsis;
+  }
+  .shader-popover {
+    max-width: calc(100vw - 24px);
+  }
   .nature-inspector-open {
     display: inline-flex;
   }
@@ -2202,8 +2224,12 @@ body {
     transform: translateX(0);
   }
   .viewport-dock {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
     flex-direction: column;
     align-items: stretch;
+    gap: 6px;
   }
   .viewport-toolbar {
     justify-content: center;
@@ -2214,6 +2240,91 @@ body {
   .flora-ar-grid,
   .flora-ms-maps-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .viewport-hud {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .viewport-identity {
+    justify-content: flex-start;
+  }
+  .nature-brand {
+    height: 34px;
+    padding: 0 10px 0 6px;
+    font-size: 0.84rem;
+    gap: 6px;
+  }
+  .viewport-controls {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .nature-category-control {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .nature-category-control select {
+    width: 100%;
+    max-width: none;
+    height: 34px;
+    padding: 0 24px 0 9px;
+    font-size: 0.76rem;
+  }
+  .nature-category-control i {
+    right: 8px;
+    font-size: 11px;
+  }
+  .studio-style-button {
+    height: 34px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .studio-style-button .ph-caret-down {
+    display: none;
+  }
+  .viewport-controls .studio-icon-button {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+  .nature-inspector-open {
+    height: 34px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .shader-popover {
+    position: fixed;
+    top: 94px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+  }
+  .tree-status-toast {
+    top: 96px;
+    font-size: 0.74rem;
+    padding: 7px 12px;
+  }
+  .viewport-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  .viewport-actions .studio-button {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 0.76rem;
   }
 }
 
@@ -2378,3 +2489,50 @@ body {
   cursor: grab;
 }
 
+/* Curated Botanical Palettes (FG-039) */
+.botanical-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.botanical-palette-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.botanical-palette-btn:hover {
+  border-color: var(--fg-accent);
+  background: var(--fg-surface-muted);
+}
+
+.botanical-palette-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.botanical-palette-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  flex-shrink: 0;
+}
+
+.botanical-palette-name {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+}

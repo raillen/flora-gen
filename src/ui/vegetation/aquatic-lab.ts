@@ -14,6 +14,7 @@ import {
 import type { AquaticRecipe } from '../../model/assets/aquatic';
 import { maximumPondPlants, maximumPondTriangles, parseAquaticLayout } from '../../model/assets/aquatic-layout';
 import { createRecipeHistory } from '../../model/assets/history';
+import { formatMigrationStatus, migrateAndParseAquaticRecipe } from '../../model/assets/recipe-schema';
 import {
   createPondAppearance,
   pondDefaults,
@@ -828,10 +829,11 @@ export async function startAquaticLab(): Promise<void> {
 
   bindRecipeImport(
     requireControl<HTMLInputElement>('aquatic-import'),
-    parseAquaticRecipe,
+    migrateAndParseAquaticRecipe,
     next => {
       live.cancel();
-      render(next);
+      render(next.recipe);
+      setNatureStatus(status, formatMigrationStatus(next));
     },
     message => setNatureStatus(status, message, true),
   );

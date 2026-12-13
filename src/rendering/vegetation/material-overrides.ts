@@ -501,7 +501,7 @@ export class MaterialOverrideManager {
         }
 
         if (adj.tintColor.toLowerCase() !== def.tintColor.toLowerCase()) {
-          material.color.set(adj.tintColor);
+          material.color.set(adj.tintColor).convertSRGBToLinear();
         } else {
           material.color.setHex(baseline.colorHex);
         }
@@ -530,6 +530,68 @@ export class MaterialOverrideManager {
         material.needsUpdate = true;
       }
     });
+  }
+
+  /**
+   * Swaps freshly generated procedural PBR textures and optional roughness directly onto
+   * existing meshes in place without rebuilding any BufferGeometry or PlantGraph (FG-039).
+   */
+  refreshProceduralMaterialsLive(
+    group: Three.Object3D,
+    nextPacks: Partial<Record<MaterialSlotId, ProceduralSlotPack>>,
+    roughnessBySlot?: Partial<Record<MaterialSlotId, number>>,
+  ): boolean {
+    let updatedAny = false;
+    group.traverse(object => {
+      if (!(object instanceof Three.Mesh)) return;
+      const slotId = resolveMeshSlotId(object.name);
+      if (!slotId) return;
+      const pack = nextPacks[slotId];
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!(material instanceof Three.MeshStandardMaterial)) continue;
+
+        let baseline = this.baselines.get(material);
+        if (!baseline) {
+          baseline = {
+            map: material.map,
+            normalMap: material.normalMap,
+            roughnessMap: material.roughnessMap,
+            aoMap: material.aoMap,
+            aoMapIntensity: material.aoMapIntensity,
+            colorHex: material.color.getHex(),
+            roughness: material.roughness,
+            metalness: material.metalness,
+            normalScaleX: material.normalScale.x,
+            normalScaleY: material.normalScale.y,
+          };
+          this.baselines.set(material, baseline);
+        }
+
+        if (pack && baseline.map) {
+          baseline.map = pack.textures.albedo;
+          if (baseline.normalMap) baseline.normalMap = pack.textures.normal;
+          if (baseline.roughnessMap) baseline.roughnessMap = pack.textures.roughness;
+          if (baseline.aoMap) baseline.aoMap = pack.textures.ao;
+          if (object.customDepthMaterial instanceof Three.MeshDepthMaterial && object.customDepthMaterial.map) {
+            object.customDepthMaterial.map = pack.textures.albedo;
+            object.customDepthMaterial.needsUpdate = true;
+          }
+          updatedAny = true;
+        }
+
+        const nextRoughness = roughnessBySlot?.[slotId];
+        if (nextRoughness !== undefined) {
+          baseline.roughness = nextRoughness;
+          updatedAny = true;
+        }
+      }
+    });
+
+    if (updatedAny) {
+      this.applyToGroup(group, nextPacks);
+    }
+    return updatedAny;
   }
 
   dispose(): void {

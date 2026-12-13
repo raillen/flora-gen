@@ -3,6 +3,13 @@ import { downloadBlob } from '../../export/download';
 import { generateShrubAsset } from '../../generators/vegetation/shrub-asset';
 import { createParameterLockStore, createRecipeHistory } from '../../model/assets/history';
 import {
+  BOTANICAL_PALETTES,
+  applyPaletteToShrubRecipe,
+  findBotanicalPalette,
+  isAppearanceOnlyShrubChange,
+} from '../../model/assets/palette-library';
+import { formatMigrationStatus, migrateAndParseShrubRecipe } from '../../model/assets/recipe-schema';
+import {
   boxwoodDefaults,
   boxwoodFields,
   createBotanicalShrubRecipe,
@@ -53,6 +60,7 @@ import {
   createShaderPopoverMarkup,
   formatMeshEstimateKb,
   generateNatureSeed,
+  registerGlobalStageProfiler,
   requireControl,
   setNatureStatus,
   syncShaderPopoverSelection,
@@ -424,6 +432,27 @@ function createShrubLabMarkup(): string {
 
           <details class="nature-card" open>
             <summary class="nature-card-head">
+              <span>Paletas Botânicas</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="botanical-palette-grid">
+                ${BOTANICAL_PALETTES.map(
+                  palette => `<button type="button" class="botanical-palette-btn" data-botanical-palette="${palette.id}" title="${palette.description}">
+                    <span class="botanical-palette-swatches" aria-hidden="true">
+                      <span class="botanical-palette-dot" style="background:${palette.barkColor};"></span>
+                      <span class="botanical-palette-dot" style="background:${palette.leafColor};"></span>
+                      <span class="botanical-palette-dot" style="background:${palette.flowerColor};"></span>
+                    </span>
+                    <span class="botanical-palette-name">${palette.name}</span>
+                  </button>`,
+                ).join('')}
+              </div>
+            </div>
+          </details>
+
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
               <span>Cores Botânicas</span>
               <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
             </summary>
@@ -663,9 +692,9 @@ export function mountShrubLab(root: HTMLElement): void {
     onTriggerImportFile: () => requireControl<HTMLInputElement>('shrub-import').click(),
     onImportJsonText: text => {
       try {
-        const parsed = parseShrubRecipe(JSON.parse(text) as unknown);
-        render(parsed, false, true);
-        setNatureStatus(status, 'Receita JSON importada com sucesso.');
+        const migrated = migrateAndParseShrubRecipe(JSON.parse(text) as unknown);
+        render(migrated.recipe, false, true);
+        setNatureStatus(status, formatMigrationStatus(migrated));
       } catch (error) {
         setNatureStatus(status, error instanceof Error ? error.message : 'JSON de receita inválido.', true);
       }
@@ -855,12 +884,47 @@ export function mountShrubLab(root: HTMLElement): void {
     });
   }
 
+  const profiler = registerGlobalStageProfiler();
+
   function render(target: ShrubRecipe, preserveCamera = false, pushHistory = true): void {
     try {
-      const validated = parseShrubRecipe(target);
+      const scenario = `shrub:${target.parameters.type}:v${target.generatorVersion}:lod${target.lod}:${target.style}`;
+      const validated = profiler.measure(scenario, 'validate', () => parseShrubRecipe(target));
 
-      const next = generateShrubAsset(validated, materialProvider);
-      const bundle = createShrubPbrBundle(validated, overrides.getResolution());
+      // FG-039: Update surface roughness live without rebuilding shrub geometry when colors are unchanged.
+      const onlyRoughnessChanged =
+        asset !== undefined
+        && isAppearanceOnlyShrubChange(recipe, validated)
+        && recipe.parameters.leafColor === validated.parameters.leafColor
+        && recipe.parameters.barkColor === validated.parameters.barkColor
+        && recipe.parameters.flowerColor === validated.parameters.flowerColor
+        && recipe.parameters.foliageTranslucency === validated.parameters.foliageTranslucency
+        && validated.parameters.surfaceRoughness !== undefined;
+
+      if (asset && onlyRoughnessChanged) {
+        const liveAsset = asset;
+        const nextRoughness = validated.parameters.surfaceRoughness!;
+        profiler.measure(scenario, 'appearance-only', () => {
+          overrides.refreshProceduralMaterialsLive(liveAsset.group, currentPacks, {
+            bark: nextRoughness,
+            foliage: nextRoughness,
+            flowers: nextRoughness,
+          });
+          recipe = validated;
+          syncForm(recipe);
+          viewport.redraw();
+          if (pushHistory) history.push(recipe);
+          workspace.updateHistoryButtons(history.canUndo(), history.canRedo());
+        });
+        return;
+      }
+
+      const next = profiler.measure(scenario, 'geometry', () =>
+        generateShrubAsset(validated, materialProvider),
+      );
+      const bundle = profiler.measure(scenario, 'materials', () =>
+        createShrubPbrBundle(validated, overrides.getResolution()),
+      );
 
       disposeCurrentPacks();
       currentBundle = bundle;
@@ -936,6 +1000,20 @@ export function mountShrubLab(root: HTMLElement): void {
   appearanceFlowerClearBtn.addEventListener('click', resetShrubFlowerColor);
 
   form.addEventListener('click', event => {
+    const paletteBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-botanical-palette]');
+    if (paletteBtn?.dataset.botanicalPalette) {
+      const palette = findBotanicalPalette(paletteBtn.dataset.botanicalPalette);
+      if (!palette) return;
+      hasCustomBarkColor = true;
+      leafColorInput.value = palette.leafColor;
+      barkColorInput.value = palette.barkColor;
+      syncShrubFlowerInputs(palette.flowerColor);
+      numberControl('shrub-surfaceRoughness').value = String(palette.surfaceRoughness);
+      render(applyPaletteToShrubRecipe(recipe, palette), true, true);
+      setNatureStatus(status, `Paleta "${palette.name}" aplicada ao arbusto.`);
+      return;
+    }
+
     const swatch = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-swatch-group]');
     if (!swatch) return;
     const hex = swatch.dataset.swatchColor!;
@@ -1024,10 +1102,10 @@ export function mountShrubLab(root: HTMLElement): void {
   });
   bindRecipeImport(
     requireControl<HTMLInputElement>('shrub-import'),
-    parseShrubRecipe,
+    migrateAndParseShrubRecipe,
     imported => {
-      render(imported, false, true);
-      setNatureStatus(status, 'Receita JSON importada.');
+      render(imported.recipe, false, true);
+      setNatureStatus(status, formatMigrationStatus(imported));
     },
     message => setNatureStatus(status, message, true),
   );

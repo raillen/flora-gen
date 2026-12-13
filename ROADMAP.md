@@ -57,18 +57,24 @@
 - [x] Concluir **Etapa 5 do Gauntlet Loop Visual — `Aquáticas (7)` (`?props=aquatic`)** (finalizando 100% do Gauntlet Loop Visual em todas as 9 categorias) e implementar + validar em Gauntlet WebGL (Rodadas 1 e 2) o **Grupo 5 — Verduras, legumes e hortaliças complementares (+6 modelos / 18 variedades em `?props=vegetables`, expandindo `Verduras e Legumes (13)` para 39 variedades com catálogo em 2 seções e filtros `Todas (13)`, `Horta Clássica (7)` e `Hortaliças Complementares (6)`)**, elevando o catálogo total do estúdio para **107 modelos em 9 categorias** (62 props orgânicos em 6 categorias): revisão visual e calibração especular/linear de todas as 7 aquáticas (`aquatic.ts`, `aquatic-asset.ts`, `tree-viewport.ts`, `aquatic-composition.ts`, incluindo redução de `Pinheirinho-d’água` de 176k para ~10k tris e remoção de reflexo esbranquiçado nas folhas flutuantes), novo gerador puro `src/generators/props/vegetable-complement.ts`, 2 novos perfis PBR 5-canais (`tuber-bark` e `artichoke-bract`), regressões em `tests/nature-props.test.ts` e `tests/vegetation-lab-contract.test.ts` (145/145) e inspeção WebGL em Chromium (`0` erros de console).
 - [x] Remover todos os estilos visuais e shaders extras em todas as 9 categorias, mantendo exclusivamente **`PBR Estúdio`** (`faceted`/`stylized`/`standard`) e **`Cartoon Cozy`** (`cartoon`): removidos `Low-Poly Facetado`, `Pintado à Mão`, `Toon Fantasia`, `Voxel`, `Retrô PS1` e os shaders `Toon`, `Comic`, `Argila`, `Blueprint` e `Holograma`, além da exclusão de `src/generators/vegetation/style-geometry.ts` e de todo código morto de voxelização, cel-shading, dithering retrô e texturas painterly (`vegetation-style.ts`, `settings.ts`, `pond-settings.ts`, `shaders.ts`, `materials.ts`, `pbr-engine.ts`, `prop-pbr.ts`, `vegetation-style-material.ts`, `aquatic-composition.ts`, `aquatic-water.ts`, `pond-effects.ts` e laboratórios `tree-lab.ts`, `shrub-lab.ts`, `prop-lab.ts`, `aquatic-lab.ts`).
 - [x] Implementar e validar em WebGL o **Grupo 8 — Modo de Montar Mapa (`?props=composer`)** (`src/model/assets/biome-composer.ts`, `src/rendering/vegetation/{map-ground,map-scene,map-viewport}.ts`, `src/ui/vegetation/map-lab.ts`, `tests/biome-composer.test.ts`): compositor 3D interativo de mapas exclusivamente botânicos com os 4 biomas (`Jardim Florido`, `Horta e Lavoura` com canteiros cultivados, `Pomar Composto` e `Floresta Multi-espécies`), terreno orgânico procedural com canteiros em relevo, ferramentas de orbitar/selecionar, arrastar no solo e plantar clicando no terreno, paleta filtrável de todas as 8 categorias plantáveis, outliner com posição/rotação/escala/duplicação, Undo/Redo, vento ao vivo, estilos `PBR Estúdio` e `Cartoon Cozy` e exportação completa em GLB/OBJ/HTML/JSON.
+- [x] Implementar e validar os bounded checks **FG-013, FG-014, FG-015, FG-016, FG-017, FG-039, FG-056 e FG-066**: schema de receitas versionado (`schemaVersion: 2`) com serialização canônica e migrações automáticas de receitas/estilos legados (`src/model/assets/recipe-schema.ts`), PRNG determinístico com sub-seeds isoladas por estágio e IDs hierárquicos (`src/core/random.ts`), `PlantGraph` puro independente de Three.js (`src/core/botany/plant-graph.ts`) com adapters para árvores V1–V10 e arbustos V1–V3 (`src/generators/vegetation/plant-graph-adapters.ts`), biblioteca curada de 6 paletas botânicas (`src/model/assets/palette-library.ts`) com atualização de cor/rugosidade em tempo real sem rebuild estrutural (`refreshProceduralMaterialsLive` em `material-overrides.ts`), profiler por estágio com p50/p95 e exportação CSV/JSON (`src/core/telemetry/stage-profiler.ts`), validador estrutural estrito glTF 2.0/GLB + round-trip real com `GLTFLoader` (`src/export/glb-validator.ts`, `tests/asset-glb.test.ts`) e revisão artística WebGL de `PBR Estúdio` e `Cartoon Cozy` (incluindo calibração sRGB→linear de `Cartoon Cozy`, floração das ornamentais em `Montar Mapa` e HUD mobile sem overflow em `390px`/`768px`/`1440px`, validado com 159/159 testes e 0 erros de console).
 - [ ] Aprovar a publicação pelo workflow de Pages.
 
 ## Plano mestre de evolução procedural
 
 O [relatório mestre](docs/pesquisa/relatorio.md) e sua [versão HTML](docs/pesquisa/relatorio.html) consolidam 92 melhorias `FG-*`, arquitetura botânica, UI, materiais, LOD, exportação e benchmarks. Ele é pesquisa e direção; o status real permanece neste roadmap.
 
+Bounded checks concluídos:
+
+- [x] **P0 — FG-013**: aprovação artística dos dois estilos ativos (`PBR Estúdio` e `Cartoon Cozy`) por categoria em Chromium WebGL, incluindo correção de cores lineares em `Cartoon Cozy`, floração em `Montar Mapa` e responsividade em `390px`/`768px`/`1440px`.
+- [x] **P1 — FG-014/FG-015/FG-016/FG-017**: schema `schemaVersion: 2` com migrações legadas (`recipe-schema.ts`), sub-seeds por estágio (`random.ts`), `PlantGraph` puro (`plant-graph.ts`) e adapters de árvores/arbustos (`plant-graph-adapters.ts`).
+- [x] **P1 — FG-039/FG-056**: paletas botânicas sem rebuild estrutural (`palette-library.ts`, `refreshProceduralMaterialsLive`) e instrumentação p50/p95 por estágio (`stage-profiler.ts`).
+- [x] **P1 — FG-066**: GLB validado estruturalmente (`glb-validator.ts`) e reimportado via `GLTFLoader` preservando malhas, materiais, texturas, bounds e pivô (`tests/asset-glb.test.ts`).
+
 Próximos bounded checks, em ordem:
 
-- **P0 — FG-013**: aprovação artística dos dois estilos ativos (`PBR Estúdio` e `Cartoon Cozy`) por categoria.
-- **P1 — FG-014/FG-015/FG-016/FG-017**: schema/migrações, sub-seeds, `PlantGraph` e adapters dos geradores legados.
-- **P1 — FG-039/FG-056**: paletas sem rebuild estrutural e instrumentação p50/p95 por estágio.
-- **P1 — FG-066**: GLB passa no validador, reimporta no Three.js/Blender e preserva materiais, texturas, bounds e pivô.
+- **P2 — FG-018/FG-024**: instanciamento unificado de órgãos sobre `PlantGraph` (`OrganAnchor`) e fusão adaptativa de malhas por LOD.
+- **P2 — FG-057/FG-067**: benchmark automatizado multi-cenário com orçamento de geração e validação externa em Blender/glTF Validator CLI.
 
 Decisão atual de interface: o menu de ângulos foi removido por solicitação de produto, embora o relatório ainda liste vistas no HUD. A navegação de vegetação usa dropdown; o inspetor mobile é gaveta lateral direita.
 
@@ -99,7 +105,7 @@ As mudanças entregues estão no [changelog](CHANGELOG.md).
 
 - [x] Contrato de asset, PRNG determinístico e receitas versionadas para árvores, arbustos, aquáticas e flora/lavoura, validados por testes e importação.
 - [x] Conectores e superfícies de suporte para compor conjuntos botânicos (jardins, hortas, pomares e florestas) em cena (`?props=composer` com `biome-composer.ts`, `map-ground.ts`, `map-scene.ts` e `map-viewport.ts`).
-- [ ] Baseline visual, testes de geometria, LOD, desempenho e exportação.
+- [x] Baseline visual, testes de geometria, LOD, desempenho e exportação (159/159 testes automatizados incluindo `PlantGraph`, profiler p50/p95 por estágio, validação estrutural glTF 2.0 + round-trip `GLTFLoader` e verificação WebGL em Chromium para `PBR Estúdio` e `Cartoon Cozy`).
 
 ### P0 — Flora essencial (concluído)
 

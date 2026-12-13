@@ -13,7 +13,6 @@ import {
   duplicateMapPlacement,
   generateBiomePlacements,
   normalizeMapRotation,
-  parseMapCompositionRecipe,
   removeMapPlacement,
   updateMapPlacement,
 } from '../../model/assets/biome-composer';
@@ -27,6 +26,7 @@ import type {
   MapStyle,
 } from '../../model/assets/biome-composer';
 import { createRecipeHistory } from '../../model/assets/history';
+import { formatMigrationStatus, migrateAndParseMapCompositionRecipe } from '../../model/assets/recipe-schema';
 import { styleNames } from '../../model/assets/vegetation-style';
 import type { StudioBackdropId } from '../../rendering/studio-presets';
 import { createMapViewport } from '../../rendering/vegetation/map-viewport';
@@ -1044,10 +1044,14 @@ export function startMapLab(): void {
 
   bindRecipeImport(
     importFileInput,
-    parseMapCompositionRecipe,
+    migrateAndParseMapCompositionRecipe,
     imported => {
-      applyRecipe(imported, { frameCamera: true });
-      showStatus(`Mapa importado (${imported.placements.length} plantas).`);
+      applyRecipe(imported.recipe, { frameCamera: true });
+      showStatus(
+        imported.migrated
+          ? `${formatMigrationStatus(imported)} (${imported.recipe.placements.length} plantas).`
+          : `Mapa importado (${imported.recipe.placements.length} plantas).`,
+      );
     },
     message => showStatus(message, true),
   );

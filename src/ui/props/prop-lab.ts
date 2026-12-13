@@ -3,12 +3,12 @@ import { downloadBlob } from '../../export/download';
 import { createNaturePropAsset } from '../../generators/props/nature-prop-mesh';
 import type { NaturePropAsset } from '../../generators/props/nature-prop-mesh';
 import { createParameterLockStore, createRecipeHistory } from '../../model/assets/history';
+import { formatMigrationStatus, migrateAndParseNaturePropRecipe } from '../../model/assets/recipe-schema';
 import {
   NATURE_PROP_CATEGORY_META,
   NATURE_PROP_PRESETS,
   createNaturePropRecipe,
   getNaturePropSubtypes,
-  parseNaturePropRecipe,
 } from '../../model/assets/nature-prop';
 import type {
   NaturePropCategory,
@@ -41,6 +41,7 @@ import {
   createShaderPopoverMarkup,
   formatMeshEstimateKb,
   generateNatureSeed,
+  registerGlobalStageProfiler,
   requireControl,
   setNatureStatus,
   syncShaderPopoverSelection,
@@ -743,13 +744,20 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
     return snapshots;
   }
 
+  const profiler = registerGlobalStageProfiler();
+
   function rebuildProp(fitCamera = false, recordHistory = true): void {
     const startMs = performance.now();
     try {
+      const scenario = `prop:${recipe.category}:${recipe.parameters.variant}:lod${recipe.lod}:${recipe.style}`;
       const previousBundle = activeBundle;
       const allSlots: PropMeshSlot[] = ['surface', 'foliage', 'petals', 'soil'];
-      const nextBundle = createNaturePropTextureBundle(recipe, allSlots, pbrResolution);
-      const nextAsset = createNaturePropAsset(recipe, slot => nextBundle.getTextureSet(slot));
+      const nextBundle = profiler.measure(scenario, 'materials', () =>
+        createNaturePropTextureBundle(recipe, allSlots, pbrResolution),
+      );
+      const nextAsset = profiler.measure(scenario, 'geometry', () =>
+        createNaturePropAsset(recipe, slot => nextBundle.getTextureSet(slot)),
+      );
       activeBundle = nextBundle;
       activeAsset = nextAsset;
       overrides.applyToGroup(nextAsset.group, nextBundle.packsBySlot);
@@ -833,7 +841,8 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
     },
     onImportJsonText: text => {
       try {
-        const parsed = parseNaturePropRecipe(JSON.parse(text) as unknown);
+        const migrated = migrateAndParseNaturePropRecipe(JSON.parse(text) as unknown);
+        const parsed = migrated.recipe;
         if (parsed.category !== category) {
           window.location.assign(`?props=${encodeURIComponent(parsed.category)}`);
           return;
@@ -841,6 +850,7 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
         recipe = parsed;
         syncFormFromRecipe();
         rebuildProp(true, true);
+        setNatureStatus(status, formatMigrationStatus(migrated));
         archiveModal.close();
       } catch (error) {
         setNatureStatus(status, error instanceof Error ? error.message : 'JSON inválido.', true);
@@ -1040,11 +1050,12 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
 
   bindRecipeImport(
     requireControl<HTMLInputElement>('prop-import-file'),
-    parseNaturePropRecipe,
+    migrateAndParseNaturePropRecipe,
     imported => {
-      recipe = imported;
+      recipe = imported.recipe;
       syncFormFromRecipe();
       rebuildProp(true, true);
+      setNatureStatus(status, formatMigrationStatus(imported));
     },
     msg => setNatureStatus(status, msg, true),
   );

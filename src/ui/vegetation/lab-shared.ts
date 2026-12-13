@@ -1,9 +1,24 @@
 import './nature-lab.css';
+import { sharedStageProfiler } from '../../core/telemetry/stage-profiler';
+import type { StageProfiler } from '../../core/telemetry/stage-profiler';
 import type { ParameterLockStore } from '../../model/assets/history';
 import { STUDIO_BACKDROP_PRESETS } from '../../rendering/studio-presets';
 import type { StudioBackdropId } from '../../rendering/studio-presets';
 import type { createTreeViewport } from '../../rendering/vegetation/tree-viewport';
 import { elementById } from '../elements';
+
+declare global {
+  interface Window {
+    __floraGenProfiler?: StageProfiler;
+  }
+}
+
+export function registerGlobalStageProfiler(): StageProfiler {
+  if (typeof window !== 'undefined') {
+    window.__floraGenProfiler = sharedStageProfiler;
+  }
+  return sharedStageProfiler;
+}
 
 let toastHideTimer: number | undefined;
 

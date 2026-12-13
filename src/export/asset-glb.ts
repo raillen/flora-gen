@@ -1,20 +1,42 @@
 import type { DataTexture, Group } from 'three';
 import * as Three from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { validateGlbBuffer } from './glb-validator';
 
 export function serializeGlb(group: Group): Promise<ArrayBuffer> {
   group.updateMatrixWorld(true);
+  ensureUv2Attributes(group);
   const restoreTextures = prepareGlbTextures(group);
   return new Promise<ArrayBuffer>((resolve, reject) => {
     try {
       new GLTFExporter().parse(group, result => {
-        if (result instanceof ArrayBuffer) resolve(result);
-        else reject(new Error('O exportador não retornou um arquivo GLB.'));
+        if (!(result instanceof ArrayBuffer)) {
+          reject(new Error('O exportador não retornou um arquivo GLB.'));
+          return;
+        }
+        const report = validateGlbBuffer(result);
+        if (!report.valid) {
+          reject(new Error(`GLB inválido: ${report.errors[0] ?? 'estrutura glTF inconsistente.'}`));
+          return;
+        }
+        resolve(result);
       }, { binary: true, onlyVisible: true });
     } catch (error) {
       reject(error instanceof Error ? error : new Error('Falha ao exportar GLB.'));
     }
   }).finally(restoreTextures);
+}
+
+function ensureUv2Attributes(group: Group): void {
+  group.traverse(object => {
+    if (!(object instanceof Three.Mesh)) return;
+    const geometry = object.geometry as Three.BufferGeometry | undefined;
+    if (!geometry) return;
+    const uv = geometry.getAttribute('uv');
+    if (uv && !geometry.getAttribute('uv2')) {
+      geometry.setAttribute('uv2', uv);
+    }
+  });
 }
 
 /** GLTFExporter r128 exige Uint8ClampedArray para rasterizar DataTexture via ImageData. */

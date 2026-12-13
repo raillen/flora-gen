@@ -247,17 +247,8 @@ export function populateTreeV3(
     const map = isSolidStyle || isCorolla || isPedicel ? undefined : createTexture?.(data.name as 'bark' | 'foliage' | 'flowers');
     const customRoughness = recipe.parameters.surfaceRoughness;
 
-    let baseColor = isSolidStyle || map || isCorolla || isPedicel ? '#ffffff' : isFoliageCard ? '#5d8a3f' : '#6c513b';
-    let useVertexColors = true;
-    if (isSolidStyle) {
-      if (data.name === 'bark' && recipe.parameters.barkColor) {
-        baseColor = recipe.parameters.barkColor;
-        useVertexColors = false;
-      } else if (data.name === 'foliage' && recipe.parameters.leafColor) {
-        baseColor = recipe.parameters.leafColor;
-        useVertexColors = false;
-      }
-    }
+    const baseColor = isSolidStyle || map || isCorolla || isPedicel ? '#ffffff' : isFoliageCard ? '#5d8a3f' : '#6c513b';
+    const useVertexColors = true;
 
     const pedicelRoughness =
       recipe.parameters.species === 'jabuticaba'

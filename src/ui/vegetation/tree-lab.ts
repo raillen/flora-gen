@@ -5,6 +5,13 @@ import { generateDeciduousTree } from '../../generators/vegetation/deciduous-tre
 import type { VegetationTextureFactory, VegetationTextureKind } from '../../generators/vegetation/deciduous-tree';
 import { createParameterLockStore, createRecipeHistory } from '../../model/assets/history';
 import {
+  BOTANICAL_PALETTES,
+  applyPaletteToTreeRecipe,
+  findBotanicalPalette,
+  isAppearanceOnlyTreeChange,
+} from '../../model/assets/palette-library';
+import { formatMigrationStatus, migrateAndParseTreeRecipe } from '../../model/assets/recipe-schema';
+import {
   NATURE_PROP_CATEGORY_META,
   NATURE_PROP_PRESETS,
   createNaturePropRecipe,
@@ -71,6 +78,7 @@ import {
   createShaderPopoverMarkup,
   formatMeshEstimateKb,
   generateNatureSeed,
+  registerGlobalStageProfiler,
   requireControl,
   setNatureStatus,
   syncShaderPopoverSelection,
@@ -1039,6 +1047,27 @@ function createTreeLabMarkup(orchardMode: boolean): string {
 
           <details class="nature-card" open>
             <summary class="nature-card-head">
+              <span>Paletas Botânicas</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="botanical-palette-grid">
+                ${BOTANICAL_PALETTES.map(
+                  palette => `<button type="button" class="botanical-palette-btn" data-botanical-palette="${palette.id}" title="${palette.description}">
+                    <span class="botanical-palette-swatches" aria-hidden="true">
+                      <span class="botanical-palette-dot" style="background:${palette.barkColor};"></span>
+                      <span class="botanical-palette-dot" style="background:${palette.leafColor};"></span>
+                      <span class="botanical-palette-dot" style="background:${palette.flowerColor};"></span>
+                    </span>
+                    <span class="botanical-palette-name">${palette.name}</span>
+                  </button>`,
+                ).join('')}
+              </div>
+            </div>
+          </details>
+
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
               <span>Cores Botânicas</span>
               <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
             </summary>
@@ -1351,9 +1380,9 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     onTriggerImportFile: () => requireControl<HTMLInputElement>('tree-import').click(),
     onImportJsonText: text => {
       try {
-        const parsed = parseTreeRecipe(JSON.parse(text) as unknown);
-        render(parsed, false, true);
-        setNatureStatus(status, 'Receita JSON importada com sucesso.');
+        const migrated = migrateAndParseTreeRecipe(JSON.parse(text) as unknown);
+        render(migrated.recipe, false, true);
+        setNatureStatus(status, formatMigrationStatus(migrated));
       } catch (error) {
         setNatureStatus(status, error instanceof Error ? error.message : 'JSON de receita inválido.', true);
       }
@@ -1615,12 +1644,62 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     });
   }
 
+  const profiler = registerGlobalStageProfiler();
+
+  function canUpdateTreeAppearanceLive(previous: TreeRecipe, next: TreeRecipe): boolean {
+    if (!asset || next.style !== 'faceted' || next.generatorVersion < 4) return false;
+    if (!isAppearanceOnlyTreeChange(previous, next)) return false;
+    let hasCorollaMesh = false;
+    asset.group.traverse(object => {
+      if (object instanceof Three.Mesh && object.name.toLowerCase().includes('corolla')) {
+        hasCorollaMesh = true;
+      }
+    });
+    if (hasCorollaMesh && previous.parameters.flowerColor !== next.parameters.flowerColor) {
+      return false;
+    }
+    return true;
+  }
+
   function render(target: TreeRecipe, preserveCamera = false, pushHistory = true): void {
     try {
-      const validated = parseTreeRecipe(target);
+      const scenario = `tree:${target.parameters.ornamental ?? target.parameters.species}:lod${target.lod}:${target.style}`;
+      const validated = profiler.measure(scenario, 'validate', () => parseTreeRecipe(target));
 
-      const built = buildProceduralTextureFactory(validated, overrides.getResolution());
-      const next = generateDeciduousTree(validated, built.factory);
+      // FG-039: Update organ colors and surface roughness without rebuilding geometry or PlantGraph.
+      if (asset && canUpdateTreeAppearanceLive(recipe, validated)) {
+        const liveAsset = asset;
+        profiler.measure(scenario, 'appearance-only', () => {
+          const built = buildProceduralTextureFactory(validated, overrides.getResolution());
+          const roughness = validated.parameters.surfaceRoughness;
+          const roughnessBySlot = roughness !== undefined
+            ? { bark: roughness, foliage: roughness, flowers: roughness }
+            : undefined;
+          const applied = overrides.refreshProceduralMaterialsLive(liveAsset.group, built.packs, roughnessBySlot);
+          if (applied) {
+            disposeCurrentPacks();
+            currentBundle = built.bundle;
+            currentPacks = built.packs;
+            recipe = validated;
+            syncForm(recipe);
+            renderMaterialLauncherThumbs();
+            if (materialStudio.isOpen()) materialStudio.refresh();
+            viewport.redraw();
+            if (pushHistory) history.push(recipe);
+            workspace.updateHistoryButtons(history.canUndo(), history.canRedo());
+          } else {
+            for (const pack of Object.values(built.packs)) pack?.dispose();
+          }
+        });
+        return;
+      }
+
+      const built = profiler.measure(scenario, 'materials', () =>
+        buildProceduralTextureFactory(validated, overrides.getResolution()),
+      );
+      const next = profiler.measure(scenario, 'geometry', () =>
+        generateDeciduousTree(validated, built.factory),
+      );
 
       disposeCurrentPacks();
       currentBundle = built.bundle;
@@ -1699,6 +1778,22 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   bloomFlowerClearBtn.addEventListener('click', resetFlowerColorToDefault);
 
   form.addEventListener('click', event => {
+    const paletteBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-botanical-palette]');
+    if (paletteBtn?.dataset.botanicalPalette) {
+      const palette = findBotanicalPalette(paletteBtn.dataset.botanicalPalette);
+      if (!palette) return;
+      hasCustomLeafColor = true;
+      hasCustomBarkColor = true;
+      hasCustomFlowerColor = true;
+      leafColorInput.value = palette.leafColor;
+      barkColorInput.value = palette.barkColor;
+      syncAllFlowerColorInputs(palette.flowerColor);
+      numberControl('tree-surfaceRoughness').value = String(palette.surfaceRoughness);
+      render(applyPaletteToTreeRecipe(recipe, palette), true, true);
+      setNatureStatus(status, `Paleta "${palette.name}" aplicada sem reconstruir a estrutura.`);
+      return;
+    }
+
     const swatch = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-swatch-group]');
     if (!swatch) return;
     const hex = swatch.dataset.swatchColor!;
@@ -1874,10 +1969,10 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   });
   bindRecipeImport(
     requireControl<HTMLInputElement>('tree-import'),
-    parseTreeRecipe,
+    migrateAndParseTreeRecipe,
     imported => {
-      render(imported, false, true);
-      setNatureStatus(status, 'Receita JSON importada.');
+      render(imported.recipe, false, true);
+      setNatureStatus(status, formatMigrationStatus(imported));
     },
     message => setNatureStatus(status, message, true),
   );
