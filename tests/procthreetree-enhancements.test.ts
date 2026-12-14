@@ -29,7 +29,9 @@ import { buildTreeMultiLodBundleZip } from '../src/export/multi-lod-bundle';
 import { appendBranchCollar } from '../src/generators/vegetation/branch-collar';
 import { generateDeciduousTree } from '../src/generators/vegetation/deciduous-tree';
 import { adaptTreeRecipeToPlantGraph } from '../src/generators/vegetation/plant-graph-adapters';
+import { generateProcThreeTree } from '../src/generators/vegetation/procthreetree-canopy';
 import { buildRiggedTreeWithWindAnimation, buildTreeRigPreviewData } from '../src/generators/vegetation/tree-rig';
+import { generateVegetationV6 } from '../src/generators/vegetation/vegetation-v6';
 import {
   MAP_PALETTE_ITEMS,
   createMapCompositionRecipe,
@@ -725,6 +727,285 @@ test('Curated Tree Recipe Gallery & Side-by-Side A/B Comparator: 10 showcase rec
 
   assert.equal(classifyDockToolId('tree-compare-ab'), 'display');
 });
+
+test('ProcThreeTree engine: individual 3D leaves attach directly onto woody shoots with voxel AO and single-leaf petiole atlas', () => {
+  const pointToSegmentDist = (
+    p: readonly [number, number, number],
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+  ): number => {
+    const abx = b.x - a.x;
+    const aby = b.y - a.y;
+    const abz = b.z - a.z;
+    const lenSq = abx * abx + aby * aby + abz * abz;
+    const t = lenSq > 1e-12
+      ? Math.max(0, Math.min(1, ((p[0] - a.x) * abx + (p[1] - a.y) * aby + (p[2] - a.z) * abz) / lenSq))
+      : 0;
+    const dx = p[0] - (a.x + abx * t);
+    const dy = p[1] - (a.y + aby * t);
+    const dz = p[2] - (a.z + abz * t);
+    return Math.hypot(dx, dy, dz);
+  };
+
+  const testCases: ReadonlyArray<{ label: string; recipe: ReturnType<typeof createTreeRecipe> }> = [
+    { label: 'oak', recipe: createTreeRecipe('oak', 'PTT-ATTACH-OAK') },
+    { label: 'maple', recipe: createTreeRecipe('maple', 'PTT-ATTACH-MAPLE') },
+    { label: 'willow', recipe: createTreeRecipe('willow', 'PTT-ATTACH-WILLOW') },
+    { label: 'pine', recipe: createTreeRecipe('pine', 'PTT-ATTACH-PINE') },
+    {
+      label: 'ipe-yellow',
+      recipe: {
+        ...createTreeRecipe('oak', 'PTT-ATTACH-IPE'),
+        parameters: {
+          ...createTreeRecipe('oak', 'PTT-ATTACH-IPE').parameters,
+          ornamental: 'ipe-yellow',
+          bloomStage: 'bloom',
+        },
+      },
+    },
+  ];
+
+  for (const { label, recipe } of testCases) {
+    const result = generateProcThreeTree(recipe);
+    assert.ok(result.woodShootCount >= 120, `${label}: expected >= 120 level-3 woody shoots, got ${result.woodShootCount}`);
+    assert.ok(result.leafCount >= 600, `${label}: expected >= 600 individual leaves, got ${result.leafCount}`);
+    assert.ok(result.leafBases.length > 0, `${label}: recorded leaf attachment bases`);
+
+    const shootMap = new Map(result.shoots.map(s => [s.id, s]));
+    let maxDist = 0;
+    for (const leaf of result.leafBases) {
+      const shoot = shootMap.get(leaf.shootId);
+      assert.ok(shoot, `${label}: leaf shoot ${leaf.shootId} must exist`);
+      let best = Infinity;
+      for (let i = 0; i < shoot.points.length - 1; i++) {
+        const d = pointToSegmentDist(leaf.base, shoot.points[i]!, shoot.points[i + 1]!);
+        if (d < best) best = d;
+      }
+      if (best > maxDist) maxDist = best;
+    }
+    assert.ok(
+      maxDist < 0.005,
+      `${label}: every individual leaf base must sit directly on its woody shoot (maxDist=${maxDist.toFixed(6)}m)`,
+    );
+
+    // Voxel canopy AO must modulate vertex luminance between shadowed interior and sunlit exterior.
+    const foliageMesh = result.meshes.find(m => m.name === 'foliage');
+    assert.ok(foliageMesh, `${label}: foliage mesh exists`);
+    let minLum = Infinity;
+    let maxLum = -Infinity;
+    for (let i = 0; i < foliageMesh.colors.length; i += 3) {
+      const lum = (foliageMesh.colors[i]! + foliageMesh.colors[i + 1]! + foliageMesh.colors[i + 2]!) / 3;
+      if (lum < minLum) minLum = lum;
+      if (lum > maxLum) maxLum = lum;
+    }
+    assert.ok(
+      maxLum - minLum > 0.14,
+      `${label}: 48^3 voxel canopy AO must create interior-to-exterior shading contrast (${minLum.toFixed(2)}..${maxLum.toFixed(2)})`,
+    );
+  }
+
+  // Single-leaf 2x2 PBR atlas must anchor opaque petiole at localV≈0.05, localU=0.5 (flipY=true) with clean transparent margins.
+  const size = 256;
+  const oakAtlas = generateTreeFoliagePbrPixels('oak', 'summer', 'healthy', undefined, undefined, size);
+  const alphaAtUv = (uvU: number, uvV: number): number => {
+    const px = Math.min(size - 1, Math.max(0, Math.floor(uvU * size)));
+    const py = Math.min(size - 1, Math.max(0, Math.floor((1 - uvV) * size)));
+    return oakAtlas.albedo[(py * size + px) * 4 + 3]!;
+  };
+  for (let tileRow = 0; tileRow < 2; tileRow++) {
+    for (let tileCol = 0; tileCol < 2; tileCol++) {
+      const petioleAlpha = alphaAtUv((tileCol + 0.5) * 0.5, (tileRow + 0.05) * 0.5);
+      const bladeAlpha = alphaAtUv((tileCol + 0.5) * 0.5, (tileRow + 0.55) * 0.5);
+      const cornerAlpha = alphaAtUv((tileCol + 0.01) * 0.5, (tileRow + 0.01) * 0.5);
+      assert.equal(petioleAlpha, 255, `tile (${tileCol},${tileRow}) petiole base must be opaque at v=0.05`);
+      assert.equal(bladeAlpha, 255, `tile (${tileCol},${tileRow}) center blade must be opaque at v=0.55`);
+      assert.equal(cornerAlpha, 0, `tile (${tileCol},${tileRow}) outer border must be transparent`);
+    }
+  }
+});
+
+test('ProcThreeTree wood integrity: ZERO floating branches, real Bézier collar quads, closed tips and connected sockets across species and LODs', () => {
+  const branchingSpecies: readonly TreeSpecies[] = [
+    'oak',
+    'maple',
+    'willow',
+    'pine',
+    'baobab',
+    'mangrove',
+    'olive',
+    'birch',
+    'cedar',
+  ];
+
+  for (const species of branchingSpecies) {
+    for (const lod of [0, 1, 2] as const) {
+      const recipe = { ...createTreeRecipe(species, `PTT-JOIN-${species}`), lod };
+      const result = generateProcThreeTree(recipe);
+      assert.ok(result.limbAttachments.length > 0, `${species} LOD${lod}: must record limb attachments`);
+
+      const collared = result.limbAttachments.filter(a => a.hasCollar);
+      if (lod < 2) {
+        assert.ok(collared.length >= 4, `${species} LOD${lod}: expected >= 4 collared primary boughs, got ${collared.length}`);
+        for (const record of collared) {
+          assert.ok(
+            record.collarQuadCount > 0,
+            `${species} LOD${lod}: collared branch must emit real non-degenerate collar quads (got 0 — floating branch bug!)`,
+          );
+        }
+      }
+
+      let maxGap = 0;
+      for (const record of result.limbAttachments) {
+        if (record.maxGapToParent > maxGap) maxGap = record.maxGapToParent;
+      }
+      assert.ok(
+        maxGap < 0.04,
+        `${species} LOD${lod}: zero floating branches allowed (maxGap=${maxGap.toFixed(4)}m)`,
+      );
+    }
+  }
+});
+
+test('ProcThreeTree floral distribution: flowerDensity = 1.0 covers 100% of crown (base to summit, 4 quadrants) and scales monotonically', () => {
+  const ornamentals = ['ipe-yellow', 'cherry', 'jacaranda', 'flamboyant', 'magnolia', 'quaresmeira'] as const;
+
+  for (const ornamental of ornamentals) {
+    for (const mode of ['corolla', 'hybrid', 'baked'] as const) {
+      const base = createTreeRecipe('oak', `PTT-BLOOM-${ornamental}`);
+      const fullRecipe = {
+        ...base,
+        parameters: {
+          ...base.parameters,
+          ornamental,
+          bloomStage: 'bloom' as const,
+          flowerModel: mode,
+          flowerDensity: 1.0,
+        },
+      };
+      const v6 = generateVegetationV6(fullRecipe);
+      const bark = v6.meshes.find(m => m.name === 'bark');
+      assert.ok(bark, `${ornamental}/${mode}: bark mesh must exist`);
+
+      let barkMaxY = -Infinity;
+      for (let i = 1; i < bark.positions.length; i += 3) {
+        if (bark.positions[i]! > barkMaxY) barkMaxY = bark.positions[i]!;
+      }
+
+      let flowerMinY = Infinity;
+      let flowerMaxY = -Infinity;
+      const quadrants = new Set<number>();
+      for (const flower of v6.flowerAnchors) {
+        if (flower.base[1] < flowerMinY) flowerMinY = flower.base[1];
+        if (flower.base[1] > flowerMaxY) flowerMaxY = flower.base[1];
+        quadrants.add((flower.base[0] >= 0 ? 1 : 0) + (flower.base[2] >= 0 ? 2 : 0));
+      }
+
+      assert.ok(
+        v6.flowerStats.clusterCount >= 180,
+        `${ornamental}/${mode}: density=1.0 must saturate full crown (>=180 clusters, got ${v6.flowerStats.clusterCount})`,
+      );
+      assert.ok(
+        flowerMaxY >= barkMaxY * 0.92,
+        `${ornamental}/${mode}: flowers must reach summit of crown (flowerMaxY=${flowerMaxY.toFixed(2)} vs barkMaxY=${barkMaxY.toFixed(2)})`,
+      );
+      assert.equal(quadrants.size, 4, `${ornamental}/${mode}: flowers must span all 4 horizontal quadrants`);
+    }
+  }
+
+  // Verify strictly monotonic scaling across flowerDensity and bloomStage on Ipê Amarelo.
+  const densityCounts = [0, 0.35, 0.7, 1.0].map(flowerDensity => {
+    const r = createTreeRecipe('oak', 'PTT-MONO-IPE');
+    r.parameters.ornamental = 'ipe-yellow';
+    r.parameters.bloomStage = 'bloom';
+    r.parameters.flowerModel = 'corolla';
+    r.parameters.flowerDensity = flowerDensity;
+    return generateVegetationV6(r).flowerStats.flowerCount;
+  });
+  assert.equal(densityCounts[0], 0);
+  assert.ok(
+    densityCounts[0]! < densityCounts[1]! && densityCounts[1]! < densityCounts[2]! && densityCounts[2]! < densityCounts[3]!,
+    `flowerCount must scale strictly monotonically with flowerDensity: ${densityCounts.join(' < ')}`,
+  );
+
+  const stageCount = (stage: 'bare' | 'foliage' | 'fading' | 'bloom') => {
+    const r = createTreeRecipe('oak', 'PTT-STAGE-IPE');
+    r.parameters.ornamental = 'ipe-yellow';
+    r.parameters.bloomStage = stage;
+    r.parameters.flowerDensity = 0.9;
+    return generateVegetationV6(r).flowerStats.flowerCount;
+  };
+  assert.equal(stageCount('bare'), 0);
+  assert.equal(stageCount('foliage'), 0);
+  assert.ok(stageCount('bloom') > stageCount('fading') && stageCount('fading') > 0);
+});
+
+test('ProcThreeTree parameter sensitivity & orchard budgets: all 29 geometry/condition sliders affect output and all 6 orchard species stay within budget', () => {
+  const hashTree = (recipe: ReturnType<typeof createTreeRecipe>): number => {
+    const v6 = generateVegetationV6(recipe);
+    let sum = 0;
+    for (const mesh of v6.meshes) {
+      assert.ok(mesh.positions.every(Number.isFinite), 'all positions must be finite');
+      assert.ok(mesh.normals.every(Number.isFinite), 'all normals must be finite');
+      sum += mesh.positions.length * 13 + mesh.indices.length * 7;
+      for (let i = 0; i < mesh.positions.length; i += 19) sum += mesh.positions[i]! * 100;
+    }
+    return Math.round(sum * 1000) / 1000;
+  };
+
+  const baseHash = hashTree(createTreeRecipe('oak', 'PTT-PARAM-AUDIT'));
+  const mutations: ReadonlyArray<[string, (r: ReturnType<typeof createTreeRecipe>) => void]> = [
+    ['height', r => { r.parameters.height = 10; }],
+    ['trunkRadius', r => { r.parameters.trunkRadius = 0.72; }],
+    ['crownWidth', r => { r.parameters.crownWidth = 1.45; }],
+    ['density', r => { r.parameters.density = 1.4; }],
+    ['curvature', r => { r.parameters.curvature = 0.85; }],
+    ['rootExposure', r => { r.parameters.rootExposure = 0.95; }],
+    ['rootCount', r => { r.parameters.rootCount = 9; }],
+    ['rootFlare', r => { r.parameters.rootFlare = 1.1; }],
+    ['rootLength', r => { r.parameters.rootLength = 5.4; }],
+    ['junctionBlend', r => { r.parameters.junctionBlend = 0.95; }],
+    ['woodTwist', r => { r.parameters.woodTwist = 0.95; }],
+    ['branchVariation', r => { r.parameters.branchVariation = 0.1; }],
+    ['branchStart', r => { r.parameters.branchStart = 0.55; }],
+    ['branchSpread', r => { r.parameters.branchSpread = 1.4; }],
+    ['asymmetry', r => { r.parameters.asymmetry = 0.9; }],
+    ['crownShape', r => { r.parameters.crownShape = 'columnar'; }],
+    ['crownFill', r => { r.parameters.crownFill = 0.15; }],
+    ['crownLobes', r => { r.parameters.crownLobes = 8; }],
+    ['crownDepth', r => { r.parameters.crownDepth = 1.45; }],
+    ['crownGap', r => { r.parameters.crownGap = 0.9; }],
+    ['leafDensity', r => { r.parameters.leafDensity = 0.35; }],
+    ['leafScale', r => { r.parameters.leafScale = 1.5; }],
+    ['age', r => { r.parameters.age = 'young'; }],
+    ['season', r => { r.parameters.season = 'winter'; }],
+    ['health', r => { r.parameters.health = 'dry'; }],
+    ['woodResolution', r => { r.parameters.woodResolution = 52; }],
+    ['condition:lightning', r => { r.parameters.condition = 'lightning'; }],
+    ['condition:storm', r => { r.parameters.condition = 'storm'; }],
+    ['condition:dead', r => { r.parameters.condition = 'dead'; }],
+  ];
+
+  for (const [label, mutate] of mutations) {
+    const recipe = createTreeRecipe('oak', 'PTT-PARAM-AUDIT');
+    mutate(recipe);
+    const nextHash = hashTree(recipe);
+    assert.ok(Math.abs(nextHash - baseHash) > 1e-3, `parameter "${label}" must measurably change tree geometry`);
+  }
+
+  for (const orchard of ['apple', 'orange', 'lemon', 'mango', 'jabuticaba', 'peach'] as const) {
+    const asset = generateDeciduousTree(createTreeRecipe(orchard, `PTT-ORCH-${orchard}`));
+    try {
+      assert.ok(
+        asset.triangles > 20_000 && asset.triangles < 130_000,
+        `${orchard}: expected healthy LOD0 triangle budget (20k..130k), got ${asset.triangles}`,
+      );
+      assert.ok(Math.abs(asset.metadata.bounds.min[1]) < 0.1, `${orchard}: grounded cleanly`);
+    } finally {
+      asset.dispose();
+    }
+  }
+});
+
 
 
 

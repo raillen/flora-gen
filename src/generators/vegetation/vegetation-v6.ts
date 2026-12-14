@@ -16,6 +16,7 @@ import { generateDragonTree } from './dragon-tree';
 import { appendOrchardFruits } from './orchard-fruits';
 import type { OrchardFruitAnchor } from './orchard-fruits';
 import { generatePalmTree } from './palm-tree';
+import { generateProcThreeTree } from './procthreetree-canopy';
 import { generateVegetationV4 } from './vegetation-v4';
 import { batch, corolla, individualCards, pedicel, planCluster } from './vegetation-v5';
 import type { FlowerAnchor, FlowerMesh, SprayAnchor, Vector } from './vegetation-v5';
@@ -261,6 +262,52 @@ function appendClusterCard(
   }
 }
 
+function stratifySprayAnchors(
+  anchors: readonly SprayAnchor[],
+  minY: number,
+  crownSpanY: number,
+  seed: string,
+): SprayAnchor[] {
+  const bandCount = 6;
+  const bands: Array<Array<{ anchor: SprayAnchor; key: number }>> = Array.from({ length: bandCount }, () => []);
+
+  for (const anchor of anchors) {
+    const frac = Math.max(0, Math.min(0.9999, (anchor.base[1] - minY) / crownSpanY));
+    const bandIndex = Math.floor(frac * bandCount);
+    const rng = createAssetRandom(deriveAssetSeed(seed, `v6-stratify/${anchor.id}`));
+    // Prioritize outer sunlit crown shoots first, then fill interior shoots seamlessly.
+    const key = (anchor.inner ? 1 : 0) + rng() * 0.99;
+    bands[bandIndex]!.push({ anchor, key });
+  }
+
+  for (const band of bands) {
+    band.sort((a, b) => a.key - b.key);
+  }
+
+  // Round-robin interleave across summit, upper, mid, and lower tiers so every density covers 100% of the crown.
+  const order = [5, 2, 0, 4, 1, 3];
+  const cursors = new Array<number>(bandCount).fill(0);
+  const stratified: SprayAnchor[] = [];
+  let remaining = anchors.length;
+
+  while (remaining > 0) {
+    let progressed = false;
+    for (const bandIdx of order) {
+      const band = bands[bandIdx]!;
+      const cursor = cursors[bandIdx]!;
+      if (cursor < band.length) {
+        stratified.push(band[cursor]!.anchor);
+        cursors[bandIdx] = cursor + 1;
+        remaining--;
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+  }
+
+  return stratified;
+}
+
 export function generateVegetationV6(recipe: TreeRecipe) {
   if (recipe.parameters.form !== 'shrub') {
     if (isConiferSpecies(recipe.parameters.species)) {
@@ -276,35 +323,45 @@ export function generateVegetationV6(recipe: TreeRecipe) {
       return generateDragonTree(recipe);
     }
   }
-  const anchors: SprayAnchor[] = [];
-  const fruitAnchors: OrchardFruitAnchor[] = [];
+  let anchors: SprayAnchor[] = [];
+  let fruitAnchors: OrchardFruitAnchor[] = [];
   let ground = 0;
-  const woodAndLeaves = generateVegetationV4(recipe, {
-    spray(base, angle, radius, id, inner) {
-      anchors.push({ base: [...base], angle, id, inner });
-      if (!inner) {
+  let woodAndLeaves;
+
+  if (recipe.parameters.form !== 'shrub') {
+    const ptt = generateProcThreeTree(recipe);
+    woodAndLeaves = ptt.meshes;
+    anchors = ptt.sprayAnchors;
+    fruitAnchors = ptt.fruitAnchors;
+    ground = ptt.groundOffset;
+  } else {
+    woodAndLeaves = generateVegetationV4(recipe, {
+      spray(base, angle, radius, id, inner) {
+        anchors.push({ base: [...base], angle, id, inner });
+        if (!inner) {
+          fruitAnchors.push({
+            id,
+            position: [...base],
+            direction: [Math.cos(angle), 0, Math.sin(angle)],
+            radius,
+            isTrunk: false,
+          });
+        }
+      },
+      woodAnchor(position, radius, id) {
         fruitAnchors.push({
           id,
-          position: [...base],
-          direction: [Math.cos(angle), 0, Math.sin(angle)],
+          position: [...position],
+          direction: [0, 1, 0],
           radius,
-          isTrunk: false,
+          isTrunk: true,
         });
-      }
-    },
-    woodAnchor(position, radius, id) {
-      fruitAnchors.push({
-        id,
-        position: [...position],
-        direction: [0, 1, 0],
-        radius,
-        isTrunk: true,
-      });
-    },
-    ground(offset) {
-      ground = offset;
-    },
-  });
+      },
+      ground(offset) {
+        ground = offset;
+      },
+    });
+  }
 
   const parameters = recipe.parameters;
   const stage = parameters.bloomStage ?? (parameters.ornamental ? 'bloom' : 'foliage');
@@ -324,7 +381,7 @@ export function generateVegetationV6(recipe: TreeRecipe) {
   const acceptedBases: Vector[] = [];
 
   if (hasFlowers && anchors.length > 0) {
-    // Measure crown vertical span for macro canopy shading (rich shadowed undersides, bright sunlit crown).
+    // Measure crown vertical span for macro canopy shading and full-crown vertical stratification.
     let minY = Infinity;
     let maxY = -Infinity;
     let maxR = 0.5;
@@ -335,22 +392,44 @@ export function generateVegetationV6(recipe: TreeRecipe) {
       if (r > maxR) maxR = r;
     }
     const crownSpanY = Math.max(0.5, maxY - minY);
+    const clampedDensity = Math.max(0, Math.min(1, density));
     const stageScale = stage === 'buds' ? 0.72 : stage === 'fading' ? 0.55 : 1;
-    const crownVolumeScale = 1.24 + 0.24 * Math.min(1, density) * stageScale;
+    const crownVolumeScale = 1.24 + 0.26 * clampedDensity * stageScale;
+    const orderedAnchors = stratifySprayAnchors(anchors, minY, crownSpanY, recipe.seed);
 
-    for (const spray of anchors) {
+    // Scale cluster budget identically across all floral representations so flowerAnchors stay invariant.
+    const isFullCorolla = !useBake && mode === 'corolla';
+    const maxClusters =
+      recipe.lod === 0
+        ? Math.round(68 + 162 * clampedDensity)
+        : recipe.lod === 1
+          ? Math.round(44 + 88 * clampedDensity)
+          : Math.round(24 + 54 * clampedDensity);
+
+    // At peak density in pure 3D corolla mode on LOD 0, emit the outermost sculpted corollas per bouquet
+    // slightly larger so 230 full-crown clusters form a dense golden dome within GPU triangle budgets.
+    const denseCorollaT = Math.max(0, (clampedDensity - 0.52) / 0.48);
+    const corollaScaleBoost = isFullCorolla && recipe.lod === 0 ? 1 + 0.14 * denseCorollaT : 1;
+
+    for (const spray of orderedAnchors) {
       const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `v6-placement/${spray.id}`));
-      const innerWeight = spray.inner ? 0.55 + 0.45 * Math.min(1, density) : Math.min(1, 0.92 + 0.08 * Math.min(1, density));
+      const innerWeight = spray.inner
+        ? 0.55 + 0.40 * clampedDensity
+        : Math.min(1, 0.94 + 0.06 * clampedDensity);
       const chance =
-        density
+        clampedDensity
         * (stage === 'buds' ? 0.78 : stage === 'fading' ? 0.45 : 1)
         * (parameters.health === 'dry' ? 0.6 : 1)
         * innerWeight;
       if (rng() >= chance) continue;
 
       if (recipe.generatorVersion >= 9) {
-        const denseRelax = Math.max(0.24, 1 - 0.72 * Math.max(0, density - 0.35) / 0.65);
-        const minimumDistance = (parameters.clusterSpread ?? 0.28) * (parameters.crownGap ?? 0.30) * 1.8 * denseRelax;
+        if (acceptedBases.length >= maxClusters) break;
+        const denseRelax = Math.max(0.16, 1 - 0.84 * Math.max(0, clampedDensity - 0.25) / 0.75);
+        const minimumDistance = Math.max(
+          0.06,
+          (parameters.clusterSpread ?? 0.28) * Math.max(0.14, parameters.crownGap ?? 0.30) * 1.95 * denseRelax,
+        );
         if (acceptedBases.some(base => Math.hypot(...subtractVectors(base, spray.base)) < minimumDistance)) continue;
         acceptedBases.push(spray.base);
       }
@@ -359,16 +438,24 @@ export function generateVegetationV6(recipe: TreeRecipe) {
       const template = templates[variant]!;
       clusterCount++;
 
-      for (const local of template.flowers) {
+      const renderCorollaLimit =
+        isFullCorolla && recipe.lod === 0 && denseCorollaT > 0
+          ? Math.max(6, Math.round(template.flowers.length * (1 - 0.34 * denseCorollaT)))
+          : template.flowers.length;
+
+      for (let fi = 0; fi < template.flowers.length; fi++) {
+        const local = template.flowers[fi]!;
         const flower: FlowerAnchor = {
           ...local,
           id: `${spray.id}/${local.id}`,
+          diameter: local.diameter * corollaScaleBoost,
           base: addVectors(spray.base, rotateVectorAroundY(local.base, spray.angle)),
           direction: rotateVectorAroundY(local.direction, spray.angle),
         };
         flower.corolla = !useBake && (mode === 'corolla' || (mode === 'hybrid' && rng() < (parameters.corollaFraction ?? 0.15)));
         flowerAnchors.push({ ...flower, base: subtractVectors(flower.base, [0, ground, 0]) });
         if (useBake) continue;
+        if (isFullCorolla && fi >= renderCorollaLimit) continue;
         pedicel(stems, spray.base, flower.base, flower.diameter);
         if (flower.corolla) {
           corolla(corollas, flower, recipe);
@@ -399,7 +486,7 @@ export function generateVegetationV6(recipe: TreeRecipe) {
         if (recipe.lod < 2 && density > 0.45 && stage === 'bloom') {
           const puffCount = Math.max(
             0,
-            Math.round((density - 0.38) * (recipe.lod === 0 ? 3.2 : 1.8) * (spray.inner ? 0.78 : 1.15)),
+            Math.round((density - 0.38) * (recipe.lod === 0 ? 2.4 : 1.5) * (spray.inner ? 0.72 : 1.08)),
           );
           const puffRng = createAssetRandom(deriveAssetSeed(recipe.seed, `v6-puffs/${spray.id}`));
           const puffRadius = template.span * crownVolumeScale;
@@ -427,7 +514,7 @@ export function generateVegetationV6(recipe: TreeRecipe) {
       } else if (mode === 'hybrid' && recipe.lod === 0 && density > 0.52 && stage === 'bloom') {
         // In hybrid close-up mode, tuck lush baked floral backdrop puffs behind the 3D hero corollas
         // so the canopy looks dense and full both from afar and up close.
-        const backdropCount = Math.max(1, Math.round((density - 0.48) * 3.0));
+        const backdropCount = Math.max(1, Math.round((density - 0.48) * 2.4));
         const puffRng = createAssetRandom(deriveAssetSeed(recipe.seed, `v6-hybrid-puffs/${spray.id}`));
         const puffRadius = template.span * crownVolumeScale;
         for (let p = 0; p < backdropCount; p++) {

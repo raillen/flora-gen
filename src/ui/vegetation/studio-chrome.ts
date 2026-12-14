@@ -24,11 +24,11 @@ export interface StudioSearchEntry {
 const STUDIO_SEARCH_CATALOG: readonly StudioSearchEntry[] = [
   // Direct Studio Tools (always top-of-mind, zero hidden menus)
   {
-    title: 'Orto-Scan 3D (Fotos Ortogonais → Malha + Textura)',
+    title: 'Estúdio de Sprites para Games (10 Estilos: Top-Down, Iso 2:1, Sidescroll)',
     group: 'Estúdio 3D',
-    keywords: 'orto scan ortogonal fotos malha textura profundidade photogrammetry reconstrucao 3d',
-    href: '?props=impostor&tab=orthoscan',
-    icon: 'ph-camera-rotate',
+    keywords: 'sprites game topdown sidescroll isometrico isometric 2:1 dimetrico trimetrico hd-2d spritesheet rpg maker godot unity',
+    href: '?props=impostor&tab=sprites',
+    icon: 'ph-game-controller',
   },
   {
     title: 'Impostor Multivista 2.5D & LOD3 Octaédrico',
@@ -36,6 +36,13 @@ const STUDIO_SEARCH_CATALOG: readonly StudioSearchEntry[] = [
     keywords: 'impostor 2.5d lod3 spritesheet atlas octahedral turntable hd-2d pixel art',
     href: '?props=impostor&tab=impostor',
     icon: 'ph-stack',
+  },
+  {
+    title: 'Sprite Stacking 2.5D (Fatias Horizontais Retrô)',
+    group: 'Estúdio 3D',
+    keywords: 'sprite stacking spritestack fatias camadas 2.5d pixel art retro voxel turntable spritesheet png',
+    href: '?props=impostor&tab=spritestack',
+    icon: 'ph-squares-four',
   },
   {
     title: 'Foto → 3D (5 Técnicas de Reconstrução)',
@@ -176,13 +183,14 @@ const STUDIO_SEARCH_CATALOG: readonly StudioSearchEntry[] = [
 ];
 
 const STUDIO_SWITCH_ITEMS: ReadonlyArray<{
-  readonly key: 'impostor' | 'orthoscan' | 'composer';
+  readonly key: 'impostor' | 'spritestack' | 'sprites' | 'composer';
   readonly label: string;
   readonly icon: string;
   readonly href: string;
 }> = [
   { key: 'impostor', label: 'Impostor 2.5D', icon: 'ph-stack', href: '?props=impostor&tab=impostor' },
-  { key: 'orthoscan', label: 'Orto-Scan 3D', icon: 'ph-camera-rotate', href: '?props=impostor&tab=orthoscan' },
+  { key: 'spritestack', label: 'Sprite Stacking', icon: 'ph-squares-four', href: '?props=impostor&tab=spritestack' },
+  { key: 'sprites', label: 'Sprites Game', icon: 'ph-game-controller', href: '?props=impostor&tab=sprites' },
   { key: 'composer', label: 'Montar Mapa', icon: 'ph-map-trifold', href: '?props=composer' },
 ];
 
@@ -190,13 +198,13 @@ export type CompassCardinal = 'front' | 'right' | 'back' | 'left' | 'quarter';
 
 export interface StudioChromeOptions {
   /** Current active studio route key for highlighting quick navigation buttons. */
-  activeStudio: 'flora' | 'composer' | 'impostor' | 'orthoscan';
+  activeStudio: 'flora' | 'composer' | 'impostor' | 'spritestack' | 'sprites';
   /** Optional callback to snap the 3D camera from the top-right N/E/S/W compass. */
   onCompassSnap?: (direction: CompassCardinal) => void;
   /** Optional callback when the user clicks the top-right primary Exportar 3D CTA. */
   onPrimaryExportClick?: () => void;
-  /** Optional callback when switching directly to Impostor/Orto-Scan inside the impostor lab without page reload. */
-  onQuickStudioSwitch?: (target: 'impostor' | 'orthoscan') => boolean;
+  /** Optional callback when switching directly to Impostor/SpriteStack/GameSprites inside the impostor lab without page reload. */
+  onQuickStudioSwitch?: (target: 'impostor' | 'spritestack' | 'sprites') => boolean;
 }
 
 interface DropUpInstance {
@@ -477,7 +485,7 @@ function installDockDropUpMenus(
   stage: HTMLElement,
   options: StudioChromeOptions,
 ): {
-  setActiveStudioBadge: (active: 'flora' | 'composer' | 'impostor' | 'orthoscan') => void;
+  setActiveStudioBadge: (active: 'flora' | 'composer' | 'impostor' | 'spritestack' | 'sprites') => void;
 } {
   const dropUps: DropUpInstance[] = [];
 
@@ -585,7 +593,7 @@ function installDockDropUpMenus(
     }
   }
 
-  // 2. Group Studio Quick Switchers (Impostor 2.5D, Orto-Scan 3D, Mapa) into one compact "Estúdios" drop-up
+  // 2. Group Studio Quick Switchers (Impostor 2.5D, Stack 2.5D, Sprites Game, Mapa) into one compact "Estúdios" drop-up
   const quickSwitchButtons: HTMLButtonElement[] = [];
   let studiosDropUp: DropUpInstance | null = null;
   const viewportActions = stage.querySelector<HTMLElement>('.viewport-actions');
@@ -615,7 +623,7 @@ function installDockDropUpMenus(
       btn.addEventListener('click', () => {
         studiosDropUp?.setOpen(false);
         if (
-          (item.key === 'impostor' || item.key === 'orthoscan')
+          (item.key === 'impostor' || item.key === 'spritestack' || item.key === 'sprites')
           && options.onQuickStudioSwitch?.(item.key)
         ) {
           return;
@@ -653,7 +661,7 @@ function installDockDropUpMenus(
     }
   });
 
-  function setActiveStudioBadge(active: 'flora' | 'composer' | 'impostor' | 'orthoscan'): void {
+  function setActiveStudioBadge(active: 'flora' | 'composer' | 'impostor' | 'spritestack' | 'sprites'): void {
     let anyStudioActive = false;
     for (const btn of quickSwitchButtons) {
       const isActive = btn.dataset.vcStudioLink === active;
@@ -681,7 +689,7 @@ function installDockDropUpMenus(
  * Preserves every existing DOM element & ID by reparenting live controls safely.
  */
 export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
-  setActiveStudioBadge: (active: 'flora' | 'composer' | 'impostor' | 'orthoscan') => void;
+  setActiveStudioBadge: (active: 'flora' | 'composer' | 'impostor' | 'spritestack' | 'sprites') => void;
 } {
   const lab = document.querySelector<HTMLElement>('main.tree-lab');
   const stage = lab?.querySelector<HTMLElement>('.tree-stage');

@@ -506,7 +506,42 @@ export function appendOrchardFruits(
   }
 
   // Crown-fruiting orchard trees: apple, orange, lemon, mango, peach
-  const crownAnchors = anchors.filter(a => !a.isTrunk);
+  const rawCrownAnchors = anchors.filter(a => !a.isTrunk);
+  if (rawCrownAnchors.length === 0) return 0;
+
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const a of rawCrownAnchors) {
+    if (a.position[1] < minY) minY = a.position[1];
+    if (a.position[1] > maxY) maxY = a.position[1];
+  }
+  const spanY = Math.max(0.5, maxY - minY);
+  const bandCount = 5;
+  const bands: Array<Array<{ anchor: OrchardFruitAnchor; key: number }>> = Array.from({ length: bandCount }, () => []);
+  for (const a of rawCrownAnchors) {
+    const bIdx = Math.min(bandCount - 1, Math.max(0, Math.floor(((a.position[1] - minY) / spanY) * bandCount)));
+    const key = createAssetRandom(deriveAssetSeed(recipe.seed, `orchard-order-${species}-${a.id}`))();
+    bands[bIdx]!.push({ anchor: a, key });
+  }
+  for (const b of bands) b.sort((x, y) => x.key - y.key);
+
+  const crownAnchors: OrchardFruitAnchor[] = [];
+  const cursors = new Array<number>(bandCount).fill(0);
+  const order = [4, 2, 0, 3, 1];
+  while (crownAnchors.length < rawCrownAnchors.length) {
+    let added = false;
+    for (const bIdx of order) {
+      const band = bands[bIdx]!;
+      const cur = cursors[bIdx]!;
+      if (cur < band.length) {
+        crownAnchors.push(band[cur]!.anchor);
+        cursors[bIdx] = cur + 1;
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+
   const baseRadiusMap: Record<Exclude<OrchardSpecies, 'jabuticaba'>, number> = {
     apple: height * 0.032,
     orange: height * 0.033,
@@ -516,9 +551,12 @@ export function appendOrchardFruits(
   };
   const fruitRadius = baseRadiusMap[species] * scaleFactor;
   const maxPerAnchor = lod === 0 ? 2 : 1;
-  const keepProb = clamp((lod === 0 ? 0.86 : lod === 1 ? 0.52 : 0.32) * density, 0.18, 0.96);
+  const maxCrownFruits = Math.max(8, Math.round((lod === 0 ? 44 : lod === 1 ? 24 : 12) * clamp(density, 0.25, 1.25)));
+  const minFruitGap = fruitRadius * 2.5;
+  const placedCenters: Vector3Tuple[] = [];
+  const keepProb = clamp((lod === 0 ? 0.86 : lod === 1 ? 0.56 : 0.36) * density, 0.22, 0.96);
 
-  for (let i = 0; i < crownAnchors.length; i++) {
+  for (let i = 0; i < crownAnchors.length && placed < maxCrownFruits; i++) {
     const anchor = crownAnchors[i]!;
     const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `orchard-${species}-${anchor.id}-${i}`));
     if (rng() > keepProb) continue;
@@ -528,9 +566,9 @@ export function appendOrchardFruits(
     const radialHoriz = Math.hypot(anchor.position[0], anchor.position[2]);
     const outX = radialHoriz > 0.05 ? anchor.position[0] / radialHoriz : twigDir[0];
     const outZ = radialHoriz > 0.05 ? anchor.position[2] / radialHoriz : twigDir[2];
-    const count = rng() < 0.56 ? maxPerAnchor : 1;
+    const count = rng() < 0.44 ? maxPerAnchor : 1;
 
-    for (let f = 0; f < count; f++) {
+    for (let f = 0; f < count && placed < maxCrownFruits; f++) {
       const a = rng() * TAU;
       const fRad = fruitRadius * (0.88 + rng() * 0.26);
       const spurReach =
@@ -557,6 +595,16 @@ export function appendOrchardFruits(
       const attachZ = anchor.position[2] + (twigDir[2] * 0.45 + outZ * 0.55) * spurReach + Math.sin(a) * fRad * 0.72;
 
       const fruitCenter: Vector3Tuple = [attachX, attachY - dropLen, attachZ];
+      if (
+        placedCenters.some(
+          c =>
+            Math.hypot(c[0] - fruitCenter[0], c[1] - fruitCenter[1], c[2] - fruitCenter[2]) < minFruitGap,
+        )
+      ) {
+        continue;
+      }
+      placedCenters.push(fruitCenter);
+
       const topPoleOffset =
         species === 'mango' ? fRad * 1.42 : species === 'lemon' ? fRad * 1.38 : species === 'apple' ? fRad * 0.74 : fRad * 0.88;
       const fruitTop: Vector3Tuple = [fruitCenter[0], fruitCenter[1] + topPoleOffset, fruitCenter[2]];
@@ -588,27 +636,22 @@ export function appendOrchardFruits(
       // Sculpted main fruit body
       appendSculptedFruit(mesh, species, fruitCenter, axis, fRad, yaw, rng(), 0.92 + rng() * 0.14, windW, lod);
 
-      // Species-defining botanical accent parts (calyx star & paired fruit leaf) at LOD 0/1
+      // Species-defining botanical accent parts (calyx star & paired fruit leaf) at LOD 0
       if (lod === 0) {
         if (species === 'apple') {
-          // Dried 5-pointed dark calyx star tucked in the bottom recess
           const bottomRecess = addVectors(fruitCenter, scaleVector(axis, -fRad * 0.82));
           appendCalyxStar(mesh, bottomRecess, scaleVector(axis, -1), fRad * 0.28, fRad * 0.08, CALYX_DRY, windW, yaw);
-          // Crisp small green apple leaf sprouting right off the stem base
           const leafDir = normalizeVector([Math.cos(yaw + 0.7), 0.32, Math.sin(yaw + 0.7)], 1e-9);
           appendFruitAccentLeaf(mesh, fruitTop, leafDir, fRad * 1.35, fRad * 0.82, windW);
         } else if (species === 'orange' || species === 'lemon') {
-          // Bright green 5-point citrus calyx button seated cleanly on top of the fruit
           const calyxPos = addVectors(fruitCenter, scaleVector(axis, species === 'lemon' ? fRad * 1.36 : fRad * 0.88));
           appendCalyxStar(mesh, calyxPos, axis, fRad * 0.38, fRad * 0.12, CALYX_GREEN, windW, yaw);
           const leafDir = normalizeVector([Math.cos(yaw), 0.24, Math.sin(yaw)], 1e-9);
           appendFruitAccentLeaf(mesh, calyxPos, leafDir, fRad * 1.25, fRad * 0.70, windW);
         } else if (species === 'peach') {
-          // Slender curving peach leaf tucked at the stem cleft
           const leafDir = normalizeVector([Math.cos(yaw + 1.1), 0.26, Math.sin(yaw + 1.1)], 1e-9);
           appendFruitAccentLeaf(mesh, fruitTop, leafDir, fRad * 1.55, fRad * 0.56, windW);
         } else if (species === 'mango') {
-          // Small green basal calyx disc where the hanging mango meets its curved panicle stalk
           appendCalyxStar(mesh, fruitTop, axis, fRad * 0.26, fRad * 0.08, CALYX_GREEN, windW, yaw);
         }
       }

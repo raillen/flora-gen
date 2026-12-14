@@ -7,6 +7,7 @@ import type { StudioBackdropId } from '../../rendering/studio-presets';
 import type { createTreeViewport } from '../../rendering/vegetation/tree-viewport';
 import { elementById } from '../elements';
 import { enhanceFloraStudioChrome, type CompassCardinal } from './studio-chrome';
+import { installStudioTurntableDock } from './turntable-dock';
 
 declare global {
   interface Window {
@@ -83,7 +84,7 @@ const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
   ['fruits', 'Frutas e Frutíferas (26)'],
   ['herbs', 'Ervas e Medicinais (17)'],
   ['composer', 'Montar Mapa (4)'],
-  ['impostor', 'Impostor, Orto-Scan & Foto→3D'],
+  ['impostor', 'Impostor, Sprites & Foto→3D'],
 ];
 
 export function createNatureCategoryMarkup(activeCategory: StudioCategoryOption): string {
@@ -412,6 +413,27 @@ export function bindNatureWorkspace(options: WorkspaceBindingOptions): {
       else options.viewport.view('quarter');
     },
   });
+
+  const stageElement = document.querySelector<HTMLElement>('.tree-stage');
+  if (stageElement) {
+    installStudioTurntableDock({
+      stageElement,
+      getRenderer: () => options.viewport.getRenderer(),
+      getCanvas: () => options.viewport.getCanvas(),
+      getSubject: () => options.viewport.getActiveSubject(),
+      getAssetName: () => {
+        const title = document.querySelector<HTMLElement>('.nature-inspector-head h1')?.textContent?.trim();
+        return title ? title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() : 'flora-gen-asset';
+      },
+      getDarkBackdrop: () => options.viewport.getStudioPreset() === 'studio-dark',
+      rotateCameraByDeltaRad: delta => options.viewport.orbitByDeltaRad(delta),
+      renderNow: () => options.viewport.redraw(),
+      setStatus: text => {
+        const statusEl = document.getElementById('tree-status') ?? document.getElementById('prop-status');
+        if (statusEl) setNatureStatus(statusEl, text);
+      },
+    });
+  }
 
   return {
     updateHistoryButtons(canUndo: boolean, canRedo: boolean) {

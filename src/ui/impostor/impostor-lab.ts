@@ -2,12 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildObjMtlBundleZip } from '../../export/asset-obj';
 import { downloadFile } from '../../export/download';
+import { buildGameSpriteZipBundle } from '../../export/game-sprite-export';
 import { buildImpostorZipBundle } from '../../export/impostor-export';
-import { buildOrthoScanZipBundle } from '../../export/orthoscan-export';
-import {
-  buildOrthoScanMeshAsset,
-  type ReconstructedOrthoScanAsset,
-} from '../../generators/orthoscan/ortho-mesh-asset';
+import { buildSpriteStackZipBundle } from '../../export/sprite-stack-export';
 import {
   buildPhoto3dAsset,
   type PhotoRgbaSource,
@@ -20,9 +17,13 @@ import {
   type VegetationTextureKind,
 } from '../../generators/vegetation/deciduous-tree';
 import { generateShrubAsset } from '../../generators/vegetation/shrub-asset';
-import { createNaturePropTextureBundle } from '../../rendering/props/prop-pbr';
-import { createTreePbrBundle } from '../../rendering/vegetation/botanical-textures-v4';
-import { createPbrTexturePack } from '../../rendering/vegetation/material-overrides';
+import {
+  DEFAULT_GAME_SPRITE_CONFIG,
+  GAME_SPRITE_STYLE_CATALOG,
+  getGameSpriteStyleSpec,
+  type GameSpriteConfig,
+  type GameSpriteStyleId,
+} from '../../model/assets/game-sprites';
 import {
   DEFAULT_PHOTO3D_CONFIG,
   IMPOSTOR_PRESET_CATALOG,
@@ -35,16 +36,17 @@ import {
   type ImpostorProjectionMode,
   type Photo3dReconstructionConfig,
   type Photo3dTechnique,
+  type VoxelPalettePreset,
+  type VoxelSculptProfile,
 } from '../../model/assets/impostor';
 import { createNaturePropRecipe, type NaturePropVariant } from '../../model/assets/nature-prop';
 import {
-  DEFAULT_ORTHO_SCAN_CONFIG,
-  ORTHO_SCAN_METHOD_CATALOG,
-  type OrthoDepthSource,
-  type OrthoScanConfig,
-  type OrthoScanMethod,
-  type OrthoViewSetMode,
-} from '../../model/assets/orthoscan';
+  DEFAULT_SPRITE_STACK_CONFIG,
+  SPRITE_STACK_PRESET_CATALOG,
+  type SpriteStackConfig,
+  type SpriteStackPresetId,
+  type SpriteStackSheetLayout,
+} from '../../model/assets/spritestack';
 import { createShrubRecipe } from '../../model/assets/shrub';
 import { createTreeRecipe, type TreeRecipe } from '../../model/assets/tree';
 import { createStudioPmremEnvironment } from '../../rendering/environment';
@@ -57,14 +59,33 @@ import {
   createInteractiveImpostorPreview,
   type ImpostorLiveUniformControls,
 } from '../../rendering/impostor/impostor-material';
-import {
-  captureOrthogonalPhotoSet,
-  replaceOrthoPhotoShot,
-  reprepareOrthoPhotoSet,
-  type CapturedOrthoPhotoSet,
-} from '../../rendering/orthoscan/ortho-photo-rig';
+import { createNaturePropTextureBundle } from '../../rendering/props/prop-pbr';
 import { createSkyDome } from '../../rendering/sky';
+import {
+  bakeGameSpriteSheet,
+  renderGameSpriteViewportStage,
+  type BakedGameSpriteResult,
+} from '../../rendering/sprites/game-sprite-baker';
+import {
+  bakeSpriteStack,
+  type BakedSpriteStackResult,
+} from '../../rendering/spritestack/sprite-stack-baker';
+import {
+  createSpriteStack3dPreview,
+  renderSpriteStack2dTurntable,
+  type SpriteStack3dPreview,
+} from '../../rendering/spritestack/sprite-stack-renderer';
 import { getStudioBackdropPreset } from '../../rendering/studio-presets';
+import {
+  buildTurntableZipBundle,
+  capture3dTurntableSpritesheet,
+  recordCanvasTurntableWebm,
+  renderCapturedTurntablePreview,
+  renderImpostorViewportPreview,
+  type CapturedTurntableSheet,
+} from '../../rendering/turntable/animated-turntable';
+import { createTreePbrBundle } from '../../rendering/vegetation/botanical-textures-v4';
+import { createPbrTexturePack } from '../../rendering/vegetation/material-overrides';
 import {
   createNatureCategoryMarkup,
   createNatureHeaderMarkup,
@@ -83,13 +104,13 @@ import {
   type SamplePhotoId,
 } from './sample-photos';
 
-type StudioTabId = 'impostor' | 'orthoscan' | 'photo3d' | 'export';
-type StudioWorkspaceMode = 'impostor' | 'orthoscan' | 'photo3d';
-type ImpostorViewLayout = 'compare' | 'single' | 'field-25' | 'field-100';
-type OrthoViewLayout = 'compare' | 'single';
+type StudioTabId = 'impostor' | 'spritestack' | 'sprites' | 'photo3d' | 'export';
+type StudioWorkspaceMode = 'impostor' | 'spritestack' | 'sprites' | 'photo3d';
+type ImpostorViewLayout = 'compare' | 'single' | 'field-25' | 'field-100' | 'viewport-25d';
+type SpriteStackViewLayout = 'compare' | 'single' | 'exploded' | 'field-16' | 'viewport-25d';
+type GameSpriteViewLayout = 'game-stage' | 'game-grove' | 'sheet' | 'source-3d';
+type Photo3dViewLayout = 'model-3d' | 'turntable-3d' | 'viewport-25d';
 type AtlasPreviewChannel = 'albedo' | 'normal' | 'depth';
-type OrthoTextureChannel = 'albedo' | 'normal' | 'roughness';
-type OrthoContactMode = 'color' | 'depth';
 
 interface SourceSubjectEntry {
   id: string;
@@ -226,6 +247,91 @@ function detectSoftwareWebGL(renderer: THREE.WebGLRenderer): boolean {
   }
 }
 
+function flipRgbaVertical(src: Uint8Array, width: number, height: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(width * height * 4);
+  const rowBytes = width * 4;
+  for (let y = 0; y < height; y++) {
+    const srcOffset = (height - 1 - y) * rowBytes;
+    const dstOffset = y * rowBytes;
+    out.set(src.subarray(srcOffset, srcOffset + rowBytes), dstOffset);
+  }
+  return out;
+}
+
+/**
+ * Captures an orthographic studio plant snapshot with clean alpha so the user can
+ * sculpt any Flora Gen 3D plant as a Pro Voxel Sculpture or Photo→3D mesh in 1 click.
+ */
+function captureSubjectToPhotoSource(
+  renderer: THREE.WebGLRenderer,
+  subjectGroup: THREE.Object3D,
+  name: string,
+  size = 256,
+): PhotoRgbaSource {
+  subjectGroup.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(subjectGroup);
+  const dims = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDim = Math.max(0.3, dims.x, dims.y, dims.z);
+
+  const scene = new THREE.Scene();
+  const clone = subjectGroup.clone(true);
+  clone.position.set(-center.x, -box.min.y, -center.z);
+  scene.add(clone);
+
+  const hemi = new THREE.HemisphereLight(0xf6fbff, 0x8ea08d, 1.05);
+  const ambient = new THREE.AmbientLight(0xffffff, 0.42);
+  const key = new THREE.DirectionalLight(0xfff7e8, 1.45);
+  key.position.set(-10, 18, 14);
+  const rim = new THREE.DirectionalLight(0xcbe4ff, 0.45);
+  rim.position.set(12, 10, -10);
+  scene.add(hemi, ambient, key, rim);
+
+  const half = maxDim * 0.58;
+  const targetY = dims.y * 0.5;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, maxDim * 12);
+  cam.position.set(0, targetY + maxDim * 0.22, maxDim * 3.8);
+  cam.lookAt(0, targetY, 0);
+  cam.updateProjectionMatrix();
+
+  const rt = new THREE.WebGLRenderTarget(size, size, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: THREE.UnsignedByteType,
+    depthBuffer: true,
+    stencilBuffer: false,
+  });
+  rt.texture.encoding = THREE.sRGBEncoding;
+
+  const raw = new Uint8Array(size * size * 4);
+  const prevTarget = renderer.getRenderTarget();
+  const prevClearColor = renderer.getClearColor(new THREE.Color());
+  const prevClearAlpha = renderer.getClearAlpha();
+  const prevAutoClear = renderer.autoClear;
+  renderer.autoClear = true;
+
+  try {
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear(true, true, false);
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, size, size, raw);
+  } finally {
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevClearColor, prevClearAlpha);
+    renderer.autoClear = prevAutoClear;
+    rt.dispose();
+  }
+
+  return {
+    name,
+    width: size,
+    height: size,
+    rgba: flipRgbaVertical(raw, size, size),
+  };
+}
+
 function renderDiagnosticCanvas(
   canvas: HTMLCanvasElement,
   rgba: Uint8ClampedArray,
@@ -268,7 +374,7 @@ function renderDepthFieldCanvas(
 
 function parseInitialTab(): StudioTabId {
   const raw = new URLSearchParams(window.location.search).get('tab');
-  if (raw === 'orthoscan' || raw === 'photo3d' || raw === 'export') return raw;
+  if (raw === 'spritestack' || raw === 'sprites' || raw === 'photo3d' || raw === 'export') return raw;
   return 'impostor';
 }
 
@@ -289,14 +395,26 @@ function createStudioMarkup(): string {
     `,
   ).join('');
 
-  const orthoMethodCards = ORTHO_SCAN_METHOD_CATALOG.map(
-    method => `
-      <button type="button" class="imp-tech-card" data-ortho-method="${method.id}">
+  const spriteStackPresetCards = SPRITE_STACK_PRESET_CATALOG.map(
+    preset => `
+      <button type="button" class="imp-preset-card" data-stack-preset="${preset.id}">
         <div class="imp-preset-head">
-          <strong>${method.label}</strong>
-          <span class="imp-badge">${method.tag}</span>
+          <strong>${preset.label}</strong>
+          <span class="imp-badge">${preset.badge}</span>
         </div>
-        <small>${method.description}</small>
+        <small>${preset.description}</small>
+      </button>
+    `,
+  ).join('');
+
+  const gameSpriteStyleCards = GAME_SPRITE_STYLE_CATALOG.map(
+    style => `
+      <button type="button" class="game-sprite-style-btn" data-sprite-style="${style.id}">
+        <div class="imp-preset-head">
+          <strong>${style.shortLabel}</strong>
+          <span class="imp-badge">${style.badge}</span>
+        </div>
+        <small>${style.pitchDeg >= 89 ? '90°' : `${Math.round(style.pitchDeg * 10) / 10}°`} · ${style.tileRatio}</small>
       </button>
     `,
   ).join('');
@@ -324,7 +442,7 @@ function createStudioMarkup(): string {
 
   return `
     <main class="tree-lab" data-studio="impostor">
-      <section class="tree-stage" aria-label="Visualização 3D de Impostor Multivista, Orto-Scan 3D e Foto para 3D">
+      <section class="tree-stage" aria-label="Visualização 3D e Preview 2.5D de Impostor, Sprite Stacking, Sprites de Game e Foto para 3D">
         <div class="viewport-hud">
           ${createNatureHeaderMarkup()}
           <div class="viewport-controls">
@@ -339,6 +457,35 @@ function createStudioMarkup(): string {
         <p id="impostor-status" class="tree-status-toast" role="status" aria-live="polite" hidden></p>
 
         <canvas id="impostor-canvas" tabindex="0" aria-label="Viewport 3D do estúdio multivista"></canvas>
+        <canvas id="imp-interactive-canvas" class="vc-interactive-preview-canvas" hidden aria-label="Preview interativo 2.5D na viewport"></canvas>
+
+        <div id="imp-turntable-bar" class="vc-turntable-bar" hidden role="toolbar" aria-label="Controles do Turntable Animado e Preview Interativo">
+          <button id="imp-tt-play" type="button" class="vc-tt-btn is-primary" aria-pressed="false" title="Tocar ou pausar animação 360°">
+            <i class="ph-bold ph-play" aria-hidden="true"></i>
+            <span id="imp-tt-play-label">Girar</span>
+          </button>
+          <button id="imp-tt-dir" type="button" class="vc-tt-btn" title="Inverter sentido ou avançar direção">
+            <i class="ph-bold ph-arrows-left-right" aria-hidden="true"></i>
+            <span id="imp-tt-dir-label">Horário</span>
+          </button>
+          <label class="vc-tt-speed" title="Velocidade da animação">
+            <span>Vel.</span>
+            <input id="imp-tt-speed" type="range" min="0.2" max="2.5" step="0.1" value="1.0">
+            <strong id="imp-tt-speed-val">1.0×</strong>
+          </label>
+          <span id="imp-tt-meta" class="vc-tt-meta">Arraste para girar · Scroll para zoom</span>
+          <button id="imp-tt-zip" type="button" class="vc-tt-btn" title="Exportar Spritesheet Turntable 360° (.zip)">
+            <i class="ph-bold ph-file-zip" aria-hidden="true"></i>
+            <span>360° .zip</span>
+          </button>
+          <button id="imp-tt-webm" type="button" class="vc-tt-btn" title="Gravar vídeo turntable 360° (.webm)">
+            <i class="ph-bold ph-video-camera" aria-hidden="true"></i>
+            <span>WebM</span>
+          </button>
+          <button id="imp-tt-close" type="button" class="vc-tt-close" title="Fechar barra turntable" aria-label="Fechar turntable">
+            <i class="ph-bold ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
 
         <div class="viewport-dock">
           <div class="viewport-toolbar" role="toolbar" aria-label="Ferramentas de câmera e cena">
@@ -346,7 +493,7 @@ function createStudioMarkup(): string {
             <button id="imp-zoom-out" type="button" class="viewport-tool" title="Afastar" aria-label="Afastar"><i class="ph-bold ph-magnifying-glass-minus" aria-hidden="true"></i></button>
             <button id="imp-camera-reset" type="button" class="viewport-tool" title="Centralizar câmera" aria-label="Centralizar câmera"><i class="ph-bold ph-corners-out" aria-hidden="true"></i></button>
             <span class="toolbar-sep" aria-hidden="true"></span>
-            <button id="imp-auto-rotate" type="button" class="viewport-tool" aria-pressed="false" title="Girar automaticamente" aria-label="Girar automaticamente"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i></button>
+            <button id="imp-auto-rotate" type="button" class="viewport-tool" aria-pressed="false" title="Turntable Animado 360°" aria-label="Turntable Animado 360°"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i></button>
             <button id="imp-grid" type="button" class="viewport-tool" aria-pressed="true" title="Grade do solo" aria-label="Alternar grade"><i class="ph-bold ph-grid-four" aria-hidden="true"></i></button>
             <button id="imp-wireframe" type="button" class="viewport-tool" aria-pressed="false" title="Wireframe" aria-label="Alternar wireframe"><i class="ph-bold ph-polygon" aria-hidden="true"></i></button>
           </div>
@@ -361,11 +508,11 @@ function createStudioMarkup(): string {
 
       ${createNatureInspectorBackdropMarkup()}
 
-      <aside id="nature-inspector" class="tree-panel" aria-label="Estúdio Multivista, Orto-Scan 3D e Foto para 3D">
+      <aside id="nature-inspector" class="tree-panel" aria-label="Estúdio de Impostor, Sprite Stacking, Sprites de Game e Foto para 3D">
         <div class="nature-inspector-head">
           <div>
-            <p class="nature-eyebrow">FLORA GEN · ESTÚDIO MULTIVISTA</p>
-            <h1>Impostor &amp; Orto-Scan 3D</h1>
+            <p class="nature-eyebrow">FLORA GEN · ESTÚDIO 2.5D &amp; SPRITES</p>
+            <h1>Impostor, Sprites &amp; Voxel</h1>
             <p id="imp-inspector-summary" class="nature-subtitle">LOD3 Octaédrico 8×8 · Depth Warp 3D</p>
           </div>
           <div class="nature-head-actions">
@@ -373,14 +520,18 @@ function createStudioMarkup(): string {
           </div>
         </div>
 
-        <div class="nature-tabs imp-tabs-4" role="tablist" aria-label="Modos do estúdio">
+        <div class="nature-tabs imp-tabs-5" role="tablist" aria-label="Modos do estúdio">
           <button type="button" role="tab" aria-selected="true" data-imp-tab="impostor">
             <i class="ph-bold ph-stack" aria-hidden="true"></i>
             <span>Impostor</span>
           </button>
-          <button type="button" role="tab" aria-selected="false" data-imp-tab="orthoscan">
-            <i class="ph-bold ph-camera-rotate" aria-hidden="true"></i>
-            <span>Orto-Scan</span>
+          <button type="button" role="tab" aria-selected="false" data-imp-tab="spritestack">
+            <i class="ph-bold ph-squares-four" aria-hidden="true"></i>
+            <span>Stack 2.5D</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-imp-tab="sprites">
+            <i class="ph-bold ph-game-controller" aria-hidden="true"></i>
+            <span>Sprites</span>
           </button>
           <button type="button" role="tab" aria-selected="false" data-imp-tab="photo3d">
             <i class="ph-bold ph-image-square" aria-hidden="true"></i>
@@ -397,7 +548,7 @@ function createStudioMarkup(): string {
           <section class="nature-panel tab-content-stack" data-imp-panel="impostor">
             <details class="nature-card" open>
               <summary class="nature-card-head">
-                <span>Modelo 3D de origem</span>
+                <span>Modelo 3D &amp; Visualização</span>
                 <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
               </summary>
               <div class="nature-card-body">
@@ -409,11 +560,12 @@ function createStudioMarkup(): string {
                   </select>
                 </label>
 
-                <div class="imp-view-segmented" role="group" aria-label="Modo de visualização">
+                <div class="imp-view-segmented imp-view-segmented-5" role="group" aria-label="Modo de visualização do Impostor">
                   <button type="button" class="is-active" data-imp-layout="compare">Lado a Lado</button>
                   <button type="button" data-imp-layout="single">1× Impostor</button>
                   <button type="button" data-imp-layout="field-25">Bosque 25×</button>
                   <button type="button" data-imp-layout="field-100">Floresta 100×</button>
+                  <button type="button" data-imp-layout="viewport-25d">Preview 2.5D</button>
                 </div>
               </div>
             </details>
@@ -560,137 +712,300 @@ function createStudioMarkup(): string {
             </details>
           </section>
 
-          <!-- TAB 2: ORTO-SCAN 3D (ORTHOGONAL PHOTOS + DEPTH -> MESH & TEXTURES) -->
-          <section class="nature-panel tab-content-stack" data-imp-panel="orthoscan" hidden>
+          <!-- TAB 2: SPRITE STACKING 2.5D -->
+          <section class="nature-panel tab-content-stack" data-imp-panel="spritestack" hidden>
             <details class="nature-card" open>
               <summary class="nature-card-head">
-                <span>Rig Fotográfico Ortogonal</span>
+                <span>Modelo 3D &amp; Visualização na Viewport</span>
                 <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
               </summary>
               <div class="nature-card-body">
                 <label class="imp-field">
-                  <span>Modelo 3D para fotografar</span>
-                  <select id="ortho-source-select">
+                  <span>Planta do estúdio para fatiar</span>
+                  <select id="stack-source-select">
                     ${subjectOptions}
                     <option value="photo3d-current">Modelo atual da aba Foto → 3D</option>
                   </select>
                 </label>
 
+                <div class="imp-view-segmented imp-view-segmented-5" role="group" aria-label="Layout Sprite Stacking">
+                  <button type="button" class="is-active" data-stack-layout="compare">3D vs Stack</button>
+                  <button type="button" data-stack-layout="single">1× Stack</button>
+                  <button type="button" data-stack-layout="exploded">Explodido</button>
+                  <button type="button" data-stack-layout="field-16">Bosque 16×</button>
+                  <button type="button" data-stack-layout="viewport-25d">Preview 2.5D</button>
+                </div>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Controles do Preview 2.5D (Canvas)</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <div class="stack-turntable-wrap">
+                  <div class="stack-turntable-stage">
+                    <canvas id="stack-turntable-canvas" width="320" height="220" aria-label="Mini preview 2.5D giratório de Sprite Stacking"></canvas>
+                  </div>
+                  <div class="stack-turntable-toolbar">
+                    <button id="stack-spin-toggle" type="button" class="studio-button" aria-pressed="false">
+                      <i class="ph-bold ph-play" aria-hidden="true"></i>
+                      <span>Girar 2.5D</span>
+                    </button>
+                    <span id="stack-turntable-meta" class="imp-meta-caption">Arraste o canvas para girar 360°</span>
+                  </div>
+                  <div class="imp-grid-2">
+                    <label class="imp-field">
+                      <span>Inclinação (Pitch): <strong id="stack-pitch-val">42°</strong></span>
+                      <input id="stack-pitch" type="range" min="15" max="75" step="1" value="42">
+                    </label>
+                    <label class="imp-field">
+                      <span>Espaçamento: <strong id="stack-spacing-val">1.4 px</strong></span>
+                      <input id="stack-spacing" type="range" min="0.5" max="3.0" step="0.1" value="1.4">
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Presets Sprite Stacking</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <div class="imp-preset-list">${spriteStackPresetCards}</div>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Parâmetros das Fatias Horizontais</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
                 <div class="imp-grid-2">
                   <label class="imp-field">
-                    <span>Conjunto de vistas</span>
-                    <select id="ortho-viewset-select">
-                      <option value="6-ortho" selected>6 Vistas Ortogonais</option>
-                      <option value="10-multi">10 Vistas (+45°)</option>
+                    <span>Fatias (Camadas): <strong id="stack-slices-val">32</strong></span>
+                    <input id="stack-slices" type="range" min="16" max="64" step="4" value="32">
+                  </label>
+                  <label class="imp-field">
+                    <span>Resolução / fatia</span>
+                    <select id="stack-res">
+                      <option value="32">32 × 32 px</option>
+                      <option value="48">48 × 48 px</option>
+                      <option value="64" selected>64 × 64 px</option>
+                      <option value="96">96 × 96 px</option>
+                      <option value="128">128 × 128 px</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Layout do Spritesheet</span>
+                    <select id="stack-sheet-layout">
+                      <option value="horizontal-strip" selected>Tira Horizontal (N×1)</option>
+                      <option value="vertical-strip">Tira Vertical (1×N)</option>
+                      <option value="compact-grid">Grade Compacta</option>
                     </select>
                   </label>
                   <label class="imp-field">
-                    <span>Estimativa de profundidade</span>
-                    <select id="ortho-depth-source">
-                      <option value="hybrid-depth" selected>Híbrida (Fotos + Z)</option>
-                      <option value="photo-estimated">Pura das Fotos</option>
-                    </select>
+                    <span>Sobreposição: <strong id="stack-overlap-val">1.45×</strong></span>
+                    <input id="stack-overlap" type="range" min="1.0" max="2.2" step="0.05" value="1.45">
                   </label>
                 </div>
 
-                <div class="imp-view-segmented" role="group" aria-label="Layout Orto-Scan">
-                  <button type="button" class="is-active" data-ortho-layout="compare">Original vs Scan</button>
-                  <button type="button" data-ortho-layout="single">1× Malha Scan</button>
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Sombra de Altura: <strong id="stack-shade-val">34%</strong></span>
+                    <input id="stack-shade" type="range" min="0" max="55" step="2" value="34">
+                  </label>
+                  <label class="imp-field">
+                    <span>Contorno Pixel: <strong id="stack-outline-val">1 px</strong></span>
+                    <input id="stack-outline" type="range" min="0" max="2" step="1" value="1">
+                  </label>
                 </div>
 
-                <button id="ortho-capture-btn" type="button" class="studio-button studio-button-primary imp-full-btn">
-                  <i class="ph-bold ph-camera-rotate" aria-hidden="true"></i>
-                  <span>Fotografar &amp; Reconstruir 3D</span>
+                <div class="imp-toggle-row">
+                  <label class="imp-checkbox"><input id="stack-pixel-art" type="checkbox" checked><span>Pixel Art nítido</span></label>
+                  <label class="imp-checkbox"><input id="stack-drop-shadow" type="checkbox" checked><span>Sombra no solo</span></label>
+                </div>
+
+                <button id="stack-rebake-btn" type="button" class="studio-button studio-button-primary imp-full-btn">
+                  <i class="ph-bold ph-squares-four" aria-hidden="true"></i>
+                  <span>Fatiar Modelo em Camadas</span>
                 </button>
               </div>
             </details>
 
             <details class="nature-card" open>
               <summary class="nature-card-head">
-                <span>Fotos Ortogonais Capturadas</span>
+                <span>Spritesheet de Fatias (Base → Topo)</span>
                 <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
               </summary>
               <div class="nature-card-body">
-                <div class="ortho-contact-toolbar">
-                  <span id="ortho-shots-meta" class="imp-meta-caption">6 fotos ortogonais</span>
-                  <div class="imp-channel-pills">
-                    <button type="button" class="is-active" data-ortho-contact="color">Fotos</button>
-                    <button type="button" data-ortho-contact="depth">Profundidade</button>
-                  </div>
+                <div class="stack-sheet-scroll">
+                  <canvas id="stack-sheet-preview"></canvas>
                 </div>
-                <div id="ortho-contact-sheet" class="ortho-contact-grid"></div>
-                <input id="ortho-shot-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-                <p class="imp-meta-caption">Clique no ícone de upload em qualquer ângulo para substituir por uma foto real.</p>
-              </div>
-            </details>
-
-            <details class="nature-card" open>
-              <summary class="nature-card-head">
-                <span>Reconstrução 3D &amp; Textura</span>
-                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
-              </summary>
-              <div class="nature-card-body">
-                <div class="imp-preset-list">${orthoMethodCards}</div>
-
-                <div class="imp-grid-2">
-                  <label class="imp-field">
-                    <span>Resolução 3D: <strong id="ortho-grid-val">32</strong></span>
-                    <input id="ortho-grid-res" type="range" min="18" max="44" step="2" value="32">
-                  </label>
-                  <label class="imp-field">
-                    <span>Suavização: <strong id="ortho-smooth-val">2</strong></span>
-                    <input id="ortho-smooth" type="range" min="0" max="5" step="1" value="2">
-                  </label>
-                </div>
-
-                <div class="imp-grid-2">
-                  <label class="imp-field">
-                    <span>Atlas UV Textura</span>
-                    <select id="ortho-tex-size">
-                      <option value="256">256 px (rápido)</option>
-                      <option value="512" selected>512 px (equilibrado)</option>
-                      <option value="1024">1024 px (alta nitidez)</option>
-                    </select>
-                  </label>
-                  <label class="imp-field">
-                    <span>Foto por vista</span>
-                    <select id="ortho-photo-res">
-                      <option value="192">192 px</option>
-                      <option value="256" selected>256 px</option>
-                      <option value="384">384 px</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-            </details>
-
-            <details class="nature-card" open>
-              <summary class="nature-card-head">
-                <span>Atlas UV Projetado (PBR)</span>
-                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
-              </summary>
-              <div class="nature-card-body">
-                <div class="imp-channel-pills">
-                  <button type="button" class="is-active" data-ortho-tex="albedo">Albedo</button>
-                  <button type="button" data-ortho-tex="normal">Normal</button>
-                  <button type="button" data-ortho-tex="roughness">Roughness</button>
-                </div>
-                <div class="imp-atlas-preview-box">
-                  <canvas id="ortho-atlas-preview"></canvas>
-                </div>
-                <p id="ortho-atlas-meta" class="imp-meta-caption"></p>
+                <p id="stack-sheet-meta" class="imp-meta-caption"></p>
               </div>
             </details>
           </section>
 
-          <!-- TAB 3: PHOTO TO 3D -->
-          <section class="nature-panel tab-content-stack" data-imp-panel="photo3d" hidden>
+          <!-- TAB 3: ESTÚDIO DE EXPORTAÇÃO DE SPRITES PARA GAMES (10 ESTILOS) -->
+          <section class="nature-panel tab-content-stack" data-imp-panel="sprites" hidden>
             <details class="nature-card" open>
               <summary class="nature-card-head">
-                <span>Foto de Entrada (PNG / JPG / WebP)</span>
+                <span>Modelo 3D &amp; Modo de Preview</span>
                 <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
               </summary>
               <div class="nature-card-body">
+                <label class="imp-field">
+                  <span>Planta do estúdio para renderizar sprites</span>
+                  <select id="sprites-source-select">
+                    ${subjectOptions}
+                    <option value="photo3d-current">Modelo atual da aba Foto → 3D</option>
+                  </select>
+                </label>
+
+                <div class="imp-view-segmented" role="group" aria-label="Modo de visualização do Estúdio de Sprites">
+                  <button type="button" class="is-active" data-sprites-layout="game-stage">Preview Game</button>
+                  <button type="button" data-sprites-layout="game-grove">Bosque 2D</button>
+                  <button type="button" data-sprites-layout="sheet">Folha (Sheet)</button>
+                  <button type="button" data-sprites-layout="source-3d">3D Original</button>
+                </div>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Estilo de Câmera &amp; Projeção (10 Estilos)</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <div class="game-sprite-style-grid">${gameSpriteStyleCards}</div>
+                <p id="sprites-style-desc" class="imp-meta-caption"></p>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Animação, Resolução &amp; Pixel Art</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Direções (Ângulos)</span>
+                    <select id="sprites-directions">
+                      <option value="1">1 Direção (Frontal)</option>
+                      <option value="2">2 Direções (Frente + Lado)</option>
+                      <option value="4" selected>4 Direções (S/O/N/L)</option>
+                      <option value="8">8 Direções (Rosa dos Ventos)</option>
+                      <option value="16">16 Direções (Suave)</option>
+                    </select>
+                  </label>
+                  <label class="imp-field">
+                    <span>Quadros de Vento (Loop)</span>
+                    <select id="sprites-frames">
+                      <option value="1">1 Quadro (Estático)</option>
+                      <option value="4">4 Quadros (Retrô)</option>
+                      <option value="6" selected>6 Quadros (Fluido)</option>
+                      <option value="8">8 Quadros (Suave)</option>
+                      <option value="12">12 Quadros (Cinema)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Resolução / quadro</span>
+                    <select id="sprites-res">
+                      <option value="32">32 × 32 px (16-bit)</option>
+                      <option value="48">48 × 48 px (RPG)</option>
+                      <option value="64">64 × 64 px (Pixel HD)</option>
+                      <option value="96">96 × 96 px</option>
+                      <option value="128" selected>128 × 128 px (Padrão)</option>
+                      <option value="192">192 × 192 px (HD-2D)</option>
+                      <option value="256">256 × 256 px (Ultra)</option>
+                    </select>
+                  </label>
+                  <label class="imp-field">
+                    <span>Padding: <strong id="sprites-padding-val">2 px</strong></span>
+                    <input id="sprites-padding" type="range" min="0" max="8" step="1" value="2">
+                  </label>
+                </div>
+
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Força do Vento: <strong id="sprites-wind-val">45%</strong></span>
+                    <input id="sprites-wind" type="range" min="0" max="100" step="5" value="45">
+                  </label>
+                  <label class="imp-field">
+                    <span>Sombra no Chão: <strong id="sprites-shadow-val">28%</strong></span>
+                    <input id="sprites-shadow" type="range" min="0" max="65" step="5" value="28">
+                  </label>
+                </div>
+
+                <div class="imp-toggle-row">
+                  <label class="imp-checkbox"><input id="sprites-pixel-art" type="checkbox" checked><span>Pixel Art nítido</span></label>
+                  <label class="imp-checkbox"><input id="sprites-cast-shadow" type="checkbox" checked><span>Sombra no solo</span></label>
+                  <label class="imp-checkbox"><input id="sprites-normal-map" type="checkbox" checked><span>Normal Map 2D</span></label>
+                </div>
+
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Níveis de Cor: <strong id="sprites-colors-val">18</strong></span>
+                    <input id="sprites-colors" type="range" min="6" max="32" step="2" value="18">
+                  </label>
+                  <label class="imp-field">
+                    <span>Dither Bayer: <strong id="sprites-dither-val">18%</strong></span>
+                    <input id="sprites-dither" type="range" min="0" max="100" step="6" value="18">
+                  </label>
+                </div>
+
+                <label class="imp-field">
+                  <span>Contorno Silhueta: <strong id="sprites-outline-val">1 px</strong></span>
+                  <input id="sprites-outline" type="range" min="0" max="2" step="1" value="1">
+                </label>
+
+                <button id="sprites-rebake-btn" type="button" class="studio-button studio-button-primary imp-full-btn">
+                  <i class="ph-bold ph-game-controller" aria-hidden="true"></i>
+                  <span>Gerar Spritesheet de Game</span>
+                </button>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Prévia do Spritesheet</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <div class="imp-atlas-preview-box">
+                  <canvas id="sprites-sheet-preview"></canvas>
+                </div>
+                <p id="sprites-sheet-meta" class="imp-meta-caption"></p>
+              </div>
+            </details>
+          </section>
+
+          <!-- TAB 4: PHOTO TO 3D & ESCULTURA VOXEL PRO -->
+          <section class="nature-panel tab-content-stack" data-imp-panel="photo3d" hidden>
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Modo de Visualização &amp; Entrada</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <div class="imp-view-segmented imp-view-segmented-3" role="group" aria-label="Visualização Foto para 3D">
+                  <button type="button" class="is-active" data-photo-layout="model-3d">Modelo 3D</button>
+                  <button type="button" data-photo-layout="turntable-3d">Turntable 360°</button>
+                  <button type="button" data-photo-layout="viewport-25d">Preview 2.5D</button>
+                </div>
+
                 <div class="imp-upload-row">
                   <label class="imp-upload-btn" for="photo3d-file-input">
                     <i class="ph-bold ph-upload-simple" aria-hidden="true"></i>
@@ -703,6 +1018,20 @@ function createStudioMarkup(): string {
                   </label>
                   <input id="photo3d-side-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
                 </div>
+
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Capturar planta 3D do estúdio</span>
+                    <select id="photo3d-capture-studio-select">
+                      ${subjectOptions}
+                    </select>
+                  </label>
+                  <button id="photo3d-capture-studio-btn" type="button" class="studio-button" style="align-self:end">
+                    <i class="ph-bold ph-camera" aria-hidden="true"></i>
+                    <span>Capturar → Foto</span>
+                  </button>
+                </div>
+
                 <p class="imp-meta-caption">Ou teste instantaneamente com uma foto botânica de exemplo:</p>
                 <div class="imp-sample-grid">${sampleButtons}</div>
               </div>
@@ -720,7 +1049,7 @@ function createStudioMarkup(): string {
 
             <details class="nature-card" open>
               <summary class="nature-card-head">
-                <span>Ajustes de Profundidade e Malha</span>
+                <span>Ajustes de Profundidade, Malha &amp; Voxel Pro</span>
                 <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
               </summary>
               <div class="nature-card-body">
@@ -769,8 +1098,8 @@ function createStudioMarkup(): string {
                     <input id="photo3d-lathe" type="range" min="14" max="44" step="2" value="28">
                   </label>
                   <label class="imp-field" id="photo3d-voxel-wrap" hidden>
-                    <span>Grade Voxel: <strong id="photo3d-voxel-val">30</strong></span>
-                    <input id="photo3d-voxel" type="range" min="14" max="44" step="2" value="30">
+                    <span>Grade Voxel: <strong id="photo3d-voxel-val">34</strong></span>
+                    <input id="photo3d-voxel" type="range" min="14" max="64" step="2" value="34">
                   </label>
                   <label class="imp-field">
                     <span>Suavização: <strong id="photo3d-smooth-val">3</strong></span>
@@ -778,10 +1107,73 @@ function createStudioMarkup(): string {
                   </label>
                 </div>
 
-                <button id="photo3d-bake-impostor-btn" type="button" class="studio-button imp-full-btn">
-                  <i class="ph-bold ph-stack" aria-hidden="true"></i>
-                  <span>Assar Impostor 2.5D a partir desta Foto</span>
-                </button>
+                <!-- PRO VOXEL SCULPTURE SETTINGS -->
+                <div id="photo3d-voxel-pro-group" class="imp-voxel-pro-group" hidden>
+                  <div class="imp-grid-2">
+                    <label class="imp-field">
+                      <span>Perfil de Volume 3D</span>
+                      <select id="photo3d-voxel-profile">
+                        <option value="organic-canopy" selected>Copa Orgânica</option>
+                        <option value="ellipsoid">Elipsoide Volumétrico</option>
+                        <option value="cylindrical">Cilíndrico / Tronco</option>
+                        <option value="pyramidal">Piramidal / Conífera</option>
+                        <option value="flat-slab">Bloco / Relevo Plano</option>
+                      </select>
+                    </label>
+                    <label class="imp-field">
+                      <span>Paleta de Cores Voxel</span>
+                      <select id="photo3d-voxel-palette">
+                        <option value="original" selected>Original da Foto</option>
+                        <option value="botanical-vivid">Botânico Vívido</option>
+                        <option value="cozy-pastel">Cozy Pastel</option>
+                        <option value="retro-pico">Retrô PICO-8</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div class="imp-grid-2">
+                    <label class="imp-field">
+                      <span>Profundidade Z: <strong id="photo3d-voxel-depth-val">100%</strong></span>
+                      <input id="photo3d-voxel-depth" type="range" min="25" max="180" step="5" value="100">
+                    </label>
+                    <label class="imp-field">
+                      <span>Oclusão 3D (AO): <strong id="photo3d-voxel-ao-val">56%</strong></span>
+                      <input id="photo3d-voxel-ao" type="range" min="0" max="100" step="4" value="56">
+                    </label>
+                  </div>
+
+                  <div class="imp-grid-2">
+                    <label class="imp-field">
+                      <span>Ruído Orgânico 3D: <strong id="photo3d-voxel-noise-val">22%</strong></span>
+                      <input id="photo3d-voxel-noise" type="range" min="0" max="100" step="4" value="22">
+                    </label>
+                    <label class="imp-field">
+                      <span>Gap entre Blocos: <strong id="photo3d-voxel-bevel-val">0%</strong></span>
+                      <input id="photo3d-voxel-bevel" type="range" min="0" max="18" step="1" value="0">
+                    </label>
+                  </div>
+
+                  <label class="imp-field">
+                    <span>Quantização de Cores: <strong id="photo3d-voxel-colors-val">16 níveis</strong></span>
+                    <input id="photo3d-voxel-colors" type="range" min="0" max="24" step="2" value="16">
+                  </label>
+
+                  <div class="imp-toggle-row">
+                    <label class="imp-checkbox"><input id="photo3d-voxel-sym360" type="checkbox"><span>Simetria Radial 360°</span></label>
+                    <label class="imp-checkbox"><input id="photo3d-voxel-hollow" type="checkbox"><span>Casca Oca (Leve)</span></label>
+                  </div>
+                </div>
+
+                <div class="imp-grid-2">
+                  <button id="photo3d-bake-impostor-btn" type="button" class="studio-button">
+                    <i class="ph-bold ph-stack" aria-hidden="true"></i>
+                    <span>Assar Impostor</span>
+                  </button>
+                  <button id="photo3d-send-sprites-btn" type="button" class="studio-button">
+                    <i class="ph-bold ph-game-controller" aria-hidden="true"></i>
+                    <span>Exportar Sprites</span>
+                  </button>
+                </div>
               </div>
             </details>
 
@@ -809,24 +1201,65 @@ function createStudioMarkup(): string {
             </details>
           </section>
 
-          <!-- TAB 4: EXPORT -->
+          <!-- TAB 5: EXPORT -->
           <section class="nature-panel tab-content-stack" data-imp-panel="export" hidden>
             <details class="nature-card" open>
               <summary class="nature-card-head">
-                <span>Exportar Orto-Scan 3D (Malha + Texturas)</span>
+                <span>Exportar Sprites para Games</span>
                 <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
               </summary>
               <div class="nature-card-body">
-                <p class="imp-meta-caption">Malha reconstruída a partir das projeções ortogonais com texturas PBR projetadas (Albedo, Normal, Roughness) e todas as fotos capturadas.</p>
+                <p class="imp-meta-caption">Spritesheet multi-direção com animação de vento em loop, Normal Map 2D opcional, manifesto JSON, preview HTML5 e guia Godot/Unity/RPG Maker.</p>
                 <div class="imp-export-stack">
-                  <button id="ortho-export-glb" type="button" class="studio-button studio-button-primary imp-full-btn">
-                    <i class="ph-bold ph-cube" aria-hidden="true"></i>
-                    <span>Exportar Malha Orto-Scan (.glb)</span>
-                  </button>
-                  <button id="ortho-export-zip" type="button" class="studio-button imp-full-btn">
+                  <button id="sprites-export-zip" type="button" class="studio-button studio-button-primary imp-full-btn">
                     <i class="ph-bold ph-file-zip" aria-hidden="true"></i>
-                    <span>OBJ + MTL + Texturas + Fotos (.zip)</span>
+                    <span>Pacote Completo Game Sprites (.zip)</span>
                   </button>
+                  <div class="imp-grid-2">
+                    <button id="sprites-export-png" type="button" class="studio-button">Spritesheet (.png)</button>
+                    <button id="sprites-export-normal" type="button" class="studio-button">Normal Map (.png)</button>
+                  </div>
+                  <button id="sprites-export-manifest" type="button" class="studio-button imp-full-btn">Manifesto JSON (.json)</button>
+                </div>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Exportar Turntable Animado 360°</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <p class="imp-meta-caption">Capture uma volta completa 360° do modelo atual como spritesheet PNG + viewer HTML interativo (.zip) ou grave vídeo WebM direto da viewport.</p>
+                <div class="imp-export-stack">
+                  <button id="turntable-export-zip" type="button" class="studio-button studio-button-primary imp-full-btn">
+                    <i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i>
+                    <span>Spritesheet Turntable 360° (.zip)</span>
+                  </button>
+                  <button id="turntable-export-webm" type="button" class="studio-button imp-full-btn">
+                    <i class="ph-bold ph-video-camera" aria-hidden="true"></i>
+                    <span>Gravar Vídeo Turntable 360° (.webm)</span>
+                  </button>
+                </div>
+              </div>
+            </details>
+
+            <details class="nature-card" open>
+              <summary class="nature-card-head">
+                <span>Exportar Sprite Stacking 2.5D</span>
+                <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+              </summary>
+              <div class="nature-card-body">
+                <p class="imp-meta-caption">Spritesheet horizontal/grade de fatias em PNG, manifesto JSON, preview HTML5 Canvas autônomo e guia para GameMaker, Godot, Unity e Canvas.</p>
+                <div class="imp-export-stack">
+                  <button id="stack-export-zip" type="button" class="studio-button studio-button-primary imp-full-btn">
+                    <i class="ph-bold ph-file-zip" aria-hidden="true"></i>
+                    <span>Pacote Completo Sprite Stacking (.zip)</span>
+                  </button>
+                  <div class="imp-grid-2">
+                    <button id="stack-export-png" type="button" class="studio-button">Spritesheet (.png)</button>
+                    <button id="stack-export-manifest" type="button" class="studio-button">Manifesto (.json)</button>
+                  </div>
                 </div>
               </div>
             </details>
@@ -855,15 +1288,15 @@ function createStudioMarkup(): string {
 
             <details class="nature-card" open>
               <summary class="nature-card-head">
-                <span>Exportar Modelo 3D Gerado da Foto</span>
+                <span>Exportar Modelo 3D Gerado da Foto / Voxel</span>
                 <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
               </summary>
               <div class="nature-card-body">
-                <p class="imp-meta-caption">Baixe a malha 3D reconstruída pela aba Foto → 3D com texturas e normal map embutidos.</p>
+                <p class="imp-meta-caption">Baixe a malha 3D ou Escultura Voxel reconstruída pela aba Foto → 3D com texturas e cores de vértice embutidas.</p>
                 <div class="imp-export-stack">
                   <button id="photo3d-export-glb" type="button" class="studio-button imp-full-btn">
                     <i class="ph-bold ph-cube" aria-hidden="true"></i>
-                    <span>Exportar 3D da Foto (.glb)</span>
+                    <span>Exportar 3D / Voxel (.glb)</span>
                   </button>
                   <button id="photo3d-export-obj" type="button" class="studio-button imp-full-btn">
                     <i class="ph-bold ph-polygon" aria-hidden="true"></i>
@@ -884,24 +1317,45 @@ function createStudioMarkup(): string {
 }
 
 export function startImpostorLab(): void {
-  document.title = 'Flora Gen · Impostor 2.5D & Orto-Scan 3D';
+  document.title = 'Flora Gen · Impostor 2.5D, Sprites & Voxel';
   document.body.innerHTML = createStudioMarkup();
 
   const canvas = requireControl<HTMLCanvasElement>('impostor-canvas');
+  const interactiveCanvas = requireControl<HTMLCanvasElement>('imp-interactive-canvas');
+  const turntableBar = requireControl<HTMLElement>('imp-turntable-bar');
+  const ttPlayBtn = requireControl<HTMLButtonElement>('imp-tt-play');
+  const ttPlayLabel = requireControl<HTMLElement>('imp-tt-play-label');
+  const ttDirBtn = requireControl<HTMLButtonElement>('imp-tt-dir');
+  const ttDirLabel = requireControl<HTMLElement>('imp-tt-dir-label');
+  const ttSpeedInput = requireControl<HTMLInputElement>('imp-tt-speed');
+  const ttSpeedVal = requireControl<HTMLElement>('imp-tt-speed-val');
+  const ttMetaEl = requireControl<HTMLElement>('imp-tt-meta');
+  const ttZipBtn = requireControl<HTMLButtonElement>('imp-tt-zip');
+  const ttWebmBtn = requireControl<HTMLButtonElement>('imp-tt-webm');
+  const ttCloseBtn = requireControl<HTMLButtonElement>('imp-tt-close');
+
   const statusEl = requireControl<HTMLElement>('impostor-status');
   const metricsEl = requireControl<HTMLElement>('tree-metrics');
   const summaryEl = requireControl<HTMLElement>('imp-inspector-summary');
   const atlasPreviewCanvas = requireControl<HTMLCanvasElement>('imp-atlas-preview');
   const atlasMetaEl = requireControl<HTMLElement>('imp-atlas-meta');
-  const orthoAtlasCanvas = requireControl<HTMLCanvasElement>('ortho-atlas-preview');
-  const orthoAtlasMetaEl = requireControl<HTMLElement>('ortho-atlas-meta');
-  const orthoContactSheet = requireControl<HTMLElement>('ortho-contact-sheet');
-  const orthoShotsMeta = requireControl<HTMLElement>('ortho-shots-meta');
-  const orthoShotUploadInput = requireControl<HTMLInputElement>('ortho-shot-upload');
+  const stackTurntableCanvas = requireControl<HTMLCanvasElement>('stack-turntable-canvas');
+  const stackSheetPreviewCanvas = requireControl<HTMLCanvasElement>('stack-sheet-preview');
+  const stackSheetMetaEl = requireControl<HTMLElement>('stack-sheet-meta');
+  const stackTurntableMetaEl = requireControl<HTMLElement>('stack-turntable-meta');
+  const spritesSheetPreviewCanvas = requireControl<HTMLCanvasElement>('sprites-sheet-preview');
+  const spritesSheetMetaEl = requireControl<HTMLElement>('sprites-sheet-meta');
+  const spritesStyleDescEl = requireControl<HTMLElement>('sprites-style-desc');
   const quickExportLabel = requireControl<HTMLElement>('imp-quick-export-label');
 
   // Initialize Three.js Studio Viewport
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance',
+  });
   const isSoftwareGl = detectSoftwareWebGL(renderer);
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -918,7 +1372,6 @@ export function startImpostorLab(): void {
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 220);
   const controls = new OrbitControls(camera, canvas);
-  // Real-time smooth orbit damping on hardware GPU so impostor transitions feel instant & fluid
   controls.enableDamping = !isSoftwareGl;
   controls.dampingFactor = 0.09;
   controls.rotateSpeed = 0.88;
@@ -943,49 +1396,90 @@ export function startImpostorLab(): void {
 
   // Studio State
   const initialTab = parseInitialTab();
-  let activeMode: StudioWorkspaceMode = initialTab === 'orthoscan' ? 'orthoscan' : initialTab === 'photo3d' ? 'photo3d' : 'impostor';
+  let activeMode: StudioWorkspaceMode =
+    initialTab === 'spritestack'
+      ? 'spritestack'
+      : initialTab === 'sprites'
+        ? 'sprites'
+        : initialTab === 'photo3d'
+          ? 'photo3d'
+          : 'impostor';
+
+  // Impostor State
   let activePresetId: ImpostorPresetId = 'lod3-octahedral';
   let impostorConfig: ImpostorBakeConfig = {
     ...IMPOSTOR_PRESET_CATALOG[0]!.config,
-    // Keep software WebGL fast on initial boot while hardware GPU gets full 256px 2K HD immediately
     frameResolution: isSoftwareGl ? 192 : IMPOSTOR_PRESET_CATALOG[0]!.config.frameResolution,
   };
   let impostorLayout: ImpostorViewLayout = 'compare';
   let activeAtlasChannel: AtlasPreviewChannel = 'albedo';
   let selectedSourceId = 'tree-oak';
   let sunAngleDeg = 42;
-  let autoRotate = false;
   let wireframe = false;
+  let darkBackdrop = false;
 
-  // Orto-Scan 3D State
-  let orthoSourceId = 'tree-oak';
-  let orthoConfig: OrthoScanConfig = {
-    ...DEFAULT_ORTHO_SCAN_CONFIG,
-    photoResolution: isSoftwareGl ? 192 : DEFAULT_ORTHO_SCAN_CONFIG.photoResolution,
-    atlasResolution: isSoftwareGl ? 256 : DEFAULT_ORTHO_SCAN_CONFIG.atlasResolution,
+  // Sprite Stacking State
+  let stackSourceId = 'tree-oak';
+  let stackPresetId: SpriteStackPresetId = 'classic-25d-32';
+  let stackConfig: SpriteStackConfig = { ...DEFAULT_SPRITE_STACK_CONFIG };
+  let stackLayout: SpriteStackViewLayout = 'compare';
+  let stackTurntableYaw = 0.65;
+  let stackTurntableSpin = false;
+
+  // Game Sprites State
+  let spritesSourceId = 'tree-oak';
+  let spritesConfig: GameSpriteConfig = {
+    ...DEFAULT_GAME_SPRITE_CONFIG,
+    frameResolution: isSoftwareGl ? 96 : DEFAULT_GAME_SPRITE_CONFIG.frameResolution,
   };
-  let orthoLayout: OrthoViewLayout = 'compare';
-  let orthoContactMode: OrthoContactMode = 'color';
-  let orthoTexChannel: OrthoTextureChannel = 'albedo';
-  let pendingShotReplaceId: string | undefined;
+  let spritesLayout: GameSpriteViewLayout = 'game-stage';
+  let spritesDirectionIndex = 0;
+  let spritesFrameIndex = 0;
+  let spritesLastFrameTime = 0;
 
+  // Photo -> 3D / Voxel Pro State
   let photoSource: PhotoRgbaSource = createSampleBotanicalPhoto('amanita-mushroom', 256);
   let secondaryPhotoSource: PhotoRgbaSource | undefined;
   let photoConfig: Photo3dReconstructionConfig = { ...DEFAULT_PHOTO3D_CONFIG };
+  let photoLayout: Photo3dViewLayout = 'model-3d';
+  let photoCapturedTurntable: CapturedTurntableSheet | undefined;
 
+  // Shared Animated Turntable + Interactive 2.5D Viewport State
+  let turntableDockOpen = false;
+  let turntablePlaying = false;
+  let turntableDirection: 1 | -1 = 1;
+  let turntableSpeed = 1.0;
+  let interactiveYawRad = 0.65;
+  let interactivePitchDeg = 28;
+  let interactiveZoom = 1.0;
+  let recordingWebm = false;
+
+  // Live Baked Assets
   let currentSourceAsset: { group: THREE.Group; triangles: number; dispose(): void } | undefined;
   let currentBaked: BakedImpostorResult | undefined;
   let currentImpostorPreview: ImpostorLiveUniformControls | undefined;
 
-  let currentOrthoSource: { group: THREE.Group; triangles: number; dispose(): void } | undefined;
-  let currentOrthoPhotoSet: CapturedOrthoPhotoSet | undefined;
-  let currentOrthoAsset: ReconstructedOrthoScanAsset | undefined;
+  let currentStackSource: { group: THREE.Group; triangles: number; dispose(): void } | undefined;
+  let currentStackBaked: BakedSpriteStackResult | undefined;
+  let currentStackPreview: SpriteStack3dPreview | undefined;
+
+  let currentSpritesSource: { group: THREE.Group; triangles: number; dispose(): void } | undefined;
+  let currentSpritesBaked: BakedGameSpriteResult | undefined;
 
   let currentPhotoAsset: ReconstructedPhotoAsset | undefined;
 
   let renderPending = false;
   let dampingTicks = 0;
-  let animHandle = 0;
+  let unifiedLoopHandle = 0;
+  let lastLoopTs = 0;
+
+  function isInteractiveViewportActive(): boolean {
+    if (activeMode === 'impostor' && impostorLayout === 'viewport-25d') return true;
+    if (activeMode === 'spritestack' && stackLayout === 'viewport-25d') return true;
+    if (activeMode === 'sprites' && spritesLayout !== 'source-3d') return true;
+    if (activeMode === 'photo3d' && photoLayout === 'viewport-25d') return true;
+    return false;
+  }
 
   function getSunDirection(): THREE.Vector3 {
     const rad = (sunAngleDeg * Math.PI) / 180;
@@ -993,6 +1487,7 @@ export function startImpostorLab(): void {
   }
 
   function applyStudioBackdrop(dark: boolean): void {
+    darkBackdrop = dark;
     const preset = getStudioBackdropPreset(dark ? 'studio-dark' : 'studio-light');
     sky.uniforms.skyTopColor.value.set(preset.skyTop);
     sky.uniforms.skyHorizonColor.value.set(preset.skyHorizon);
@@ -1029,6 +1524,20 @@ export function startImpostorLab(): void {
   }
 
   function snapCompassCamera(dir: CompassCardinal): void {
+    if (isInteractiveViewportActive()) {
+      if (dir === 'front') interactiveYawRad = 0;
+      else if (dir === 'right') interactiveYawRad = Math.PI * 0.5;
+      else if (dir === 'back') interactiveYawRad = Math.PI;
+      else if (dir === 'left') interactiveYawRad = Math.PI * 1.5;
+      else interactiveYawRad = 0.65;
+      stackTurntableYaw = interactiveYawRad;
+      if (activeMode === 'sprites' && currentSpritesBaked) {
+        const totalDirs = currentSpritesBaked.config.directions;
+        spritesDirectionIndex = Math.round(((((interactiveYawRad / (Math.PI * 2)) % 1) + 1) % 1) * totalDirs) % totalDirs;
+      }
+      renderInteractiveViewportCanvas();
+      return;
+    }
     const dist = Math.max(1.2, camera.position.distanceTo(controls.target));
     const t = controls.target;
     if (dir === 'front') camera.position.set(t.x, t.y + dist * 0.14, t.z + dist);
@@ -1058,29 +1567,179 @@ export function startImpostorLab(): void {
       renderPending = false;
       controls.update();
       renderOnce();
-      if (dampingTicks > 0 && controls.enableDamping && !autoRotate) {
+      if (dampingTicks > 0 && controls.enableDamping && !turntablePlaying) {
         dampingTicks -= 1;
         requestRender(0);
       }
     });
   }
 
-  function updateAutoRotateLoop(): void {
-    if (!autoRotate) {
-      if (animHandle) cancelAnimationFrame(animHandle);
-      animHandle = 0;
+  function sizeInteractiveCanvas(): void {
+    const rect = interactiveCanvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(320, Math.round(rect.width * dpr));
+    const h = Math.max(240, Math.round(rect.height * dpr));
+    if (interactiveCanvas.width !== w || interactiveCanvas.height !== h) {
+      interactiveCanvas.width = w;
+      interactiveCanvas.height = h;
+    }
+  }
+
+  function syncTurntableBarUI(): void {
+    const interactive = isInteractiveViewportActive();
+    interactiveCanvas.hidden = !interactive;
+    const showBar = interactive || turntableDockOpen;
+    turntableBar.hidden = !showBar;
+    ttCloseBtn.hidden = interactive;
+
+    const autoBtn = document.getElementById('imp-auto-rotate');
+    autoBtn?.setAttribute('aria-pressed', String(turntablePlaying));
+    const stageToggle = document.getElementById('imp-turntable-toggle');
+    stageToggle?.setAttribute('aria-pressed', String(turntableDockOpen || turntablePlaying));
+
+    const playIcon = ttPlayBtn.querySelector('i');
+    if (playIcon) playIcon.className = turntablePlaying ? 'ph-bold ph-pause' : 'ph-bold ph-play';
+    ttPlayBtn.setAttribute('aria-pressed', String(turntablePlaying));
+
+    if (activeMode === 'sprites' && spritesLayout !== 'source-3d') {
+      ttPlayLabel.textContent = turntablePlaying ? 'Pausar' : 'Animar';
+      ttDirLabel.textContent = 'Próx. Dir.';
+    } else {
+      ttPlayLabel.textContent = turntablePlaying ? 'Pausar' : 'Girar';
+      ttDirLabel.textContent = turntableDirection > 0 ? 'Horário' : 'Anti-hor.';
+    }
+
+    ttSpeedInput.value = turntableSpeed.toFixed(1);
+    ttSpeedVal.textContent = `${turntableSpeed.toFixed(1)}×`;
+  }
+
+  function renderInteractiveViewportCanvas(): void {
+    if (!isInteractiveViewportActive()) return;
+    sizeInteractiveCanvas();
+
+    if (activeMode === 'impostor' && currentBaked) {
+      renderImpostorViewportPreview(interactiveCanvas, currentBaked, {
+        yawRad: interactiveYawRad,
+        pitchDeg: interactivePitchDeg,
+        zoom: interactiveZoom,
+        darkBackdrop,
+      });
+      const deg = Math.round((((interactiveYawRad * 180) / Math.PI) % 360 + 360) % 360);
+      ttMetaEl.textContent = `Impostor 2.5D · ${deg}° · Pitch ${Math.round(interactivePitchDeg)}° · Arraste`;
+    } else if (activeMode === 'spritestack' && currentStackBaked) {
+      renderSpriteStack2dTurntable(interactiveCanvas, currentStackBaked, stackTurntableYaw, {
+        pitchDeg: stackConfig.pitchDeg,
+        layerSpacingPx: stackConfig.layerSpacingPx,
+        zoom: interactiveZoom,
+        darkBackdrop,
+      });
+      const deg = Math.round((((stackTurntableYaw * 180) / Math.PI) % 360 + 360) % 360);
+      ttMetaEl.textContent = `Stack 2.5D · ${deg}° · Pitch ${Math.round(stackConfig.pitchDeg)}° · ${currentStackBaked.manifest.sliceCount} fatias`;
+    } else if (activeMode === 'sprites' && currentSpritesBaked) {
+      renderGameSpriteViewportStage(interactiveCanvas, currentSpritesBaked, {
+        directionIndex: spritesDirectionIndex,
+        frameIndex: spritesFrameIndex,
+        zoom: interactiveZoom,
+        groveMode: spritesLayout === 'game-grove',
+        showSheetMode: spritesLayout === 'sheet',
+        darkBackdrop,
+      });
+      const dirs = currentSpritesBaked.config.directions;
+      const frames = currentSpritesBaked.config.animFrames;
+      const dirIdx = ((spritesDirectionIndex % dirs) + dirs) % dirs;
+      const frmIdx = ((spritesFrameIndex % frames) + frames) % frames;
+      const rect = currentSpritesBaked.manifest.frames.find(
+        f => f.directionIndex === dirIdx && f.frameIndex === frmIdx,
+      );
+      const dirLabel = rect?.directionLabel ?? `${dirIdx + 1}`;
+      ttMetaEl.textContent = `${currentSpritesBaked.manifest.styleLabel} · Dir ${dirLabel} · Quadro ${frmIdx + 1}/${frames}`;
+    } else if (activeMode === 'photo3d') {
+      if (!photoCapturedTurntable && currentPhotoAsset) {
+        photoCapturedTurntable = capture3dTurntableSpritesheet(renderer, currentPhotoAsset.group, {
+          frameCount: 24,
+          frameResolution: isSoftwareGl ? 192 : 256,
+          elevationDeg: 20,
+          windSwayStrength: 0,
+          assetName: `${photoSource.name}-${photoConfig.technique}`,
+        });
+      }
+      if (photoCapturedTurntable) {
+        renderCapturedTurntablePreview(interactiveCanvas, photoCapturedTurntable.frameCanvases, interactiveYawRad, {
+          zoom: interactiveZoom,
+          darkBackdrop,
+          pixelCrisp: photoConfig.technique === 'voxel-sculpt',
+        });
+        const deg = Math.round((((interactiveYawRad * 180) / Math.PI) % 360 + 360) % 360);
+        ttMetaEl.textContent = `Preview 2.5D · ${deg}° · 24 vistas · Arraste para girar`;
+      }
+    }
+  }
+
+  function needsAnimationLoop(): boolean {
+    if (turntablePlaying) return true;
+    if (stackTurntableSpin && activeMode === 'spritestack') return true;
+    return false;
+  }
+
+  function ensureAnimationLoop(): void {
+    if (!needsAnimationLoop()) {
+      if (unifiedLoopHandle) cancelAnimationFrame(unifiedLoopHandle);
+      unifiedLoopHandle = 0;
+      lastLoopTs = 0;
       return;
     }
-    const step = () => {
-      if (!autoRotate) return;
-      const offset = camera.position.clone().sub(controls.target);
-      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.015);
-      camera.position.copy(controls.target).add(offset);
-      controls.update();
-      renderOnce();
-      animHandle = requestAnimationFrame(step);
+    if (unifiedLoopHandle) return;
+    lastLoopTs = performance.now();
+
+    const tick = (now: number) => {
+      if (!needsAnimationLoop()) {
+        unifiedLoopHandle = 0;
+        return;
+      }
+      const elapsedMs = now - lastLoopTs;
+      if (elapsedMs < 32) {
+        unifiedLoopHandle = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = Math.min(0.1, Math.max(0.001, elapsedMs / 1000));
+      lastLoopTs = now;
+
+      if (activeMode === 'sprites' && spritesLayout !== 'source-3d' && turntablePlaying) {
+        const frameIntervalMs = Math.max(60, 165 / turntableSpeed);
+        if (now - spritesLastFrameTime >= frameIntervalMs) {
+          spritesLastFrameTime = now;
+          const maxFrames = currentSpritesBaked?.config.animFrames ?? 1;
+          if (maxFrames > 1) {
+            spritesFrameIndex = (spritesFrameIndex + 1) % maxFrames;
+          } else {
+            const maxDirs = currentSpritesBaked?.config.directions ?? 1;
+            spritesDirectionIndex = (spritesDirectionIndex + 1) % maxDirs;
+          }
+          renderInteractiveViewportCanvas();
+        }
+      } else if (isInteractiveViewportActive() && (turntablePlaying || stackTurntableSpin)) {
+        const delta = dt * 0.95 * turntableSpeed * turntableDirection;
+        interactiveYawRad += delta;
+        stackTurntableYaw += delta;
+        renderInteractiveViewportCanvas();
+      } else {
+        if (turntablePlaying) {
+          const delta = dt * 0.85 * turntableSpeed * turntableDirection;
+          const offset = camera.position.clone().sub(controls.target);
+          offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), delta);
+          camera.position.copy(controls.target).add(offset);
+          controls.update();
+          renderOnce();
+        }
+        if (stackTurntableSpin && activeMode === 'spritestack') {
+          stackTurntableYaw += dt * 1.1;
+          drawSpriteStackTurntable();
+        }
+      }
+
+      unifiedLoopHandle = requestAnimationFrame(tick);
     };
-    animHandle = requestAnimationFrame(step);
+    unifiedLoopHandle = requestAnimationFrame(tick);
   }
 
   function applyWireframeToScene(): void {
@@ -1119,90 +1778,6 @@ export function startImpostorLab(): void {
     atlasMetaEl.textContent = `${m.atlasWidth}×${m.atlasHeight} px · ${m.gridCols}×${m.gridRows} (${m.frameCount} vistas) · ${currentBaked.bakeTimeMs} ms`;
   }
 
-  function drawOrthoContactSheet(): void {
-    orthoContactSheet.innerHTML = '';
-    if (!currentOrthoPhotoSet) return;
-
-    orthoShotsMeta.textContent = `${currentOrthoPhotoSet.shots.length} vistas · ${currentOrthoPhotoSet.config.photoResolution}px · ${currentOrthoPhotoSet.captureTimeMs} ms`;
-
-    for (const shot of currentOrthoPhotoSet.shots) {
-      const card = document.createElement('div');
-      card.className = 'ortho-shot-card';
-
-      const thumb = document.createElement('div');
-      thumb.className = 'ortho-shot-thumb';
-      const displayCanvas = document.createElement('canvas');
-      const srcCanvas = orthoContactMode === 'depth' ? shot.depthCanvas : shot.colorCanvas;
-      displayCanvas.width = 112;
-      displayCanvas.height = 112;
-      const ctx = displayCanvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(srcCanvas, 0, 0, 112, 112);
-      }
-      thumb.append(displayCanvas);
-
-      const foot = document.createElement('div');
-      foot.className = 'ortho-shot-foot';
-
-      const label = document.createElement('span');
-      label.className = 'ortho-shot-label';
-      label.textContent = shot.isCustomUpload ? `${shot.label} *` : shot.label;
-      label.title = shot.label;
-
-      const replaceBtn = document.createElement('button');
-      replaceBtn.type = 'button';
-      replaceBtn.className = 'ortho-shot-replace';
-      replaceBtn.title = `Substituir foto de ${shot.label}`;
-      replaceBtn.setAttribute('aria-label', `Substituir foto de ${shot.label}`);
-      replaceBtn.innerHTML = '<i class="ph-bold ph-upload-simple" aria-hidden="true"></i>';
-      replaceBtn.addEventListener('click', () => {
-        pendingShotReplaceId = shot.id;
-        orthoShotUploadInput.click();
-      });
-
-      foot.append(label, replaceBtn);
-      card.append(thumb, foot);
-      orthoContactSheet.append(card);
-    }
-  }
-
-  function drawOrthoAtlasPreview(): void {
-    if (!currentOrthoAsset) return;
-    if (!currentOrthoAsset.albedoCanvas || !currentOrthoAsset.normalCanvas || !currentOrthoAsset.roughnessCanvas) {
-      orthoAtlasCanvas.width = 300;
-      orthoAtlasCanvas.height = 96;
-      const ctx = orthoAtlasCanvas.getContext('2d');
-      if (ctx) {
-        ctx.clearRect(0, 0, 300, 96);
-        ctx.fillStyle = '#64748b';
-        ctx.font = '600 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Voxel Carving usa cores diretas por vértice', 150, 52);
-      }
-      orthoAtlasMetaEl.textContent = `${currentOrthoAsset.triangles.toLocaleString('pt-BR')} tris · cores projetadas por voxel`;
-      return;
-    }
-
-    const src =
-      orthoTexChannel === 'normal'
-        ? currentOrthoAsset.normalCanvas
-        : orthoTexChannel === 'roughness'
-          ? currentOrthoAsset.roughnessCanvas
-          : currentOrthoAsset.albedoCanvas;
-
-    const previewW = 320;
-    const previewH = Math.max(120, Math.round((src.height / Math.max(1, src.width)) * previewW));
-    orthoAtlasCanvas.width = previewW;
-    orthoAtlasCanvas.height = previewH;
-    const ctx = orthoAtlasCanvas.getContext('2d');
-    if (ctx) {
-      ctx.clearRect(0, 0, previewW, previewH);
-      ctx.drawImage(src, 0, 0, previewW, previewH);
-    }
-
-    orthoAtlasMetaEl.textContent = `Atlas Tri-Planar ${src.width}×${src.height} px · ${currentOrthoAsset.triangles.toLocaleString('pt-BR')} tris · ${currentOrthoAsset.rebuildTimeMs} ms`;
-  }
-
   function clearContentRoot(): void {
     while (contentRoot.children.length > 0) {
       contentRoot.remove(contentRoot.children[0]!);
@@ -1231,6 +1806,23 @@ export function startImpostorLab(): void {
     return { ...built, name: entry.id };
   }
 
+  function getActiveTurntableSubject(): { object: THREE.Object3D; name: string } | null {
+    if (activeMode === 'impostor' && currentSourceAsset) {
+      return { object: currentSourceAsset.group, name: selectedSourceId };
+    }
+    if (activeMode === 'spritestack' && currentStackSource) {
+      return { object: currentStackSource.group, name: stackSourceId };
+    }
+    if (activeMode === 'sprites' && currentSpritesSource) {
+      return { object: currentSpritesSource.group, name: spritesSourceId };
+    }
+    if (activeMode === 'photo3d' && currentPhotoAsset) {
+      return { object: currentPhotoAsset.group, name: `${photoSource.name}-${photoConfig.technique}` };
+    }
+    return contentRoot.children[0] ? { object: contentRoot.children[0]!, name: 'flora-asset' } : null;
+  }
+
+  // === IMPOSTOR SCENE ===
   function mountImpostorScene(reframe = true): void {
     clearContentRoot();
     if (currentImpostorPreview) {
@@ -1258,14 +1850,22 @@ export function startImpostorLab(): void {
     const impTris = currentImpostorPreview.triangles;
     const savingsPct = srcTris > 0 ? Math.max(0, (1 - 2 / srcTris) * 100).toFixed(2) : '99.9';
     metricsEl.textContent =
-      impostorLayout === 'compare'
-        ? `3D: ${srcTris.toLocaleString('pt-BR')} tris vs Impostor: 2 tris (-${savingsPct}%)`
-        : `${count}× Impostor · ${impTris} tris · ${currentBaked.manifest.frameCount} vistas`;
+      impostorLayout === 'viewport-25d'
+        ? `Preview 2.5D Interativo · ${currentBaked.manifest.frameCount} vistas · ${currentBaked.manifest.atlasWidth}px`
+        : impostorLayout === 'compare'
+          ? `3D: ${srcTris.toLocaleString('pt-BR')} tris vs Impostor: 2 tris (-${savingsPct}%)`
+          : `${count}× Impostor · ${impTris} tris · ${currentBaked.manifest.frameCount} vistas`;
     summaryEl.textContent = `${currentBaked.manifest.mode === 'turntable-25d' ? 'Spritesheet 2.5D' : 'Octaédrico Depth-Warp'} · ${currentBaked.manifest.gridCols}×${currentBaked.manifest.gridRows}`;
     quickExportLabel.textContent = 'Baixar Atlas 2.5D (.zip)';
 
-    if (reframe) frameObject(contentRoot);
-    requestRender();
+    syncTurntableBarUI();
+    if (impostorLayout === 'viewport-25d') {
+      renderInteractiveViewportCanvas();
+    } else {
+      if (reframe) frameObject(contentRoot);
+      requestRender();
+    }
+    ensureAnimationLoop();
   }
 
   let activeBakeAbort: AbortController | undefined;
@@ -1314,65 +1914,206 @@ export function startImpostorLab(): void {
     });
   }
 
-  function mountOrthoScanScene(reframe = true): void {
-    clearContentRoot();
-    if (!currentOrthoAsset || !currentOrthoPhotoSet) return;
+  // === SPRITE STACKING 2.5D ===
+  function drawSpriteStackTurntable(): void {
+    if (!currentStackBaked) return;
+    renderSpriteStack2dTurntable(stackTurntableCanvas, currentStackBaked, stackTurntableYaw, {
+      pitchDeg: stackConfig.pitchDeg,
+      layerSpacingPx: stackConfig.layerSpacingPx,
+      darkBackdrop,
+    });
+    const deg = Math.round((((stackTurntableYaw * 180) / Math.PI) % 360 + 360) % 360);
+    stackTurntableMetaEl.textContent = `${deg}° · Pitch ${Math.round(stackConfig.pitchDeg)}° · ${currentStackBaked.manifest.sliceCount} camadas`;
+    if (activeMode === 'spritestack' && stackLayout === 'viewport-25d') {
+      renderInteractiveViewportCanvas();
+    }
+  }
 
-    if (orthoLayout === 'compare' && currentOrthoSource) {
-      const span = Math.max(1.8, currentOrthoPhotoSet.bounds.orthoRadius * 2.15);
-      currentOrthoSource.group.position.set(-span * 0.54, 0, 0);
-      currentOrthoAsset.group.position.set(span * 0.54, 0, 0);
-      contentRoot.add(currentOrthoSource.group, currentOrthoAsset.group);
+  function drawSpriteStackSheetPreview(): void {
+    if (!currentStackBaked) return;
+    const src = currentStackBaked.sheetCanvas;
+    const m = currentStackBaked.manifest;
+    const previewH = m.sheetLayout === 'horizontal-strip' ? 68 : Math.min(148, src.height);
+    const scale = previewH / Math.max(1, src.height);
+    const previewW = Math.max(120, Math.round(src.width * scale));
+    stackSheetPreviewCanvas.width = previewW;
+    stackSheetPreviewCanvas.height = previewH;
+    const ctx = stackSheetPreviewCanvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, previewW, previewH);
+      ctx.imageSmoothingEnabled = !m.pixelArtMode;
+      ctx.drawImage(src, 0, 0, previewW, previewH);
+    }
+    stackSheetMetaEl.textContent = `${m.sheetWidth}×${m.sheetHeight} px · ${m.sliceCount} fatias (${m.sliceResolution}px) · ${currentStackBaked.bakeTimeMs} ms`;
+  }
+
+  function mountSpriteStackScene(reframe = true): void {
+    clearContentRoot();
+    if (currentStackPreview) {
+      currentStackPreview.dispose();
+      currentStackPreview = undefined;
+    }
+    if (!currentStackBaked) return;
+
+    const count: 1 | 16 = stackLayout === 'field-16' ? 16 : 1;
+    const exploded = stackLayout === 'exploded';
+    currentStackPreview = createSpriteStack3dPreview(currentStackBaked, count, exploded);
+
+    if (stackLayout === 'compare' && currentStackSource) {
+      const span = Math.max(1.8, currentStackBaked.manifest.footprintDiameterMeters * 1.15);
+      currentStackSource.group.position.set(-span * 0.54, 0, 0);
+      currentStackPreview.group.position.set(span * 0.54, 0, 0);
+      contentRoot.add(currentStackSource.group, currentStackPreview.group);
     } else {
-      currentOrthoAsset.group.position.set(0, 0, 0);
-      contentRoot.add(currentOrthoAsset.group);
+      currentStackPreview.group.position.set(0, 0, 0);
+      contentRoot.add(currentStackPreview.group);
     }
 
     applyWireframeToScene();
-    const methodMeta = ORTHO_SCAN_METHOD_CATALOG.find(m => m.id === orthoConfig.method)!;
-    const origTris = currentOrthoSource?.triangles ?? 0;
+    const m = currentStackBaked.manifest;
+    const srcTris = currentStackSource?.triangles ?? 0;
+    const stackTris = currentStackPreview.triangles;
     metricsEl.textContent =
-      orthoLayout === 'compare'
-        ? `Original: ${origTris.toLocaleString('pt-BR')} tris vs Orto-Scan: ${currentOrthoAsset.triangles.toLocaleString('pt-BR')} tris`
-        : `Orto-Scan 3D · ${currentOrthoAsset.triangles.toLocaleString('pt-BR')} tris · ${currentOrthoPhotoSet.shots.length} fotos`;
-    summaryEl.textContent = `Orto-Scan 3D · ${methodMeta.label} · ${currentOrthoPhotoSet.shots.length} vistas`;
-    quickExportLabel.textContent = 'Exportar Orto-Scan (.glb)';
+      stackLayout === 'viewport-25d'
+        ? `Preview 2.5D Interativo · ${m.sliceCount} fatias × ${m.sliceResolution}px`
+        : stackLayout === 'compare'
+          ? `3D: ${srcTris.toLocaleString('pt-BR')} tris vs Sprite Stack: ${stackTris} tris (${m.sliceCount} fatias)`
+          : `${count}× Sprite Stack · ${stackTris} tris · ${m.sliceCount}×${m.sliceResolution}px`;
+    summaryEl.textContent = `Sprite Stacking 2.5D · ${m.sliceCount} fatias · ${m.sliceResolution}px`;
+    quickExportLabel.textContent = 'Baixar Sprite Stack (.zip)';
 
-    if (reframe) frameObject(contentRoot);
-    requestRender();
+    syncTurntableBarUI();
+    drawSpriteStackTurntable();
+    if (stackLayout !== 'viewport-25d') {
+      if (reframe) frameObject(contentRoot);
+      requestRender();
+    }
+    ensureAnimationLoop();
   }
 
-  function rebuildOrthoMeshOnly(reframe = false): void {
-    if (!currentOrthoPhotoSet) return;
-    if (currentOrthoAsset) {
-      currentOrthoAsset.dispose();
-      currentOrthoAsset = undefined;
+  function rebuildSpriteStack(reframe = true): void {
+    if (currentStackSource) {
+      currentStackSource.dispose();
+      currentStackSource = undefined;
     }
-    currentOrthoAsset = buildOrthoScanMeshAsset(
-      currentOrthoPhotoSet.shots.map(s => s.prepared),
-      currentOrthoPhotoSet.bounds,
-      orthoConfig,
-    );
-    drawOrthoAtlasPreview();
-    if (activeMode === 'orthoscan') {
-      mountOrthoScanScene(reframe);
+    const built = buildSubjectById(stackSourceId);
+    currentStackSource = built;
+
+    if (currentStackBaked) {
+      currentStackBaked.dispose();
+      currentStackBaked = undefined;
+    }
+    currentStackBaked = bakeSpriteStack(renderer, built.group, stackConfig, built.name);
+    drawSpriteStackSheetPreview();
+    drawSpriteStackTurntable();
+
+    if (activeMode === 'spritestack') {
+      mountSpriteStackScene(reframe);
     }
     setNatureStatus(
       statusEl,
-      `Orto-Scan reconstruído (${currentOrthoAsset.triangles.toLocaleString('pt-BR')} tris) em ${currentOrthoAsset.rebuildTimeMs} ms.`,
+      `Sprite Stack (${currentStackBaked.manifest.sliceCount} fatias × ${currentStackBaked.manifest.sliceResolution}px) gerado em ${currentStackBaked.bakeTimeMs} ms.`,
     );
   }
 
-  function captureAndRebuildOrthoScan(reframe = true): void {
-    if (currentOrthoSource) {
-      currentOrthoSource.dispose();
-      currentOrthoSource = undefined;
+  // === ESTÚDIO DE EXPORTAÇÃO DE SPRITES PARA GAMES ===
+  function drawGameSpritesSheetPreview(): void {
+    if (!currentSpritesBaked) return;
+    const src = currentSpritesBaked.albedoCanvas;
+    const m = currentSpritesBaked.manifest;
+    const previewW = 320;
+    const previewH = Math.max(90, Math.min(240, Math.round((src.height / Math.max(1, src.width)) * previewW)));
+    spritesSheetPreviewCanvas.width = previewW;
+    spritesSheetPreviewCanvas.height = previewH;
+    const ctx = spritesSheetPreviewCanvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, previewW, previewH);
+      ctx.imageSmoothingEnabled = !m.pixelArtMode;
+      ctx.drawImage(src, 0, 0, previewW, previewH);
     }
-    const built = buildSubjectById(orthoSourceId);
-    currentOrthoSource = built;
-    currentOrthoPhotoSet = captureOrthogonalPhotoSet(renderer, built.group, orthoConfig, built.name);
-    drawOrthoContactSheet();
-    rebuildOrthoMeshOnly(reframe);
+    spritesSheetMetaEl.textContent = `${m.sheetWidth}×${m.sheetHeight} px · ${m.directions} dir × ${m.animFrames} quadros (${m.frameResolution}px) · ${currentSpritesBaked.bakeTimeMs} ms`;
+  }
+
+  function mountGameSpritesScene(reframe = true): void {
+    clearContentRoot();
+    if (!currentSpritesBaked) return;
+    if (currentSpritesSource) {
+      currentSpritesSource.group.position.set(0, 0, 0);
+      contentRoot.add(currentSpritesSource.group);
+    }
+    applyWireframeToScene();
+
+    const m = currentSpritesBaked.manifest;
+    metricsEl.textContent = `Sprites ${m.styleLabel} · ${m.directions} dir × ${m.animFrames} quadros · ${m.frameResolution}px`;
+    summaryEl.textContent = `Game Sprites · ${m.styleLabel} (${m.tileRatio})`;
+    quickExportLabel.textContent = 'Baixar Sprites Game (.zip)';
+
+    // Auto-play subtle looping wind animation when entering game-stage / game-grove
+    if (spritesLayout !== 'source-3d' && m.animFrames > 1 && !turntablePlaying) {
+      turntablePlaying = true;
+    }
+
+    syncTurntableBarUI();
+    if (spritesLayout === 'source-3d') {
+      if (reframe) frameObject(contentRoot);
+      requestRender();
+    } else {
+      renderInteractiveViewportCanvas();
+    }
+    ensureAnimationLoop();
+  }
+
+  function rebuildGameSprites(reframe = true): void {
+    if (currentSpritesSource) {
+      currentSpritesSource.dispose();
+      currentSpritesSource = undefined;
+    }
+    const built = buildSubjectById(spritesSourceId);
+    currentSpritesSource = built;
+
+    if (currentSpritesBaked) {
+      currentSpritesBaked.dispose();
+      currentSpritesBaked = undefined;
+    }
+    currentSpritesBaked = bakeGameSpriteSheet(renderer, built.group, spritesConfig, built.name);
+    spritesDirectionIndex = spritesDirectionIndex % currentSpritesBaked.config.directions;
+    spritesFrameIndex = 0;
+    drawGameSpritesSheetPreview();
+
+    if (activeMode === 'sprites') {
+      mountGameSpritesScene(reframe);
+    }
+    setNatureStatus(
+      statusEl,
+      `Sprites ${currentSpritesBaked.manifest.styleLabel} (${currentSpritesBaked.manifest.directions}×${currentSpritesBaked.manifest.animFrames}) gerados em ${currentSpritesBaked.bakeTimeMs} ms.`,
+    );
+  }
+
+  // === PHOTO TO 3D & ESCULTURA VOXEL PRO ===
+  function mountPhoto3dScene(reframe = true): void {
+    if (!currentPhotoAsset) return;
+    clearContentRoot();
+    currentPhotoAsset.group.position.set(0, 0, 0);
+    contentRoot.add(currentPhotoAsset.group);
+    applyWireframeToScene();
+
+    const techMeta = PHOTO3D_TECHNIQUE_CATALOG.find(t => t.id === photoConfig.technique)!;
+    metricsEl.textContent = `${currentPhotoAsset.triangles.toLocaleString('pt-BR')} tris · ${currentPhotoAsset.drawCalls} malha(s) · ${techMeta.label}`;
+    summaryEl.textContent = `Foto → 3D · ${techMeta.label} · ${photoSource.name}`;
+    quickExportLabel.textContent = 'Exportar 3D / Voxel (.glb)';
+
+    if (photoLayout === 'turntable-3d') {
+      turntableDockOpen = true;
+      turntablePlaying = true;
+    }
+    syncTurntableBarUI();
+    if (photoLayout === 'viewport-25d') {
+      renderInteractiveViewportCanvas();
+    } else {
+      if (reframe) frameObject(contentRoot);
+      requestRender();
+    }
+    ensureAnimationLoop();
   }
 
   function rebuildPhoto3d(reframe = true): void {
@@ -1380,6 +2121,7 @@ export function startImpostorLab(): void {
       currentPhotoAsset.dispose();
       currentPhotoAsset = undefined;
     }
+    photoCapturedTurntable = undefined;
     const built = buildPhoto3dAsset(photoSource, photoConfig, secondaryPhotoSource);
     currentPhotoAsset = built;
 
@@ -1404,20 +2146,11 @@ export function startImpostorLab(): void {
     );
 
     if (activeMode === 'photo3d') {
-      clearContentRoot();
-      built.group.position.set(0, 0, 0);
-      contentRoot.add(built.group);
-      applyWireframeToScene();
-
-      const techMeta = PHOTO3D_TECHNIQUE_CATALOG.find(t => t.id === photoConfig.technique)!;
-      metricsEl.textContent = `${built.triangles.toLocaleString('pt-BR')} tris · ${built.drawCalls} malha(s) · ${techMeta.label}`;
-      summaryEl.textContent = `Foto → 3D · ${techMeta.label} · ${photoSource.name}`;
-      quickExportLabel.textContent = 'Exportar 3D da Foto (.glb)';
-      if (reframe) frameObject(contentRoot);
-      requestRender();
+      mountPhoto3dScene(reframe);
     }
   }
 
+  // === UI SYNCHRONIZATION ===
   function syncImpostorControlsUI(): void {
     requireControl<HTMLSelectElement>('imp-mode-select').value = impostorConfig.mode;
     requireControl<HTMLSelectElement>('imp-frame-res').value = String(impostorConfig.frameResolution);
@@ -1449,33 +2182,92 @@ export function startImpostorLab(): void {
     }
   }
 
-  function syncOrthoControlsUI(): void {
-    requireControl<HTMLSelectElement>('ortho-viewset-select').value = orthoConfig.viewSet;
-    requireControl<HTMLSelectElement>('ortho-depth-source').value = orthoConfig.depthSource;
-    requireControl<HTMLInputElement>('ortho-grid-res').value = String(orthoConfig.volumeResolution);
-    requireControl<HTMLElement>('ortho-grid-val').textContent = String(orthoConfig.volumeResolution);
-    requireControl<HTMLInputElement>('ortho-smooth').value = String(orthoConfig.smoothIterations);
-    requireControl<HTMLElement>('ortho-smooth-val').textContent = String(orthoConfig.smoothIterations);
-    requireControl<HTMLSelectElement>('ortho-tex-size').value = String(orthoConfig.atlasResolution);
-    requireControl<HTMLSelectElement>('ortho-photo-res').value = String(orthoConfig.photoResolution);
+  function syncSpriteStackControlsUI(): void {
+    requireControl<HTMLInputElement>('stack-slices').value = String(stackConfig.sliceCount);
+    requireControl<HTMLElement>('stack-slices-val').textContent = String(stackConfig.sliceCount);
+    requireControl<HTMLSelectElement>('stack-res').value = String(stackConfig.sliceResolution);
+    requireControl<HTMLSelectElement>('stack-sheet-layout').value = stackConfig.sheetLayout;
+    requireControl<HTMLInputElement>('stack-overlap').value = String(stackConfig.sliceOverlap);
+    requireControl<HTMLElement>('stack-overlap-val').textContent = `${stackConfig.sliceOverlap.toFixed(2)}×`;
+    requireControl<HTMLInputElement>('stack-shade').value = String(Math.round(stackConfig.heightShading * 100));
+    requireControl<HTMLElement>('stack-shade-val').textContent = `${Math.round(stackConfig.heightShading * 100)}%`;
+    requireControl<HTMLInputElement>('stack-outline').value = String(stackConfig.outlinePixels);
+    requireControl<HTMLElement>('stack-outline-val').textContent = `${stackConfig.outlinePixels} px`;
+    requireControl<HTMLInputElement>('stack-pixel-art').checked = stackConfig.pixelArtMode;
+    requireControl<HTMLInputElement>('stack-drop-shadow').checked = stackConfig.dropShadow;
+    requireControl<HTMLInputElement>('stack-pitch').value = String(Math.round(stackConfig.pitchDeg));
+    requireControl<HTMLElement>('stack-pitch-val').textContent = `${Math.round(stackConfig.pitchDeg)}°`;
+    requireControl<HTMLInputElement>('stack-spacing').value = String(stackConfig.layerSpacingPx);
+    requireControl<HTMLElement>('stack-spacing-val').textContent = `${stackConfig.layerSpacingPx.toFixed(1)} px`;
 
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-ortho-method]')) {
-      btn.classList.toggle('is-active', btn.dataset.orthoMethod === orthoConfig.method);
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-stack-preset]')) {
+      btn.classList.toggle('is-active', btn.dataset.stackPreset === stackPresetId);
     }
+  }
+
+  function syncGameSpritesControlsUI(): void {
+    const spec = getGameSpriteStyleSpec(spritesConfig.styleId);
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-sprite-style]')) {
+      btn.classList.toggle('is-active', btn.dataset.spriteStyle === spritesConfig.styleId);
+    }
+    spritesStyleDescEl.textContent = `${spec.description} Ex.: ${spec.gamesExample}.`;
+
+    requireControl<HTMLSelectElement>('sprites-directions').value = String(spritesConfig.directions);
+    requireControl<HTMLSelectElement>('sprites-frames').value = String(spritesConfig.animFrames);
+    requireControl<HTMLSelectElement>('sprites-res').value = String(spritesConfig.frameResolution);
+    requireControl<HTMLInputElement>('sprites-padding').value = String(spritesConfig.paddingPx);
+    requireControl<HTMLElement>('sprites-padding-val').textContent = `${spritesConfig.paddingPx} px`;
+    requireControl<HTMLInputElement>('sprites-wind').value = String(Math.round(spritesConfig.windStrength * 100));
+    requireControl<HTMLElement>('sprites-wind-val').textContent = `${Math.round(spritesConfig.windStrength * 100)}%`;
+    requireControl<HTMLInputElement>('sprites-shadow').value = String(Math.round(spritesConfig.shadowOpacity * 100));
+    requireControl<HTMLElement>('sprites-shadow-val').textContent = `${Math.round(spritesConfig.shadowOpacity * 100)}%`;
+    requireControl<HTMLInputElement>('sprites-pixel-art').checked = spritesConfig.pixelArtMode;
+    requireControl<HTMLInputElement>('sprites-cast-shadow').checked = spritesConfig.castGroundShadow;
+    requireControl<HTMLInputElement>('sprites-normal-map').checked = spritesConfig.includeNormalMap;
+    requireControl<HTMLInputElement>('sprites-colors').value = String(spritesConfig.colorLevels);
+    requireControl<HTMLElement>('sprites-colors-val').textContent = String(spritesConfig.colorLevels);
+    requireControl<HTMLInputElement>('sprites-dither').value = String(Math.round(spritesConfig.ditherStrength * 100));
+    requireControl<HTMLElement>('sprites-dither-val').textContent = `${Math.round(spritesConfig.ditherStrength * 100)}%`;
+    requireControl<HTMLInputElement>('sprites-outline').value = String(spritesConfig.outlinePixels);
+    requireControl<HTMLElement>('sprites-outline-val').textContent = `${spritesConfig.outlinePixels} px`;
   }
 
   function syncPhotoControlsUI(): void {
     for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-photo-tech]')) {
       btn.classList.toggle('is-active', btn.dataset.photoTech === photoConfig.technique);
     }
+    const isVoxel = photoConfig.technique === 'voxel-sculpt';
     requireControl<HTMLElement>('photo3d-res-wrap').hidden = photoConfig.technique !== 'depth-relief';
     requireControl<HTMLElement>('photo3d-cards-wrap').hidden = photoConfig.technique !== 'crossed-cards';
     requireControl<HTMLElement>('photo3d-slices-wrap').hidden = photoConfig.technique !== 'layered-slices';
     requireControl<HTMLElement>('photo3d-lathe-wrap').hidden = photoConfig.technique !== 'axial-lathe';
-    requireControl<HTMLElement>('photo3d-voxel-wrap').hidden = photoConfig.technique !== 'voxel-sculpt';
+    requireControl<HTMLElement>('photo3d-voxel-wrap').hidden = !isVoxel;
+    requireControl<HTMLElement>('photo3d-voxel-pro-group').hidden = !isVoxel;
+
+    requireControl<HTMLInputElement>('photo3d-voxel').value = String(photoConfig.voxelResolution);
+    requireControl<HTMLElement>('photo3d-voxel-val').textContent = String(photoConfig.voxelResolution);
+    requireControl<HTMLSelectElement>('photo3d-voxel-profile').value = photoConfig.voxelProfile ?? 'organic-canopy';
+    requireControl<HTMLSelectElement>('photo3d-voxel-palette').value = photoConfig.voxelPalettePreset ?? 'original';
+    const vDepthPct = Math.round((photoConfig.voxelDepthScale ?? 1.0) * 100);
+    requireControl<HTMLInputElement>('photo3d-voxel-depth').value = String(vDepthPct);
+    requireControl<HTMLElement>('photo3d-voxel-depth-val').textContent = `${vDepthPct}%`;
+    const vAoPct = Math.round((photoConfig.voxelAoStrength ?? 0.56) * 100);
+    requireControl<HTMLInputElement>('photo3d-voxel-ao').value = String(vAoPct);
+    requireControl<HTMLElement>('photo3d-voxel-ao-val').textContent = `${vAoPct}%`;
+    const vNoisePct = Math.round((photoConfig.voxelSurfaceNoise ?? 0.22) * 100);
+    requireControl<HTMLInputElement>('photo3d-voxel-noise').value = String(vNoisePct);
+    requireControl<HTMLElement>('photo3d-voxel-noise-val').textContent = `${vNoisePct}%`;
+    const vBevelPct = Math.round((photoConfig.voxelBevelGap ?? 0) * 100);
+    requireControl<HTMLInputElement>('photo3d-voxel-bevel').value = String(vBevelPct);
+    requireControl<HTMLElement>('photo3d-voxel-bevel-val').textContent = `${vBevelPct}%`;
+    const vColors = photoConfig.voxelColorLevels ?? 16;
+    requireControl<HTMLInputElement>('photo3d-voxel-colors').value = String(vColors);
+    requireControl<HTMLElement>('photo3d-voxel-colors-val').textContent = vColors === 0 ? 'Original' : `${vColors} níveis`;
+    requireControl<HTMLInputElement>('photo3d-voxel-sym360').checked = Boolean(photoConfig.voxelSymmetry360);
+    requireControl<HTMLInputElement>('photo3d-voxel-hollow').checked = Boolean(photoConfig.voxelHollowInterior);
   }
 
-  // Export Actions
+  // === EXPORT ACTIONS ===
   async function exportImpostorZip(): Promise<void> {
     if (!currentBaked) {
       const built = currentSourceAsset ?? buildSubjectById(selectedSourceId);
@@ -1490,30 +2282,90 @@ export function startImpostorLab(): void {
     setNatureStatus(statusEl, `Pacote ${currentBaked.manifest.assetName}-impostor-25d.zip baixado!`);
   }
 
-  async function exportOrthoScanGlb(): Promise<void> {
-    if (!currentOrthoAsset || !currentOrthoPhotoSet) captureAndRebuildOrthoScan(false);
-    if (!currentOrthoAsset || !currentOrthoPhotoSet) return;
-    setNatureStatus(statusEl, 'Exportando malha Orto-Scan 3D + texturas PBR (.glb)...', false, true);
-    const { serializeGlb } = await import('../../export/asset-glb');
-    const bytes = await serializeGlb(currentOrthoAsset.group);
-    const name = `${currentOrthoPhotoSet.assetName}-${orthoConfig.method}.glb`;
-    downloadFile(bytes, 'model/gltf-binary', name);
-    setNatureStatus(statusEl, `Modelo ${name} exportado com sucesso!`);
-  }
-
-  async function exportOrthoScanZip(): Promise<void> {
-    if (!currentOrthoAsset || !currentOrthoPhotoSet) captureAndRebuildOrthoScan(false);
-    if (!currentOrthoAsset || !currentOrthoPhotoSet) return;
-    setNatureStatus(statusEl, 'Gerando pacote OBJ + MTL + Texturas + Fotos (.zip)...', false, true);
-    const bytes = await buildOrthoScanZipBundle(currentOrthoPhotoSet, currentOrthoAsset);
-    const name = `${currentOrthoPhotoSet.assetName}-orthoscan.zip`;
+  async function exportGameSpritesZip(): Promise<void> {
+    if (!currentSpritesBaked) rebuildGameSprites(false);
+    if (!currentSpritesBaked) return;
+    setNatureStatus(statusEl, 'Empacotando Game Sprites + Normal Map + Manifesto (.zip)...', false, true);
+    const bytes = await buildGameSpriteZipBundle(currentSpritesBaked);
+    const name = `${currentSpritesBaked.manifest.assetName}-${currentSpritesBaked.manifest.styleId}-sprites.zip`;
     downloadFile(bytes, 'application/zip', name);
     setNatureStatus(statusEl, `Pacote ${name} baixado!`);
   }
 
+  async function exportTurntableZip(): Promise<void> {
+    const subj = getActiveTurntableSubject();
+    if (!subj) return;
+    setNatureStatus(statusEl, 'Capturando 24 vistas do Turntable 360° (.zip)...', false, true);
+    const captured = capture3dTurntableSpritesheet(renderer, subj.object, {
+      frameCount: 24,
+      frameResolution: 256,
+      elevationDeg: 22,
+      windSwayStrength: 0.14,
+      assetName: subj.name,
+    });
+    const bytes = await buildTurntableZipBundle(captured);
+    downloadFile(bytes, 'application/zip', `${subj.name}-turntable-360.zip`);
+    setNatureStatus(statusEl, `Pacote ${subj.name}-turntable-360.zip baixado!`);
+  }
+
+  async function exportTurntableWebm(): Promise<void> {
+    if (recordingWebm) return;
+    recordingWebm = true;
+    const prevPlaying = turntablePlaying;
+    turntablePlaying = false;
+    ensureAnimationLoop();
+    const targetCanvas = isInteractiveViewportActive() ? interactiveCanvas : canvas;
+    const startYaw = interactiveYawRad;
+    const startStackYaw = stackTurntableYaw;
+    const startCamPos = camera.position.clone();
+    setNatureStatus(statusEl, 'Gravando Turntable 360° em WebM (0%)...', false, true);
+
+    try {
+      const blob = await recordCanvasTurntableWebm(targetCanvas, {
+        durationMs: 3600,
+        fps: 30,
+        onProgress: p => {
+          setNatureStatus(statusEl, `Gravando Turntable 360° em WebM (${Math.round(p * 100)}%)...`, false, true);
+        },
+        onFrameStep: p => {
+          const angle = p * Math.PI * 2 * turntableDirection;
+          if (isInteractiveViewportActive()) {
+            interactiveYawRad = startYaw + angle;
+            stackTurntableYaw = startStackYaw + angle;
+            if (activeMode === 'sprites' && currentSpritesBaked) {
+              const dirs = currentSpritesBaked.config.directions;
+              const frames = currentSpritesBaked.config.animFrames;
+              spritesDirectionIndex = Math.floor(p * dirs) % dirs;
+              spritesFrameIndex = Math.floor(p * frames * 2) % frames;
+            }
+            renderInteractiveViewportCanvas();
+          } else {
+            const offset = startCamPos.clone().sub(controls.target);
+            offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+            camera.position.copy(controls.target).add(offset);
+            controls.update();
+            renderOnce();
+          }
+        },
+      });
+      if (!blob) {
+        setNatureStatus(statusEl, 'Gravação WebM indisponível neste navegador — use 360° .zip.', true);
+      } else {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const subj = getActiveTurntableSubject();
+        downloadFile(bytes, 'video/webm', `${subj?.name ?? 'flora'}-turntable-360.webm`);
+        setNatureStatus(statusEl, 'Vídeo Turntable 360° (.webm) salvo!');
+      }
+    } finally {
+      recordingWebm = false;
+      turntablePlaying = prevPlaying;
+      ensureAnimationLoop();
+    }
+  }
+
   async function exportPhotoGlb(): Promise<void> {
     const built = ensurePhotoAssetBuilt();
-    setNatureStatus(statusEl, 'Exportando malha 3D reconstruída (.glb)...', false, true);
+    setNatureStatus(statusEl, 'Exportando malha 3D / Voxel (.glb)...', false, true);
     const { serializeGlb } = await import('../../export/asset-glb');
     const bytes = await serializeGlb(built.group);
     const name = `${photoSource.name}-${photoConfig.technique}.glb`;
@@ -1521,13 +2373,26 @@ export function startImpostorLab(): void {
     setNatureStatus(statusEl, `Modelo ${name} exportado com sucesso!`);
   }
 
+  async function exportSpriteStackZip(): Promise<void> {
+    if (!currentStackBaked) rebuildSpriteStack(false);
+    if (!currentStackBaked) return;
+    setNatureStatus(statusEl, 'Empacotando spritesheet + preview HTML + manifesto (.zip)...', false, true);
+    const bytes = await buildSpriteStackZipBundle(currentStackBaked);
+    const name = `${currentStackBaked.manifest.assetName}-spritestack.zip`;
+    downloadFile(bytes, 'application/zip', name);
+    setNatureStatus(statusEl, `Pacote ${name} baixado!`);
+  }
+
   async function exportActivePrimary(): Promise<void> {
-    if (activeMode === 'orthoscan') return exportOrthoScanGlb();
+    if (activeMode === 'spritestack') return exportSpriteStackZip();
+    if (activeMode === 'sprites') return exportGameSpritesZip();
     if (activeMode === 'photo3d') return exportPhotoGlb();
     return exportImpostorZip();
   }
 
-  let chromeController: { setActiveStudioBadge: (active: 'flora' | 'composer' | 'impostor' | 'orthoscan') => void } | undefined;
+  let chromeController:
+    | { setActiveStudioBadge: (active: 'flora' | 'composer' | 'impostor' | 'spritestack' | 'sprites') => void }
+    | undefined;
 
   function switchTab(tabId: StudioTabId): void {
     for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-imp-tab]')) {
@@ -1540,32 +2405,171 @@ export function startImpostorLab(): void {
 
     if (tabId === 'impostor') {
       activeMode = 'impostor';
+      if (!turntableDockOpen) turntablePlaying = false;
       chromeController?.setActiveStudioBadge('impostor');
       if (!currentBaked) rebuildImpostorBake(true);
       else mountImpostorScene(true);
-    } else if (tabId === 'orthoscan') {
-      activeMode = 'orthoscan';
-      chromeController?.setActiveStudioBadge('orthoscan');
-      if (!currentOrthoPhotoSet || !currentOrthoAsset) captureAndRebuildOrthoScan(true);
-      else mountOrthoScanScene(true);
+    } else if (tabId === 'spritestack') {
+      activeMode = 'spritestack';
+      if (!turntableDockOpen && stackLayout !== 'viewport-25d') turntablePlaying = false;
+      chromeController?.setActiveStudioBadge('spritestack');
+      if (!currentStackBaked) rebuildSpriteStack(true);
+      else mountSpriteStackScene(true);
+    } else if (tabId === 'sprites') {
+      activeMode = 'sprites';
+      chromeController?.setActiveStudioBadge('sprites');
+      if (!currentSpritesBaked) rebuildGameSprites(true);
+      else mountGameSpritesScene(true);
     } else if (tabId === 'photo3d') {
       activeMode = 'photo3d';
+      if (!turntableDockOpen && photoLayout !== 'turntable-3d') turntablePlaying = false;
       chromeController?.setActiveStudioBadge('impostor');
-      rebuildPhoto3d(true);
+      if (!currentPhotoAsset) rebuildPhoto3d(true);
+      else mountPhoto3dScene(true);
     }
+    syncTurntableBarUI();
+    ensureAnimationLoop();
   }
 
   // Upgrade to VehicleCraft Studio Chrome
   chromeController = enhanceFloraStudioChrome({
-    activeStudio: initialTab === 'orthoscan' ? 'orthoscan' : 'impostor',
+    activeStudio:
+      initialTab === 'spritestack'
+        ? 'spritestack'
+        : initialTab === 'sprites'
+          ? 'sprites'
+          : 'impostor',
     onCompassSnap: snapCompassCamera,
     onPrimaryExportClick: () => {
       void exportActivePrimary();
     },
     onQuickStudioSwitch: target => {
-      switchTab(target === 'orthoscan' ? 'orthoscan' : 'impostor');
+      switchTab(target);
       return true;
     },
+  });
+
+  // Add Animated Turntable 360° quick button to the top Stage Quick Bar
+  const stageBar = document.querySelector<HTMLElement>('.vc-stage-bar');
+  if (stageBar && !document.getElementById('imp-turntable-toggle')) {
+    const toggleBtn = document.createElement('button');
+    toggleBtn.id = 'imp-turntable-toggle';
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'vc-stage-bar-btn';
+    toggleBtn.setAttribute('aria-pressed', 'false');
+    toggleBtn.title = 'Modo Turntable Animado 360°';
+    toggleBtn.innerHTML = '<i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i><span>Turntable</span>';
+    toggleBtn.addEventListener('click', () => {
+      if (isInteractiveViewportActive()) {
+        turntablePlaying = !turntablePlaying;
+      } else {
+        turntableDockOpen = !turntableDockOpen;
+        turntablePlaying = turntableDockOpen;
+      }
+      syncTurntableBarUI();
+      ensureAnimationLoop();
+    });
+    stageBar.append(toggleBtn);
+  }
+
+  // === INTERACTIVE VIEWPORT CANVAS POINTER & WHEEL CONTROLS ===
+  let ivDragging = false;
+  let ivLastX = 0;
+  let ivLastY = 0;
+  let ivAccumX = 0;
+
+  interactiveCanvas.addEventListener('pointerdown', event => {
+    ivDragging = true;
+    ivLastX = event.clientX;
+    ivLastY = event.clientY;
+    ivAccumX = 0;
+    interactiveCanvas.setPointerCapture(event.pointerId);
+  });
+  interactiveCanvas.addEventListener('pointermove', event => {
+    if (!ivDragging) return;
+    const dx = event.clientX - ivLastX;
+    const dy = event.clientY - ivLastY;
+    ivLastX = event.clientX;
+    ivLastY = event.clientY;
+
+    if (activeMode === 'sprites' && currentSpritesBaked) {
+      ivAccumX += dx;
+      if (Math.abs(ivAccumX) >= 34) {
+        const step = ivAccumX > 0 ? 1 : -1;
+        const dirs = currentSpritesBaked.config.directions;
+        spritesDirectionIndex = (spritesDirectionIndex + step + dirs) % dirs;
+        ivAccumX = 0;
+        renderInteractiveViewportCanvas();
+      }
+    } else if (activeMode === 'spritestack') {
+      stackTurntableYaw += dx * 0.015;
+      interactiveYawRad = stackTurntableYaw;
+      stackConfig = {
+        ...stackConfig,
+        pitchDeg: Math.max(15, Math.min(75, stackConfig.pitchDeg + dy * 0.2)),
+      };
+      requireControl<HTMLInputElement>('stack-pitch').value = String(Math.round(stackConfig.pitchDeg));
+      requireControl<HTMLElement>('stack-pitch-val').textContent = `${Math.round(stackConfig.pitchDeg)}°`;
+      drawSpriteStackTurntable();
+    } else {
+      interactiveYawRad += dx * 0.015;
+      interactivePitchDeg = Math.max(4, Math.min(78, interactivePitchDeg + dy * 0.25));
+      renderInteractiveViewportCanvas();
+    }
+  });
+  interactiveCanvas.addEventListener('pointerup', () => {
+    ivDragging = false;
+  });
+  interactiveCanvas.addEventListener('pointercancel', () => {
+    ivDragging = false;
+  });
+  interactiveCanvas.addEventListener(
+    'wheel',
+    event => {
+      event.preventDefault();
+      interactiveZoom = Math.max(0.55, Math.min(2.4, interactiveZoom * (event.deltaY < 0 ? 1.1 : 0.91)));
+      renderInteractiveViewportCanvas();
+    },
+    { passive: false },
+  );
+
+  // === TURNTABLE BAR CONTROLS ===
+  ttPlayBtn.addEventListener('click', () => {
+    turntablePlaying = !turntablePlaying;
+    syncTurntableBarUI();
+    ensureAnimationLoop();
+  });
+  ttDirBtn.addEventListener('click', () => {
+    if (activeMode === 'sprites' && spritesLayout !== 'source-3d' && currentSpritesBaked) {
+      const dirs = currentSpritesBaked.config.directions;
+      spritesDirectionIndex = (spritesDirectionIndex + 1) % dirs;
+      renderInteractiveViewportCanvas();
+    } else {
+      turntableDirection = turntableDirection > 0 ? -1 : 1;
+      syncTurntableBarUI();
+    }
+  });
+  ttSpeedInput.addEventListener('input', () => {
+    turntableSpeed = Number(ttSpeedInput.value);
+    ttSpeedVal.textContent = `${turntableSpeed.toFixed(1)}×`;
+  });
+  ttZipBtn.addEventListener('click', () => {
+    void exportTurntableZip();
+  });
+  ttWebmBtn.addEventListener('click', () => {
+    void exportTurntableWebm();
+  });
+  ttCloseBtn.addEventListener('click', () => {
+    turntableDockOpen = false;
+    turntablePlaying = false;
+    if (activeMode === 'photo3d' && photoLayout === 'turntable-3d') {
+      photoLayout = 'model-3d';
+      for (const sibling of document.querySelectorAll<HTMLButtonElement>('[data-photo-layout]')) {
+        sibling.classList.toggle('is-active', sibling.dataset.photoLayout === 'model-3d');
+      }
+    }
+    syncTurntableBarUI();
+    ensureAnimationLoop();
   });
 
   // Bind Tabs
@@ -1606,29 +2610,52 @@ export function startImpostorLab(): void {
     const icon = nightBtn.querySelector('i');
     if (icon) icon.className = dark ? 'ph-bold ph-sun' : 'ph-bold ph-moon';
     applyStudioBackdrop(dark);
+    drawSpriteStackTurntable();
+    renderInteractiveViewportCanvas();
     requestRender();
   });
 
   // Camera Toolbar
   requireControl<HTMLButtonElement>('imp-zoom-in').addEventListener('click', () => {
+    if (isInteractiveViewportActive()) {
+      interactiveZoom = Math.min(2.4, interactiveZoom * 1.16);
+      renderInteractiveViewportCanvas();
+      return;
+    }
     const dir = camera.position.clone().sub(controls.target).multiplyScalar(0.84);
     camera.position.copy(controls.target).add(dir);
     requestRender();
   });
   requireControl<HTMLButtonElement>('imp-zoom-out').addEventListener('click', () => {
+    if (isInteractiveViewportActive()) {
+      interactiveZoom = Math.max(0.55, interactiveZoom * 0.86);
+      renderInteractiveViewportCanvas();
+      return;
+    }
     const dir = camera.position.clone().sub(controls.target).multiplyScalar(1.18);
     camera.position.copy(controls.target).add(dir);
     requestRender();
   });
   requireControl<HTMLButtonElement>('imp-camera-reset').addEventListener('click', () => {
+    if (isInteractiveViewportActive()) {
+      interactiveZoom = 1.0;
+      interactiveYawRad = 0.65;
+      interactivePitchDeg = 28;
+      stackTurntableYaw = 0.65;
+      spritesDirectionIndex = 0;
+      renderInteractiveViewportCanvas();
+      return;
+    }
     frameObject(contentRoot);
     requestRender();
   });
-  requireControl<HTMLButtonElement>('imp-auto-rotate').addEventListener('click', event => {
-    const btn = event.currentTarget as HTMLButtonElement;
-    autoRotate = !autoRotate;
-    btn.setAttribute('aria-pressed', String(autoRotate));
-    updateAutoRotateLoop();
+  requireControl<HTMLButtonElement>('imp-auto-rotate').addEventListener('click', () => {
+    turntablePlaying = !turntablePlaying;
+    if (turntablePlaying && !isInteractiveViewportActive()) {
+      turntableDockOpen = true;
+    }
+    syncTurntableBarUI();
+    ensureAnimationLoop();
   });
   requireControl<HTMLButtonElement>('imp-grid').addEventListener('click', event => {
     const btn = event.currentTarget as HTMLButtonElement;
@@ -1795,119 +2822,261 @@ export function startImpostorLab(): void {
     });
   }
 
-  // === ORTO-SCAN 3D CONTROLS ===
-  requireControl<HTMLSelectElement>('ortho-source-select').addEventListener('change', event => {
-    orthoSourceId = (event.currentTarget as HTMLSelectElement).value;
-    captureAndRebuildOrthoScan(true);
+  // === SPRITE STACKING 2.5D CONTROLS ===
+  requireControl<HTMLSelectElement>('stack-source-select').addEventListener('change', event => {
+    stackSourceId = (event.currentTarget as HTMLSelectElement).value;
+    rebuildSpriteStack(true);
   });
 
-  requireControl<HTMLSelectElement>('ortho-viewset-select').addEventListener('change', event => {
-    orthoConfig = { ...orthoConfig, viewSet: (event.currentTarget as HTMLSelectElement).value as OrthoViewSetMode };
-    captureAndRebuildOrthoScan(false);
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-stack-layout]')) {
+    btn.addEventListener('click', () => {
+      stackLayout = btn.dataset.stackLayout as SpriteStackViewLayout;
+      for (const sibling of document.querySelectorAll<HTMLButtonElement>('[data-stack-layout]')) {
+        sibling.classList.toggle('is-active', sibling === btn);
+      }
+      mountSpriteStackScene(true);
+    });
+  }
+
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-stack-preset]')) {
+    btn.addEventListener('click', () => {
+      const preset = SPRITE_STACK_PRESET_CATALOG.find(item => item.id === btn.dataset.stackPreset);
+      if (!preset) return;
+      stackPresetId = preset.id;
+      stackConfig = { ...preset.config };
+      syncSpriteStackControlsUI();
+      rebuildSpriteStack(false);
+    });
+  }
+
+  let stackDragging = false;
+  let stackLastX = 0;
+  stackTurntableCanvas.addEventListener('pointerdown', event => {
+    stackDragging = true;
+    stackLastX = event.clientX;
+    stackTurntableCanvas.setPointerCapture(event.pointerId);
+  });
+  stackTurntableCanvas.addEventListener('pointermove', event => {
+    if (!stackDragging) return;
+    stackTurntableYaw += (event.clientX - stackLastX) * 0.018;
+    interactiveYawRad = stackTurntableYaw;
+    stackLastX = event.clientX;
+    drawSpriteStackTurntable();
+  });
+  stackTurntableCanvas.addEventListener('pointerup', () => {
+    stackDragging = false;
+  });
+  stackTurntableCanvas.addEventListener('pointercancel', () => {
+    stackDragging = false;
   });
 
-  requireControl<HTMLSelectElement>('ortho-depth-source').addEventListener('change', event => {
-    orthoConfig = { ...orthoConfig, depthSource: (event.currentTarget as HTMLSelectElement).value as OrthoDepthSource };
-    if (currentOrthoPhotoSet) {
-      currentOrthoPhotoSet = reprepareOrthoPhotoSet(currentOrthoPhotoSet, orthoConfig);
-      drawOrthoContactSheet();
-      rebuildOrthoMeshOnly(false);
-    } else {
-      captureAndRebuildOrthoScan(false);
+  requireControl<HTMLButtonElement>('stack-spin-toggle').addEventListener('click', event => {
+    const btn = event.currentTarget as HTMLButtonElement;
+    stackTurntableSpin = !stackTurntableSpin;
+    btn.setAttribute('aria-pressed', String(stackTurntableSpin));
+    const icon = btn.querySelector('i');
+    const label = btn.querySelector('span');
+    if (icon) icon.className = stackTurntableSpin ? 'ph-bold ph-pause' : 'ph-bold ph-play';
+    if (label) label.textContent = stackTurntableSpin ? 'Pausar giro' : 'Girar 2.5D';
+    ensureAnimationLoop();
+  });
+
+  requireControl<HTMLInputElement>('stack-pitch').addEventListener('input', event => {
+    const deg = Number((event.currentTarget as HTMLInputElement).value);
+    stackConfig = { ...stackConfig, pitchDeg: deg };
+    requireControl<HTMLElement>('stack-pitch-val').textContent = `${Math.round(deg)}°`;
+    drawSpriteStackTurntable();
+  });
+
+  requireControl<HTMLInputElement>('stack-spacing').addEventListener('input', event => {
+    const px = Number((event.currentTarget as HTMLInputElement).value);
+    stackConfig = { ...stackConfig, layerSpacingPx: px };
+    requireControl<HTMLElement>('stack-spacing-val').textContent = `${px.toFixed(1)} px`;
+    drawSpriteStackTurntable();
+  });
+
+  requireControl<HTMLInputElement>('stack-slices').addEventListener('input', event => {
+    const val = Number((event.currentTarget as HTMLInputElement).value);
+    stackConfig = { ...stackConfig, sliceCount: val };
+    requireControl<HTMLElement>('stack-slices-val').textContent = String(val);
+  });
+  requireControl<HTMLInputElement>('stack-slices').addEventListener('change', () => rebuildSpriteStack(false));
+
+  requireControl<HTMLSelectElement>('stack-res').addEventListener('change', event => {
+    stackConfig = { ...stackConfig, sliceResolution: Number((event.currentTarget as HTMLSelectElement).value) };
+    rebuildSpriteStack(false);
+  });
+
+  requireControl<HTMLSelectElement>('stack-sheet-layout').addEventListener('change', event => {
+    stackConfig = { ...stackConfig, sheetLayout: (event.currentTarget as HTMLSelectElement).value as SpriteStackSheetLayout };
+    rebuildSpriteStack(false);
+  });
+
+  requireControl<HTMLInputElement>('stack-overlap').addEventListener('input', event => {
+    const val = Number((event.currentTarget as HTMLInputElement).value);
+    stackConfig = { ...stackConfig, sliceOverlap: val };
+    requireControl<HTMLElement>('stack-overlap-val').textContent = `${val.toFixed(2)}×`;
+  });
+  requireControl<HTMLInputElement>('stack-overlap').addEventListener('change', () => rebuildSpriteStack(false));
+
+  requireControl<HTMLInputElement>('stack-shade').addEventListener('input', event => {
+    const pct = Number((event.currentTarget as HTMLInputElement).value);
+    stackConfig = { ...stackConfig, heightShading: pct / 100 };
+    requireControl<HTMLElement>('stack-shade-val').textContent = `${pct}%`;
+  });
+  requireControl<HTMLInputElement>('stack-shade').addEventListener('change', () => rebuildSpriteStack(false));
+
+  requireControl<HTMLInputElement>('stack-outline').addEventListener('input', event => {
+    const val = Number((event.currentTarget as HTMLInputElement).value);
+    stackConfig = { ...stackConfig, outlinePixels: val };
+    requireControl<HTMLElement>('stack-outline-val').textContent = `${val} px`;
+  });
+  requireControl<HTMLInputElement>('stack-outline').addEventListener('change', () => rebuildSpriteStack(false));
+
+  requireControl<HTMLInputElement>('stack-pixel-art').addEventListener('change', event => {
+    stackConfig = { ...stackConfig, pixelArtMode: (event.currentTarget as HTMLInputElement).checked };
+    rebuildSpriteStack(false);
+  });
+
+  requireControl<HTMLInputElement>('stack-drop-shadow').addEventListener('change', event => {
+    stackConfig = { ...stackConfig, dropShadow: (event.currentTarget as HTMLInputElement).checked };
+    if (currentStackBaked) {
+      currentStackBaked.config.dropShadow = stackConfig.dropShadow;
     }
+    drawSpriteStackTurntable();
   });
 
-  requireControl<HTMLButtonElement>('ortho-capture-btn').addEventListener('click', () => {
-    captureAndRebuildOrthoScan(true);
+  requireControl<HTMLButtonElement>('stack-rebake-btn').addEventListener('click', () => rebuildSpriteStack(false));
+
+  // === GAME SPRITES STUDIO CONTROLS ===
+  requireControl<HTMLSelectElement>('sprites-source-select').addEventListener('change', event => {
+    spritesSourceId = (event.currentTarget as HTMLSelectElement).value;
+    rebuildGameSprites(true);
   });
 
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-ortho-layout]')) {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-sprites-layout]')) {
     btn.addEventListener('click', () => {
-      orthoLayout = btn.dataset.orthoLayout as OrthoViewLayout;
-      for (const sibling of document.querySelectorAll<HTMLButtonElement>('[data-ortho-layout]')) {
+      spritesLayout = btn.dataset.spritesLayout as GameSpriteViewLayout;
+      for (const sibling of document.querySelectorAll<HTMLButtonElement>('[data-sprites-layout]')) {
         sibling.classList.toggle('is-active', sibling === btn);
       }
-      mountOrthoScanScene(true);
+      mountGameSpritesScene(true);
     });
   }
 
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-ortho-contact]')) {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-sprite-style]')) {
     btn.addEventListener('click', () => {
-      orthoContactMode = btn.dataset.orthoContact as OrthoContactMode;
-      for (const sibling of document.querySelectorAll<HTMLButtonElement>('[data-ortho-contact]')) {
-        sibling.classList.toggle('is-active', sibling === btn);
-      }
-      drawOrthoContactSheet();
+      const styleId = btn.dataset.spriteStyle as GameSpriteStyleId;
+      const spec = getGameSpriteStyleSpec(styleId);
+      spritesConfig = {
+        ...spritesConfig,
+        styleId,
+        pivotY: spec.defaultPivotY,
+      };
+      syncGameSpritesControlsUI();
+      rebuildGameSprites(false);
     });
   }
 
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-ortho-method]')) {
-    btn.addEventListener('click', () => {
-      orthoConfig = { ...orthoConfig, method: btn.dataset.orthoMethod as OrthoScanMethod };
-      syncOrthoControlsUI();
-      rebuildOrthoMeshOnly(false);
-    });
-  }
-
-  requireControl<HTMLInputElement>('ortho-grid-res').addEventListener('input', event => {
+  requireControl<HTMLSelectElement>('sprites-directions').addEventListener('change', event => {
+    spritesConfig = { ...spritesConfig, directions: Number((event.currentTarget as HTMLSelectElement).value) as GameSpriteConfig['directions'] };
+    rebuildGameSprites(false);
+  });
+  requireControl<HTMLSelectElement>('sprites-frames').addEventListener('change', event => {
+    spritesConfig = { ...spritesConfig, animFrames: Number((event.currentTarget as HTMLSelectElement).value) as GameSpriteConfig['animFrames'] };
+    rebuildGameSprites(false);
+  });
+  requireControl<HTMLSelectElement>('sprites-res').addEventListener('change', event => {
+    spritesConfig = { ...spritesConfig, frameResolution: Number((event.currentTarget as HTMLSelectElement).value) };
+    rebuildGameSprites(false);
+  });
+  requireControl<HTMLInputElement>('sprites-padding').addEventListener('input', event => {
     const v = Number((event.currentTarget as HTMLInputElement).value);
-    orthoConfig = { ...orthoConfig, volumeResolution: v };
-    requireControl<HTMLElement>('ortho-grid-val').textContent = String(v);
+    spritesConfig = { ...spritesConfig, paddingPx: v };
+    requireControl<HTMLElement>('sprites-padding-val').textContent = `${v} px`;
   });
-  requireControl<HTMLInputElement>('ortho-grid-res').addEventListener('change', () => rebuildOrthoMeshOnly(false));
+  requireControl<HTMLInputElement>('sprites-padding').addEventListener('change', () => rebuildGameSprites(false));
 
-  requireControl<HTMLInputElement>('ortho-smooth').addEventListener('input', event => {
+  requireControl<HTMLInputElement>('sprites-wind').addEventListener('input', event => {
     const v = Number((event.currentTarget as HTMLInputElement).value);
-    orthoConfig = { ...orthoConfig, smoothIterations: v };
-    requireControl<HTMLElement>('ortho-smooth-val').textContent = String(v);
+    spritesConfig = { ...spritesConfig, windStrength: v / 100 };
+    requireControl<HTMLElement>('sprites-wind-val').textContent = `${v}%`;
   });
-  requireControl<HTMLInputElement>('ortho-smooth').addEventListener('change', () => rebuildOrthoMeshOnly(false));
+  requireControl<HTMLInputElement>('sprites-wind').addEventListener('change', () => rebuildGameSprites(false));
 
-  requireControl<HTMLSelectElement>('ortho-tex-size').addEventListener('change', event => {
-    orthoConfig = { ...orthoConfig, atlasResolution: Number((event.currentTarget as HTMLSelectElement).value) };
-    rebuildOrthoMeshOnly(false);
+  requireControl<HTMLInputElement>('sprites-shadow').addEventListener('input', event => {
+    const v = Number((event.currentTarget as HTMLInputElement).value);
+    spritesConfig = { ...spritesConfig, shadowOpacity: v / 100 };
+    requireControl<HTMLElement>('sprites-shadow-val').textContent = `${v}%`;
+  });
+  requireControl<HTMLInputElement>('sprites-shadow').addEventListener('change', () => rebuildGameSprites(false));
+
+  requireControl<HTMLInputElement>('sprites-pixel-art').addEventListener('change', event => {
+    spritesConfig = { ...spritesConfig, pixelArtMode: (event.currentTarget as HTMLInputElement).checked };
+    rebuildGameSprites(false);
+  });
+  requireControl<HTMLInputElement>('sprites-cast-shadow').addEventListener('change', event => {
+    spritesConfig = { ...spritesConfig, castGroundShadow: (event.currentTarget as HTMLInputElement).checked };
+    rebuildGameSprites(false);
+  });
+  requireControl<HTMLInputElement>('sprites-normal-map').addEventListener('change', event => {
+    spritesConfig = { ...spritesConfig, includeNormalMap: (event.currentTarget as HTMLInputElement).checked };
+    rebuildGameSprites(false);
   });
 
-  requireControl<HTMLSelectElement>('ortho-photo-res').addEventListener('change', event => {
-    orthoConfig = { ...orthoConfig, photoResolution: Number((event.currentTarget as HTMLSelectElement).value) };
-    captureAndRebuildOrthoScan(false);
+  requireControl<HTMLInputElement>('sprites-colors').addEventListener('input', event => {
+    const v = Number((event.currentTarget as HTMLInputElement).value);
+    spritesConfig = { ...spritesConfig, colorLevels: v };
+    requireControl<HTMLElement>('sprites-colors-val').textContent = String(v);
   });
+  requireControl<HTMLInputElement>('sprites-colors').addEventListener('change', () => rebuildGameSprites(false));
 
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-ortho-tex]')) {
+  requireControl<HTMLInputElement>('sprites-dither').addEventListener('input', event => {
+    const v = Number((event.currentTarget as HTMLInputElement).value);
+    spritesConfig = { ...spritesConfig, ditherStrength: v / 100 };
+    requireControl<HTMLElement>('sprites-dither-val').textContent = `${v}%`;
+  });
+  requireControl<HTMLInputElement>('sprites-dither').addEventListener('change', () => rebuildGameSprites(false));
+
+  requireControl<HTMLInputElement>('sprites-outline').addEventListener('input', event => {
+    const v = Number((event.currentTarget as HTMLInputElement).value);
+    spritesConfig = { ...spritesConfig, outlinePixels: v };
+    requireControl<HTMLElement>('sprites-outline-val').textContent = `${v} px`;
+  });
+  requireControl<HTMLInputElement>('sprites-outline').addEventListener('change', () => rebuildGameSprites(false));
+
+  requireControl<HTMLButtonElement>('sprites-rebake-btn').addEventListener('click', () => rebuildGameSprites(false));
+
+  // === PHOTO TO 3D & VOXEL PRO CONTROLS ===
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-photo-layout]')) {
     btn.addEventListener('click', () => {
-      orthoTexChannel = btn.dataset.orthoTex as OrthoTextureChannel;
-      for (const sibling of document.querySelectorAll<HTMLButtonElement>('[data-ortho-tex]')) {
+      photoLayout = btn.dataset.photoLayout as Photo3dViewLayout;
+      for (const sibling of document.querySelectorAll<HTMLButtonElement>('[data-photo-layout]')) {
         sibling.classList.toggle('is-active', sibling === btn);
       }
-      drawOrthoAtlasPreview();
+      if (photoLayout === 'model-3d') {
+        turntableDockOpen = false;
+        turntablePlaying = false;
+      }
+      mountPhoto3dScene(true);
     });
   }
 
-  orthoShotUploadInput.addEventListener('change', async () => {
-    const file = orthoShotUploadInput.files?.[0];
-    if (!file || !pendingShotReplaceId || !currentOrthoPhotoSet) return;
+  requireControl<HTMLButtonElement>('photo3d-capture-studio-btn').addEventListener('click', () => {
+    const sourceId = requireControl<HTMLSelectElement>('photo3d-capture-studio-select').value;
+    const entry = SOURCE_SUBJECTS.find(item => item.id === sourceId) ?? SOURCE_SUBJECTS[0]!;
+    const built = entry.build();
     try {
-      const loaded = await loadImageFileToPhotoSource(file, orthoConfig.photoResolution);
-      currentOrthoPhotoSet = replaceOrthoPhotoShot(
-        currentOrthoPhotoSet,
-        pendingShotReplaceId,
-        loaded.rgba,
-        loaded.width,
-        loaded.height,
-        orthoConfig,
-      );
-      drawOrthoContactSheet();
-      rebuildOrthoMeshOnly(false);
-      setNatureStatus(statusEl, `Foto personalizada aplicada na vista "${pendingShotReplaceId}"!`);
-    } catch (err) {
-      setNatureStatus(statusEl, err instanceof Error ? err.message : 'Falha ao carregar imagem.', true);
+      photoSource = captureSubjectToPhotoSource(renderer, built.group, entry.id, 256);
+      secondaryPhotoSource = undefined;
+      requireControl<HTMLElement>('photo3d-side-label').textContent = '+ Vista Lateral';
+      rebuildPhoto3d(true);
+      setNatureStatus(statusEl, `Planta "${entry.label}" capturada para Foto → 3D / Voxel!`);
     } finally {
-      orthoShotUploadInput.value = '';
-      pendingShotReplaceId = undefined;
+      built.dispose();
     }
   });
 
-  // === PHOTO TO 3D CONTROLS ===
   requireControl<HTMLInputElement>('photo3d-file-input').addEventListener('change', async event => {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -2010,6 +3179,39 @@ export function startImpostorLab(): void {
     photoConfig = { ...photoConfig, smoothIterations: v };
   });
 
+  // Pro Voxel Sculpture bindings
+  requireControl<HTMLSelectElement>('photo3d-voxel-profile').addEventListener('change', event => {
+    photoConfig = { ...photoConfig, voxelProfile: (event.currentTarget as HTMLSelectElement).value as VoxelSculptProfile };
+    rebuildPhoto3d(false);
+  });
+  requireControl<HTMLSelectElement>('photo3d-voxel-palette').addEventListener('change', event => {
+    photoConfig = { ...photoConfig, voxelPalettePreset: (event.currentTarget as HTMLSelectElement).value as VoxelPalettePreset };
+    rebuildPhoto3d(false);
+  });
+  bindPhotoRange('photo3d-voxel-depth', 'photo3d-voxel-depth-val', v => `${v}%`, v => {
+    photoConfig = { ...photoConfig, voxelDepthScale: v / 100 };
+  });
+  bindPhotoRange('photo3d-voxel-ao', 'photo3d-voxel-ao-val', v => `${v}%`, v => {
+    photoConfig = { ...photoConfig, voxelAoStrength: v / 100 };
+  });
+  bindPhotoRange('photo3d-voxel-noise', 'photo3d-voxel-noise-val', v => `${v}%`, v => {
+    photoConfig = { ...photoConfig, voxelSurfaceNoise: v / 100 };
+  });
+  bindPhotoRange('photo3d-voxel-bevel', 'photo3d-voxel-bevel-val', v => `${v}%`, v => {
+    photoConfig = { ...photoConfig, voxelBevelGap: v / 100 };
+  });
+  bindPhotoRange('photo3d-voxel-colors', 'photo3d-voxel-colors-val', v => (v === 0 ? 'Original' : `${v} níveis`), v => {
+    photoConfig = { ...photoConfig, voxelColorLevels: v };
+  });
+  requireControl<HTMLInputElement>('photo3d-voxel-sym360').addEventListener('change', event => {
+    photoConfig = { ...photoConfig, voxelSymmetry360: (event.currentTarget as HTMLInputElement).checked };
+    rebuildPhoto3d(false);
+  });
+  requireControl<HTMLInputElement>('photo3d-voxel-hollow').addEventListener('change', event => {
+    photoConfig = { ...photoConfig, voxelHollowInterior: (event.currentTarget as HTMLInputElement).checked };
+    rebuildPhoto3d(false);
+  });
+
   requireControl<HTMLButtonElement>('photo3d-bake-impostor-btn').addEventListener('click', () => {
     selectedSourceId = 'photo3d-current';
     requireControl<HTMLSelectElement>('imp-source-select').value = 'photo3d-current';
@@ -2017,16 +3219,78 @@ export function startImpostorLab(): void {
     rebuildImpostorBake(true);
   });
 
+  requireControl<HTMLButtonElement>('photo3d-send-sprites-btn').addEventListener('click', () => {
+    spritesSourceId = 'photo3d-current';
+    requireControl<HTMLSelectElement>('sprites-source-select').value = 'photo3d-current';
+    switchTab('sprites');
+    rebuildGameSprites(true);
+  });
+
   // === EXPORT BUTTON BINDINGS ===
   requireControl<HTMLButtonElement>('imp-quick-export-zip').addEventListener('click', () => {
     void exportActivePrimary();
   });
-  requireControl<HTMLButtonElement>('ortho-export-glb').addEventListener('click', () => {
-    void exportOrthoScanGlb();
+
+  requireControl<HTMLButtonElement>('sprites-export-zip').addEventListener('click', () => {
+    void exportGameSpritesZip();
   });
-  requireControl<HTMLButtonElement>('ortho-export-zip').addEventListener('click', () => {
-    void exportOrthoScanZip();
+  requireControl<HTMLButtonElement>('sprites-export-png').addEventListener('click', () => {
+    if (!currentSpritesBaked) rebuildGameSprites(false);
+    if (!currentSpritesBaked) return;
+    downloadCanvasPng(
+      currentSpritesBaked.albedoCanvas,
+      `${currentSpritesBaked.manifest.assetName}-${currentSpritesBaked.manifest.styleId}-spritesheet.png`,
+    );
   });
+  requireControl<HTMLButtonElement>('sprites-export-normal').addEventListener('click', () => {
+    if (!currentSpritesBaked) rebuildGameSprites(false);
+    if (!currentSpritesBaked?.normalCanvas) {
+      setNatureStatus(statusEl, 'Ative "Normal Map 2D" na aba Sprites antes de exportar.', true);
+      return;
+    }
+    downloadCanvasPng(
+      currentSpritesBaked.normalCanvas,
+      `${currentSpritesBaked.manifest.assetName}-${currentSpritesBaked.manifest.styleId}-normal.png`,
+    );
+  });
+  requireControl<HTMLButtonElement>('sprites-export-manifest').addEventListener('click', () => {
+    if (!currentSpritesBaked) rebuildGameSprites(false);
+    if (!currentSpritesBaked) return;
+    downloadFile(
+      `${JSON.stringify(currentSpritesBaked.manifest, null, 2)}\n`,
+      'application/json',
+      `${currentSpritesBaked.manifest.assetName}-${currentSpritesBaked.manifest.styleId}-manifest.json`,
+    );
+  });
+
+  requireControl<HTMLButtonElement>('turntable-export-zip').addEventListener('click', () => {
+    void exportTurntableZip();
+  });
+  requireControl<HTMLButtonElement>('turntable-export-webm').addEventListener('click', () => {
+    void exportTurntableWebm();
+  });
+
+  requireControl<HTMLButtonElement>('stack-export-zip').addEventListener('click', () => {
+    void exportSpriteStackZip();
+  });
+  requireControl<HTMLButtonElement>('stack-export-png').addEventListener('click', () => {
+    if (!currentStackBaked) rebuildSpriteStack(false);
+    if (!currentStackBaked) return;
+    downloadCanvasPng(
+      currentStackBaked.sheetCanvas,
+      `${currentStackBaked.manifest.assetName}-spritestack-${currentStackBaked.manifest.sliceCount}x${currentStackBaked.manifest.sliceResolution}.png`,
+    );
+  });
+  requireControl<HTMLButtonElement>('stack-export-manifest').addEventListener('click', () => {
+    if (!currentStackBaked) rebuildSpriteStack(false);
+    if (!currentStackBaked) return;
+    downloadFile(
+      `${JSON.stringify(currentStackBaked.manifest, null, 2)}\n`,
+      'application/json',
+      `${currentStackBaked.manifest.assetName}-spritestack.manifest.json`,
+    );
+  });
+
   requireControl<HTMLButtonElement>('imp-export-zip').addEventListener('click', () => {
     void exportImpostorZip();
   });
@@ -2080,7 +3344,11 @@ export function startImpostorLab(): void {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    requestRender();
+    if (isInteractiveViewportActive()) {
+      renderInteractiveViewportCanvas();
+    } else {
+      requestRender();
+    }
   }
   controls.addEventListener('change', () => requestRender(controls.enableDamping ? 18 : 0));
   controls.addEventListener('end', () => requestRender(controls.enableDamping ? 28 : 0));
@@ -2090,7 +3358,8 @@ export function startImpostorLab(): void {
 
   // Initial sync & render for requested tab
   syncImpostorControlsUI();
-  syncOrthoControlsUI();
+  syncSpriteStackControlsUI();
+  syncGameSpritesControlsUI();
   syncPhotoControlsUI();
   switchTab(initialTab);
 }

@@ -4,6 +4,7 @@ import { clamp } from '../../core/geometry/vector';
 import type { ShrubType } from '../../model/assets/shrub';
 import type { OrnamentalPreset, TreeParameters, TreeSeason, TreeSpecies } from '../../model/assets/tree';
 import { materialDefaultsV10, vegetationDefaults, woodDefaultsV7 } from '../../model/assets/tree';
+import { generateProcThreeTreeLeafAtlas } from './procthreetree-leaf-atlas';
 
 export interface PbrPixelSet {
   size: number;
@@ -2054,6 +2055,25 @@ export function generateTreeFoliagePbrPixels(
             : species === 'oak'
               ? 0.72
               : 0.74);
+
+    const specializedAtlasSpecies: ReadonlySet<TreeSpecies> = new Set([
+      'palm',
+      'coconut',
+      'dragon-tree',
+      'bonsai',
+    ]);
+    if (!specializedAtlasSpecies.has(species)) {
+      return generateProcThreeTreeLeafAtlas(
+        species,
+        season,
+        health,
+        palette,
+        roughBase,
+        size,
+        ornamental,
+        customOutline,
+      );
+    }
 
     if (!customOutline && (ornamental === 'jacaranda' || ornamental === 'flamboyant' || ornamental === 'acacia')) {
       paintBipinnateFoliageAtlas(buffers, ornamental, palette, roughBase);

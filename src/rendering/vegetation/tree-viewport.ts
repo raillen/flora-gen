@@ -787,6 +787,21 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     zoom,
     resetView: () => view('quarter'),
     redraw: requestRender,
+    getRenderer: () => renderer,
+    getCanvas: () => canvas,
+    getActiveSubject: () => (aquaticScene.size ? aquaticScene.root : asset?.group ?? null),
+    orbitByDeltaRad(deltaRad: number) {
+      const offset = camera.position.clone().sub(controls.target);
+      const cos = Math.cos(deltaRad);
+      const sin = Math.sin(deltaRad);
+      const nx = offset.x * cos - offset.z * sin;
+      const nz = offset.x * sin + offset.z * cos;
+      offset.x = nx;
+      offset.z = nz;
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+      requestRender();
+    },
     dispose() {
       if (frameHandle) cancelAnimationFrame(frameHandle);
       if (pendingRenderHandle) cancelAnimationFrame(pendingRenderHandle);

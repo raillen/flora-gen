@@ -191,6 +191,25 @@ export const IMPOSTOR_PRESET_CATALOG: readonly ImpostorPresetSpec[] = [
   },
 ];
 
+export const voxelSculptProfiles = [
+  'organic-canopy',
+  'ellipsoid',
+  'cylindrical',
+  'pyramidal',
+  'flat-slab',
+] as const;
+
+export type VoxelSculptProfile = typeof voxelSculptProfiles[number];
+
+export const voxelPalettePresets = [
+  'original',
+  'botanical-vivid',
+  'cozy-pastel',
+  'retro-pico',
+] as const;
+
+export type VoxelPalettePreset = typeof voxelPalettePresets[number];
+
 export interface Photo3dReconstructionConfig {
   technique: Photo3dTechnique;
   bgRemovalEnabled: boolean;
@@ -204,6 +223,15 @@ export interface Photo3dReconstructionConfig {
   sliceCount: number;
   latheSegments: number;
   voxelResolution: number;
+  voxelProfile?: VoxelSculptProfile;
+  voxelSymmetry360?: boolean;
+  voxelDepthScale?: number;
+  voxelAoStrength?: number;
+  voxelBevelGap?: number;
+  voxelColorLevels?: number;
+  voxelSurfaceNoise?: number;
+  voxelHollowInterior?: boolean;
+  voxelPalettePreset?: VoxelPalettePreset;
   targetHeightMeters: number;
   doubleSidedRelief: boolean;
 }
@@ -220,7 +248,16 @@ export const DEFAULT_PHOTO3D_CONFIG: Photo3dReconstructionConfig = {
   cardBend: 0.14,
   sliceCount: 8,
   latheSegments: 28,
-  voxelResolution: 30,
+  voxelResolution: 34,
+  voxelProfile: 'organic-canopy',
+  voxelSymmetry360: false,
+  voxelDepthScale: 1.0,
+  voxelAoStrength: 0.56,
+  voxelBevelGap: 0,
+  voxelColorLevels: 16,
+  voxelSurfaceNoise: 0.22,
+  voxelHollowInterior: false,
+  voxelPalettePreset: 'original',
   targetHeightMeters: 2.2,
   doubleSidedRelief: true,
 };

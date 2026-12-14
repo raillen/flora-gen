@@ -510,48 +510,148 @@ export function buildAxialLatheGeometry(
   );
 }
 
+function deterministicVoxelNoise3(x: number, y: number, z: number): number {
+  const n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function stylizeVoxelSrgb(
+  rByte: number,
+  gByte: number,
+  bByte: number,
+  colorLevels: number,
+  preset: string,
+): [number, number, number] {
+  let r = rByte / 255;
+  let g = gByte / 255;
+  let b = bByte / 255;
+
+  if (preset === 'botanical-vivid') {
+    const lum = r * 0.299 + g * 0.587 + b * 0.114;
+    r = Math.max(0, Math.min(1, lum + (r - lum) * 1.28));
+    g = Math.max(0, Math.min(1, lum + (g - lum) * 1.32));
+    b = Math.max(0, Math.min(1, lum + (b - lum) * 1.18));
+  } else if (preset === 'cozy-pastel') {
+    r = Math.min(1, r * 0.84 + 0.14);
+    g = Math.min(1, g * 0.84 + 0.14);
+    b = Math.min(1, b * 0.84 + 0.12);
+  } else if (preset === 'retro-pico') {
+    const levels = Math.min(colorLevels > 0 ? colorLevels : 8, 8);
+    const step = 1 / Math.max(2, levels - 1);
+    r = Math.round(r / step) * step;
+    g = Math.round(g / step) * step;
+    b = Math.round(b / step) * step;
+  }
+
+  if (colorLevels >= 4 && preset !== 'retro-pico') {
+    const step = 1 / (colorLevels - 1);
+    r = Math.round(r / step) * step;
+    g = Math.round(g / step) * step;
+    b = Math.round(b / step) * step;
+  }
+
+  return [
+    srgbByteToLinear(Math.round(r * 255)),
+    srgbByteToLinear(Math.round(g * 255)),
+    srgbByteToLinear(Math.round(b * 255)),
+  ];
+}
+
 /**
- * Technique 5: 3D Photo-to-Voxel Sculpture with 6-neighbor hidden-face culling and per-voxel linear vertex colors.
+ * Technique 5: Pro 3D Photo-to-Voxel Sculpture with:
+ * - 5 sculptural 3D volume profiles (organic-canopy, ellipsoid, cylindrical, pyramidal, flat-slab)
+ * - Optional true 360° radial revolution in voxel space
+ * - 3D deterministic organic surface carving
+ * - 26-neighbor MagicaVoxel-style per-vertex Ambient Occlusion (with anisotropy-free quad flip)
+ * - Micro-bevel gap between blocks, palette presets, and color quantization
+ * - 6-neighbor hidden-face culling and optional hollow shell mode
  */
 export function buildVoxelSculptGeometry(
   analysis: PhotoAnalysisResult,
   config: Photo3dReconstructionConfig,
 ): ReconstructedMeshData {
   const { width: imgW, height: imgH, bounds, rgba, alphaMask, depthMap } = analysis;
-  const resY = Math.max(12, Math.min(48, Math.round(config.voxelResolution)));
-  const resX = Math.max(8, Math.min(48, Math.round(resY * analysis.aspectRatio)));
-  const resZ = Math.max(
-    4,
-    Math.min(28, Math.round(resY * Math.max(0.14, Math.min(0.65, config.depthStrength)))),
-  );
+  const profile = config.voxelProfile ?? 'organic-canopy';
+  const symmetry360 = config.voxelSymmetry360 ?? false;
+  const depthScale = Math.max(0.25, Math.min(1.8, config.voxelDepthScale ?? 1.0));
+  const aoStrength = Math.max(0, Math.min(1.0, config.voxelAoStrength ?? 0.56));
+  const bevelGap = Math.max(0, Math.min(0.2, config.voxelBevelGap ?? 0.03));
+  const colorLevels = Math.max(0, Math.min(32, Math.round(config.voxelColorLevels ?? 16)));
+  const surfaceNoise = Math.max(0, Math.min(1.0, config.voxelSurfaceNoise ?? 0.22));
+  const hollowInterior = config.voxelHollowInterior ?? false;
+  const palettePreset = config.voxelPalettePreset ?? 'original';
+
+  const resY = Math.max(14, Math.min(64, Math.round(config.voxelResolution)));
+  const resX = Math.max(10, Math.min(64, Math.round(resY * analysis.aspectRatio)));
+  const baseZRatio = symmetry360
+    ? Math.max(0.45, Math.min(1.15, analysis.aspectRatio * depthScale))
+    : Math.max(0.16, Math.min(0.95, config.depthStrength * 1.45 * depthScale));
+  const resZ = Math.max(5, Math.min(64, Math.round(resY * baseZRatio)));
+
   const targetH = Math.max(0.3, config.targetHeightMeters);
   const voxelSize = targetH / resY;
 
-  const occ = new Uint8Array(resX * resY * resZ);
-  const colR = new Float32Array(resX * resY * resZ);
-  const colG = new Float32Array(resX * resY * resZ);
-  const colB = new Float32Array(resX * resY * resZ);
+  const totalVoxels = resX * resY * resZ;
+  const occ = new Uint8Array(totalVoxels);
+  const colR = new Float32Array(totalVoxels);
+  const colG = new Float32Array(totalVoxels);
+  const colB = new Float32Array(totalVoxels);
 
   const vIdx = (x: number, y: number, z: number) => (z * resY + y) * resX + x;
   const halfZ = (resZ - 1) * 0.5;
+  const halfX = (resX - 1) * 0.5;
 
-  for (let y = 0; y < resY; y++) {
-    const ty = 1 - (y + 0.5) / resY; // y=0 bottom -> bounds.maxY
-    const pxY = Math.max(0, Math.min(imgH - 1, Math.round(bounds.minY + ty * (bounds.maxY - bounds.minY))));
-    for (let x = 0; x < resX; x++) {
-      const tx = (x + 0.5) / resX;
-      const pxX = Math.max(0, Math.min(imgW - 1, Math.round(bounds.minX + tx * (bounds.maxX - bounds.minX))));
-      const pIdx = pxY * imgW + pxX;
-      if (alphaMask[pIdx]! <= 0.36) continue;
-
-      const d = Math.max(0.12, depthMap[pIdx]!);
-      const spanZ = Math.max(0.5, d * halfZ);
-      const rLin = srgbByteToLinear(rgba[pIdx * 4]!);
-      const gLin = srgbByteToLinear(rgba[pIdx * 4 + 1]!);
-      const bLin = srgbByteToLinear(rgba[pIdx * 4 + 2]!);
+  if (symmetry360) {
+    // True 360° voxel revolution around each horizontal row's silhouette span
+    for (let y = 0; y < resY; y++) {
+      const ty = 1 - (y + 0.5) / resY;
+      const pxY = Math.max(0, Math.min(imgH - 1, Math.round(bounds.minY + ty * (bounds.maxY - bounds.minY))));
+      let minRowX = resX;
+      let maxRowX = -1;
+      for (let x = 0; x < resX; x++) {
+        const tx = (x + 0.5) / resX;
+        const pxX = Math.max(0, Math.min(imgW - 1, Math.round(bounds.minX + tx * (bounds.maxX - bounds.minX))));
+        if (alphaMask[pxY * imgW + pxX]! > 0.34) {
+          if (x < minRowX) minRowX = x;
+          if (x > maxRowX) maxRowX = x;
+        }
+      }
+      if (maxRowX < minRowX) continue;
+      const rowCenterX = (minRowX + maxRowX) * 0.5;
+      const rowRadiusX = Math.max(0.65, (maxRowX - minRowX + 1) * 0.5);
+      const rowRadiusZ = Math.max(0.65, rowRadiusX * (resZ / Math.max(1, resX)) * depthScale);
 
       for (let z = 0; z < resZ; z++) {
-        if (Math.abs(z - halfZ) <= spanZ) {
+        const dzNorm = (z - halfZ) / Math.max(0.5, rowRadiusZ);
+        for (let x = 0; x < resX; x++) {
+          const dxNorm = (x - rowCenterX) / Math.max(0.5, rowRadiusX);
+          const radialDist = Math.hypot(dxNorm, dzNorm);
+          const noiseDelta =
+            surfaceNoise > 0
+              ? (deterministicVoxelNoise3(x * 0.7, y * 0.7, z * 0.7) - 0.5) * 0.36 * surfaceNoise
+              : 0;
+          const threshold =
+            profile === 'pyramidal'
+              ? Math.abs(dxNorm) + Math.abs(dzNorm)
+              : profile === 'flat-slab'
+                ? Math.max(Math.abs(dxNorm), Math.abs(dzNorm))
+                : radialDist;
+          if (threshold > 1.0 + noiseDelta) continue;
+
+          // Sample front silhouette color mirrored across radial angle
+          const angle = Math.atan2(dzNorm, dxNorm);
+          const uMirror = Math.abs(Math.cos(angle * 0.5));
+          const sampleX = Math.round(minRowX + uMirror * (maxRowX - minRowX));
+          const tx = (Math.max(0, Math.min(resX - 1, sampleX)) + 0.5) / resX;
+          const pxX = Math.max(0, Math.min(imgW - 1, Math.round(bounds.minX + tx * (bounds.maxX - bounds.minX))));
+          const pIdx = pxY * imgW + pxX;
+          const [rLin, gLin, bLin] = stylizeVoxelSrgb(
+            rgba[pIdx * 4]!,
+            rgba[pIdx * 4 + 1]!,
+            rgba[pIdx * 4 + 2]!,
+            colorLevels,
+            palettePreset,
+          );
           const i = vIdx(x, y, z);
           occ[i] = 1;
           colR[i] = rLin;
@@ -560,6 +660,85 @@ export function buildVoxelSculptGeometry(
         }
       }
     }
+  } else {
+    for (let y = 0; y < resY; y++) {
+      const ty = 1 - (y + 0.5) / resY; // y=0 bottom -> bounds.maxY
+      const heightFrac = y / Math.max(1, resY - 1);
+      const pxY = Math.max(0, Math.min(imgH - 1, Math.round(bounds.minY + ty * (bounds.maxY - bounds.minY))));
+      for (let x = 0; x < resX; x++) {
+        const tx = (x + 0.5) / resX;
+        const pxX = Math.max(0, Math.min(imgW - 1, Math.round(bounds.minX + tx * (bounds.maxX - bounds.minX))));
+        const pIdx = pxY * imgW + pxX;
+        if (alphaMask[pIdx]! <= 0.34) continue;
+
+        const dRaw = Math.max(0.1, depthMap[pIdx]!);
+        let shapedDepth = dRaw;
+        if (profile === 'ellipsoid') {
+          shapedDepth = Math.sqrt(Math.max(0.04, dRaw));
+        } else if (profile === 'cylindrical') {
+          const xNorm = Math.abs((x - halfX) / Math.max(1, halfX));
+          shapedDepth = Math.sqrt(Math.max(0.08, 1 - xNorm * xNorm * 0.72)) * (0.45 + dRaw * 0.55);
+        } else if (profile === 'pyramidal') {
+          shapedDepth = Math.pow(dRaw, 1.35);
+        } else if (profile === 'flat-slab') {
+          shapedDepth = 0.72 + dRaw * 0.28;
+        } else {
+          // organic-canopy: fuller rounded mid-crown with tapered roots & natural edge clusters
+          const canopyBoost = 0.78 + Math.sin(heightFrac * Math.PI) * 0.32;
+          shapedDepth = Math.min(1.0, Math.pow(dRaw, 0.72) * canopyBoost);
+        }
+
+        const spanZ = Math.max(0.5, shapedDepth * halfZ);
+        const [rLin, gLin, bLin] = stylizeVoxelSrgb(
+          rgba[pIdx * 4]!,
+          rgba[pIdx * 4 + 1]!,
+          rgba[pIdx * 4 + 2]!,
+          colorLevels,
+          palettePreset,
+        );
+
+        for (let z = 0; z < resZ; z++) {
+          const distZ = Math.abs(z - halfZ);
+          const organicJitter =
+            surfaceNoise > 0
+              ? (deterministicVoxelNoise3(x * 0.85, y * 0.85, z * 0.85) - 0.5) * 1.45 * surfaceNoise
+              : 0;
+          if (distZ <= spanZ + organicJitter) {
+            const i = vIdx(x, y, z);
+            occ[i] = 1;
+            // Subtle per-voxel micro-variation so voxel foliage feels alive
+            const microVar = 0.95 + deterministicVoxelNoise3(x * 1.7, y * 2.3, z * 1.3) * 0.1;
+            colR[i] = Math.min(1, rLin * microVar);
+            colG[i] = Math.min(1, gLin * microVar);
+            colB[i] = Math.min(1, bLin * microVar);
+          }
+        }
+      }
+    }
+  }
+
+  // Optional hollow interior pass: keep only surface shell voxels
+  if (hollowInterior) {
+    const shell = new Uint8Array(occ);
+    for (let z = 1; z < resZ - 1; z++) {
+      for (let y = 1; y < resY - 1; y++) {
+        for (let x = 1; x < resX - 1; x++) {
+          const i = vIdx(x, y, z);
+          if (!occ[i]) continue;
+          if (
+            occ[vIdx(x + 1, y, z)] &&
+            occ[vIdx(x - 1, y, z)] &&
+            occ[vIdx(x, y + 1, z)] &&
+            occ[vIdx(x, y - 1, z)] &&
+            occ[vIdx(x, y, z + 1)] &&
+            occ[vIdx(x, y, z - 1)]
+          ) {
+            shell[i] = 0;
+          }
+        }
+      }
+    }
+    occ.set(shell);
   }
 
   const posList: number[] = [];
@@ -573,18 +752,68 @@ export function buildVoxelSculptGeometry(
     return occ[vIdx(x, y, z)] === 1;
   };
 
-  const faces: readonly {
+  interface VoxelFaceSpec {
     dir: readonly [number, number, number];
+    uAxis: readonly [number, number, number];
+    vAxis: readonly [number, number, number];
     corners: readonly (readonly [number, number, number])[];
+    cornerUvSign: readonly (readonly [number, number])[];
     shade: number;
-  }[] = [
-    { dir: [1, 0, 0], corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], shade: 0.94 },
-    { dir: [-1, 0, 0], corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], shade: 0.88 },
-    { dir: [0, 1, 0], corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], shade: 1.05 },
-    { dir: [0, -1, 0], corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], shade: 0.72 },
-    { dir: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], shade: 1.0 },
-    { dir: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], shade: 0.9 },
+  }
+
+  const faces: readonly VoxelFaceSpec[] = [
+    {
+      dir: [1, 0, 0],
+      uAxis: [0, 0, -1],
+      vAxis: [0, 1, 0],
+      corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]],
+      cornerUvSign: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+      shade: 0.94,
+    },
+    {
+      dir: [-1, 0, 0],
+      uAxis: [0, 0, 1],
+      vAxis: [0, 1, 0],
+      corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
+      cornerUvSign: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+      shade: 0.88,
+    },
+    {
+      dir: [0, 1, 0],
+      uAxis: [1, 0, 0],
+      vAxis: [0, 0, -1],
+      corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]],
+      cornerUvSign: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+      shade: 1.06,
+    },
+    {
+      dir: [0, -1, 0],
+      uAxis: [1, 0, 0],
+      vAxis: [0, 0, 1],
+      corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+      cornerUvSign: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+      shade: 0.72,
+    },
+    {
+      dir: [0, 0, 1],
+      uAxis: [1, 0, 0],
+      vAxis: [0, 1, 0],
+      corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
+      cornerUvSign: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+      shade: 1.0,
+    },
+    {
+      dir: [0, 0, -1],
+      uAxis: [-1, 0, 0],
+      vAxis: [0, 1, 0],
+      corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]],
+      cornerUvSign: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+      shade: 0.9,
+    },
   ];
+
+  const inset = bevelGap * 0.5;
+  const span = 1 - bevelGap;
 
   for (let z = 0; z < resZ; z++) {
     for (let y = 0; y < resY; y++) {
@@ -597,21 +826,67 @@ export function buildVoxelSculptGeometry(
 
         for (const face of faces) {
           const [dx, dy, dz] = face.dir;
-          if (isOccupied(x + dx, y + dy, z + dz)) continue;
+          const nx = x + dx;
+          const ny = y + dy;
+          const nz = z + dz;
+          if (!bevelGap && isOccupied(nx, ny, nz)) continue;
+          if (bevelGap > 0 && isOccupied(nx, ny, nz)) continue;
 
           const base = posList.length / 3;
+          const cornerAo: [number, number, number, number] = [1, 1, 1, 1];
+
           for (let c = 0; c < 4; c++) {
             const [cx, cy, cz] = face.corners[c]!;
-            posList.push((x + cx) * voxelSize, (y + cy) * voxelSize, (z + cz) * voxelSize);
+            const [su, sv] = face.cornerUvSign[c]!;
+            // 26-neighbor MagicaVoxel corner AO sampling in the outward neighbor plane
+            let aoFactor = 1.0;
+            if (aoStrength > 0.001) {
+              const s1 = isOccupied(
+                nx + face.uAxis[0] * su,
+                ny + face.uAxis[1] * su,
+                nz + face.uAxis[2] * su,
+              )
+                ? 1
+                : 0;
+              const s2 = isOccupied(
+                nx + face.vAxis[0] * sv,
+                ny + face.vAxis[1] * sv,
+                nz + face.vAxis[2] * sv,
+              )
+                ? 1
+                : 0;
+              const cr = isOccupied(
+                nx + face.uAxis[0] * su + face.vAxis[0] * sv,
+                ny + face.uAxis[1] * su + face.vAxis[1] * sv,
+                nz + face.uAxis[2] * su + face.vAxis[2] * sv,
+              )
+                ? 1
+                : 0;
+              const occLevel = s1 && s2 ? 3 : s1 + s2 + cr; // 0..3
+              aoFactor = 1 - (occLevel / 3) * 0.55 * aoStrength;
+            }
+            cornerAo[c] = aoFactor;
+
+            const px = (x + inset + cx * span) * voxelSize;
+            const py = (y + inset + cy * span) * voxelSize;
+            const pz = (z + inset + cz * span) * voxelSize;
+            posList.push(px, py, pz);
             normList.push(dx, dy, dz);
             uvList.push(c === 1 || c === 2 ? 1 : 0, c >= 2 ? 1 : 0);
+            const shade = face.shade * aoFactor;
             colorList.push(
-              Math.min(1, r * face.shade),
-              Math.min(1, g * face.shade),
-              Math.min(1, b * face.shade),
+              Math.min(1, r * shade),
+              Math.min(1, g * shade),
+              Math.min(1, b * shade),
             );
           }
-          idxList.push(base, base + 1, base + 2, base, base + 2, base + 3);
+
+          // Flip quad diagonal when opposing AO sum is stronger to prevent shading artifacts
+          if (cornerAo[0] + cornerAo[2] > cornerAo[1] + cornerAo[3]) {
+            idxList.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          } else {
+            idxList.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+          }
         }
       }
     }

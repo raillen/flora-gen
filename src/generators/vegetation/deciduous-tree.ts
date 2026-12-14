@@ -284,7 +284,7 @@ export function populateTreeV3(
       metalness: 0,
       envMapIntensity: isPedicel ? (recipe.parameters.species === 'peach' ? 0.20 : recipe.parameters.species === 'jabuticaba' ? 0.55 : 0.34) : data.name === 'flowers' ? 0.20 : isFoliageCard ? 0.14 : isCorolla ? 0.24 : 0.22,
       side: isFoliageCard || isCorolla ? Three.DoubleSide : Three.FrontSide,
-      alphaTest: isFoliageCard && map ? (data.name === 'flowers' ? 0.45 : 0.36) : 0,
+      alphaTest: isFoliageCard && map ? (data.name === 'flowers' ? 0.45 : 0.42) : 0,
       transparent: false,
     });
 
@@ -308,7 +308,7 @@ export function populateTreeV3(
       const foliageNormal = createTexture?.('foliageNormal');
       if (foliageNormal) {
         material.normalMap = foliageNormal;
-        material.normalScale.set(0.60, 0.60);
+        material.normalScale.set(0.68, 0.68);
       }
       const foliageRough = createTexture?.('foliageRoughness');
       if (foliageRough) {
