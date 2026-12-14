@@ -21,6 +21,15 @@ import {
 } from '../../model/assets/palette-library';
 import { formatMigrationStatus, migrateAndParseTreeRecipe } from '../../model/assets/recipe-schema';
 import {
+  CURATED_TREE_RECIPES,
+  TREE_COMPARE_AB_MODES,
+  buildCompareAbPlan,
+  deriveCompareSeed,
+  findCuratedTreeRecipe,
+  type TreeCompareAbMode,
+  type TreeCompareAbPlan,
+} from '../../model/assets/tree-showcase';
+import {
   NATURE_PROP_CATEGORY_META,
   NATURE_PROP_PRESETS,
   createNaturePropRecipe,
@@ -745,6 +754,26 @@ function createTreeLabMarkup(orchardMode: boolean): string {
 
       <canvas id="tree-canvas" tabindex="0" aria-label="Visualização 3D interativa da árvore"></canvas>
 
+      <div id="tree-compare-ab-bar" class="compare-ab-bar" role="region" aria-label="Comparador A/B lado a lado" hidden>
+        <div class="compare-ab-head">
+          <div class="compare-ab-modes" role="group" aria-label="Modo de comparação A/B">
+            ${TREE_COMPARE_AB_MODES.map(
+              mode =>
+                `<button type="button" class="compare-ab-mode-btn${mode.id === 'seed' ? ' is-active' : ''}" data-compare-mode="${mode.id}" title="${mode.description}">${mode.label}</button>`,
+            ).join('')}
+          </div>
+          <div class="compare-ab-actions">
+            <button id="tree-compare-ab-reroll" type="button" class="compare-ab-action-btn" title="Sortear nova semente B">
+              <i class="ph-bold ph-dice-five" aria-hidden="true"></i><span>Nova Seed B</span>
+            </button>
+            <button id="tree-compare-ab-close" type="button" class="compare-ab-close-btn" title="Fechar comparador A/B" aria-label="Fechar comparador A/B">
+              <i class="ph-bold ph-x" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <div id="tree-compare-ab-slots" class="compare-ab-slots" aria-live="polite"></div>
+      </div>
+
       <div class="viewport-dock">
         <div class="viewport-toolbar" role="toolbar" aria-label="Ferramentas de câmera e inspeção">
           <button id="nature-zoom-in" type="button" class="viewport-tool" title="Aproximar (+)" aria-label="Aproximar"><i class="ph-bold ph-magnifying-glass-plus" aria-hidden="true"></i></button>
@@ -757,6 +786,7 @@ function createTreeLabMarkup(orchardMode: boolean): string {
           <button id="tree-debug-colliders" type="button" class="viewport-tool" aria-pressed="false" title="Cápsulas de colisão (Física)" aria-label="Cápsulas de colisão"><i class="ph-bold ph-shield-check" aria-hidden="true"></i></button>
           <button id="tree-debug-rig" type="button" class="viewport-tool" aria-pressed="false" title="Esqueleto 3D (Rig)" aria-label="Esqueleto 3D"><i class="ph-bold ph-person-arms-spread" aria-hidden="true"></i></button>
           <button id="tree-compare-lod" type="button" class="viewport-tool" aria-pressed="false" title="Comparar LOD 0 / 1 / 2" aria-label="Comparar LOD 0, 1 e 2"><i class="ph-bold ph-stack" aria-hidden="true"></i></button>
+          <button id="tree-compare-ab" type="button" class="viewport-tool" aria-pressed="false" title="Comparador A/B (Sementes, Estações, Clima)" aria-label="Comparador A/B lado a lado"><i class="ph-bold ph-columns" aria-hidden="true"></i></button>
           <span class="toolbar-sep" aria-hidden="true"></span>
           <button id="tree-focus-flowers" type="button" class="viewport-tool" title="Focar flores" aria-label="Focar flores"><i class="ph-bold ph-flower-lotus" aria-hidden="true"></i></button>
           <button id="tree-focus-wood" type="button" class="viewport-tool" title="Focar tronco e raízes" aria-label="Focar tronco e raízes"><i class="ph-bold ph-tree" aria-hidden="true"></i></button>
@@ -829,6 +859,25 @@ function createTreeLabMarkup(orchardMode: boolean): string {
                 <div class="color-swatch-row">${renderFlowerSwatches()}</div>
               </div>
               <p class="flower-color-hint">Personalize a cor da floração em tempo real (ex.: Ipê amarelo, rosa, roxo ou branco).</p>
+            </div>
+          </details>
+
+          <details id="tree-recipe-gallery-card" class="nature-card" ${orchardMode ? 'hidden' : 'open'}>
+            <summary class="nature-card-head">
+              <span>Receitas Prontas (${CURATED_TREE_RECIPES.length})</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div id="tree-recipe-gallery" class="curated-recipe-list" role="group" aria-label="Galeria de receitas prontas de árvores">
+                ${CURATED_TREE_RECIPES.map(
+                  item =>
+                    `<button type="button" class="curated-recipe-card" data-curated-recipe="${item.id}" aria-pressed="false">`
+                    + `<span class="curated-recipe-dot" style="background:${item.accentColor}" aria-hidden="true"></span>`
+                    + `<span class="curated-recipe-copy"><strong>${item.name}</strong><small>${item.subtitle}</small></span>`
+                    + `<span class="curated-recipe-tag">${item.tag}</span>`
+                    + `</button>`,
+                ).join('')}
+              </div>
             </div>
           </details>
 
@@ -1324,6 +1373,12 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   const debugCollidersBtn = requireControl<HTMLButtonElement>('tree-debug-colliders');
   const debugRigBtn = requireControl<HTMLButtonElement>('tree-debug-rig');
   const compareLodBtn = requireControl<HTMLButtonElement>('tree-compare-lod');
+  const compareAbBtn = requireControl<HTMLButtonElement>('tree-compare-ab');
+  const compareAbBar = requireControl<HTMLElement>('tree-compare-ab-bar');
+  const compareAbSlotsEl = requireControl<HTMLElement>('tree-compare-ab-slots');
+  const compareAbRerollBtn = requireControl<HTMLButtonElement>('tree-compare-ab-reroll');
+  const compareAbCloseBtn = requireControl<HTMLButtonElement>('tree-compare-ab-close');
+  const recipeGalleryEl = requireControl<HTMLElement>('tree-recipe-gallery');
 
   const leafColorInput = requireControl<HTMLInputElement>('tree-leaf-color');
   const barkColorInput = requireControl<HTMLInputElement>('tree-bark-color');
@@ -1341,14 +1396,21 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   const locks = createParameterLockStore();
   attachParameterLocks(form, locks);
 
+  const requestedCuratedId = !orchardMode
+    ? new URLSearchParams(window.location.search).get('recipe')
+    : null;
+  const requestedCurated = requestedCuratedId ? findCuratedTreeRecipe(requestedCuratedId) : undefined;
   const initialSeed = orchardMode ? `PC-${initialSpecies.slice(0, 4).toUpperCase()}-001` : 'PC-OAK-001';
-  let recipe = orchardMode
-    ? parseTreeRecipe({
-        ...createTreeRecipe(initialSpecies, initialSeed),
-        generatorVersion: 10,
-        parameters: createSpeciesPresetParameters(initialSpecies, 10),
-      })
-    : createTreeRecipe('oak', 'PC-OAK-001');
+  let recipe = requestedCurated
+    ? requestedCurated.buildRecipe()
+    : orchardMode
+      ? parseTreeRecipe({
+          ...createTreeRecipe(initialSpecies, initialSeed),
+          generatorVersion: 10,
+          parameters: createSpeciesPresetParameters(initialSpecies, 10),
+        })
+      : createTreeRecipe('oak', 'PC-OAK-001');
+  let activeCuratedRecipeId: string | null = requestedCurated?.id ?? null;
   let asset: TreeAsset | undefined;
   let currentBundle: TreePbrBundle | undefined;
   let currentPacks: Partial<Record<MaterialSlotId, ProceduralSlotPack>> = {};
@@ -1358,6 +1420,11 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   let collidersVisible = false;
   let rigVisible = false;
   let compareLodActive = false;
+  let compareAbActive = false;
+  let compareAbMode: TreeCompareAbMode = 'seed';
+  let compareAbSeedVariant = 1;
+  let compareAbSeed = deriveCompareSeed(recipe.seed, compareAbSeedVariant);
+  let activeCompareAbPlan: TreeCompareAbPlan | null = null;
 
   const history = createRecipeHistory<TreeRecipe>(recipe);
   const overrides = new MaterialOverrideManager();
@@ -1887,7 +1954,37 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
       viewport.setRigOverlay(null, false);
     }
 
-    if (compareLodActive) {
+    if (compareAbActive) {
+      const plan = buildCompareAbPlan(recipe, compareAbMode, compareAbSeed);
+      activeCompareAbPlan = plan;
+      const footprint = Math.max(asset.metadata.dimensions[0], asset.metadata.dimensions[2]);
+      const spacing = Math.max(3.8, footprint * 1.24);
+      const companionSlots = plan.slots.slice(1);
+      const entries = companionSlots.map(slot => {
+        const builtComp = buildProceduralTextureFactory(slot.recipe, overrides.getResolution());
+        const compAsset = generateDeciduousTree(slot.recipe, builtComp.factory);
+        overrides.applyToGroup(compAsset.group, builtComp.packs);
+        return {
+          group: compAsset.group,
+          offsetX: slot.offsetIndex * spacing,
+          dispose: () => {
+            compAsset.dispose();
+            for (const pack of Object.values(builtComp.packs)) pack?.dispose();
+          },
+        };
+      });
+
+      viewport.setLodComparisonGroups(entries, reframeLod);
+      syncCompareAbUi(plan);
+      if (notifyLodSummary) {
+        setNatureStatus(
+          status,
+          `Comparador A/B (${plan.modeLabel}): ${plan.slots.map(s => s.label).join(' · ')}`,
+        );
+      }
+    } else if (compareLodActive) {
+      activeCompareAbPlan = null;
+      compareAbBar.hidden = true;
       const factory = createCurrentPacksTextureFactory();
       const footprint = Math.max(asset.metadata.dimensions[0], asset.metadata.dimensions[2]);
       const spacing = Math.max(3.6, footprint * 1.18);
@@ -1918,8 +2015,39 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
         );
       }
     } else {
+      activeCompareAbPlan = null;
+      compareAbBar.hidden = true;
       viewport.setLodComparisonGroups(null, reframeLod);
     }
+  }
+
+  function syncCuratedGalleryUi(): void {
+    for (const btn of recipeGalleryEl.querySelectorAll<HTMLButtonElement>('[data-curated-recipe]')) {
+      const active = btn.dataset.curatedRecipe === activeCuratedRecipeId;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function syncCompareAbUi(plan: TreeCompareAbPlan): void {
+    compareAbBar.hidden = !compareAbActive;
+    compareAbRerollBtn.hidden = plan.mode !== 'seed';
+    for (const btn of compareAbBar.querySelectorAll<HTMLButtonElement>('[data-compare-mode]')) {
+      btn.classList.toggle('is-active', btn.dataset.compareMode === plan.mode);
+    }
+    compareAbSlotsEl.innerHTML = plan.slots
+      .map(slot => {
+        if (slot.isPrimary) {
+          return `<span class="compare-ab-chip is-primary"><strong>${slot.label}</strong></span>`;
+        }
+        return (
+          `<button type="button" class="compare-ab-chip is-adoptable" data-adopt-slot="${slot.id}" title="Adotar esta variação como árvore ativa">`
+          + `<span>${slot.label}</span>`
+          + `<em>Adotar</em>`
+          + `</button>`
+        );
+      })
+      .join('');
   }
 
   function render(target: TreeRecipe, preserveCamera = false, pushHistory = true): void {
@@ -1944,7 +2072,7 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
             recipe = validated;
             syncForm(recipe);
             renderMaterialLauncherThumbs();
-            if (compareLodActive) syncDebugOverlays(false, false);
+            if (compareLodActive || compareAbActive) syncDebugOverlays(false, false);
             if (materialStudio.isOpen()) materialStudio.refresh();
             viewport.redraw();
             if (pushHistory) history.push(recipe);
@@ -2141,6 +2269,8 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     const species = ornamental ? 'oak' : (selection as TreeSpecies);
     const preset = treePresets[species];
     if (!preset) return;
+    activeCuratedRecipeId = null;
+    syncCuratedGalleryUi();
     hasCustomLeafColor = false;
     hasCustomBarkColor = false;
     hasCustomFlowerColor = false;
@@ -2278,11 +2408,81 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   compareLodBtn.addEventListener('click', () => {
     compareLodActive = !compareLodActive;
     compareLodBtn.setAttribute('aria-pressed', String(compareLodActive));
+    if (compareLodActive && compareAbActive) {
+      compareAbActive = false;
+      compareAbBtn.setAttribute('aria-pressed', 'false');
+    }
     syncDebugOverlays(true, compareLodActive);
     if (!compareLodActive) {
       setNatureStatus(status, 'Comparador multi-LOD desativado.');
     }
   });
+  compareAbBtn.addEventListener('click', () => {
+    compareAbActive = !compareAbActive;
+    compareAbBtn.setAttribute('aria-pressed', String(compareAbActive));
+    if (compareAbActive) {
+      if (compareLodActive) {
+        compareLodActive = false;
+        compareLodBtn.setAttribute('aria-pressed', 'false');
+      }
+      compareAbSeed = deriveCompareSeed(recipe.seed, compareAbSeedVariant);
+    }
+    syncDebugOverlays(true, compareAbActive);
+    if (!compareAbActive) {
+      setNatureStatus(status, 'Comparador A/B desativado.');
+    }
+  });
+  compareAbBar.addEventListener('click', event => {
+    const modeBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-compare-mode]');
+    if (modeBtn) {
+      const nextMode = modeBtn.dataset.compareMode as TreeCompareAbMode | undefined;
+      if (nextMode && nextMode !== compareAbMode) {
+        compareAbMode = nextMode;
+        syncDebugOverlays(true, true);
+      }
+      return;
+    }
+    const adoptBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-adopt-slot]');
+    if (adoptBtn && activeCompareAbPlan) {
+      const slot = activeCompareAbPlan.slots.find(entry => entry.id === adoptBtn.dataset.adoptSlot);
+      if (slot && slot.canAdopt) {
+        const adopted = parseTreeRecipe({ ...slot.recipe, lod: recipe.lod });
+        activeCuratedRecipeId = null;
+        syncCuratedGalleryUi();
+        compareAbSeedVariant += 1;
+        compareAbSeed = deriveCompareSeed(adopted.seed, compareAbSeedVariant);
+        render(adopted, true, true);
+        setNatureStatus(status, `Variação adotada: ${slot.label}.`);
+      }
+    }
+  });
+  compareAbRerollBtn.addEventListener('click', () => {
+    compareAbSeedVariant += 1;
+    compareAbSeed = deriveCompareSeed(recipe.seed, compareAbSeedVariant);
+    syncDebugOverlays(false, true);
+  });
+  compareAbCloseBtn.addEventListener('click', () => {
+    compareAbActive = false;
+    compareAbBtn.setAttribute('aria-pressed', 'false');
+    syncDebugOverlays(true, false);
+    setNatureStatus(status, 'Comparador A/B desativado.');
+  });
+  recipeGalleryEl.addEventListener('click', event => {
+    const card = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-curated-recipe]');
+    if (!card?.dataset.curatedRecipe) return;
+    const entry = findCuratedTreeRecipe(card.dataset.curatedRecipe);
+    if (!entry) return;
+    activeCuratedRecipeId = entry.id;
+    hasCustomLeafColor = false;
+    hasCustomBarkColor = false;
+    hasCustomFlowerColor = false;
+    const nextRecipe = entry.buildRecipe();
+    compareAbSeed = deriveCompareSeed(nextRecipe.seed, compareAbSeedVariant);
+    render(nextRecipe, false, true);
+    syncCuratedGalleryUi();
+    setNatureStatus(status, `Receita pronta carregada: ${entry.name}.`);
+  });
+  syncCuratedGalleryUi();
 
   // Material studio triggers
   requireControl<HTMLButtonElement>('tree-open-material-studio').addEventListener('click', () => materialStudio.open());

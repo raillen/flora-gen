@@ -11,6 +11,7 @@ import {
   shouldKeepDropUpOpenAfterClick,
   type DockGroupDefinition,
 } from './studio-layout';
+import { CURATED_TREE_RECIPES } from '../../model/assets/tree-showcase';
 
 export interface StudioSearchEntry {
   readonly title: string;
@@ -50,6 +51,14 @@ const STUDIO_SEARCH_CATALOG: readonly StudioSearchEntry[] = [
     href: '?props=composer',
     icon: 'ph-map-trifold',
   },
+  // Curated Ready-to-Use Tree Recipes
+  ...CURATED_TREE_RECIPES.map(entry => ({
+    title: entry.name,
+    group: `Receita Pronta · ${entry.tag}`,
+    keywords: `receita pronta preset ${entry.name} ${entry.subtitle} ${entry.tag} ${entry.id}`,
+    href: `?recipe=${encodeURIComponent(entry.id)}`,
+    icon: 'ph-sparkle',
+  })),
   // 9 Botanical Categories
   {
     title: 'Árvores (31 espécies)',

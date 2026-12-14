@@ -44,6 +44,13 @@ import {
   parseTreeRecipe,
   type TreeSpecies,
 } from '../src/model/assets/tree';
+import {
+  CURATED_TREE_RECIPES,
+  TREE_COMPARE_AB_MODES,
+  buildCompareAbPlan,
+  deriveCompareSeed,
+  findCuratedTreeRecipe,
+} from '../src/model/assets/tree-showcase';
 import { downsampleRgba2x } from '../src/rendering/impostor/impostor-baker';
 import {
   createColliderDebugGroup,
@@ -668,5 +675,56 @@ test('ProcThreeTree species expansion: Ginkgo, Aspen, Cedar, Olive, Mangrove and
     cartoon.dispose();
   }
 });
+
+test('Curated Tree Recipe Gallery & Side-by-Side A/B Comparator: 10 showcase recipes and 5 comparison modes work deterministically', () => {
+  assert.equal(CURATED_TREE_RECIPES.length, 10);
+  const seenIds = new Set<string>();
+  for (const entry of CURATED_TREE_RECIPES) {
+    assert.ok(!seenIds.has(entry.id), `curated recipe id must be unique: ${entry.id}`);
+    seenIds.add(entry.id);
+    assert.equal(findCuratedTreeRecipe(entry.id)?.id, entry.id);
+
+    const recipe = entry.buildRecipe();
+    assert.equal(recipe.generatorVersion, 10);
+    const asset = generateDeciduousTree({ ...recipe, lod: 2 });
+    assert.ok(asset.triangles > 30, `curated recipe ${entry.id} must build valid geometry (${asset.triangles} tris)`);
+    asset.dispose();
+  }
+
+  const base = createTreeRecipe('ginkgo', 'SHOW-AB-01');
+  const seedB1 = deriveCompareSeed(base.seed, 1);
+  const seedB2 = deriveCompareSeed(base.seed, 2);
+  assert.notEqual(seedB1, base.seed);
+  assert.notEqual(seedB1, seedB2);
+  assert.equal(seedB1, deriveCompareSeed(base.seed, 1));
+
+  assert.equal(TREE_COMPARE_AB_MODES.length, 5);
+  const seedPlan = buildCompareAbPlan(base, 'seed', seedB1);
+  assert.equal(seedPlan.slots.length, 2);
+  assert.equal(seedPlan.slots[0]?.isPrimary, true);
+  assert.equal(seedPlan.slots[1]?.canAdopt, true);
+  assert.equal(seedPlan.slots[1]?.recipe.seed, seedB1);
+
+  const seasonPlan = buildCompareAbPlan(base, 'seasons');
+  assert.equal(seasonPlan.slots.length, 4);
+  const uniqueSeasons = new Set(seasonPlan.slots.map(slot => slot.recipe.parameters.season));
+  assert.equal(uniqueSeasons.size, 4, 'seasons mode must cover all 4 seasons');
+
+  const growthPlan = buildCompareAbPlan(base, 'growth');
+  assert.equal(growthPlan.slots.length, 4);
+  assert.equal(growthPlan.slots[0]?.isPrimary, true);
+
+  const climatePlan = buildCompareAbPlan(base, 'climate');
+  assert.equal(climatePlan.slots.length, 3);
+  const climateConds = new Set(climatePlan.slots.map(slot => slot.recipe.parameters.condition ?? 'none'));
+  assert.equal(climateConds.size, 3, 'climate mode must compare 3 distinct conditions');
+
+  const stylePlan = buildCompareAbPlan(base, 'style');
+  assert.equal(stylePlan.slots.length, 2);
+  assert.notEqual(stylePlan.slots[0]?.recipe.style, stylePlan.slots[1]?.recipe.style);
+
+  assert.equal(classifyDockToolId('tree-compare-ab'), 'display');
+});
+
 
 

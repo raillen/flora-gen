@@ -77,6 +77,7 @@ const TOOL_GROUP_BY_ID: Readonly<Record<string, DockGroupKey>> = {
   'tree-debug-colliders': 'display',
   'tree-debug-rig': 'display',
   'tree-compare-lod': 'display',
+  'tree-compare-ab': 'display',
   'map-debug-colliders': 'display',
 };
 
