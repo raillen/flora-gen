@@ -2536,3 +2536,1076 @@ body {
   font-weight: 600;
   line-height: 1.2;
 }
+
+/* Impostor 2.5D & Photo-to-3D Studio */
+.imp-tabs-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.imp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.76rem;
+  color: var(--fg-text-muted);
+}
+
+.imp-field strong {
+  color: var(--fg-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.imp-field select {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--fg-border-strong);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.imp-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--fg-accent);
+}
+
+.imp-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.imp-view-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.imp-view-segmented button {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.imp-view-segmented button.is-active {
+  border-color: var(--fg-accent);
+  background: var(--fg-accent);
+  color: #ffffff;
+}
+
+.imp-preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.imp-preset-card,
+.imp-tech-card,
+.imp-sample-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.imp-preset-card:hover,
+.imp-tech-card:hover,
+.imp-sample-btn:hover {
+  border-color: var(--fg-border-strong);
+  background: var(--fg-surface-muted);
+}
+
+.imp-preset-card.is-active,
+.imp-tech-card.is-active {
+  border-color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+}
+
+.imp-preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.imp-preset-head strong,
+.imp-sample-btn strong {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.imp-preset-card small,
+.imp-tech-card small,
+.imp-sample-btn small {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--fg-text-muted);
+}
+
+.imp-badge {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--fg-surface-muted);
+  border: 1px solid var(--fg-border);
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--fg-text-muted);
+  white-space: nowrap;
+}
+
+.imp-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.imp-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--fg-text);
+  cursor: pointer;
+}
+
+.imp-checkbox input {
+  accent-color: var(--fg-accent);
+}
+
+.imp-full-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.imp-channel-pills {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.imp-channel-pills button {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  color: var(--fg-text-muted);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.imp-channel-pills button.is-active {
+  border-color: var(--fg-accent);
+  background: var(--fg-accent);
+  color: #ffffff;
+}
+
+.imp-atlas-preview-box {
+  border-radius: 10px;
+  border: 1px solid var(--fg-border);
+  background:
+    repeating-conic-gradient(rgba(148, 163, 184, 0.16) 0% 25%, transparent 0% 50%)
+    50% / 14px 14px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.imp-atlas-preview-box canvas {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.imp-meta-caption {
+  margin: 0;
+  font-size: 0.71rem;
+  line-height: 1.4;
+  color: var(--fg-text-muted);
+}
+
+.imp-upload-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.imp-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--fg-accent);
+  background: var(--fg-accent);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.imp-upload-secondary {
+  border-color: var(--fg-border-strong);
+  background: var(--fg-surface);
+  color: var(--fg-text);
+}
+
+.imp-sample-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.imp-diag-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.imp-diag-cell {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+.imp-diag-cell canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  border: 1px solid var(--fg-border);
+  background:
+    repeating-conic-gradient(rgba(148, 163, 184, 0.16) 0% 25%, transparent 0% 50%)
+    50% / 10px 10px;
+}
+
+.imp-diag-cell figcaption {
+  font-size: 0.67rem;
+  color: var(--fg-text-muted);
+  font-weight: 600;
+}
+
+.imp-export-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ========================================================================== */
+/*  VEHICLECRAFT STUDIO UI/UX OVERHAUL (Flora Gen Workspace Shell)            */
+/* ========================================================================== */
+
+.tree-lab.vc-studio-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 388px;
+  grid-template-rows: 54px minmax(0, 1fr);
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background: var(--fg-canvas);
+}
+
+.tree-lab.vc-studio-shell.is-zen-mode {
+  grid-template-columns: minmax(0, 1fr) 0px;
+}
+
+.tree-lab.vc-studio-shell.is-zen-mode .tree-panel {
+  opacity: 0;
+  pointer-events: none;
+  border-left-color: transparent;
+}
+
+/* Full-width Top Studio Header Bar (54px crisp white, hairline bottom border) */
+.vc-topbar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 54px;
+  padding: 0 16px;
+  background: var(--fg-surface);
+  border-bottom: 1px solid var(--fg-border);
+  z-index: 45;
+  min-width: 0;
+}
+
+.vc-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vc-topbar-left .nature-brand {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  height: auto;
+  gap: 9px;
+}
+
+.vc-topbar-left .nature-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--fg-accent-soft);
+  border: 1px solid rgba(20, 107, 78, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vc-topbar-left .nature-brand strong {
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg-text);
+}
+
+.vc-topbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--fg-border);
+  flex-shrink: 0;
+}
+
+.vc-topbar-left .tree-metrics {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg-text-muted);
+  font-size: 0.77rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vc-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Global Search Combobox (Ctrl+K) */
+.vc-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 280px;
+}
+
+.vc-search-icon {
+  position: absolute;
+  left: 11px;
+  font-size: 0.9rem;
+  color: var(--fg-text-soft);
+  pointer-events: none;
+}
+
+.vc-search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 54px 0 32px;
+  border-radius: 9px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface-muted);
+  color: var(--fg-text);
+  font: inherit;
+  font-size: 0.79rem;
+  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.vc-search-input:focus {
+  outline: none;
+  background: var(--fg-surface);
+  border-color: var(--fg-accent);
+  box-shadow: 0 0 0 3px var(--fg-accent-soft);
+}
+
+.vc-search-kbd {
+  position: absolute;
+  right: 8px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  color: var(--fg-text-soft);
+  font-family: inherit;
+  font-size: 0.65rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.vc-search-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 340px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--fg-surface-elevated);
+  border: 1px solid var(--fg-border);
+  box-shadow: var(--fg-shadow-md);
+  z-index: 80;
+}
+
+.vc-search-dropdown[hidden] {
+  display: none;
+}
+
+.vc-search-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg-text);
+  transition: background 0.12s ease;
+}
+
+.vc-search-item:hover,
+.vc-search-item.is-selected {
+  background: var(--fg-accent-soft);
+  color: var(--fg-accent);
+}
+
+.vc-search-item i {
+  font-size: 1.05rem;
+  color: var(--fg-accent);
+  flex-shrink: 0;
+}
+
+.vc-search-item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.vc-search-item-copy strong {
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vc-search-item-copy small {
+  font-size: 0.69rem;
+  color: var(--fg-text-muted);
+}
+
+.vc-search-empty {
+  padding: 12px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--fg-text-muted);
+}
+
+.vc-topbar-icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 9px !important;
+  box-shadow: none !important;
+}
+
+.vc-topbar-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.1s ease;
+  white-space: nowrap;
+}
+
+.vc-topbar-cta:hover {
+  background: #1e293b;
+}
+
+[data-theme="dark"] .vc-topbar-cta {
+  background: var(--fg-accent);
+  border-color: var(--fg-accent);
+}
+
+[data-theme="dark"] .vc-topbar-cta:hover {
+  background: var(--fg-accent-hover);
+}
+
+/* Split Workspace Stage + Right Inspector below Topbar */
+.vc-studio-shell .tree-stage {
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+}
+
+.vc-studio-shell .tree-panel {
+  grid-column: 2;
+  grid-row: 2;
+  min-height: 0;
+  background: var(--fg-surface);
+  border-left: 1px solid var(--fg-border);
+  box-shadow: none;
+  transition: opacity 0.16s ease;
+}
+
+/* Top-Center Floating Quick-Shortcuts Bar (VehicleCraft pattern) */
+.vc-studio-shell .viewport-hud.vc-stage-hud {
+  top: 12px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: calc(100% - 140px);
+  padding: 0;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.vc-studio-shell .vc-stage-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  background: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  pointer-events: auto;
+}
+
+.vc-stage-bar .history-pill {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  gap: 2px;
+}
+
+.vc-stage-bar .studio-icon-button,
+.vc-stage-bar .studio-button,
+.vc-stage-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fg-text-muted);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vc-stage-bar .studio-icon-button {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+
+.vc-stage-bar .studio-icon-button:hover:not(:disabled),
+.vc-stage-bar .studio-button:hover:not(:disabled),
+.vc-stage-bar-btn:hover {
+  background: var(--fg-surface-muted);
+  color: var(--fg-text);
+  border-color: var(--fg-border);
+}
+
+.vc-stage-bar-btn[aria-pressed="true"] {
+  background: var(--fg-accent-soft);
+  color: var(--fg-accent);
+  border-color: rgba(20, 107, 78, 0.25);
+}
+
+/* Top-Right Interactive Camera Compass (N / E / S / W) */
+.vc-compass {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  z-index: 25;
+  display: grid;
+  place-items: center;
+}
+
+.vc-compass-dir {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-text-muted);
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.vc-compass-dir:hover {
+  background: var(--fg-accent-soft);
+  color: var(--fg-accent);
+}
+
+.vc-compass-n { top: 3px; left: 50%; transform: translateX(-50%); color: var(--fg-accent); }
+.vc-compass-s { bottom: 3px; left: 50%; transform: translateX(-50%); }
+.vc-compass-e { right: 3px; top: 50%; transform: translateY(-50%); }
+.vc-compass-w { left: 3px; top: 50%; transform: translateY(-50%); }
+
+.vc-compass-center {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--fg-border-strong);
+  background: var(--fg-surface-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.vc-compass-center:hover {
+  border-color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+}
+
+.vc-compass-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fg-accent);
+}
+
+/* Visible Studio Quick Switchers in Bottom-Right Dock (Zero hidden menus) */
+.vc-studio-switchers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  box-shadow: var(--fg-shadow-sm);
+}
+
+.vc-quick-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-text-muted);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.vc-quick-link:hover {
+  background: var(--fg-surface-muted);
+  color: var(--fg-text);
+}
+
+.vc-quick-link.is-active {
+  background: var(--fg-accent-soft);
+  border-color: rgba(20, 107, 78, 0.3);
+  color: var(--fg-accent);
+}
+
+/* Right Inspector: Clean Header + Category Bar + Flat Underlined Tabs + Hairline Sections */
+.vc-studio-shell .nature-inspector-head {
+  padding: 14px 16px 10px;
+  border-bottom: none;
+  background: var(--fg-surface);
+}
+
+.vc-studio-shell .nature-eyebrow {
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: var(--fg-accent);
+}
+
+.vc-studio-shell .nature-inspector-head h1 {
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.vc-studio-shell .nature-subtitle {
+  font-size: 0.74rem;
+  color: var(--fg-text-muted);
+}
+
+.vc-inspector-category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 12px;
+  border-bottom: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+}
+
+.vc-inspector-category-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--fg-text-muted);
+  white-space: nowrap;
+}
+
+.vc-inspector-category .nature-category-control {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--fg-surface-muted);
+  border: 1px solid var(--fg-border);
+  box-shadow: none;
+}
+
+.vc-inspector-category .nature-category-control select {
+  width: 100%;
+  font-size: 0.79rem;
+  font-weight: 600;
+}
+
+/* Flat Underlined Horizontal Tabs (VehicleCraft signature — zero pill bars!) */
+.vc-studio-shell .nature-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0 8px;
+  margin: 0;
+  background: var(--fg-surface);
+  border-bottom: 1px solid var(--fg-border);
+  border-radius: 0;
+}
+
+.vc-studio-shell .nature-tabs button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 4px 8px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg-text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.vc-studio-shell .nature-tabs button i {
+  font-size: 0.98rem;
+}
+
+.vc-studio-shell .nature-tabs button:hover {
+  color: var(--fg-text);
+  background: transparent;
+}
+
+.vc-studio-shell .nature-tabs button[aria-selected="true"] {
+  color: var(--fg-accent);
+  border-bottom-color: var(--fg-accent);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Flat Hairline-Divided Inspector Sections (replaces cluttered nested boxes) */
+.vc-studio-shell .tree-form {
+  padding: 0;
+  gap: 0;
+}
+
+.vc-studio-shell .nature-panel {
+  padding: 0;
+  gap: 0;
+}
+
+.vc-studio-shell .nature-card {
+  border: none;
+  border-bottom: 1px solid var(--fg-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+}
+
+.vc-studio-shell .nature-card-head {
+  padding: 12px 16px 8px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-text-muted);
+  background: transparent;
+}
+
+.vc-studio-shell .nature-card-body {
+  padding: 4px 16px 14px;
+  gap: 10px;
+}
+
+/* Crisp Emerald Active Model Cards with Top-Right Check Indicator */
+.vc-studio-shell .nature-preset-card {
+  position: relative;
+  border-radius: 10px;
+  border: 1.5px solid var(--fg-border);
+  background: var(--fg-surface);
+  box-shadow: none;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.vc-studio-shell .nature-preset-card:hover {
+  border-color: var(--fg-border-strong);
+  background: var(--fg-surface-muted);
+}
+
+.vc-studio-shell .nature-preset-card.is-active {
+  border-color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+  box-shadow: none;
+}
+
+.vc-studio-shell .nature-preset-card.is-active::after {
+  content: '✓';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--fg-accent);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ========================================================================== */
+/*  ORTO-SCAN 3D CONTACT SHEET & TEXTURE ATLAS INSPECTOR                      */
+/* ========================================================================== */
+
+.imp-tabs-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ortho-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ortho-shot-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 9px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface);
+  transition: border-color 0.14s ease;
+}
+
+.ortho-shot-card:hover {
+  border-color: var(--fg-accent);
+}
+
+.ortho-shot-thumb {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background:
+    repeating-conic-gradient(rgba(148, 163, 184, 0.16) 0% 25%, transparent 0% 50%)
+    50% / 10px 10px;
+  overflow: hidden;
+  display: block;
+}
+
+.ortho-shot-thumb canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.ortho-shot-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.ortho-shot-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--fg-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ortho-shot-replace {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid var(--fg-border);
+  background: var(--fg-surface-muted);
+  color: var(--fg-text-muted);
+  font-size: 0.72rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ortho-shot-replace:hover {
+  border-color: var(--fg-accent);
+  color: var(--fg-accent);
+  background: var(--fg-accent-soft);
+}
+
+.ortho-contact-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* Responsive Breakpoints (Tablet 768px & Mobile 390px) */
+@media (max-width: 1080px) {
+  .vc-search-wrap {
+    width: 200px;
+  }
+  .vc-search-kbd {
+    display: none;
+  }
+  .vc-studio-switchers .vc-quick-link span {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .tree-lab.vc-studio-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 52px minmax(0, 1fr);
+  }
+  .vc-topbar {
+    height: 52px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .vc-topbar-sep,
+  .vc-topbar-left .tree-metrics,
+  .vc-search-wrap,
+  .vc-topbar-cta span {
+    display: none;
+  }
+  .vc-topbar-drawer-btn {
+    display: inline-flex !important;
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 0.76rem !important;
+  }
+  .vc-studio-shell .viewport-hud.vc-stage-hud {
+    max-width: calc(100% - 20px);
+    left: 10px;
+    transform: none;
+  }
+  .vc-compass {
+    top: 56px;
+    right: 10px;
+    width: 52px;
+    height: 52px;
+  }
+  .vc-studio-switchers {
+    display: none;
+  }
+  .vc-studio-shell .tree-panel {
+    position: fixed;
+    top: 52px;
+    right: 0;
+    bottom: 0;
+    width: min(390px, 100vw);
+    z-index: 65;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+  }
+  .vc-studio-shell .tree-panel[data-drawer-open] {
+    transform: translateX(0);
+  }
+}
+
+

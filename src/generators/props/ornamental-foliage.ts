@@ -32,8 +32,11 @@ import type { OrnamentalPropBuildContext } from './ornamental-flowers';
 export type OrnamentalFoliageVariant =
   | 'monstera'
   | 'snake-plant'
-  | 'aloe-agave'
-  | 'rosette-succulent'
+  | 'aloe-vera'
+  | 'agave'
+  | 'echeveria'
+  | 'sempervivum'
+  | 'sedum'
   | 'ornamental-bamboo';
 
 // Calibrated linear-space botanical colors
@@ -574,33 +577,212 @@ function buildSnakePlant(ctx: OrnamentalPropBuildContext): void {
 }
 
 /**
- * 3. Aloe Vera & Agave (Aloe vera medicinal, Agave americana blue, Agave attenuata swan-neck)
- * Closed FrontSide 3D thick fleshy wedge/triangular succulent leaves arranged in radial rosettes,
- * armed with real 3D marginal spines + dark terminal needle (spineless smooth mint rosette on
- * Agave attenuata), plus a tall branched yellow-coral tubular flower spike on Aloe vera!
+ * 3A. Aloe Vera (aloe-vera-medicinal | aloe-arborescens-coral | aloe-variegata-tiger)
  */
-function buildAloeAgave(ctx: OrnamentalPropBuildContext): void {
+function buildAloeVera(ctx: OrnamentalPropBuildContext): void {
   const { recipe, subType, lod, rng, stemMesh, petalsMesh, surfaceMesh, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, depth, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
-  const isBlueAgave = subType === 'agave-americana-blue';
-  const isSwanAgave = subType === 'agave-attenuata-swan';
+  const isCandelabra = subType === 'aloe-arborescens-coral';
+  const isTiger = subType === 'aloe-variegata-tiger';
 
   const baseDark = tintColor(secondaryColor, 0.82);
   const bodyMid = primaryColor;
-  const bodyTip = mixVectors(primaryColor, LIN_WARM_CREAM, isSwanAgave ? 0.24 : 0.12);
-  const spineColor = isBlueAgave ? LIN_DARK_SPINE : LIN_PALE_SPINE;
+  const bodyTip = mixVectors(primaryColor, LIN_WARM_CREAM, isTiger ? 0.34 : 0.14);
+  const spineColor = isTiger ? LIN_WARM_CREAM : LIN_PALE_SPINE;
 
-  const buildRosette = (
+  const buildAloeRosette = (
     offset: Vector3Tuple,
     scale: number,
     phase: number,
     includeSpike: boolean,
   ): void => {
-    const rad = width * 0.50 * scale;
+    const rad = width * (isTiger ? 0.38 : 0.50) * scale;
     const h = height * scale;
-    const leafCount = clamp(Math.round(detailCount * (lod === 2 ? 0.58 : 1)), 12, 26);
+    const leafCount = clamp(Math.round((isTiger ? detailCount * 0.85 : detailCount) * (lod === 2 ? 0.58 : 1)), 10, 26);
 
-    // Optional short curved trunk for Agave attenuata ("Pescoço-de-Cisne")
+    let crownOrigin: Vector3Tuple = [offset[0], offset[1] + 0.015 * scale, offset[2]];
+    if (isCandelabra) {
+      const trunkH = h * 0.24;
+      const trunkCurve: BezierPoints = {
+        p0: [offset[0], offset[1], offset[2]],
+        p1: [offset[0] + Math.cos(phase) * 0.03 * scale, trunkH * 0.45, offset[2] + Math.sin(phase) * 0.03 * scale],
+        p2: [offset[0] + Math.cos(phase) * 0.05 * scale, trunkH * 0.82, offset[2] + Math.sin(phase) * 0.05 * scale],
+        p3: [offset[0] + Math.cos(phase) * 0.04 * scale, trunkH, offset[2] + Math.sin(phase) * 0.04 * scale],
+      };
+      appendCappedBezierTube(surfaceMesh, {
+        curve: trunkCurve,
+        segments: 5,
+        sides: 7,
+        radiusStart: rad * 0.14,
+        radiusEnd: rad * 0.11,
+        colorStart: tintColor(baseDark, 0.72),
+        colorEnd: baseDark,
+        windStart: 0,
+        windEnd: 0.04,
+      });
+      crownOrigin = trunkCurve.p3;
+    }
+
+    for (let i = 0; i < leafCount; i++) {
+      const frac = i / Math.max(1, leafCount - 1);
+      // Tiger Aloe forms iconic 3-ranked stacked geometric spiral; others use golden-angle rosette
+      const yaw = isTiger
+        ? (i % 3) * (TAU / 3) + frac * 0.55 + phase
+        : i * GOLDEN_ANGLE + phase + (rng() - 0.5) * 0.14 * irregularity;
+      const pitch = isTiger
+        ? lerp(0.36, 1.30, Math.pow(frac, 0.80))
+        : isCandelabra
+          ? lerp(0.16, 1.24, Math.pow(frac, 0.88))
+          : lerp(0.28, 1.32, Math.pow(frac, 0.84));
+      const leafDir = normalizeVector([Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)]);
+      const leafLen = rad * (isTiger ? lerp(0.86, 0.42, frac) : lerp(1.06, 0.54, frac)) * (0.92 + rng() * 0.14);
+      const leafW = rad * (isTiger ? lerp(0.34, 0.20, frac) : isCandelabra ? lerp(0.19, 0.11, frac) : lerp(0.22, 0.13, frac));
+      const leafThick = leafW * (isTiger ? 0.64 : 0.56);
+      const ringR = lerp(0.042, 0.008, frac) * scale;
+      const lOrigin: Vector3Tuple = [
+        crownOrigin[0] + Math.cos(yaw) * ringR,
+        crownOrigin[1] + frac * (isTiger ? 0.09 : 0.04) * scale,
+        crownOrigin[2] + Math.sin(yaw) * ringR,
+      ];
+
+      appendThickSucculentLeaf(surfaceMesh, {
+        origin: lOrigin,
+        forward: leafDir,
+        upHint: [0, 1, 0],
+        length: leafLen,
+        maxWidth: leafW,
+        thickness: leafThick,
+        archUp: isCandelabra ? lerp(0.18, 0.06, frac) : lerp(0.12, 0.04, frac),
+        tipCurve: isCandelabra ? lerp(-0.22, 0.04, frac) : lerp(0.06, 0.12, frac) * formFactor,
+        concaveTop: isTiger ? 0.40 : 0.28,
+        widthProfile: v => clamp((1 - Math.pow(v, 1.35)) * (0.72 + 0.38 * Math.sin(v * Math.PI * 0.85)), 0.02, 1.05),
+        thicknessProfile: v => Math.pow(1 - clamp(v, 0, 0.99), 0.72),
+        baseColor: baseDark,
+        midColor: isTiger && i % 2 === 0 ? mixVectors(bodyMid, LIN_WARM_CREAM, 0.26) : bodyMid,
+        tipColor: bodyTip,
+        edgeColor: spineColor,
+        segsL: lod === 0 ? 8 : 5,
+        radialSteps: lod === 0 ? 8 : 6,
+        windBase: 0.01,
+        windTip: lerp(0.14, 0.06, frac),
+      });
+
+      if (!isTiger && lod < 2) {
+        const right = normalizeVector(crossProduct(leafDir, [0, 1, 0]));
+        const up = normalizeVector(crossProduct(right, leafDir));
+        const teethPerSide = lod === 0 ? 5 : 3;
+        for (let tIdx = 0; tIdx < teethPerSide; tIdx++) {
+          const tv = lerp(0.22, 0.80, tIdx / Math.max(1, teethPerSide - 1));
+          const halfW = leafW * 0.48 * clamp((1 - Math.pow(tv, 1.35)) * (0.72 + 0.38 * Math.sin(tv * Math.PI * 0.85)), 0.02, 1.05);
+          const archY = leafLen * (lerp(0.12, 0.04, frac) * Math.sin(Math.PI * Math.pow(tv, 0.85)) + lerp(0.06, 0.12, frac) * formFactor * tv * tv);
+          const centerPt = addVectors(lOrigin, addVectors(scaleVector(leafDir, leafLen * tv), scaleVector(up, archY)));
+          for (const sideSign of [-1, 1] as const) {
+            const toothBase = addVectors(centerPt, scaleVector(right, sideSign * halfW * 0.96));
+            const toothDir = normalizeVector(addVectors(scaleVector(right, sideSign * 0.85), scaleVector(leafDir, 0.45)));
+            const toothLen = leafW * 0.12;
+            appendClosedPole(surfaceMesh, {
+              start: toothBase,
+              end: addVectors(toothBase, scaleVector(toothDir, toothLen)),
+              radiusStart: toothLen * 0.32,
+              radiusEnd: toothLen * 0.04,
+              sides: 4,
+              segments: 1,
+              colorStart: spineColor,
+              colorEnd: spineColor,
+              capStart: false,
+              windStart: 0.05,
+              windEnd: 0.08,
+            });
+          }
+        }
+      }
+    }
+
+    if (includeSpike && accentFactor > 0.25) {
+      const spikeCount = isCandelabra ? 2 : 1;
+      for (let sp = 0; sp < spikeCount; sp++) {
+        const sAng = phase + sp * 2.4;
+        const spikeH = h * (isCandelabra ? 1.24 - sp * 0.12 : 1.18);
+        const spikeCurve: BezierPoints = {
+          p0: [crownOrigin[0], crownOrigin[1] + 0.03, crownOrigin[2]],
+          p1: [crownOrigin[0] + Math.cos(sAng) * 0.025, spikeH * 0.38, crownOrigin[2] + Math.sin(sAng) * 0.025],
+          p2: [crownOrigin[0] + Math.cos(sAng) * 0.045, spikeH * 0.72, crownOrigin[2] + Math.sin(sAng) * 0.045],
+          p3: [crownOrigin[0] + Math.cos(sAng) * 0.035, spikeH, crownOrigin[2] + Math.sin(sAng) * 0.035],
+        };
+        appendCappedBezierTube(stemMesh, {
+          curve: spikeCurve,
+          segments: 8,
+          sides: 6,
+          radiusStart: 0.011 * scale,
+          radiusEnd: 0.005 * scale,
+          colorStart: baseDark,
+          colorEnd: bodyMid,
+          windStart: 0,
+          windEnd: 0.56,
+        });
+
+        const floretCount = lod === 0 ? 22 : lod === 1 ? 14 : 8;
+        for (let f = 0; f < floretCount; f++) {
+          const frac = f / Math.max(1, floretCount - 1);
+          const st = lerp(0.66, 0.99, frac);
+          const pt = sampleBezierPoint(spikeCurve, st).position;
+          const a = f * GOLDEN_ANGLE + phase;
+          const outDir = normalizeVector([Math.cos(a) * 0.65, lerp(-0.76, 0.32, frac), Math.sin(a) * 0.65]);
+          const fLen = clamp(h * 0.068, 0.032, 0.054) * lerp(1.12, 0.58, frac);
+          const fPos = addVectors(pt, scaleVector(outDir, fLen * 0.55));
+          appendSeamlessLatheSolid(petalsMesh, {
+            center: fPos,
+            axis: outDir,
+            height: fLen,
+            rings: 4,
+            sides: 6,
+            radiusFn: rt => fLen * 0.22 * Math.sin(Math.PI * Math.pow(clamp(rt, 0.04, 0.96), 0.72)),
+            colorFn: rt => mixVectors(LIN_ALOE_CORAL, mixVectors(accentColor, LIN_ALOE_GOLD, isCandelabra ? 0.22 : 0.45), rt),
+            wind: lerp(0.45, 0.64, frac),
+          });
+        }
+      }
+    }
+  };
+
+  buildAloeRosette([0, 0, 0], 1.0, 0.15, true);
+  const pups = clamp(Math.round(depth) - 1 + (isCandelabra ? 1 : 0), 0, 4);
+  for (let p = 0; p < pups; p++) {
+    const a = (p / Math.max(1, pups)) * Math.PI * 1.45 + 0.85;
+    const dist = width * (isTiger ? 0.32 : 0.38);
+    buildAloeRosette([Math.cos(a) * dist, 0, Math.sin(a) * dist], 0.50 + (p % 2) * 0.08, p * 2.4 + 1.1, isCandelabra && p === 0);
+  }
+}
+
+/**
+ * 3B. Agave (agave-americana-blue | agave-attenuata-swan | agave-victoriae-compact)
+ */
+function buildAgave(ctx: OrnamentalPropBuildContext): void {
+  const { recipe, subType, lod, rng, surfaceMesh, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, depth, irregularity, detailCount } = recipe.parameters;
+  const isSwanAgave = subType === 'agave-attenuata-swan';
+  const isCompactQueen = subType === 'agave-victoriae-compact';
+
+  const baseDark = tintColor(secondaryColor, 0.82);
+  const bodyMid = primaryColor;
+  const bodyTip = isCompactQueen
+    ? mixVectors(primaryColor, LIN_DARK_SPINE, 0.48)
+    : mixVectors(primaryColor, LIN_WARM_CREAM, isSwanAgave ? 0.24 : 0.12);
+  const spineColor = isCompactQueen ? LIN_WARM_CREAM : isSwanAgave ? accentColor : LIN_DARK_SPINE;
+
+  const buildAgaveRosette = (
+    offset: Vector3Tuple,
+    scale: number,
+    phase: number,
+  ): void => {
+    const rad = width * (isCompactQueen ? 0.44 : 0.50) * scale;
+    const h = height * scale;
+    const leafCount = clamp(
+      Math.round((isCompactQueen ? detailCount * 1.45 : detailCount) * (lod === 2 ? 0.56 : 1)),
+      12,
+      36,
+    );
+
     let crownOrigin: Vector3Tuple = [offset[0], offset[1] + 0.015 * scale, offset[2]];
     if (isSwanAgave) {
       const trunkH = h * 0.28;
@@ -625,17 +807,17 @@ function buildAloeAgave(ctx: OrnamentalPropBuildContext): void {
     }
 
     for (let i = 0; i < leafCount; i++) {
-      const frac = i / Math.max(1, leafCount - 1); // 0 = outer spreading, 1 = upright central core
-      const yaw = i * GOLDEN_ANGLE + phase + (rng() - 0.5) * 0.14 * irregularity;
-      const pitch = isBlueAgave
-        ? lerp(0.14, 1.24, Math.pow(frac, 0.90))
+      const frac = i / Math.max(1, leafCount - 1);
+      const yaw = i * GOLDEN_ANGLE + phase + (rng() - 0.5) * (isCompactQueen ? 0.04 : 0.14) * irregularity;
+      const pitch = isCompactQueen
+        ? lerp(0.18, 1.38, Math.pow(frac, 0.78))
         : isSwanAgave
           ? lerp(0.18, 1.12, Math.pow(frac, 0.86))
-          : lerp(0.28, 1.32, Math.pow(frac, 0.84));
+          : lerp(0.14, 1.24, Math.pow(frac, 0.90));
       const leafDir = normalizeVector([Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)]);
-      const leafLen = rad * (isBlueAgave ? lerp(1.18, 0.62, frac) : lerp(1.06, 0.54, frac)) * (0.92 + rng() * 0.14);
-      const leafW = rad * (isBlueAgave ? lerp(0.32, 0.18, frac) : isSwanAgave ? lerp(0.38, 0.22, frac) : lerp(0.22, 0.13, frac));
-      const leafThick = leafW * (isBlueAgave ? 0.42 : isSwanAgave ? 0.34 : 0.56);
+      const leafLen = rad * (isCompactQueen ? lerp(0.84, 0.48, frac) : isSwanAgave ? lerp(1.06, 0.54, frac) : lerp(1.18, 0.62, frac)) * (0.92 + rng() * 0.12);
+      const leafW = rad * (isCompactQueen ? lerp(0.24, 0.16, frac) : isSwanAgave ? lerp(0.38, 0.22, frac) : lerp(0.32, 0.18, frac));
+      const leafThick = leafW * (isCompactQueen ? 0.62 : isSwanAgave ? 0.34 : 0.42);
       const ringR = lerp(0.045, 0.008, frac) * scale;
       const lOrigin: Vector3Tuple = [
         crownOrigin[0] + Math.cos(yaw) * ringR,
@@ -650,44 +832,42 @@ function buildAloeAgave(ctx: OrnamentalPropBuildContext): void {
         length: leafLen,
         maxWidth: leafW,
         thickness: leafThick,
-        archUp: isBlueAgave ? lerp(0.20, 0.08, frac) : isSwanAgave ? lerp(0.26, 0.12, frac) : lerp(0.12, 0.04, frac),
-        tipCurve: isBlueAgave ? lerp(-0.24, 0.06, frac) : isSwanAgave ? lerp(-0.34, -0.06, frac) : lerp(0.06, 0.12, frac) * formFactor,
-        concaveTop: isBlueAgave ? 0.32 : isSwanAgave ? 0.22 : 0.28,
+        archUp: isCompactQueen ? 0.06 : isSwanAgave ? lerp(0.26, 0.12, frac) : lerp(0.20, 0.08, frac),
+        tipCurve: isCompactQueen ? 0.18 : isSwanAgave ? lerp(-0.34, -0.06, frac) : lerp(-0.24, 0.06, frac),
+        concaveTop: isCompactQueen ? 0.38 : isSwanAgave ? 0.22 : 0.32,
         widthProfile: v => {
           if (isSwanAgave) {
             return 0.48 + 0.52 * Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.65));
           }
-          // Tapered fleshy agave/aloe blade with broader basal clasp
+          if (isCompactQueen) {
+            return clamp((1 - Math.pow(v, 1.8)) * (0.86 + 0.24 * Math.sin(v * Math.PI)), 0.04, 1.0);
+          }
           return clamp((1 - Math.pow(v, 1.35)) * (0.72 + 0.38 * Math.sin(v * Math.PI * 0.85)), 0.02, 1.05);
         },
         thicknessProfile: v => Math.pow(1 - clamp(v, 0, 0.99), 0.72),
         baseColor: baseDark,
         midColor: bodyMid,
-        tipColor: isBlueAgave ? mixVectors(bodyMid, spineColor, 0.38) : bodyTip,
-        edgeColor: isSwanAgave ? accentColor : spineColor,
+        tipColor: bodyTip,
+        edgeColor: spineColor,
         segsL: lod === 0 ? 8 : 5,
         radialSteps: lod === 0 ? 8 : 6,
         windBase: 0.01,
-        windTip: lerp(0.14, 0.06, frac),
+        windTip: isCompactQueen ? 0.03 : lerp(0.14, 0.06, frac),
       });
 
-      // 3D Marginal Teeth / Spines along both edges (Aloe vera & Blue Agave — NOT spineless Swan Agave!)
-      if (!isSwanAgave && lod < 2) {
+      if (!isSwanAgave && !isCompactQueen && lod < 2) {
         const right = normalizeVector(crossProduct(leafDir, [0, 1, 0]));
         const up = normalizeVector(crossProduct(right, leafDir));
         const teethPerSide = lod === 0 ? 5 : 3;
         for (let tIdx = 0; tIdx < teethPerSide; tIdx++) {
           const tv = lerp(0.22, 0.80, tIdx / Math.max(1, teethPerSide - 1));
           const halfW = leafW * 0.48 * clamp((1 - Math.pow(tv, 1.35)) * (0.72 + 0.38 * Math.sin(tv * Math.PI * 0.85)), 0.02, 1.05);
-          const archY = leafLen * (
-            (isBlueAgave ? lerp(0.20, 0.08, frac) : lerp(0.12, 0.04, frac)) * Math.sin(Math.PI * Math.pow(tv, 0.85))
-            + (isBlueAgave ? lerp(-0.24, 0.06, frac) : lerp(0.06, 0.12, frac) * formFactor) * tv * tv
-          );
+          const archY = leafLen * (lerp(0.20, 0.08, frac) * Math.sin(Math.PI * Math.pow(tv, 0.85)) + lerp(-0.24, 0.06, frac) * tv * tv);
           const centerPt = addVectors(lOrigin, addVectors(scaleVector(leafDir, leafLen * tv), scaleVector(up, archY)));
           for (const sideSign of [-1, 1] as const) {
             const toothBase = addVectors(centerPt, scaleVector(right, sideSign * halfW * 0.96));
             const toothDir = normalizeVector(addVectors(scaleVector(right, sideSign * 0.85), scaleVector(leafDir, 0.45)));
-            const toothLen = leafW * (isBlueAgave ? 0.16 : 0.12);
+            const toothLen = leafW * 0.16;
             appendClosedPole(surfaceMesh, {
               start: toothBase,
               end: addVectors(toothBase, scaleVector(toothDir, toothLen)),
@@ -695,8 +875,8 @@ function buildAloeAgave(ctx: OrnamentalPropBuildContext): void {
               radiusEnd: toothLen * 0.04,
               sides: 4,
               segments: 1,
-              colorStart: spineColor,
-              colorEnd: spineColor,
+              colorStart: LIN_DARK_SPINE,
+              colorEnd: LIN_DARK_SPINE,
               capStart: false,
               windStart: 0.05,
               windEnd: 0.08,
@@ -705,239 +885,241 @@ function buildAloeAgave(ctx: OrnamentalPropBuildContext): void {
         }
       }
     }
-
-    // Tall upright Aloe vera raceme with hanging yellow-coral tubular flowers!
-    if (includeSpike && !isBlueAgave && !isSwanAgave && accentFactor > 0.30) {
-      const spikeH = h * 1.18;
-      const spikeCurve: BezierPoints = {
-        p0: [offset[0], offset[1] + 0.04, offset[2]],
-        p1: [offset[0] + 0.015, spikeH * 0.38, offset[2] + 0.01],
-        p2: [offset[0] + 0.025, spikeH * 0.72, offset[2] + 0.015],
-        p3: [offset[0] + 0.02, spikeH, offset[2] + 0.01],
-      };
-      appendCappedBezierTube(stemMesh, {
-        curve: spikeCurve,
-        segments: 8,
-        sides: 6,
-        radiusStart: 0.011 * scale,
-        radiusEnd: 0.005 * scale,
-        colorStart: baseDark,
-        colorEnd: bodyMid,
-        windStart: 0,
-        windEnd: 0.56,
-      });
-
-      const floretCount = lod === 0 ? 22 : lod === 1 ? 14 : 8;
-      for (let f = 0; f < floretCount; f++) {
-        const frac = f / Math.max(1, floretCount - 1);
-        const st = lerp(0.68, 0.99, frac);
-        const pt = sampleBezierPoint(spikeCurve, st).position;
-        const a = f * GOLDEN_ANGLE + phase;
-        const outDir = normalizeVector([Math.cos(a) * 0.65, lerp(-0.76, 0.32, frac), Math.sin(a) * 0.65]);
-        const fLen = clamp(h * 0.068, 0.032, 0.054) * lerp(1.12, 0.58, frac);
-        const fPos = addVectors(pt, scaleVector(outDir, fLen * 0.55));
-        appendSeamlessLatheSolid(petalsMesh, {
-          center: fPos,
-          axis: outDir,
-          height: fLen,
-          rings: 4,
-          sides: 6,
-          radiusFn: rt => fLen * 0.22 * Math.sin(Math.PI * Math.pow(clamp(rt, 0.04, 0.96), 0.72)),
-          colorFn: rt => mixVectors(LIN_ALOE_CORAL, mixVectors(accentColor, LIN_ALOE_GOLD, 0.45), rt),
-          wind: lerp(0.45, 0.64, frac),
-        });
-      }
-    }
   };
 
-  buildRosette([0, 0, 0], 1.0, 0.15, true);
-  const pups = clamp(Math.round(depth) - 1, 0, 3);
+  buildAgaveRosette([0, 0, 0], 1.0, 0.15);
+  const pups = isCompactQueen ? 0 : clamp(Math.round(depth) - 1, 0, 3);
   for (let p = 0; p < pups; p++) {
     const a = (p / Math.max(1, pups)) * Math.PI * 1.4 + 0.85;
     const dist = width * 0.38;
-    buildRosette([Math.cos(a) * dist, 0, Math.sin(a) * dist], 0.50 + (p % 2) * 0.08, p * 2.4 + 1.1, false);
+    buildAgaveRosette([Math.cos(a) * dist, 0, Math.sin(a) * dist], 0.50 + (p % 2) * 0.08, p * 2.4 + 1.1);
   }
 }
 
-/**
- * 4. Rosette Succulents (Echeveria elegans, Sempervivum ruby cluster, Echeveria & Sedum arrangement)
- * True 3D plump spoon/teardrop succulent leaves arranged in tight Fibonacci golden-angle (137.5°)
- * geometric phyllotaxis spirals, gradually opening from upright central bud to horizontal outer
- * petals with blushed ruby/rose tips, mother + clustered offset rosettes, and trailing beaded
- * Sedum stems + coral flower stalks in `sedum-burrito-arrangement`!
- */
-function buildRosetteSucculent(ctx: OrnamentalPropBuildContext): void {
-  const { recipe, subType, lod, rng, stemMesh, petalsMesh, surfaceMesh, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, depth, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
-  const isSempervivum = subType === 'sempervivum-ruby-cluster';
-  const isSedumMix = subType === 'sedum-burrito-arrangement';
-
+/** Shared Fibonacci phyllotaxis succulent rosette builder used by Echeveria and Sempervivum. */
+function appendFibonacciSucculentRosette(
+  ctx: OrnamentalPropBuildContext,
+  center: Vector3Tuple,
+  radius: number,
+  rosetteHeight: number,
+  petalCount: number,
+  phase: number,
+  tiltVec: Vector3Tuple,
+  pointedMode: boolean,
+  broadSpoon: boolean,
+): void {
+  const { recipe, lod, rng, surfaceMesh, primaryColor, secondaryColor, accentColor } = ctx;
+  const { irregularity, formFactor, accentFactor } = recipe.parameters;
   const coreBase = tintColor(secondaryColor, 0.84);
   const midWax = primaryColor;
   const tipBlush = accentColor;
+  const upAxis = normalizeVector(tiltVec);
+  const frame = createOrthonormalBasis(upAxis);
 
-  const appendFibonacciRosette = (
-    center: Vector3Tuple,
-    radius: number,
-    rosetteHeight: number,
-    petalCount: number,
-    phase: number,
-    tiltVec: Vector3Tuple,
-  ): void => {
-    const upAxis = normalizeVector(tiltVec);
-    const frame = createOrthonormalBasis(upAxis);
+  for (let i = 0; i < petalCount; i++) {
+    const frac = i / Math.max(1, petalCount - 1);
+    const a = i * GOLDEN_ANGLE + phase;
+    const radial = addVectors(scaleVector(frame.right, Math.cos(a)), scaleVector(frame.up, Math.sin(a)));
+    const pitch = lerp(1.36, 0.14, Math.pow(frac, 0.72));
+    const leafDir = normalizeVector(addVectors(scaleVector(radial, Math.cos(pitch)), scaleVector(upAxis, Math.sin(pitch))));
+    const leafLen = radius * lerp(0.32, 0.92, Math.pow(frac, 0.62)) * (0.94 + rng() * 0.12 * irregularity);
+    const leafW = leafLen * (pointedMode ? 0.56 : broadSpoon ? 0.90 : 0.78);
+    const leafThick = leafLen * (pointedMode ? 0.26 : broadSpoon ? 0.34 : 0.38);
 
-    for (let i = 0; i < petalCount; i++) {
-      // i = 0 is innermost tightly closed center bud; i = petalCount-1 is outermost open horizontal petal
-      const frac = i / Math.max(1, petalCount - 1);
-      const a = i * GOLDEN_ANGLE + phase;
-      const radial = addVectors(scaleVector(frame.right, Math.cos(a)), scaleVector(frame.up, Math.sin(a)));
-      const pitch = lerp(1.36, 0.14, Math.pow(frac, 0.72));
-      const leafDir = normalizeVector(addVectors(scaleVector(radial, Math.cos(pitch)), scaleVector(upAxis, Math.sin(pitch))));
-      const leafLen = radius * lerp(0.32, 0.92, Math.pow(frac, 0.62)) * (0.94 + rng() * 0.12 * irregularity);
-      const leafW = leafLen * (isSempervivum ? 0.56 : 0.78);
-      const leafThick = leafLen * (isSempervivum ? 0.26 : 0.38);
+    const attachR = radius * lerp(0.02, 0.24, frac);
+    const attachH = rosetteHeight * lerp(0.46, 0.06, frac);
+    const origin = addVectors(center, addVectors(scaleVector(radial, attachR), scaleVector(upAxis, attachH)));
 
-      const attachR = radius * lerp(0.02, 0.24, frac);
-      const attachH = rosetteHeight * lerp(0.46, 0.06, frac);
-      const origin = addVectors(center, addVectors(scaleVector(radial, attachR), scaleVector(upAxis, attachH)));
+    appendThickSucculentLeaf(surfaceMesh, {
+      origin,
+      forward: leafDir,
+      upHint: upAxis,
+      length: leafLen,
+      maxWidth: leafW,
+      thickness: leafThick,
+      archUp: lerp(0.10, 0.22, frac) * formFactor,
+      tipCurve: lerp(0.24, 0.04, frac),
+      concaveTop: pointedMode ? 0.12 : 0.18,
+      widthProfile: v => {
+        if (pointedMode) {
+          return Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.78)) * (1.06 - 0.18 * v);
+        }
+        const spoon = Math.pow(Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.50)), 0.74);
+        return clamp(spoon * (0.65 + 0.50 * Math.sin(v * Math.PI * 0.85)), 0.04, 1.08);
+      },
+      thicknessProfile: v => 0.55 + 0.45 * Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.65)),
+      baseColor: coreBase,
+      midColor: midWax,
+      tipColor: mixVectors(midWax, tipBlush, clamp(accentFactor * (pointedMode ? 0.94 : 0.76), 0, 1)),
+      edgeColor: tipBlush,
+      segsL: lod === 0 ? 6 : 4,
+      radialSteps: lod === 0 ? 8 : 6,
+      windBase: 0,
+      windTip: 0.04,
+    });
+  }
+}
 
-      appendThickSucculentLeaf(surfaceMesh, {
-        origin,
-        forward: leafDir,
-        upHint: upAxis,
-        length: leafLen,
-        maxWidth: leafW,
-        thickness: leafThick,
-        archUp: lerp(0.10, 0.22, frac) * formFactor,
-        tipCurve: lerp(0.24, 0.04, frac), // gentle inward spoon cup at apex!
-        concaveTop: isSempervivum ? 0.12 : 0.18,
-        widthProfile: v => {
-          if (isSempervivum) {
-            // Pointed diamond-lanceolate Sempervivum petal
-            return Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.78)) * (1.06 - 0.18 * v);
-          }
-          // Plump obovate spoon-shaped Echeveria petal widening near apex with cute mucronate point!
-          const spoon = Math.pow(Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.50)), 0.74);
-          return clamp(spoon * (0.65 + 0.50 * Math.sin(v * Math.PI * 0.85)), 0.04, 1.08);
-        },
-        thicknessProfile: v => 0.55 + 0.45 * Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.65)),
-        baseColor: coreBase,
-        midColor: midWax,
-        tipColor: mixVectors(midWax, tipBlush, clamp(accentFactor * (isSempervivum ? 0.94 : 0.76), 0, 1)),
-        edgeColor: tipBlush,
-        segsL: lod === 0 ? 6 : 4,
-        radialSteps: lod === 0 ? 8 : 6,
-        windBase: 0,
-        windTip: 0.04,
-      });
-    }
-  };
+/** 4A. Echeveria (echeveria-elegans | echeveria-perle-violet | echeveria-black-prince). */
+function buildEcheveria(ctx: OrnamentalPropBuildContext): void {
+  const { recipe, subType, lod, rng, stemMesh, petalsMesh, primaryColor, accentColor } = ctx;
+  const { width, height, depth, accentFactor, detailCount } = recipe.parameters;
+  const isPerle = subType === 'echeveria-perle-violet';
+  const isBlackPrince = subType === 'echeveria-black-prince';
 
-  // Hero central mother rosette
-  const heroPetals = clamp(Math.round(detailCount * (lod === 2 ? 0.55 : 1)), 18, 36);
-  const heroRad = width * (isSempervivum ? 0.34 : 0.40);
-  appendFibonacciRosette([0, 0.012, 0], heroRad, height * 0.85, heroPetals, 0.2, [0.06, 1, 0.04]);
+  const heroPetals = clamp(Math.round((isBlackPrince ? detailCount * 1.15 : detailCount) * (lod === 2 ? 0.55 : 1)), 18, 40);
+  const heroRad = width * (isPerle ? 0.46 : 0.40);
+  appendFibonacciSucculentRosette(ctx, [0, 0.012, 0], heroRad, height * 0.85, heroPetals, 0.2, [0.06, 1, 0.04], isBlackPrince, isPerle);
 
-  // Clustered baby offset rosettes nestled around the mother plant
-  const offsets = clamp(Math.round(depth), 2, 6);
+  const offsets = isPerle ? Math.max(1, Math.min(2, Math.round(depth) - 1)) : clamp(Math.round(depth), 2, 5);
   for (let o = 0; o < offsets; o++) {
-    const a = (o / offsets) * TAU + 0.5 + (rng() - 0.5) * 0.32;
-    const dist = heroRad * lerp(0.82, 1.18, rng());
-    const offRad = heroRad * lerp(0.42, 0.66, rng());
+    const a = (o / Math.max(1, offsets)) * TAU + 0.5 + (rng() - 0.5) * 0.32;
+    const dist = heroRad * lerp(0.84, 1.16, rng());
+    const offRad = heroRad * lerp(0.42, 0.64, rng());
     const tilt: Vector3Tuple = [Math.cos(a) * 0.34, 1, Math.sin(a) * 0.34];
-    appendFibonacciRosette(
-      [Math.cos(a) * dist, 0.008, Math.sin(a) * dist],
-      offRad,
-      height * 0.56,
-      Math.max(12, Math.round(heroPetals * 0.62)),
-      o * 1.9 + 0.7,
-      tilt,
-    );
+    appendFibonacciSucculentRosette(ctx, [Math.cos(a) * dist, 0.008, Math.sin(a) * dist], offRad, height * 0.56, Math.max(12, Math.round(heroPetals * 0.62)), o * 1.9 + 0.7, tilt, isBlackPrince, isPerle);
   }
 
-  // Sedum Burrito trailing beaded succulent stems + graceful coral flower stalks!
-  if (isSedumMix) {
-    const stemCount = lod === 0 ? 4 : 3;
-    for (let s = 0; s < stemCount; s++) {
-      const a = (s / stemCount) * TAU + 0.32;
-      const reach = width * lerp(0.46, 0.62, rng());
-      const sCurve: BezierPoints = {
-        p0: [Math.cos(a) * 0.04, 0.04, Math.sin(a) * 0.04],
-        p1: [Math.cos(a) * reach * 0.42, height * 0.52, Math.sin(a) * reach * 0.42],
-        p2: [Math.cos(a) * reach * 0.82, height * 0.34, Math.sin(a) * reach * 0.82],
-        p3: [Math.cos(a) * reach, 0.025, Math.sin(a) * reach],
-      };
-      appendCappedBezierTube(stemMesh, {
-        curve: sCurve,
-        segments: 6,
-        sides: 5,
-        radiusStart: 0.005,
-        radiusEnd: 0.0035,
-        colorStart: coreBase,
-        colorEnd: midWax,
-        windStart: 0.02,
-        windEnd: 0.14,
+  // Graceful curving coral flower stalk on Echeveria Perle & Black Prince when blooming
+  if ((isPerle || isBlackPrince) && accentFactor > 0.35) {
+    const fCurve: BezierPoints = {
+      p0: [0.02, height * 0.35, 0.01],
+      p1: [0.06, height * 1.05, 0.04],
+      p2: [0.14, height * 1.48, 0.08],
+      p3: [0.22, height * 1.24, 0.11],
+    };
+    appendCappedBezierTube(stemMesh, {
+      curve: fCurve,
+      segments: 8,
+      sides: 5,
+      radiusStart: 0.0042,
+      radiusEnd: 0.0022,
+      colorStart: primaryColor,
+      colorEnd: accentColor,
+      windStart: 0.05,
+      windEnd: 0.42,
+    });
+    const blooms = lod === 0 ? 5 : 3;
+    for (let f = 0; f < blooms; f++) {
+      const ft = lerp(0.58, 0.98, f / Math.max(1, blooms - 1));
+      const pt = sampleBezierPoint(fCurve, ft).position;
+      appendSeamlessLatheSolid(petalsMesh, {
+        center: addVectors(pt, [0, -0.012, 0]),
+        axis: [0.2, -1, 0.1],
+        height: 0.030,
+        rings: 4,
+        sides: 6,
+        radiusFn: rt => 0.012 * Math.sin(Math.PI * Math.pow(rt, 0.7)),
+        colorFn: rt => mixVectors(accentColor, LIN_ALOE_GOLD, rt * 0.65),
+        wind: 0.40,
       });
-
-      // Plump jellybean Sedum beads hugging the arching trailing stem
-      const beads = lod === 0 ? 18 : 11;
-      for (let b = 0; b < beads; b++) {
-        const bt = lerp(0.12, 0.98, b / Math.max(1, beads - 1));
-        const sample = sampleBezierPoint(sCurve, bt);
-        const basis = createOrthonormalBasis(sample.tangent);
-        const ba = b * GOLDEN_ANGLE + s;
-        const radial = addVectors(scaleVector(basis.right, Math.cos(ba)), scaleVector(basis.up, Math.sin(ba)));
-        const beadDir = normalizeVector(addVectors(scaleVector(radial, 0.76), scaleVector(sample.tangent, 0.55)));
-        const beadLen = width * 0.095;
-        appendSeamlessLatheSolid(surfaceMesh, {
-          center: addVectors(sample.position, scaleVector(beadDir, beadLen * 0.48)),
-          axis: beadDir,
-          height: beadLen,
-          rings: 4,
-          sides: 6,
-          radiusFn: rt => beadLen * 0.32 * Math.sin(Math.PI * Math.pow(clamp(rt, 0.04, 0.96), 0.72)),
-          colorFn: rt => mixVectors(midWax, LIN_WARM_CREAM, rt * 0.25),
-          wind: bt * 0.14,
-        });
-      }
     }
+  }
+}
 
-    // Slender curving coral flower stalk rising above the arrangement
-    if (accentFactor > 0.35) {
-      const fCurve: BezierPoints = {
-        p0: [0.02, height * 0.35, 0.01],
-        p1: [0.06, height * 1.05, 0.04],
-        p2: [0.14, height * 1.48, 0.08],
-        p3: [0.22, height * 1.24, 0.11],
-      };
-      appendCappedBezierTube(stemMesh, {
-        curve: fCurve,
-        segments: 8,
-        sides: 5,
-        radiusStart: 0.0042,
-        radiusEnd: 0.0022,
-        colorStart: midWax,
-        colorEnd: accentColor,
-        windStart: 0.05,
-        windEnd: 0.42,
+/** 4B. Sempervivum (sempervivum-ruby-cluster | sempervivum-cobweb | sempervivum-emerald). */
+function buildSempervivum(ctx: OrnamentalPropBuildContext): void {
+  const { recipe, subType, lod, rng, stemMesh } = ctx;
+  const { width, height, depth, detailCount } = recipe.parameters;
+  const isCobweb = subType === 'sempervivum-cobweb';
+  const isEmerald = subType === 'sempervivum-emerald';
+
+  const heroPetals = clamp(Math.round((isCobweb ? detailCount * 0.92 : detailCount * 1.08) * (lod === 2 ? 0.55 : 1)), 18, 38);
+  const heroRad = width * (isCobweb ? 0.28 : isEmerald ? 0.38 : 0.34);
+  appendFibonacciSucculentRosette(ctx, [0, 0.012, 0], heroRad, height * (isCobweb ? 0.76 : 0.85), heroPetals, 0.2, [0.05, 1, 0.03], true, false);
+
+  const offsets = clamp(Math.round(depth) + (isCobweb ? 3 : isEmerald ? 1 : 2), 3, 8);
+  for (let o = 0; o < offsets; o++) {
+    const a = (o / offsets) * TAU + 0.4 + (rng() - 0.5) * 0.28;
+    const dist = heroRad * lerp(0.76, 1.18, rng());
+    const offRad = heroRad * (isCobweb ? lerp(0.45, 0.68, rng()) : lerp(0.38, 0.60, rng()));
+    const tilt: Vector3Tuple = [Math.cos(a) * 0.36, 1, Math.sin(a) * 0.36];
+    appendFibonacciSucculentRosette(ctx, [Math.cos(a) * dist, 0.008, Math.sin(a) * dist], offRad, height * 0.54, Math.max(12, Math.round(heroPetals * 0.62)), o * 1.9 + 0.7, tilt, true, false);
+  }
+
+  // Delicate cobweb arachnoid silk threads criss-crossing the crown of Sempervivum arachnoideum!
+  if (isCobweb && lod < 2) {
+    const threads = lod === 0 ? 12 : 6;
+    for (let t = 0; t < threads; t++) {
+      const a1 = (t / threads) * TAU;
+      const a2 = a1 + 1.85;
+      const r = heroRad * 0.58;
+      appendClosedPole(stemMesh, {
+        start: [Math.cos(a1) * r, height * 0.56, Math.sin(a1) * r],
+        end: [Math.cos(a2) * r, height * 0.58, Math.sin(a2) * r],
+        radiusStart: 0.0014,
+        radiusEnd: 0.0014,
+        sides: 4,
+        segments: 1,
+        colorStart: LIN_WARM_CREAM,
+        colorEnd: LIN_WARM_CREAM,
       });
+    }
+  }
+}
 
-      const blooms = lod === 0 ? 5 : 3;
-      for (let f = 0; f < blooms; f++) {
-        const ft = lerp(0.58, 0.98, f / Math.max(1, blooms - 1));
-        const pt = sampleBezierPoint(fCurve, ft).position;
-        appendSeamlessLatheSolid(petalsMesh, {
-          center: addVectors(pt, [0, -0.012, 0]),
-          axis: [0.2, -1, 0.1],
-          height: 0.030,
-          rings: 4,
-          sides: 6,
-          radiusFn: rt => 0.012 * Math.sin(Math.PI * Math.pow(rt, 0.7)),
-          colorFn: rt => mixVectors(accentColor, LIN_ALOE_GOLD, rt * 0.65),
-          wind: 0.40,
-        });
-      }
+/** 4C. Sedum (sedum-burrito-blue | sedum-morganianum-lime | sedum-rubrotinctum-ruby). */
+function buildSedum(ctx: OrnamentalPropBuildContext): void {
+  const { recipe, subType, lod, stemMesh, surfaceMesh, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, depth, detailCount } = recipe.parameters;
+  const isDonkeyTail = subType === 'sedum-morganianum-lime';
+  const isJellyBean = subType === 'sedum-rubrotinctum-ruby';
+
+  const coreBase = tintColor(secondaryColor, 0.84);
+  const midWax = primaryColor;
+  const tipTint = isJellyBean ? accentColor : LIN_WARM_CREAM;
+
+  const baseStems = clamp(Math.round(depth * 2.2) + (isJellyBean ? 2 : 0), 6, 14);
+  const stemCount = lod === 0 ? baseStems : lod === 1 ? Math.max(5, Math.round(baseStems * 0.72)) : Math.max(4, Math.round(baseStems * 0.52));
+
+  for (let s = 0; s < stemCount; s++) {
+    const frac = s / Math.max(1, stemCount - 1);
+    const a = s * GOLDEN_ANGLE + 0.32;
+    const isInner = s < Math.max(2, Math.round(stemCount * 0.35));
+    const reach = width * (isJellyBean ? lerp(0.16, 0.42, frac) : isDonkeyTail ? lerp(0.30, 0.68, frac) : lerp(0.24, 0.56, frac));
+    const peakH = height * (isJellyBean ? lerp(0.95, 0.58, frac) : isInner ? lerp(0.86, 0.62, frac) : lerp(0.56, 0.36, frac));
+    const endH = isJellyBean ? peakH * 0.84 : 0.025;
+
+    const sCurve: BezierPoints = {
+      p0: [Math.cos(a) * 0.022, 0.012, Math.sin(a) * 0.022],
+      p1: [Math.cos(a) * reach * 0.38, peakH, Math.sin(a) * reach * 0.38],
+      p2: [Math.cos(a) * reach * 0.78, lerp(peakH, endH, 0.55), Math.sin(a) * reach * 0.78],
+      p3: [Math.cos(a) * reach, endH, Math.sin(a) * reach],
+    };
+
+    appendCappedBezierTube(stemMesh, {
+      curve: sCurve,
+      segments: lod === 0 ? 7 : 5,
+      sides: 5,
+      radiusStart: 0.0052,
+      radiusEnd: 0.0032,
+      colorStart: coreBase,
+      colorEnd: midWax,
+      windStart: 0.02,
+      windEnd: 0.14,
+    });
+
+    const beadsBase = clamp(Math.round(detailCount * (isDonkeyTail ? 1.15 : isJellyBean ? 0.75 : 0.95)), 12, 26);
+    const beads = lod === 0 ? beadsBase : lod === 1 ? Math.max(8, Math.round(beadsBase * 0.66)) : Math.max(5, Math.round(beadsBase * 0.44));
+    for (let b = 0; b < beads; b++) {
+      const bt = lerp(0.10, 0.98, b / Math.max(1, beads - 1));
+      const sample = sampleBezierPoint(sCurve, bt);
+      const basis = createOrthonormalBasis(sample.tangent);
+      const ba = b * GOLDEN_ANGLE + s * 1.4;
+      const radial = addVectors(scaleVector(basis.right, Math.cos(ba)), scaleVector(basis.up, Math.sin(ba)));
+      const beadDir = normalizeVector(addVectors(scaleVector(radial, isJellyBean ? 0.86 : 0.76), scaleVector(sample.tangent, isDonkeyTail ? 0.65 : 0.52)));
+      const beadLen = width * (isDonkeyTail ? 0.105 : isJellyBean ? 0.095 : 0.082) * lerp(1.06, 0.78, bt);
+      const beadRadFactor = isDonkeyTail ? 0.24 : isJellyBean ? 0.36 : 0.34;
+      appendSeamlessLatheSolid(surfaceMesh, {
+        center: addVectors(sample.position, scaleVector(beadDir, beadLen * 0.48)),
+        axis: beadDir,
+        height: beadLen,
+        rings: 4,
+        sides: 6,
+        radiusFn: rt => beadLen * beadRadFactor * Math.sin(Math.PI * Math.pow(clamp(rt, 0.04, 0.96), isDonkeyTail ? 0.85 : 0.70)),
+        colorFn: rt => mixVectors(midWax, tipTint, isJellyBean ? Math.pow(rt, 1.4) * 0.88 : rt * 0.26),
+        wind: bt * 0.14,
+      });
     }
   }
 }
@@ -1097,11 +1279,20 @@ export function buildOrnamentalFoliageProp(
     case 'snake-plant':
       buildSnakePlant(ctx);
       break;
-    case 'aloe-agave':
-      buildAloeAgave(ctx);
+    case 'aloe-vera':
+      buildAloeVera(ctx);
       break;
-    case 'rosette-succulent':
-      buildRosetteSucculent(ctx);
+    case 'agave':
+      buildAgave(ctx);
+      break;
+    case 'echeveria':
+      buildEcheveria(ctx);
+      break;
+    case 'sempervivum':
+      buildSempervivum(ctx);
+      break;
+    case 'sedum':
+      buildSedum(ctx);
       break;
     case 'ornamental-bamboo':
       buildOrnamentalBamboo(ctx);

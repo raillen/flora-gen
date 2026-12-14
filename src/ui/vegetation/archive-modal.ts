@@ -53,8 +53,8 @@ export function createArchiveModal(options: ArchiveModalOptions): ArchiveModalCo
             </button>
             <button type="button" class="flora-ar-card" data-ar-action="obj">
               <span class="flora-ar-icon">OBJ</span>
-              <strong>Wavefront OBJ (.obj)</strong>
-              <small>Malha limpa compatível com editores 3D clássicos e fluxos CAD.</small>
+              <strong>Wavefront OBJ + MTL (.zip)</strong>
+              <small>Pacote com malha .obj, materiais .mtl e manifesto LOD/colisão para Blender e CAD.</small>
             </button>
             <button type="button" class="flora-ar-card" data-ar-action="html">
               <span class="flora-ar-icon">HTML</span>

@@ -104,72 +104,114 @@ export function createNaturePropAsset(
     const isBiolumMushroom = variant === 'mushroom' && subType === 'bioluminescent';
     const isWoodBark =
       (data.name === 'surface'
-        || (data.name === 'soil' && (variant === 'hibiscus' || variant === 'cassava-sweet-potato')))
+        || (data.name === 'soil' && (variant === 'hibiscus' || variant === 'cassava' || variant === 'sweet-potato')))
       && (variant === 'fallen-log'
         || variant === 'stump'
         || variant === 'fallen-branch'
         || variant === 'rosemary'
         || variant === 'lavender'
         || variant === 'hibiscus'
-        || variant === 'thyme-oregano'
-        || variant === 'sage-bay'
-        || variant === 'cassava-sweet-potato');
+        || variant === 'thyme'
+        || variant === 'oregano'
+        || variant === 'marjoram'
+        || variant === 'sage'
+        || variant === 'bay-laurel'
+        || variant === 'cassava'
+        || variant === 'sweet-potato');
     const isGlossyHerbLeaf =
       data.name === 'foliage'
-      && (variant === 'basil' || variant === 'monstera' || variant === 'bromeliad' || (variant === 'sage-bay' && subType === 'bay-laurel'));
+      && (variant === 'basil' || variant === 'monstera' || variant === 'bromeliad' || variant === 'bay-laurel');
     const isVelvetHerbLeaf =
       data.name === 'foliage'
-      && (variant === 'lavender'
-        || (variant === 'sage-bay' && subType !== 'bay-laurel')
-        || variant === 'artichoke-asparagus');
+      && (variant === 'lavender' || variant === 'sage' || variant === 'artichoke');
     const isSucculentWax =
       (data.name === 'foliage' || data.name === 'surface')
-      && (variant === 'aloe-agave' || variant === 'rosette-succulent' || variant === 'snake-plant');
-    const isRhizomeSkin = data.name === 'surface' && variant === 'ginger-turmeric';
-    const isTuberBark = data.name === 'surface' && variant === 'cassava-sweet-potato';
-    const isArtichokeBract = data.name === 'surface' && variant === 'artichoke-asparagus';
+      && (variant === 'aloe-vera'
+        || variant === 'agave'
+        || variant === 'echeveria'
+        || variant === 'sempervivum'
+        || variant === 'sedum'
+        || variant === 'snake-plant');
+    const isRhizomeSkin = data.name === 'surface' && (variant === 'ginger' || variant === 'turmeric');
+    const isTuberBark = data.name === 'surface' && (variant === 'cassava' || variant === 'sweet-potato');
+    const isArtichokeBract = data.name === 'surface' && (variant === 'artichoke' || variant === 'asparagus');
     const isMossVelvet =
       data.name === 'foliage'
       && (variant === 'fallen-log'
         || variant === 'stump'
         || (variant === 'fallen-branch' && (!subType || subType === 'oak-gnarled' || subType === 'driftwood')));
-    const isLilyPad = data.name === 'foliage' && variant === 'water-lily';
+    const isLilyPad =
+      data.name === 'foliage'
+      && (variant === 'water-lily' || variant === 'victoria-regia' || variant === 'lotus');
     const isDriedLeaf = data.name === 'foliage' && variant === 'leaf-litter';
     const isBambooPole =
-      (data.name === 'soil' && (variant === 'bean-trellis' || variant === 'ornamental-bamboo' || variant === 'cucumber-zucchini'))
+      (data.name === 'soil'
+        && (variant === 'green-bean'
+          || variant === 'pea-plant'
+          || variant === 'ornamental-bamboo'
+          || variant === 'cucumber'))
       || (data.name === 'surface' && variant === 'ornamental-bamboo');
     const isFlowerStem = data.name === 'soil' && recipe.category === 'flowers' && !isBambooPole && !isWoodBark;
     const isFlowerDisc =
       data.name === 'surface'
       && ((recipe.category === 'flowers' && !isBambooPole && !isSucculentWax && !isWoodBark)
-        || variant === 'chamomile-calendula');
+        || variant === 'chamomile'
+        || variant === 'calendula');
     const isGrassBlade =
       data.name === 'foliage'
       && (recipe.category === 'grasses'
-        || (variant === 'lemongrass-melissa' && subType === 'citronella-lemongrass')
-        || variant === 'leek-scallion');
+        || variant === 'lemongrass'
+        || variant === 'leek'
+        || variant === 'scallion');
     const isGrassCulm = data.name === 'soil' && recipe.category === 'grasses';
     const isGrassPlume = data.name === 'petals' && recipe.category === 'grasses';
-    const isCattailVelvet =
-      data.name === 'surface' && variant === 'cattail' && subType !== 'marsh-rush-papyrus';
+    const isCattailVelvet = data.name === 'surface' && variant === 'cattail';
     const isGrassSurface = data.name === 'surface' && recipe.category === 'grasses' && !isCattailVelvet;
-    const isBrassicaCurd = data.name === 'surface' && variant === 'broccoli-cauliflower';
+    const isBrassicaCurd = data.name === 'surface' && (variant === 'broccoli' || variant === 'cauliflower');
     const isCornKernel = data.name === 'surface' && variant === 'corn-stalk';
     const isVegetableSkin =
       data.name === 'surface'
-      && (variant === 'leafy-greens' || variant === 'root-vegetables' || variant === 'leek-scallion');
+      && (variant === 'lettuce'
+        || variant === 'cabbage'
+        || variant === 'kale'
+        || variant === 'chard'
+        || variant === 'carrot'
+        || variant === 'beetroot'
+        || variant === 'radish'
+        || variant === 'potato'
+        || variant === 'onion'
+        || variant === 'garlic'
+        || variant === 'leek'
+        || variant === 'scallion');
     const isHerbaceousVegStem =
       (data.name === 'soil'
-        && (variant === 'broccoli-cauliflower'
-          || variant === 'leafy-greens'
-          || variant === 'melon-vine'
-          || variant === 'okra-jilo'
-          || variant === 'leafy-salad-herbs'
-          || variant === 'leek-scallion'
-          || variant === 'artichoke-asparagus'))
-      || (data.name === 'surface' && variant === 'leafy-salad-herbs');
-    const isBerrySkin = data.name === 'surface' && (variant === 'strawberry-plant' || variant === 'berry-bush');
-    const isMelonRind = data.name === 'surface' && variant === 'melon-vine';
+        && (variant === 'broccoli'
+          || variant === 'cauliflower'
+          || variant === 'lettuce'
+          || variant === 'cabbage'
+          || variant === 'kale'
+          || variant === 'chard'
+          || variant === 'watermelon'
+          || variant === 'melon'
+          || variant === 'zucchini'
+          || variant === 'okra'
+          || variant === 'jilo'
+          || variant === 'spinach'
+          || variant === 'arugula'
+          || variant === 'watercress'
+          || variant === 'leek'
+          || variant === 'scallion'
+          || variant === 'artichoke'
+          || variant === 'asparagus'
+          || variant === 'melissa'))
+      || (data.name === 'surface' && (variant === 'spinach' || variant === 'arugula' || variant === 'watercress'));
+    const isBerrySkin =
+      data.name === 'surface'
+      && (variant === 'strawberry-plant'
+        || variant === 'blackberry'
+        || variant === 'raspberry'
+        || variant === 'blueberry');
+    const isMelonRind = data.name === 'surface' && (variant === 'watermelon' || variant === 'melon');
     const isPineappleSkin =
       data.name === 'surface' && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis');
     const isFibrousPseudostem =
@@ -177,7 +219,7 @@ export function createNaturePropAsset(
       && (variant === 'banana-plant'
         || variant === 'pineapple-plant'
         || variant === 'papaya-tree'
-        || variant === 'lemongrass-melissa');
+        || variant === 'lemongrass');
     const isFruitCactusFoliage =
       data.name === 'foliage' && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis');
 
@@ -251,11 +293,15 @@ export function createNaturePropAsset(
       && variant !== 'banana-plant'
       && (recipe.category === 'fruits'
         || variant === 'tomato-plant'
-        || variant === 'eggplant-pepper'
+        || variant === 'eggplant'
+        || variant === 'bell-pepper'
         || variant === 'corn-stalk'
-        || variant === 'bean-trellis'
-        || variant === 'cucumber-zucchini'
-        || variant === 'okra-jilo'
+        || variant === 'green-bean'
+        || variant === 'pea-plant'
+        || variant === 'cucumber'
+        || variant === 'zucchini'
+        || variant === 'okra'
+        || variant === 'jilo'
         || variant === 'ornamental-bamboo'
         || (variant === 'fallen-branch' && subType === 'bamboo-cane'))
       && baseRough < 0.62;

@@ -6,6 +6,7 @@ import { STUDIO_BACKDROP_PRESETS } from '../../rendering/studio-presets';
 import type { StudioBackdropId } from '../../rendering/studio-presets';
 import type { createTreeViewport } from '../../rendering/vegetation/tree-viewport';
 import { elementById } from '../elements';
+import { enhanceFloraStudioChrome, type CompassCardinal } from './studio-chrome';
 
 declare global {
   interface Window {
@@ -68,19 +69,21 @@ export type StudioCategoryOption =
   | 'vegetables'
   | 'fruits'
   | 'herbs'
-  | 'composer';
+  | 'composer'
+  | 'impostor';
 
 const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
   ['trees', 'Árvores (25)'],
   ['shrubs', 'Arbustos (7)'],
   ['aquatic', 'Aquáticas (7)'],
-  ['flowers', 'Flores e Ornamentais (14)'],
-  ['grasses', 'Gramíneas (5)'],
-  ['wild-flora', 'Flora Silvestre (9)'],
-  ['vegetables', 'Verduras e Legumes (13)'],
-  ['fruits', 'Frutas e Frutíferas (17)'],
-  ['herbs', 'Ervas e Medicinais (10)'],
+  ['flowers', 'Flores e Ornamentais (18)'],
+  ['grasses', 'Gramíneas (6)'],
+  ['wild-flora', 'Flora Silvestre (11)'],
+  ['vegetables', 'Verduras e Legumes (31)'],
+  ['fruits', 'Frutas e Frutíferas (26)'],
+  ['herbs', 'Ervas e Medicinais (17)'],
   ['composer', 'Montar Mapa (4)'],
+  ['impostor', 'Impostor, Orto-Scan & Foto→3D'],
 ];
 
 export function createNatureCategoryMarkup(activeCategory: StudioCategoryOption): string {
@@ -399,6 +402,16 @@ export function bindNatureWorkspace(options: WorkspaceBindingOptions): {
   });
 
   syncBackdropButtons('studio-light');
+
+  enhanceFloraStudioChrome({
+    activeStudio: 'flora',
+    onCompassSnap: (direction: CompassCardinal) => {
+      if (direction === 'front') options.viewport.view('front');
+      else if (direction === 'back') options.viewport.view('back');
+      else if (direction === 'right' || direction === 'left') options.viewport.view('side');
+      else options.viewport.view('quarter');
+    },
+  });
 
   return {
     updateHistoryButtons(canUndo: boolean, canRedo: boolean) {

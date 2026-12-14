@@ -32,13 +32,13 @@ import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-p
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
 import { appendPinecone } from './wild-flora-wood';
 
-export type CactusSpecies = 'saguaro' | 'prickly-pear' | 'barrel' | 'organ-pipe' | 'agave-succulent';
+export type CactusSpecies = 'saguaro' | 'prickly-pear' | 'barrel' | 'organ-pipe';
 export type WaterLilySpecies = 'victoria' | 'lotus' | 'nymphaea';
 export type VineSpecies = 'ivy' | 'wisteria' | 'bougainvillea' | 'monstera-philodendron' | 'morning-glory';
 export type LeafLitterSpecies = 'autumn-mix' | 'maple-palmate' | 'oak-acorns' | 'tropical-fronds' | 'pine-needles';
 
 // ============================================================================
-// 1. CACTUS & SUCCULENTS (5 DISTINCT DESERT SPECIES)
+// 1. CACTUS (4 DISTINCT DESERT CACTUS SPECIES)
 // ============================================================================
 
 /** Ribbed hemispherical cactus dome cap closing columns and arms seamlessly. */
@@ -293,142 +293,7 @@ function appendCladodePad(
   return { center, up, right, front };
 }
 
-/** True 3D thick fleshy channeled Agave/Succulent leaf (triangular-keeled cross-section + 3D hooked marginal teeth + dark terminal spine). */
-function appendThickAgaveLeaf(
-  bodyMesh: PlantMeshBuffers<PropMeshSlot>,
-  origin: ReadonlyVector3Tuple,
-  direction: ReadonlyVector3Tuple,
-  length: number,
-  baseWidth: number,
-  thickness: number,
-  arch: number,
-  droop: number,
-  baseCol: ReadonlyVector3Tuple,
-  tipCol: ReadonlyVector3Tuple,
-  spineCol: ReadonlyVector3Tuple,
-  lod: 0 | 1 | 2,
-): void {
-  const fwd = normalizeVector(direction);
-  const worldUp: Vector3Tuple = Math.abs(fwd[1]) > 0.94 ? [0, 0, 1] : [0, 1, 0];
-  const right = normalizeVector(crossProduct(worldUp, fwd));
-  const up = normalizeVector(crossProduct(fwd, right));
 
-  const rows = lod === 0 ? 14 : 7;
-  // 8 cross-section points around a thick succulent crescent (concave top channel, thick keeled bottom)
-  const crossPts: readonly (readonly [x: number, y: number])[] = [
-    [1.0, 0.24],
-    [0.52, -0.02],
-    [0.0, -0.12],
-    [-0.52, -0.02],
-    [-1.0, 0.24],
-    [-0.58, -0.60],
-    [0.0, -1.0],
-    [0.58, -0.60],
-  ];
-  const sides = crossPts.length;
-  const startV = bodyMesh.positions.length / 3;
-  const startI = bodyMesh.indices.length;
-
-  let tipPos: Vector3Tuple = [origin[0], origin[1], origin[2]];
-  let tipDir: Vector3Tuple = [fwd[0], fwd[1], fwd[2]];
-  const leftMarginPts: Vector3Tuple[] = [];
-  const rightMarginPts: Vector3Tuple[] = [];
-  const rowTangents: Vector3Tuple[] = [];
-
-  let prevSpine = origin;
-  for (let r = 0; r <= rows; r++) {
-    const t = r / rows;
-    const along = length * t;
-    const archY = length * (arch * Math.sin(t * Math.PI * 0.85) - droop * t * t);
-    const wEnv =
-      t < 0.99
-        ? Math.max(0.03, (0.74 + 0.34 * Math.sin(Math.pow(t, 0.65) * Math.PI)) * Math.pow(1 - t, 0.56))
-        : 0.008;
-    const thEnv = Math.max(0.04, (1 - t * 0.88) * (1 + 0.24 * (1 - t)));
-    const halfW = baseWidth * 0.5 * wEnv;
-    const thick = thickness * thEnv;
-    const spineCenter = addVectors(origin, addVectors(scaleVector(fwd, along), scaleVector(up, archY)));
-    const segTan = r > 0 ? normalizeVector(subtractVectors(spineCenter, prevSpine)) : fwd;
-    rowTangents.push(segTan);
-    prevSpine = spineCenter;
-    if (r === rows - 1) tipDir = subtractVectors(spineCenter, tipPos);
-    tipPos = spineCenter;
-
-    rightMarginPts.push(
-      addVectors(spineCenter, addVectors(scaleVector(right, halfW), scaleVector(up, 0.24 * thick))),
-    );
-    leftMarginPts.push(
-      addVectors(spineCenter, addVectors(scaleVector(right, -halfW), scaleVector(up, 0.24 * thick))),
-    );
-
-    for (let c = 0; c <= sides; c++) {
-      const pt = crossPts[c % sides]!;
-      const pos = addVectors(
-        spineCenter,
-        addVectors(scaleVector(right, pt[0] * halfW), scaleVector(up, pt[1] * thick)),
-      );
-      const isMargin = c % sides === 0 || c % sides === 4;
-      const isKeel = c % sides === 6;
-      const baseTone = mixVectors(baseCol, tipCol, Math.pow(t, 0.76));
-      let finalCol = isMargin ? mixVectors(baseTone, spineCol, 0.38) : baseTone;
-      if (isKeel) finalCol = scaleVector(finalCol, 0.86);
-      const initN = normalizeVector(addVectors(scaleVector(right, pt[0]), scaleVector(up, pt[1])));
-      appendMeshVertex(bodyMesh, pos, initN, c / sides, t, finalCol, 0.08 * t);
-    }
-  }
-
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < sides; col++) {
-      const idx = startV + row * (sides + 1) + col;
-      const next = idx + sides + 1;
-      bodyMesh.indices.push(idx, idx + 1, next, idx + 1, next + 1, next);
-    }
-  }
-  recomputeSmoothGridNormals(bodyMesh, startV, startI, rows, sides, { weldPeriodicColumn: true });
-
-  // 3D hooked mahogany marginal spine teeth marching along both sharp leaf edges at LOD 0!
-  const toothColBase = scaleVector(spineCol, 0.56);
-  const toothColTip = scaleVector(spineCol, 0.24);
-  if (lod === 0) {
-    for (let r = 3; r <= rows - 3; r += 2) {
-      const tan = rowTangents[r] ?? fwd;
-      const toothLen = Math.max(0.011, baseWidth * 0.14 * (1 - (r / rows) * 0.38));
-      for (const side of [-1, 1] as const) {
-        const anchor = side > 0 ? rightMarginPts[r]! : leftMarginPts[r]!;
-        const toothDir = normalizeVector(
-          addVectors(scaleVector(right, side * 0.86), addVectors(scaleVector(tan, 0.42), scaleVector(up, 0.16))),
-        );
-        appendClosedPole(bodyMesh, {
-          start: addVectors(anchor, scaleVector(right, -side * 0.003)),
-          end: addVectors(anchor, scaleVector(toothDir, toothLen)),
-          radiusStart: Math.max(0.0026, toothLen * 0.22),
-          radiusEnd: 0.0007,
-          sides: 4,
-          segments: 1,
-          colorStart: toothColBase,
-          colorEnd: toothColTip,
-          capStart: false,
-          capEnd: true,
-        });
-      }
-    }
-  }
-
-  // Sharp dark terminal mahogany agave spine at the leaf apex
-  const normTip = normalizeVector(tipDir);
-  appendClosedPole(bodyMesh, {
-    start: addVectors(tipPos, scaleVector(normTip, -0.008)),
-    end: addVectors(tipPos, scaleVector(normTip, Math.max(0.028, length * 0.105))),
-    radiusStart: Math.max(0.0045, thickness * 0.15),
-    radiusEnd: 0.001,
-    sides: 5,
-    segments: 1,
-    colorStart: toothColBase,
-    colorEnd: toothColTip,
-    capStart: false,
-    capEnd: true,
-  });
-}
 
 export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
   const params = recipe.parameters;
@@ -755,54 +620,7 @@ export function generateCactusBuffers(recipe: NaturePropRecipe): PlantMeshBuffer
     return bloomMesh.positions.length > 0 ? [bodyMesh, bloomMesh] : [bodyMesh];
   }
 
-  if (species === 'agave-succulent') {
-    const leafTotal = clamp(Math.round(params.detailCount * 4 + 16), 16, 36);
-    const rosetteR = clamp(params.width * 0.62, 0.35, 1.25);
-    const rosetteH = clamp(params.height * 0.42, 0.28, 1.15);
 
-    // Central tightly furled upright apical agave cone bud
-    appendSeamlessLatheSolid(bodyMesh, {
-      center: [0, rosetteH * 0.28, 0],
-      axis: [0, 1, 0],
-      height: rosetteH * 0.52,
-      rings: 8,
-      sides: 12,
-      radiusFn: t => rosetteR * 0.11 * Math.pow(Math.sin(t * Math.PI), 0.58) * (1 - t * 0.72),
-      colorFn: t => mixVectors(primary, [0.76, 0.92, 0.80], t * 0.65),
-    });
-
-    for (let i = 0; i < leafTotal; i++) {
-      const frac = i / Math.max(1, leafTotal - 1);
-      const yaw = i * GOLDEN_ANGLE + (rng() - 0.5) * 0.08;
-      const pitch = lerp(1.36, 0.18, Math.pow(frac, 0.74));
-      const len = lerp(rosetteH * 0.72, rosetteR * 1.08, Math.pow(frac, 0.58)) * (0.92 + rng() * 0.16);
-      const baseW = len * lerp(0.18, 0.26, frac);
-      const thick = baseW * 0.35;
-      const dir: Vector3Tuple = [
-        Math.cos(yaw) * Math.cos(pitch),
-        Math.sin(pitch),
-        Math.sin(yaw) * Math.cos(pitch),
-      ];
-      const baseOff = frac * rosetteR * 0.08;
-      appendThickAgaveLeaf(
-        bodyMesh,
-        [Math.cos(yaw) * baseOff, 0.03 + (1 - frac) * 0.04, Math.sin(yaw) * baseOff],
-        dir,
-        len,
-        baseW,
-        thick,
-        lerp(0.04, 0.16, frac),
-        lerp(0.02, 0.22 * params.formFactor, frac),
-        mixVectors(secondary, primary, 0.28 + 0.35 * (1 - frac)),
-        mixVectors(primary, [0.74, 0.90, 0.82], 0.24),
-        spineCol,
-        recipe.lod,
-      );
-    }
-
-    alignMeshesToGround([bodyMesh]);
-    return [bodyMesh];
-  }
 
   // Default: Classic Saguaro Columnar Cactus (12 deep ribs, corked woody base, growth joints, trunk & arm spine halos)
   const h = params.height;
@@ -1275,22 +1093,38 @@ function appendLotusOrLilyBloom(
 
 export function generateWaterLilyBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
   const params = recipe.parameters;
-  const species = (params.subType as WaterLilySpecies | undefined) ?? 'victoria';
+  const subType = params.subType ?? '';
+  const species: WaterLilySpecies =
+    params.variant === 'victoria-regia'
+      ? 'victoria'
+      : params.variant === 'lotus'
+        ? 'lotus'
+        : subType === 'victoria'
+          ? 'victoria'
+          : subType === 'lotus'
+            ? 'lotus'
+            : 'nymphaea';
+  const isCruziana = subType === 'victoria-cruziana';
+  const isRoseLily = subType === 'nymphaea-rose';
+  const isBlueLily = subType === 'nymphaea-blue';
+  const isWhiteLotus = subType === 'nelumbo-white';
+
   const primary = srgbHexToLinear(params.primaryColor);
   const secondary = srgbHexToLinear(params.secondaryColor);
   const accent = srgbHexToLinear(params.accentColor);
-  const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `wild-lily-${species}`));
+  const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `wild-lily-${species}-${subType}`));
 
   const padMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
   const lotusMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
-  const pads = resolveWaterLilyPads(params.width, params.depth, params.detailCount, rng);
+  const padDetail = isCruziana ? params.detailCount + 1 : isRoseLily ? params.detailCount + 2 : isWhiteLotus ? params.detailCount + 1 : params.detailCount;
+  const pads = resolveWaterLilyPads(params.width, params.depth, padDetail, rng);
+  const effectiveForm = isCruziana ? clamp(params.formFactor * 1.45, 0.2, 1.4) : params.formFactor;
 
   for (let i = 0; i < pads.length; i++) {
     const pad = pads[i]!;
-    // Sacred Lotus elevates alternating aerial umbrella pads on slender stalks above floating pads!
     let elevation = 0;
-    if (species === 'lotus' && i > 0 && i % 2 === 1) {
-      elevation = 0.08 + (i % 3) * 0.055;
+    if (species === 'lotus' && i > 0 && (isWhiteLotus ? i % 2 === 0 : i % 2 === 1)) {
+      elevation = (isWhiteLotus ? 0.11 : 0.08) + (i % 3) * 0.055;
       appendCappedBezierTube(padMesh, {
         curve: {
           p0: [pad.x * 0.92, 0.005, pad.z * 0.92],
@@ -1308,16 +1142,16 @@ export function generateWaterLilyBuffers(recipe: NaturePropRecipe): PlantMeshBuf
         capEnd: false,
       });
     }
-    appendSculptedLilyPad(padMesh, pad, species, primary, secondary, params.formFactor, recipe.lod, i, elevation);
+    appendSculptedLilyPad(padMesh, pad, species, primary, secondary, effectiveForm, recipe.lod, i, elevation);
   }
 
   if (params.accentFactor > 0.15 && pads.length > 0) {
     const hero = pads[0]!;
     const lotusScale = clamp(Math.max(params.height * 0.88, hero.radius * 0.50), 0.11, 0.34);
-    const sepalCol = species === 'victoria' ? mixVectors(secondary, [0.42, 0.16, 0.14], 0.48) : secondary;
+    const sepalCol = species === 'victoria' ? mixVectors(secondary, [0.42, 0.16, 0.14], isCruziana ? 0.22 : 0.48) : secondary;
 
     if (species === 'lotus') {
-      const stalkH = Math.max(0.26, params.height * 1.18);
+      const stalkH = Math.max(0.26, params.height * (isWhiteLotus ? 1.28 : 1.18));
       const stalkTop: Vector3Tuple = [hero.x + 0.04, stalkH, hero.z - 0.03];
       appendCappedBezierTube(padMesh, {
         curve: {
@@ -1335,12 +1169,65 @@ export function generateWaterLilyBuffers(recipe: NaturePropRecipe): PlantMeshBuf
         capStart: false,
         capEnd: true,
       });
-      appendLotusOrLilyBloom(lotusMesh, padMesh, stalkTop, lotusScale * 1.06, accent, sepalCol, species, recipe.lod);
+      appendLotusOrLilyBloom(lotusMesh, padMesh, stalkTop, lotusScale * (isWhiteLotus ? 1.16 : 1.06), accent, sepalCol, species, recipe.lod);
+
+      if (isWhiteLotus && pads.length > 1) {
+        const podPad = pads[1]!;
+        const podH = stalkH * 0.76;
+        const podTop: Vector3Tuple = [podPad.x, podH, podPad.z];
+        appendCappedBezierTube(padMesh, {
+          curve: {
+            p0: [podPad.x, 0.015, podPad.z],
+            p1: [podPad.x + 0.02, podH * 0.4, podPad.z],
+            p2: [podPad.x + 0.01, podH * 0.8, podPad.z],
+            p3: podTop,
+          },
+          segments: 6,
+          sides: 5,
+          radiusStart: 0.0085,
+          radiusEnd: 0.0065,
+          colorStart: secondary,
+          colorEnd: primary,
+          capStart: false,
+          capEnd: true,
+        });
+        appendSeamlessLatheSolid(padMesh, {
+          center: [podTop[0], podTop[1] + lotusScale * 0.14, podTop[2]],
+          axis: [0.08, 1, 0.04],
+          height: lotusScale * 0.34,
+          rings: 6,
+          sides: recipe.lod === 0 ? 12 : 7,
+          radiusFn: t => lotusScale * 0.28 * lerp(0.28, 1.04, Math.pow(t, 0.68)),
+          colorFn: t => mixVectors(secondary, [0.58, 0.64, 0.24], t),
+          topCavityDepth: lotusScale * 0.04,
+        });
+      }
+    } else if (isBlueLily) {
+      const stalkH = Math.max(0.14, params.height * 0.72);
+      const stalkTop: Vector3Tuple = [hero.x, stalkH, hero.z];
+      appendCappedBezierTube(padMesh, {
+        curve: {
+          p0: [hero.x, 0.012, hero.z],
+          p1: [hero.x + 0.01, stalkH * 0.45, hero.z],
+          p2: [hero.x, stalkH * 0.82, hero.z],
+          p3: stalkTop,
+        },
+        segments: 5,
+        sides: 5,
+        radiusStart: 0.008,
+        radiusEnd: 0.006,
+        colorStart: secondary,
+        colorEnd: primary,
+      });
+      appendLotusOrLilyBloom(lotusMesh, padMesh, stalkTop, lotusScale * 1.05, accent, sepalCol, species, recipe.lod);
     } else {
-      appendLotusOrLilyBloom(lotusMesh, padMesh, [hero.x, 0.032, hero.z], lotusScale, accent, sepalCol, species, recipe.lod);
+      appendLotusOrLilyBloom(lotusMesh, padMesh, [hero.x, 0.032, hero.z], lotusScale * (isRoseLily || isCruziana ? 1.14 : 1.0), accent, sepalCol, species, recipe.lod);
+      if ((isRoseLily || isCruziana) && pads.length > 1) {
+        const mate = pads[1]!;
+        appendLotusOrLilyBloom(lotusMesh, padMesh, [mate.x, 0.030, mate.z], lotusScale * 0.78, accent, sepalCol, species, recipe.lod);
+      }
     }
 
-    // Companion floating or stalked bud on a second non-overlapping pad
     if (pads.length > 2 && params.accentFactor > 0.45) {
       const mate = pads[2]!;
       const budH = lotusScale * 0.68;

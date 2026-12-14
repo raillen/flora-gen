@@ -121,6 +121,81 @@ test('FG-014: legacy unversioned recipes and removed visual styles migrate with 
   );
 });
 
+test('legacy bundled multi-species nature-prop and map recipes migrate cleanly to standalone single-species variants', () => {
+  const cases: readonly [string, string, string | undefined, string, string | undefined][] = [
+    ['fruits', 'pomegranate-avocado-persimmon', 'avocado-persimmon-duo', 'avocado', 'hass-avocado'],
+    ['fruits', 'pomegranate-avocado-persimmon', 'pomegranate-loaded', 'pomegranate', 'ruby-wonderful'],
+    ['fruits', 'pomegranate-avocado-persimmon', undefined, 'pomegranate', 'ruby-wonderful'],
+    ['fruits', 'melon-vine', 'cantaloupe-netted', 'melon', 'netted-cantaloupe'],
+    ['fruits', 'melon-vine', 'classic-melon-trio', 'watermelon', 'crimson-sweet-striped'],
+    ['fruits', 'tropical-orchard', 'tropical-quartet', 'cashew', 'red-cashew'],
+    ['fruits', 'tropical-orchard', 'pitanga-acerola-bush', 'pitanga', 'ruby-pitanga'],
+    ['fruits', 'tropical-orchard', 'coconut-palm', 'dwarf-coconut', 'green-dwarf-coconut'],
+    ['fruits', 'berry-bush', 'raspberry-cane', 'raspberry', 'red-raspberry'],
+    ['fruits', 'berry-bush', 'blueberry-cluster', 'blueberry', 'highbush-blueberry'],
+    ['vegetables', 'broccoli-cauliflower', 'purple-cauliflower', 'cauliflower', 'purple-cauliflower'],
+    ['vegetables', 'root-vegetables', 'onion-garlic-bulbs', 'onion', 'copper-yellow-onion'],
+    ['herbs', 'sage-bay', 'bay-laurel', 'bay-laurel', 'bay-laurel-classic'],
+    ['herbs', 'ginger-turmeric', 'golden-turmeric', 'turmeric', 'golden-turmeric'],
+    ['flowers', 'aloe-agave', 'agave-americana-blue', 'agave', 'agave-americana-blue'],
+    ['flowers', 'rosette-succulent', 'sedum-burrito-arrangement', 'sedum', 'sedum-burrito-blue'],
+    ['grasses', 'cattail', 'marsh-rush-papyrus', 'papyrus', 'marsh-rush-papyrus'],
+    ['wild-flora', 'water-lily', 'victoria', 'victoria-regia', 'victoria-amazonica'],
+  ];
+
+  for (const [category, oldVariant, oldSubType, expectedVariant, expectedSubType] of cases) {
+    const base = createNaturePropRecipe(expectedVariant as never, 'LEGACY-SPLIT-01');
+    const raw = {
+      ...base,
+      category,
+      parameters: {
+        ...base.parameters,
+        variant: oldVariant,
+        ...(oldSubType ? { subType: oldSubType } : {}),
+      },
+    };
+    const migrated = migrateAndParseNaturePropRecipe(raw);
+    assert.equal(migrated.migrated, true, `${oldVariant}/${oldSubType ?? ''} should report migrated`);
+    assert.equal(migrated.recipe.parameters.variant, expectedVariant);
+    if (expectedSubType) {
+      assert.equal(migrated.recipe.parameters.subType, expectedSubType);
+    }
+  }
+
+  // Legacy Biome Composer recipe referencing bundled prop variants migrates transparently
+  const mapBase = createMapCompositionRecipe('flower-garden', 'LEGACY-MAP-01');
+  const rawMap = {
+    ...mapBase,
+    placements: [
+      {
+        ...mapBase.placements[0]!,
+        id: 1,
+        asset: { kind: 'prop', variant: 'berry-bush', subType: 'blueberry-cluster' },
+      },
+      {
+        ...mapBase.placements[0]!,
+        id: 2,
+        asset: { kind: 'prop', variant: 'parsley-coriander', subType: 'coriander-cilantro' },
+      },
+    ],
+  };
+  const migratedMap = migrateAndParseAnyRecipe(rawMap);
+  assert.equal(migratedMap.migrated, true);
+  if (!('schema' in migratedMap.recipe) || migratedMap.recipe.schema !== 'flora-gen-map') {
+    throw new Error('Expected flora-gen-map recipe');
+  }
+  assert.deepEqual(migratedMap.recipe.placements[0]!.asset, {
+    kind: 'prop',
+    variant: 'blueberry',
+    subType: 'highbush-blueberry',
+  });
+  assert.deepEqual(migratedMap.recipe.placements[1]!.asset, {
+    kind: 'prop',
+    variant: 'coriander',
+    subType: 'blooming-umbel-coriander',
+  });
+});
+
 test('FG-015: isolated stage and node sub-seeds stay deterministic and independent', () => {
   const rootSeed = 'FG-SUBSEED-001';
   const branchId = createDeterministicNodeId(createDeterministicNodeId(null, 'trunk', 0), 'branch', 2);

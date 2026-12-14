@@ -2063,263 +2063,261 @@ export function generateGrassPropBuffers(recipe: NaturePropRecipe): PlantMeshBuf
   }
 
   // =========================================================================
-  // 5. CATTAIL / MARSH RUSH (broadleaf-cattail | bursting-fluff-cattail | marsh-rush-papyrus)
+  // 5. PAPYRUS (marsh-rush-papyrus | egyptian-giant-papyrus | dwarf-umbrella-papyrus)
   // =========================================================================
-  else {
-    const isBursting = subType === 'bursting-fluff-cattail';
-    const isPapyrus = subType === 'marsh-rush-papyrus';
+  else if (variant === 'papyrus') {
+    const isEgyptianGiant = subType === 'egyptian-giant-papyrus';
+    const isDwarfUmbrella = subType === 'dwarf-umbrella-papyrus';
+    const crowns = buildTillerCrowns(recipe.lod === 0 ? (isDwarfUmbrella ? 6 : 5) : 3, tuftRadius, 0.44, random);
+    const scaleDark = srgbHexToLinear('#4a2f1a');
+    const scaleLight = srgbHexToLinear('#8b6236');
 
-    if (isPapyrus) {
-      // Marsh Rush / Umbrella Papyrus (Cyperus): dark chestnut basal sheaths + graceful fluted cylindrical culms + starry bract umbrellas
-      const crowns = buildTillerCrowns(recipe.lod === 0 ? 5 : 3, tuftRadius, 0.44, random);
-      const scaleDark = srgbHexToLinear('#4a2f1a');
-      const scaleLight = srgbHexToLinear('#8b6236');
+    for (const crown of crowns) {
+      appendTillerSheathCollar(
+        culmMesh,
+        crown,
+        targetHeight * (isEgyptianGiant ? 0.18 : 0.14),
+        scaleDark,
+        scaleLight,
+        recipe.lod,
+        random,
+      );
+    }
 
-      for (const crown of crowns) {
-        appendTillerSheathCollar(
+    const basalBracts = Math.max(10, Math.round((isEgyptianGiant ? 26 : 20) * lodScale));
+    for (let b = 0; b < basalBracts; b++) {
+      const crown = crowns[b % crowns.length]!;
+      const ang = b * GOLDEN_ANGLE + random() * 0.5;
+      appendGrassBlade(
+        culmMesh,
+        {
+          base: [crown.x + Math.cos(ang) * crown.radius * 0.6, 0, crown.z + Math.sin(ang) * crown.radius * 0.6],
+          yaw: ang,
+          height: targetHeight * lerp(0.14, isEgyptianGiant ? 0.34 : 0.26, random()),
+          bladeWidth: clamp(targetHeight * 0.024, 0.020, 0.044),
+          reach: targetHeight * lerp(0.06, 0.16, random()),
+          droop: 0.28,
+          twist: (random() - 0.5) * 0.35,
+          kink: 0,
+          keelDepth: 0.42,
+          lateralSway: 0,
+          baseColor: scaleDark,
+          midColor: scaleLight,
+          tipColor: mixVectors(scaleLight, midColorBase, 0.35),
+          windMax: 0.18,
+        },
+        4,
+        2,
+      );
+    }
+
+    const baseStemRange = isDwarfUmbrella ? lerp(24, 42, clamp(requestedBlades / 90, 0.2, 1)) : isEgyptianGiant ? lerp(14, 24, clamp(requestedBlades / 90, 0.2, 1)) : lerp(18, 34, clamp(requestedBlades / 90, 0.2, 1));
+    const stemCount = Math.max(10, Math.round(baseStemRange * lodScale));
+    const stemRings = recipe.lod === 0 ? 10 : recipe.lod === 1 ? 6 : 4;
+    const stemSides = isEgyptianGiant ? 3 : recipe.lod === 0 ? 7 : 5;
+
+    for (let s = 0; s < stemCount; s++) {
+      const crown = crowns[s % crowns.length]!;
+      const ang = s * GOLDEN_ANGLE + (random() - 0.5) * 0.45;
+      const rLocal = crown.radius * 0.72 * Math.sqrt((s + 0.5) / stemCount);
+      const bx = crown.x + Math.cos(ang) * rLocal;
+      const bz = crown.z + Math.sin(ang) * rLocal;
+      const globalRadial = clamp(Math.hypot(bx, bz) / Math.max(0.08, tuftRadius), 0, 1);
+
+      const culmHeight = targetHeight * lerp(isEgyptianGiant ? 1.12 : 1.04, 0.58, globalRadial * 0.55) * lerp(0.84, 1.14, random());
+      const lean = culmHeight * lerp(isDwarfUmbrella ? 0.24 : 0.16, isDwarfUmbrella ? 0.54 : 0.46, Math.max(formFactor, 0.35)) * lerp(0.65, 1.25, globalRadial);
+      const dx = Math.cos(ang);
+      const dz = Math.sin(ang);
+
+      const culmCurve: CubicBezierCurve = [
+        [bx, 0, bz],
+        [bx + dx * lean * 0.18, culmHeight * 0.42, bz + dz * lean * 0.18],
+        [bx + dx * lean * 0.65, culmHeight * 0.86, bz + dz * lean * 0.65],
+        [bx + dx * lean, culmHeight * (1 - 0.08 * globalRadial), bz + dz * lean],
+      ];
+      const stemR = clamp(targetHeight * (isEgyptianGiant ? 0.0085 : 0.0068), 0.0048, 0.015) * lerp(0.82, 1.18, random());
+      const tint = lerp(0.86, 1.12, random());
+
+      appendJointedCulm(
+        foliageMesh,
+        culmCurve,
+        stemR,
+        stemR * 0.62,
+        stemRings,
+        stemSides,
+        scaleVector(baseColorBase, tint),
+        scaleVector(tipColorBase, tint),
+        0.74,
+        [],
+        isEgyptianGiant ? 0.14 : 0.08,
+      );
+
+      if (accentFactor > 0.05 && (isDwarfUmbrella || s % 3 !== 2 || accentFactor > 0.7)) {
+        const topPos = culmCurve[3];
+        const topTan = normalizeVector(subtractVectors(culmCurve[3], sampleCubicBezier(culmCurve, 0.90)));
+        const umbScale = isEgyptianGiant ? 1.32 : isDwarfUmbrella ? 1.12 : 1.0;
+        const umbRadius = clamp(targetHeight * lerp(0.11, 0.18, accentFactor) * umbScale * lerp(0.82, 1.18, random()), 0.10, 0.42);
+        appendPapyrusUmbrella(
           culmMesh,
-          crown,
-          targetHeight * 0.14,
-          scaleDark,
-          scaleLight,
+          foliageMesh,
+          surfaceMesh,
+          topPos,
+          topTan,
+          umbRadius,
+          scaleVector(tipColorBase, tint),
+          accentColorBase,
+          0.78,
           recipe.lod,
           random,
         );
       }
+    }
+  }
 
-      // Pointed papery chestnut basal bracts hugging the rhizome crown
-      const basalBracts = Math.max(10, Math.round(20 * lodScale));
-      for (let b = 0; b < basalBracts; b++) {
-        const crown = crowns[b % crowns.length]!;
-        const ang = b * GOLDEN_ANGLE + random() * 0.5;
+  // =========================================================================
+  // 6. CATTAIL (broadleaf-cattail | bursting-fluff-cattail | narrowleaf-cattail)
+  // =========================================================================
+  else {
+    const isBursting = subType === 'bursting-fluff-cattail';
+    const isNarrowleaf = subType === 'narrowleaf-cattail';
+
+    const fanCount = recipe.lod === 0 ? (isNarrowleaf ? 6 : 5) : 4;
+    const crowns = buildTillerCrowns(fanCount, tuftRadius, 0.54, random);
+    const sheathBase = scaleVector(baseColorBase, 0.72);
+    const sheathTop = isBursting
+      ? mixVectors(dryThatchBase, midColorBase, 0.35)
+      : mixVectors(baseColorBase, midColorBase, 0.5);
+
+    for (const crown of crowns) {
+      appendTillerSheathCollar(
+        culmMesh,
+        crown,
+        targetHeight * 0.17,
+        sheathBase,
+        sheathTop,
+        recipe.lod,
+        random,
+      );
+    }
+
+    const effectiveWidth = Math.max(rawBladeWidth, targetHeight * (isNarrowleaf ? 0.013 : 0.022));
+    const leavesPerFan = Math.max(5, Math.round((requestedBlades / fanCount) * (isNarrowleaf ? 1.24 : 1.05) * lodScale));
+
+    for (let f = 0; f < crowns.length; f++) {
+      const crown = crowns[f]!;
+      const fanPlaneYaw = crown.angle + (random() - 0.5) * 0.85;
+      const planeX = Math.cos(fanPlaneYaw);
+      const planeZ = Math.sin(fanPlaneYaw);
+
+      for (let k = 0; k < leavesPerFan; k++) {
+        const sideSign = k % 2 === 0 ? 1 : -1;
+        const layerFrac = Math.floor(k / 2) / Math.max(1, Math.ceil(leavesPerFan / 2) - 1);
+        const offset = sideSign * crown.radius * lerp(0.18, 0.86, layerFrac);
+        const bx = crown.x + planeX * offset + (random() - 0.5) * 0.025;
+        const bz = crown.z + planeZ * offset + (random() - 0.5) * 0.025;
+
+        const yaw = Math.atan2(planeZ * sideSign, planeX * sideSign) + (random() - 0.5) * (0.48 + irregularity * 0.45);
+        const bladeHeight = Math.max(
+          0.22,
+          targetHeight * lerp(isNarrowleaf ? 1.06 : 0.98, 0.62, layerFrac * 0.68) * lerp(0.86, 1.14, random()),
+        );
+        const droop = clamp(
+          lerp(isNarrowleaf ? 0.22 : 0.14, isNarrowleaf ? 0.66 : 0.58, Math.max(formFactor, 0.28)) * lerp(0.60, 1.38, layerFrac) * lerp(0.84, 1.18, random()),
+          0.08,
+          0.78,
+        );
+        const reach = bladeHeight * (0.18 + droop * 0.56) * lerp(0.82, 1.24, random());
+        const isWeatheredOuter = layerFrac > 0.72 && (isBursting ? random() < 0.65 : random() < 0.25);
+
+        const tint = lerp(0.86, 1.14, random());
+        const bBase = isWeatheredOuter ? mixVectors(baseColorBase, dryThatchBase, 0.55) : scaleVector(baseColorBase, lerp(0.86, 1.06, random()));
+        const bMid = isWeatheredOuter ? mixVectors(midColorBase, dryThatchTip, 0.42) : scaleVector(midColorBase, tint);
+        const bTip = isWeatheredOuter
+          ? mixVectors(dryThatchTip, srgbHexToLinear('#9a6c34'), 0.48)
+          : mixVectors(scaleVector(tipColorBase, tint), dryThatchTip, isBursting ? 0.34 : 0.10);
+
         appendGrassBlade(
-          culmMesh,
+          foliageMesh,
           {
-            base: [crown.x + Math.cos(ang) * crown.radius * 0.6, 0, crown.z + Math.sin(ang) * crown.radius * 0.6],
-            yaw: ang,
-            height: targetHeight * lerp(0.14, 0.28, random()),
-            bladeWidth: clamp(targetHeight * 0.024, 0.020, 0.044),
-            reach: targetHeight * lerp(0.06, 0.16, random()),
-            droop: 0.28,
-            twist: (random() - 0.5) * 0.35,
-            kink: 0,
-            keelDepth: 0.42,
-            lateralSway: 0,
-            baseColor: scaleDark,
-            midColor: scaleLight,
-            tipColor: mixVectors(scaleLight, midColorBase, 0.35),
-            windMax: 0.18,
+            base: [bx, 0, bz],
+            yaw,
+            height: bladeHeight,
+            bladeWidth: effectiveWidth * lerp(0.84, 1.18, random()),
+            reach,
+            droop,
+            twist: sideSign * lerp(0.32, 0.95, random()) * (0.5 + irregularity * 0.6),
+            kink: isWeatheredOuter && isBursting ? lerp(0.18, 0.45, random()) : 0,
+            keelDepth: 0.26,
+            lateralSway: (random() - 0.5) * 0.45,
+            baseColor: bBase,
+            midColor: bMid,
+            tipColor: bTip,
+            windMax: 0.62,
+            startTilt: lerp(0.12, 0.32, layerFrac),
           },
-          4,
-          2,
+          lengthSegments,
+          widthSegments,
         );
       }
+    }
 
-      // Graceful cylindrical fluted green rush/papyrus culms topped with starry umbrella whorls
-      const stemCount = Math.max(12, Math.round(lerp(18, 34, clamp(requestedBlades / 90, 0.2, 1)) * lodScale));
-      const stemRings = recipe.lod === 0 ? 10 : recipe.lod === 1 ? 6 : 4;
-      const stemSides = recipe.lod === 0 ? 7 : 5;
+    if (accentFactor > 0.05) {
+      const stalkRings = recipe.lod === 0 ? 10 : recipe.lod === 1 ? 6 : 4;
+      const stalkSides = recipe.lod === 0 ? 7 : 5;
+      const stalkCount = Math.max(
+        3,
+        Math.round(lerp(isNarrowleaf ? 5 : 3, isNarrowleaf ? 12 : 9, accentFactor) * (recipe.lod === 0 ? 1 : recipe.lod === 1 ? 0.72 : 0.5)),
+      );
+      const pollenTipColor = isBursting ? srgbHexToLinear('#c6aa74') : srgbHexToLinear('#d6b968');
 
-      for (let s = 0; s < stemCount; s++) {
+      for (let s = 0; s < stalkCount; s++) {
         const crown = crowns[s % crowns.length]!;
         const ang = s * GOLDEN_ANGLE + (random() - 0.5) * 0.45;
-        const rLocal = crown.radius * 0.72 * Math.sqrt((s + 0.5) / stemCount);
-        const bx = crown.x + Math.cos(ang) * rLocal;
-        const bz = crown.z + Math.sin(ang) * rLocal;
-        const globalRadial = clamp(Math.hypot(bx, bz) / Math.max(0.08, tuftRadius), 0, 1);
-
-        const culmHeight = targetHeight * lerp(1.06, 0.58, globalRadial * 0.55) * lerp(0.84, 1.14, random());
-        const lean = culmHeight * lerp(0.16, 0.46, Math.max(formFactor, 0.35)) * lerp(0.65, 1.25, globalRadial);
+        const bx = crown.x + Math.cos(ang) * crown.radius * 0.32;
+        const bz = crown.z + Math.sin(ang) * crown.radius * 0.32;
+        const culmHeight = targetHeight * lerp(isNarrowleaf ? 0.94 : 0.86, isNarrowleaf ? 1.22 : 1.14, random());
+        const lean = culmHeight * lerp(0.06, 0.18, Math.max(formFactor, 0.25)) * lerp(0.75, 1.25, random());
         const dx = Math.cos(ang);
         const dz = Math.sin(ang);
 
         const culmCurve: CubicBezierCurve = [
           [bx, 0, bz],
-          [bx + dx * lean * 0.18, culmHeight * 0.42, bz + dz * lean * 0.18],
-          [bx + dx * lean * 0.65, culmHeight * 0.86, bz + dz * lean * 0.65],
-          [bx + dx * lean, culmHeight * (1 - 0.08 * globalRadial), bz + dz * lean],
+          [bx + dx * lean * 0.22, culmHeight * 0.36, bz + dz * lean * 0.22],
+          [bx + dx * lean * 0.68, culmHeight * 0.74, bz + dz * lean * 0.68],
+          [bx + dx * lean, culmHeight, bz + dz * lean],
         ];
-        const stemR = clamp(targetHeight * 0.0068, 0.0048, 0.013) * lerp(0.82, 1.18, random());
-        const tint = lerp(0.86, 1.12, random());
-
+        const stemR = clamp(targetHeight * (isNarrowleaf ? 0.0042 : 0.0054), 0.0040, 0.011);
+        const stalkSubCurve: CubicBezierCurve = [
+          culmCurve[0],
+          sampleCubicBezier(culmCurve, 0.30),
+          sampleCubicBezier(culmCurve, 0.62),
+          sampleCubicBezier(culmCurve, 0.91),
+        ];
         appendJointedCulm(
-          foliageMesh,
-          culmCurve,
+          culmMesh,
+          stalkSubCurve,
           stemR,
-          stemR * 0.62,
-          stemRings,
-          stemSides,
-          scaleVector(baseColorBase, tint),
-          scaleVector(tipColorBase, tint),
-          0.74,
-          [],
-          0.08,
+          stemR * 0.56,
+          stalkRings,
+          stalkSides,
+          baseColorBase,
+          tipColorBase,
+          0.62,
         );
 
-        // Crown ~65% of tall culms with iconic starry umbrella whorls of radiating linear bracts + russet umbels
-        if (accentFactor > 0.05 && (s % 3 !== 2 || accentFactor > 0.7)) {
-          const topPos = culmCurve[3];
-          const topTan = normalizeVector(subtractVectors(culmCurve[3], sampleCubicBezier(culmCurve, 0.90)));
-          const umbRadius = clamp(targetHeight * lerp(0.11, 0.18, accentFactor) * lerp(0.82, 1.18, random()), 0.10, 0.34);
-          appendPapyrusUmbrella(
-            culmMesh,
-            foliageMesh,
-            surfaceMesh,
-            topPos,
-            topTan,
-            umbRadius,
-            scaleVector(tipColorBase, tint),
-            accentColorBase,
-            0.78,
-            recipe.lod,
-            random,
-          );
-        }
-      }
-    } else {
-      // Broadleaf Cattail & Bursting Fluff Cattail (Typha latifolia)
-      // Organized into 5 overlapping distichous leaf fans emerging from clasping rhizome sheaths!
-      const fanCount = recipe.lod === 0 ? 5 : 4;
-      const crowns = buildTillerCrowns(fanCount, tuftRadius, 0.54, random);
-      const sheathBase = scaleVector(baseColorBase, 0.72);
-      const sheathTop = isBursting
-        ? mixVectors(dryThatchBase, midColorBase, 0.35)
-        : mixVectors(baseColorBase, midColorBase, 0.5);
-
-      for (const crown of crowns) {
-        appendTillerSheathCollar(
-          culmMesh,
-          crown,
-          targetHeight * 0.17,
-          sheathBase,
-          sheathTop,
+        const cigarR = clamp(targetHeight * (isNarrowleaf ? 0.0115 : 0.0165), 0.011, 0.031);
+        appendBotanicalCattail(
+          surfaceMesh,
+          plumeMesh,
+          culmCurve,
+          cigarR,
+          accentColorBase,
+          pollenTipColor,
+          0.65,
           recipe.lod,
+          isBursting && s % 3 !== 2,
           random,
         );
-      }
-
-      const effectiveWidth = Math.max(rawBladeWidth, targetHeight * 0.022);
-      const leavesPerFan = Math.max(5, Math.round((requestedBlades / fanCount) * 1.05 * lodScale));
-
-      for (let f = 0; f < crowns.length; f++) {
-        const crown = crowns[f]!;
-        const fanPlaneYaw = crown.angle + (random() - 0.5) * 0.85;
-        const planeX = Math.cos(fanPlaneYaw);
-        const planeZ = Math.sin(fanPlaneYaw);
-
-        for (let k = 0; k < leavesPerFan; k++) {
-          // Alternating distichous fan arrangement (left/right paired sword blades flaring outward)
-          const sideSign = k % 2 === 0 ? 1 : -1;
-          const layerFrac = Math.floor(k / 2) / Math.max(1, Math.ceil(leavesPerFan / 2) - 1);
-          const offset = sideSign * crown.radius * lerp(0.18, 0.86, layerFrac);
-          const bx = crown.x + planeX * offset + (random() - 0.5) * 0.025;
-          const bz = crown.z + planeZ * offset + (random() - 0.5) * 0.025;
-
-          const yaw = Math.atan2(planeZ * sideSign, planeX * sideSign) + (random() - 0.5) * (0.48 + irregularity * 0.45);
-          const bladeHeight = Math.max(
-            0.22,
-            targetHeight * lerp(0.98, 0.62, layerFrac * 0.68) * lerp(0.86, 1.14, random()),
-          );
-          const droop = clamp(
-            lerp(0.14, 0.58, Math.max(formFactor, 0.28)) * lerp(0.60, 1.38, layerFrac) * lerp(0.84, 1.18, random()),
-            0.08,
-            0.74,
-          );
-          const reach = bladeHeight * (0.18 + droop * 0.56) * lerp(0.82, 1.24, random());
-          const isWeatheredOuter = layerFrac > 0.72 && (isBursting ? random() < 0.65 : random() < 0.25);
-
-          const tint = lerp(0.86, 1.14, random());
-          const bBase = isWeatheredOuter ? mixVectors(baseColorBase, dryThatchBase, 0.55) : scaleVector(baseColorBase, lerp(0.86, 1.06, random()));
-          const bMid = isWeatheredOuter ? mixVectors(midColorBase, dryThatchTip, 0.42) : scaleVector(midColorBase, tint);
-          const bTip = isWeatheredOuter
-            ? mixVectors(dryThatchTip, srgbHexToLinear('#9a6c34'), 0.48)
-            : mixVectors(scaleVector(tipColorBase, tint), dryThatchTip, isBursting ? 0.34 : 0.10);
-
-          appendGrassBlade(
-            foliageMesh,
-            {
-              base: [bx, 0, bz],
-              yaw,
-              height: bladeHeight,
-              bladeWidth: effectiveWidth * lerp(0.84, 1.18, random()),
-              reach,
-              droop,
-              twist: sideSign * lerp(0.32, 0.95, random()) * (0.5 + irregularity * 0.6),
-              kink: isWeatheredOuter && isBursting ? lerp(0.18, 0.45, random()) : 0,
-              keelDepth: 0.26,
-              lateralSway: (random() - 0.5) * 0.45,
-              baseColor: bBase,
-              midColor: bMid,
-              tipColor: bTip,
-              windMax: 0.62,
-              startTilt: lerp(0.12, 0.32, layerFrac),
-            },
-            lengthSegments,
-            widthSegments,
-          );
-        }
-      }
-
-      // Tall cylindrical Typha flower stalks with velvety matte cocoa cigars + slender golden-tan male tips
-      if (accentFactor > 0.05) {
-        const stalkRings = recipe.lod === 0 ? 10 : recipe.lod === 1 ? 6 : 4;
-        const stalkSides = recipe.lod === 0 ? 7 : 5;
-        const stalkCount = Math.max(
-          3,
-          Math.round(lerp(3, 9, accentFactor) * (recipe.lod === 0 ? 1 : recipe.lod === 1 ? 0.72 : 0.5)),
-        );
-        const pollenTipColor = isBursting ? srgbHexToLinear('#c6aa74') : srgbHexToLinear('#d6b968');
-
-        for (let s = 0; s < stalkCount; s++) {
-          const crown = crowns[s % crowns.length]!;
-          const ang = s * GOLDEN_ANGLE + (random() - 0.5) * 0.45;
-          const bx = crown.x + Math.cos(ang) * crown.radius * 0.32;
-          const bz = crown.z + Math.sin(ang) * crown.radius * 0.32;
-          const culmHeight = targetHeight * lerp(0.86, 1.14, random());
-          const lean = culmHeight * lerp(0.06, 0.18, Math.max(formFactor, 0.25)) * lerp(0.75, 1.25, random());
-          const dx = Math.cos(ang);
-          const dz = Math.sin(ang);
-
-          const culmCurve: CubicBezierCurve = [
-            [bx, 0, bz],
-            [bx + dx * lean * 0.22, culmHeight * 0.36, bz + dz * lean * 0.22],
-            [bx + dx * lean * 0.68, culmHeight * 0.74, bz + dz * lean * 0.68],
-            [bx + dx * lean, culmHeight, bz + dz * lean],
-          ];
-          const stemR = clamp(targetHeight * 0.0054, 0.0052, 0.011);
-          // End the green stalk cleanly inside the base of the male pollen spike so no bright green stick pokes out!
-          const stalkSubCurve: CubicBezierCurve = [
-            culmCurve[0],
-            sampleCubicBezier(culmCurve, 0.30),
-            sampleCubicBezier(culmCurve, 0.62),
-            sampleCubicBezier(culmCurve, 0.91),
-          ];
-          appendJointedCulm(
-            culmMesh,
-            stalkSubCurve,
-            stemR,
-            stemR * 0.56,
-            stalkRings,
-            stalkSides,
-            baseColorBase,
-            tipColorBase,
-            0.62,
-          );
-
-          const cigarR = clamp(targetHeight * 0.0165, 0.016, 0.031);
-          appendBotanicalCattail(
-            surfaceMesh,
-            plumeMesh,
-            culmCurve,
-            cigarR,
-            accentColorBase,
-            pollenTipColor,
-            0.65,
-            recipe.lod,
-            isBursting && s % 3 !== 2,
-            random,
-          );
-        }
       }
     }
   }

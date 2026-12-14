@@ -12,6 +12,8 @@ import type {
   QuaternionTuple,
 } from '../../core/botany/plant-graph';
 import { createDeterministicNodeId, createStageRandom } from '../../core/random';
+import { parseNaturePropRecipe } from '../../model/assets/nature-prop';
+import type { NaturePropCategory, NaturePropRecipe } from '../../model/assets/nature-prop';
 import { parseShrubRecipe } from '../../model/assets/shrub';
 import type { ShrubRecipe } from '../../model/assets/shrub';
 import {
@@ -314,6 +316,111 @@ export function adaptShrubRecipeToPlantGraph(input: ShrubRecipe): PlantGraph {
 
   return {
     speciesId: `shrub:${p.type}`,
+    seed: recipe.seed,
+    rootIds,
+    axes,
+    organs,
+  };
+}
+
+function resolvePropOrganKinds(category: NaturePropCategory): {
+  primary: PlantOrganKind;
+  secondary: PlantOrganKind | null;
+} {
+  switch (category) {
+    case 'flowers':
+      return { primary: 'flower', secondary: 'leaf' };
+    case 'grasses':
+      return { primary: 'leaf', secondary: null };
+    case 'wild-flora':
+      return { primary: 'frond', secondary: 'leaf' };
+    case 'vegetables':
+      return { primary: 'leaf', secondary: 'fruit' };
+    case 'fruits':
+      return { primary: 'fruit', secondary: 'leaf' };
+    case 'herbs':
+      return { primary: 'leaf', secondary: 'flower' };
+  }
+}
+
+/**
+ * Adapts any standalone NaturePropRecipe (all 103 botanical variants across 6 categories)
+ * into a validated deterministic PlantGraph invariant to color overrides.
+ */
+export function adaptNaturePropToPlantGraph(input: NaturePropRecipe): PlantGraph {
+  const recipe = parseNaturePropRecipe(input);
+  const p = recipe.parameters;
+  const stemRng = createStageRandom(recipe.seed, 'branches', `prop:${p.variant}`);
+  const organRng = createStageRandom(recipe.seed, 'organs', `prop:${p.variant}`);
+
+  const rootIds: string[] = [];
+  const axes: BotanicalAxis[] = [];
+  const organs: OrganAnchor[] = [];
+  const { primary, secondary } = resolvePropOrganKinds(recipe.category);
+
+  const spreadX = Math.max(0.08, p.width * 0.5);
+  const spreadZ = Math.max(0.08, p.depth * 0.5);
+  const totalHeight = Math.max(0.12, p.height);
+  const stemCount = Math.max(1, Math.min(12, Math.round(2 + p.detailCount * 0.45)));
+  const baseRadius = Math.max(0.004, Math.min(0.055, Math.min(spreadX, totalHeight) * 0.06));
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+  for (let stemIndex = 0; stemIndex < stemCount; stemIndex++) {
+    const stemId = createDeterministicNodeId(null, 'axis', stemIndex);
+    rootIds.push(stemId);
+
+    const azimuth = stemIndex * goldenAngle + (stemRng() - 0.5) * 0.45 * p.irregularity;
+    const radialFraction = stemCount === 1 ? 0 : 0.16 + 0.72 * Math.sqrt((stemIndex + 0.5) / stemCount);
+    const tipX = Math.cos(azimuth) * spreadX * radialFraction * (0.7 + 0.4 * p.formFactor);
+    const tipZ = Math.sin(azimuth) * spreadZ * radialFraction * (0.7 + 0.4 * p.formFactor);
+    const tipY = Math.max(0.08, totalHeight * (0.68 + stemRng() * 0.32));
+
+    axes.push({
+      id: stemId,
+      parentId: null,
+      order: 0,
+      points: new Float32Array([
+        tipX * 0.06, 0, tipZ * 0.06,
+        tipX * 0.44, tipY * 0.52, tipZ * 0.44,
+        tipX, tipY, tipZ,
+      ]),
+      radii: new Float32Array([
+        baseRadius,
+        Math.max(0.0025, baseRadius * 0.62),
+        Math.max(0.0018, baseRadius * 0.28),
+      ]),
+      age: 0.72,
+      stiffness: recipe.category === 'grasses' ? 0.32 : recipe.category === 'fruits' ? 0.76 : 0.54,
+    });
+
+    const primaryScale = Math.max(0.015, Math.min(spreadX, totalHeight) * 0.24);
+    organs.push({
+      id: createDeterministicNodeId(stemId, primary, 0),
+      axisId: stemId,
+      kind: primary,
+      t: 0.88,
+      orientation: quaternionFromYawPitch(organRng() * Math.PI * 2, (organRng() - 0.5) * 0.55),
+      scale: primaryScale,
+    });
+
+    if (secondary) {
+      const secondaryCount = Math.max(1, Math.min(4, Math.round(1 + p.accentFactor * 2.5)));
+      for (let secIndex = 0; secIndex < secondaryCount; secIndex++) {
+        const t = 0.32 + (secIndex / Math.max(1, secondaryCount)) * 0.48;
+        organs.push({
+          id: createDeterministicNodeId(stemId, secondary, secIndex),
+          axisId: stemId,
+          kind: secondary,
+          t,
+          orientation: quaternionFromYawPitch(organRng() * Math.PI * 2, (organRng() - 0.5) * 0.75),
+          scale: Math.max(0.012, primaryScale * 0.82),
+        });
+      }
+    }
+  }
+
+  return {
+    speciesId: `${recipe.category}:${p.variant}`,
     seed: recipe.seed,
     rootIds,
     axes,

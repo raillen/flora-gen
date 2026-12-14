@@ -200,9 +200,14 @@ export const MAP_PALETTE_ITEMS: readonly MapPaletteItem[] = [
   { id: 'prop:orchid', category: 'flowers', label: 'Orquídea', asset: { kind: 'prop', variant: 'orchid' }, defaultScale: 1.2, footprintRadius: 0.55, swatch: '#d668c2' },
   { id: 'prop:bromeliad', category: 'flowers', label: 'Bromélia', asset: { kind: 'prop', variant: 'bromeliad' }, defaultScale: 1.15, footprintRadius: 0.58, swatch: '#e04832' },
   { id: 'prop:bird-of-paradise', category: 'flowers', label: 'Ave-do-paraíso', asset: { kind: 'prop', variant: 'bird-of-paradise' }, defaultScale: 1.05, footprintRadius: 0.78, swatch: '#f27824' },
+  { id: 'prop:heliconia', category: 'flowers', label: 'Helicônia', asset: { kind: 'prop', variant: 'heliconia' }, defaultScale: 1.05, footprintRadius: 0.78, swatch: '#d6201c' },
   { id: 'prop:monstera', category: 'flowers', label: 'Costela-de-adão', asset: { kind: 'prop', variant: 'monstera' }, defaultScale: 1.1, footprintRadius: 0.75, swatch: '#2e6e3e' },
   { id: 'prop:snake-plant', category: 'flowers', label: 'Espada-de-são-jorge', asset: { kind: 'prop', variant: 'snake-plant' }, defaultScale: 1.15, footprintRadius: 0.55, swatch: '#3d7849' },
-  { id: 'prop:rosette-succulent', category: 'flowers', label: 'Suculentas', asset: { kind: 'prop', variant: 'rosette-succulent' }, defaultScale: 1.3, footprintRadius: 0.52, swatch: '#6ba292' },
+  { id: 'prop:aloe-vera', category: 'flowers', label: 'Babosa', asset: { kind: 'prop', variant: 'aloe-vera' }, defaultScale: 1.15, footprintRadius: 0.58, swatch: '#4e8a52' },
+  { id: 'prop:agave', category: 'flowers', label: 'Agave', asset: { kind: 'prop', variant: 'agave' }, defaultScale: 1.05, footprintRadius: 0.72, swatch: '#4c808e' },
+  { id: 'prop:echeveria', category: 'flowers', label: 'Echeveria', asset: { kind: 'prop', variant: 'echeveria' }, defaultScale: 1.3, footprintRadius: 0.48, swatch: '#6ba292' },
+  { id: 'prop:sempervivum', category: 'flowers', label: 'Sempervivum', asset: { kind: 'prop', variant: 'sempervivum' }, defaultScale: 1.3, footprintRadius: 0.48, swatch: '#5c844c' },
+  { id: 'prop:sedum', category: 'flowers', label: 'Sedum', asset: { kind: 'prop', variant: 'sedum' }, defaultScale: 1.25, footprintRadius: 0.5, swatch: '#6ca898' },
   { id: 'prop:ornamental-bamboo', category: 'flowers', label: 'Bambu Ornamental', asset: { kind: 'prop', variant: 'ornamental-bamboo' }, defaultScale: 0.95, footprintRadius: 0.85, swatch: '#5e8e38' },
 
   // Gramíneas
@@ -210,6 +215,8 @@ export const MAP_PALETTE_ITEMS: readonly MapPaletteItem[] = [
   { id: 'prop:meadow', category: 'grasses', label: 'Capim-Alto', asset: { kind: 'prop', variant: 'meadow' }, defaultScale: 1.1, footprintRadius: 0.75, swatch: '#7ba34a' },
   { id: 'prop:dry-tuft', category: 'grasses', label: 'Tufo Seco', asset: { kind: 'prop', variant: 'dry-tuft' }, defaultScale: 1.1, footprintRadius: 0.65, swatch: '#b99c58' },
   { id: 'prop:pampas', category: 'grasses', label: 'Capim-dos-Pampas', asset: { kind: 'prop', variant: 'pampas' }, defaultScale: 1.0, footprintRadius: 0.85, swatch: '#ded2bc' },
+  { id: 'prop:cattail', category: 'grasses', label: 'Taboa', asset: { kind: 'prop', variant: 'cattail' }, defaultScale: 1.05, footprintRadius: 0.68, swatch: '#447c38' },
+  { id: 'prop:papyrus', category: 'grasses', label: 'Papiro', asset: { kind: 'prop', variant: 'papyrus' }, defaultScale: 1.05, footprintRadius: 0.72, swatch: '#3b7c32' },
 
   // Flora Silvestre
   { id: 'prop:fern', category: 'wild-flora', label: 'Samambaia', asset: { kind: 'prop', variant: 'fern' }, defaultScale: 1.15, footprintRadius: 0.75, swatch: '#3e7a34' },
@@ -221,39 +228,77 @@ export const MAP_PALETTE_ITEMS: readonly MapPaletteItem[] = [
 
   // Verduras e Legumes
   { id: 'prop:tomato-plant', category: 'vegetables', label: 'Tomateiro', asset: { kind: 'prop', variant: 'tomato-plant' }, defaultScale: 1.05, footprintRadius: 0.75, swatch: '#d9382c' },
-  { id: 'prop:corn-stalk', category: 'vegetables', label: 'Milharal / Milho', asset: { kind: 'prop', variant: 'corn-stalk' }, defaultScale: 1.0, footprintRadius: 0.85, swatch: '#e8c438' },
-  { id: 'prop:broccoli-cauliflower', category: 'vegetables', label: 'Brócolis e Couve-flor', asset: { kind: 'prop', variant: 'broccoli-cauliflower' }, defaultScale: 1.25, footprintRadius: 0.7, swatch: '#4a8540' },
-  { id: 'prop:eggplant-pepper', category: 'vegetables', label: 'Berinjela e Pimentão', asset: { kind: 'prop', variant: 'eggplant-pepper' }, defaultScale: 1.15, footprintRadius: 0.7, swatch: '#6a2e7a' },
-  { id: 'prop:leafy-greens', category: 'vegetables', label: 'Alface e Repolho', asset: { kind: 'prop', variant: 'leafy-greens' }, defaultScale: 1.25, footprintRadius: 0.68, swatch: '#69a644' },
-  { id: 'prop:root-vegetables', category: 'vegetables', label: 'Raízes e Bulbos', asset: { kind: 'prop', variant: 'root-vegetables' }, defaultScale: 1.3, footprintRadius: 0.65, swatch: '#e67828' },
-  { id: 'prop:bean-trellis', category: 'vegetables', label: 'Vagem em Tutor', asset: { kind: 'prop', variant: 'bean-trellis' }, defaultScale: 1.0, footprintRadius: 0.85, swatch: '#5e9640' },
-  { id: 'prop:cucumber-zucchini', category: 'vegetables', label: 'Pepino e Abobrinha', asset: { kind: 'prop', variant: 'cucumber-zucchini' }, defaultScale: 1.05, footprintRadius: 0.82, swatch: '#48883a' },
-  { id: 'prop:okra-jilo', category: 'vegetables', label: 'Quiabo e Jiló', asset: { kind: 'prop', variant: 'okra-jilo' }, defaultScale: 1.1, footprintRadius: 0.72, swatch: '#629842' },
-  { id: 'prop:cassava-sweet-potato', category: 'vegetables', label: 'Mandioca e Batata-Doce', asset: { kind: 'prop', variant: 'cassava-sweet-potato' }, defaultScale: 1.1, footprintRadius: 0.78, swatch: '#8b5c3e' },
-  { id: 'prop:leafy-salad-herbs', category: 'vegetables', label: 'Espinafre e Rúcula', asset: { kind: 'prop', variant: 'leafy-salad-herbs' }, defaultScale: 1.25, footprintRadius: 0.65, swatch: '#4e8c3c' },
-  { id: 'prop:leek-scallion', category: 'vegetables', label: 'Alho-Poró e Cebolinha', asset: { kind: 'prop', variant: 'leek-scallion' }, defaultScale: 1.2, footprintRadius: 0.65, swatch: '#59944c' },
-  { id: 'prop:artichoke-asparagus', category: 'vegetables', label: 'Alcachofra e Aspargo', asset: { kind: 'prop', variant: 'artichoke-asparagus' }, defaultScale: 1.1, footprintRadius: 0.72, swatch: '#6d8a4e' },
+  { id: 'prop:corn-stalk', category: 'vegetables', label: 'Milho', asset: { kind: 'prop', variant: 'corn-stalk' }, defaultScale: 1.0, footprintRadius: 0.85, swatch: '#e8c438' },
+  { id: 'prop:broccoli', category: 'vegetables', label: 'Brócolis', asset: { kind: 'prop', variant: 'broccoli' }, defaultScale: 1.25, footprintRadius: 0.58, swatch: '#2b6c26' },
+  { id: 'prop:cauliflower', category: 'vegetables', label: 'Couve-Flor', asset: { kind: 'prop', variant: 'cauliflower' }, defaultScale: 1.25, footprintRadius: 0.58, swatch: '#f0e7cf' },
+  { id: 'prop:eggplant', category: 'vegetables', label: 'Berinjela', asset: { kind: 'prop', variant: 'eggplant' }, defaultScale: 1.15, footprintRadius: 0.64, swatch: '#6a2e7a' },
+  { id: 'prop:bell-pepper', category: 'vegetables', label: 'Pimentão', asset: { kind: 'prop', variant: 'bell-pepper' }, defaultScale: 1.15, footprintRadius: 0.62, swatch: '#d8261e' },
+  { id: 'prop:lettuce', category: 'vegetables', label: 'Alface', asset: { kind: 'prop', variant: 'lettuce' }, defaultScale: 1.3, footprintRadius: 0.52, swatch: '#68ac34' },
+  { id: 'prop:cabbage', category: 'vegetables', label: 'Repolho', asset: { kind: 'prop', variant: 'cabbage' }, defaultScale: 1.25, footprintRadius: 0.55, swatch: '#6c2a6a' },
+  { id: 'prop:kale', category: 'vegetables', label: 'Couve', asset: { kind: 'prop', variant: 'kale' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#2e6e36' },
+  { id: 'prop:chard', category: 'vegetables', label: 'Acelga', asset: { kind: 'prop', variant: 'chard' }, defaultScale: 1.2, footprintRadius: 0.56, swatch: '#d83244' },
+  { id: 'prop:carrot', category: 'vegetables', label: 'Cenoura', asset: { kind: 'prop', variant: 'carrot' }, defaultScale: 1.3, footprintRadius: 0.52, swatch: '#e86818' },
+  { id: 'prop:beetroot', category: 'vegetables', label: 'Beterraba', asset: { kind: 'prop', variant: 'beetroot' }, defaultScale: 1.3, footprintRadius: 0.52, swatch: '#9e1c44' },
+  { id: 'prop:radish', category: 'vegetables', label: 'Rabanete', asset: { kind: 'prop', variant: 'radish' }, defaultScale: 1.3, footprintRadius: 0.48, swatch: '#d82246' },
+  { id: 'prop:potato', category: 'vegetables', label: 'Batata', asset: { kind: 'prop', variant: 'potato' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#c9a058' },
+  { id: 'prop:onion', category: 'vegetables', label: 'Cebola', asset: { kind: 'prop', variant: 'onion' }, defaultScale: 1.3, footprintRadius: 0.5, swatch: '#c88c42' },
+  { id: 'prop:garlic', category: 'vegetables', label: 'Alho', asset: { kind: 'prop', variant: 'garlic' }, defaultScale: 1.3, footprintRadius: 0.48, swatch: '#ede4dc' },
+  { id: 'prop:green-bean', category: 'vegetables', label: 'Vagem', asset: { kind: 'prop', variant: 'green-bean' }, defaultScale: 1.0, footprintRadius: 0.78, swatch: '#4ea232' },
+  { id: 'prop:pea-plant', category: 'vegetables', label: 'Ervilha', asset: { kind: 'prop', variant: 'pea-plant' }, defaultScale: 1.05, footprintRadius: 0.72, swatch: '#56aa38' },
+  { id: 'prop:cucumber', category: 'vegetables', label: 'Pepino', asset: { kind: 'prop', variant: 'cucumber' }, defaultScale: 1.05, footprintRadius: 0.72, swatch: '#2d6e28' },
+  { id: 'prop:zucchini', category: 'vegetables', label: 'Abobrinha', asset: { kind: 'prop', variant: 'zucchini' }, defaultScale: 1.1, footprintRadius: 0.72, swatch: '#3b7e2c' },
+  { id: 'prop:okra', category: 'vegetables', label: 'Quiabo', asset: { kind: 'prop', variant: 'okra' }, defaultScale: 1.1, footprintRadius: 0.62, swatch: '#4e8a2c' },
+  { id: 'prop:jilo', category: 'vegetables', label: 'Jiló', asset: { kind: 'prop', variant: 'jilo' }, defaultScale: 1.1, footprintRadius: 0.64, swatch: '#4c9028' },
+  { id: 'prop:cassava', category: 'vegetables', label: 'Mandioca', asset: { kind: 'prop', variant: 'cassava' }, defaultScale: 1.05, footprintRadius: 0.72, swatch: '#6d472c' },
+  { id: 'prop:sweet-potato', category: 'vegetables', label: 'Batata-Doce', asset: { kind: 'prop', variant: 'sweet-potato' }, defaultScale: 1.15, footprintRadius: 0.66, swatch: '#982d5e' },
+  { id: 'prop:spinach', category: 'vegetables', label: 'Espinafre', asset: { kind: 'prop', variant: 'spinach' }, defaultScale: 1.3, footprintRadius: 0.5, swatch: '#26662c' },
+  { id: 'prop:arugula', category: 'vegetables', label: 'Rúcula', asset: { kind: 'prop', variant: 'arugula' }, defaultScale: 1.3, footprintRadius: 0.5, swatch: '#347a2c' },
+  { id: 'prop:watercress', category: 'vegetables', label: 'Agrião', asset: { kind: 'prop', variant: 'watercress' }, defaultScale: 1.3, footprintRadius: 0.5, swatch: '#2e7e34' },
+  { id: 'prop:leek', category: 'vegetables', label: 'Alho-Poró', asset: { kind: 'prop', variant: 'leek' }, defaultScale: 1.2, footprintRadius: 0.52, swatch: '#e9eadb' },
+  { id: 'prop:scallion', category: 'vegetables', label: 'Cebolinha', asset: { kind: 'prop', variant: 'scallion' }, defaultScale: 1.25, footprintRadius: 0.5, swatch: '#3c8832' },
+  { id: 'prop:artichoke', category: 'vegetables', label: 'Alcachofra', asset: { kind: 'prop', variant: 'artichoke' }, defaultScale: 1.1, footprintRadius: 0.68, swatch: '#5e7e56' },
+  { id: 'prop:asparagus', category: 'vegetables', label: 'Aspargo', asset: { kind: 'prop', variant: 'asparagus' }, defaultScale: 1.15, footprintRadius: 0.54, swatch: '#488834' },
 
   // Frutas
   { id: 'prop:grapevine', category: 'fruits', label: 'Videira / Parreira', asset: { kind: 'prop', variant: 'grapevine' }, defaultScale: 1.05, footprintRadius: 1.1, swatch: '#6a388c' },
   { id: 'prop:banana-plant', category: 'fruits', label: 'Bananeira', asset: { kind: 'prop', variant: 'banana-plant' }, defaultScale: 1.05, footprintRadius: 1.2, swatch: '#e8c432' },
   { id: 'prop:strawberry-plant', category: 'fruits', label: 'Morangueiro', asset: { kind: 'prop', variant: 'strawberry-plant' }, defaultScale: 1.35, footprintRadius: 0.6, swatch: '#e03642' },
-  { id: 'prop:melon-vine', category: 'fruits', label: 'Melancia e Melão', asset: { kind: 'prop', variant: 'melon-vine' }, defaultScale: 1.2, footprintRadius: 0.9, swatch: '#3d8242' },
+  { id: 'prop:watermelon', category: 'fruits', label: 'Melancia', asset: { kind: 'prop', variant: 'watermelon' }, defaultScale: 1.2, footprintRadius: 0.82, swatch: '#225e26' },
+  { id: 'prop:melon', category: 'fruits', label: 'Melão', asset: { kind: 'prop', variant: 'melon' }, defaultScale: 1.2, footprintRadius: 0.78, swatch: '#d6a452' },
   { id: 'prop:pineapple-plant', category: 'fruits', label: 'Abacaxizeiro', asset: { kind: 'prop', variant: 'pineapple-plant' }, defaultScale: 1.2, footprintRadius: 0.7, swatch: '#e0a228' },
+  { id: 'prop:dwarf-coconut', category: 'fruits', label: 'Coqueiro-Anão', asset: { kind: 'prop', variant: 'dwarf-coconut' }, defaultScale: 0.95, footprintRadius: 1.25, swatch: '#3e8428' },
+  { id: 'prop:cashew', category: 'fruits', label: 'Cajueiro', asset: { kind: 'prop', variant: 'cashew' }, defaultScale: 1.0, footprintRadius: 1.1, swatch: '#df2c1e' },
+  { id: 'prop:guava', category: 'fruits', label: 'Goiabeira', asset: { kind: 'prop', variant: 'guava' }, defaultScale: 1.0, footprintRadius: 1.05, swatch: '#a8c234' },
+  { id: 'prop:pitanga', category: 'fruits', label: 'Pitangueira', asset: { kind: 'prop', variant: 'pitanga' }, defaultScale: 1.05, footprintRadius: 0.92, swatch: '#d62022' },
+  { id: 'prop:acerola', category: 'fruits', label: 'Aceroleira', asset: { kind: 'prop', variant: 'acerola' }, defaultScale: 1.05, footprintRadius: 0.9, swatch: '#d81e28' },
   { id: 'prop:passionfruit-vine', category: 'fruits', label: 'Maracujazeiro', asset: { kind: 'prop', variant: 'passionfruit-vine' }, defaultScale: 1.05, footprintRadius: 1.1, swatch: '#f2c22e' },
-  { id: 'prop:berry-bush', category: 'fruits', label: 'Amora e Framboesa', asset: { kind: 'prop', variant: 'berry-bush' }, defaultScale: 1.1, footprintRadius: 0.85, swatch: '#4a3268' },
+  { id: 'prop:blackberry', category: 'fruits', label: 'Amoreira-Preta', asset: { kind: 'prop', variant: 'blackberry' }, defaultScale: 1.1, footprintRadius: 0.8, swatch: '#221428' },
+  { id: 'prop:raspberry', category: 'fruits', label: 'Framboeseira', asset: { kind: 'prop', variant: 'raspberry' }, defaultScale: 1.1, footprintRadius: 0.78, swatch: '#c81c42' },
+  { id: 'prop:blueberry', category: 'fruits', label: 'Mirtilo', asset: { kind: 'prop', variant: 'blueberry' }, defaultScale: 1.15, footprintRadius: 0.72, swatch: '#2d4278' },
   { id: 'prop:papaya-tree', category: 'fruits', label: 'Mamoeiro', asset: { kind: 'prop', variant: 'papaya-tree' }, defaultScale: 1.05, footprintRadius: 1.05, swatch: '#e88b2e' },
   { id: 'prop:dragonfruit-trellis', category: 'fruits', label: 'Pitaya em Tutor', asset: { kind: 'prop', variant: 'dragonfruit-trellis' }, defaultScale: 1.05, footprintRadius: 0.9, swatch: '#db3678' },
+  { id: 'prop:pomegranate', category: 'fruits', label: 'Romãzeira', asset: { kind: 'prop', variant: 'pomegranate' }, defaultScale: 1.0, footprintRadius: 1.05, swatch: '#c41e2a' },
+  { id: 'prop:avocado', category: 'fruits', label: 'Abacateiro', asset: { kind: 'prop', variant: 'avocado' }, defaultScale: 1.0, footprintRadius: 1.15, swatch: '#2d5824' },
+  { id: 'prop:persimmon', category: 'fruits', label: 'Caquizeiro', asset: { kind: 'prop', variant: 'persimmon' }, defaultScale: 1.0, footprintRadius: 1.1, swatch: '#e85e16' },
 
   // Ervas e Medicinais
   { id: 'prop:basil', category: 'herbs', label: 'Manjericão', asset: { kind: 'prop', variant: 'basil' }, defaultScale: 1.3, footprintRadius: 0.55, swatch: '#4b8e3a' },
   { id: 'prop:rosemary', category: 'herbs', label: 'Alecrim', asset: { kind: 'prop', variant: 'rosemary' }, defaultScale: 1.25, footprintRadius: 0.58, swatch: '#567c52' },
   { id: 'prop:mint', category: 'herbs', label: 'Hortelã', asset: { kind: 'prop', variant: 'mint' }, defaultScale: 1.3, footprintRadius: 0.55, swatch: '#42985c' },
+  { id: 'prop:parsley', category: 'herbs', label: 'Salsinha', asset: { kind: 'prop', variant: 'parsley' }, defaultScale: 1.3, footprintRadius: 0.5, swatch: '#3b8c2c' },
+  { id: 'prop:coriander', category: 'herbs', label: 'Coentro', asset: { kind: 'prop', variant: 'coriander' }, defaultScale: 1.3, footprintRadius: 0.5, swatch: '#489634' },
   { id: 'prop:lavender', category: 'herbs', label: 'Lavanda', asset: { kind: 'prop', variant: 'lavender' }, defaultScale: 1.25, footprintRadius: 0.6, swatch: '#8b68cc' },
-  { id: 'prop:chamomile-calendula', category: 'herbs', label: 'Camomila e Calêndula', asset: { kind: 'prop', variant: 'chamomile-calendula' }, defaultScale: 1.25, footprintRadius: 0.58, swatch: '#f2b830' },
-  { id: 'prop:lemongrass-melissa', category: 'herbs', label: 'Capim-limão e Melissa', asset: { kind: 'prop', variant: 'lemongrass-melissa' }, defaultScale: 1.2, footprintRadius: 0.65, swatch: '#689e46' },
-  { id: 'prop:sage-bay', category: 'herbs', label: 'Sálvia e Louro', asset: { kind: 'prop', variant: 'sage-bay' }, defaultScale: 1.2, footprintRadius: 0.62, swatch: '#72947c' },
-  { id: 'prop:ginger-turmeric', category: 'herbs', label: 'Gengibre e Cúrcuma', asset: { kind: 'prop', variant: 'ginger-turmeric' }, defaultScale: 1.2, footprintRadius: 0.65, swatch: '#d69c42' },
+  { id: 'prop:chamomile', category: 'herbs', label: 'Camomila', asset: { kind: 'prop', variant: 'chamomile' }, defaultScale: 1.25, footprintRadius: 0.52, swatch: '#f2b824' },
+  { id: 'prop:calendula', category: 'herbs', label: 'Calêndula', asset: { kind: 'prop', variant: 'calendula' }, defaultScale: 1.25, footprintRadius: 0.52, swatch: '#f07814' },
+  { id: 'prop:lemongrass', category: 'herbs', label: 'Capim-Limão', asset: { kind: 'prop', variant: 'lemongrass' }, defaultScale: 1.15, footprintRadius: 0.62, swatch: '#4e8c32' },
+  { id: 'prop:melissa', category: 'herbs', label: 'Erva-Cidreira', asset: { kind: 'prop', variant: 'melissa' }, defaultScale: 1.25, footprintRadius: 0.54, swatch: '#468a2e' },
+  { id: 'prop:thyme', category: 'herbs', label: 'Tomilho', asset: { kind: 'prop', variant: 'thyme' }, defaultScale: 1.3, footprintRadius: 0.48, swatch: '#3e7442' },
+  { id: 'prop:oregano', category: 'herbs', label: 'Orégano', asset: { kind: 'prop', variant: 'oregano' }, defaultScale: 1.3, footprintRadius: 0.5, swatch: '#467e36' },
+  { id: 'prop:marjoram', category: 'herbs', label: 'Manjerona', asset: { kind: 'prop', variant: 'marjoram' }, defaultScale: 1.3, footprintRadius: 0.48, swatch: '#568452' },
+  { id: 'prop:sage', category: 'herbs', label: 'Sálvia', asset: { kind: 'prop', variant: 'sage' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#6c8c78' },
+  { id: 'prop:bay-laurel', category: 'herbs', label: 'Louro', asset: { kind: 'prop', variant: 'bay-laurel' }, defaultScale: 1.15, footprintRadius: 0.62, swatch: '#2b642c' },
+  { id: 'prop:ginger', category: 'herbs', label: 'Gengibre', asset: { kind: 'prop', variant: 'ginger' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#c89a56' },
+  { id: 'prop:turmeric', category: 'herbs', label: 'Cúrcuma', asset: { kind: 'prop', variant: 'turmeric' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#d87818' },
 ];
 
 export function clampMapCoordinate(value: number): number {
@@ -402,6 +447,7 @@ export function generateBiomePlacements(
       'prop:sunflower',
       'prop:hibiscus',
       'prop:bird-of-paradise',
+      'prop:heliconia',
       'prop:monstera',
       'prop:lily',
     ] as const;
@@ -413,7 +459,8 @@ export function generateBiomePlacements(
       'prop:daisy',
       'prop:orchid',
       'prop:bromeliad',
-      'prop:rosette-succulent',
+      'prop:echeveria',
+      'prop:aloe-vera',
       'prop:snake-plant',
       'prop:lavender',
       'prop:lawn',
@@ -428,29 +475,29 @@ export function generateBiomePlacements(
     const backRowPool = [
       'prop:corn-stalk',
       'prop:tomato-plant',
-      'prop:bean-trellis',
-      'prop:cucumber-zucchini',
-      'prop:okra-jilo',
+      'prop:green-bean',
+      'prop:cucumber',
+      'prop:okra',
       'prop:tomato-plant',
       'prop:corn-stalk',
     ] as const;
     const midRowPool = [
-      'prop:broccoli-cauliflower',
-      'prop:eggplant-pepper',
-      'prop:cassava-sweet-potato',
-      'prop:artichoke-asparagus',
-      'prop:leek-scallion',
-      'prop:broccoli-cauliflower',
-      'prop:eggplant-pepper',
+      'prop:broccoli',
+      'prop:cauliflower',
+      'prop:eggplant',
+      'prop:bell-pepper',
+      'prop:cassava',
+      'prop:artichoke',
+      'prop:zucchini',
     ] as const;
     const frontRowPool = [
-      'prop:leafy-greens',
-      'prop:root-vegetables',
-      'prop:leafy-salad-herbs',
+      'prop:lettuce',
+      'prop:carrot',
+      'prop:cabbage',
+      'prop:beetroot',
+      'prop:spinach',
       'prop:basil',
-      'prop:rosemary',
-      'prop:leafy-greens',
-      'prop:chamomile-calendula',
+      'prop:chamomile',
     ] as const;
     const rows = [backRowPool, midRowPool, frontRowPool] as const;
 
@@ -469,7 +516,7 @@ export function generateBiomePlacements(
     }
 
     // Companion aromatic herb corners flanking the beds
-    const cornerHerbs = ['prop:lavender', 'prop:mint', 'prop:sage-bay', 'prop:lemongrass-melissa'] as const;
+    const cornerHerbs = ['prop:lavender', 'prop:mint', 'prop:sage', 'prop:lemongrass'] as const;
     const cornerX = Math.min(plotRadius * 0.84, bedSpanX + 1.1);
     pushItem(cornerHerbs[0], -cornerX, -plotRadius * 0.22, 1.16);
     pushItem(cornerHerbs[1], cornerX, -plotRadius * 0.22, 1.16);
@@ -499,16 +546,19 @@ export function generateBiomePlacements(
       'prop:banana-plant',
       'prop:papaya-tree',
       'prop:passionfruit-vine',
-      'prop:dragonfruit-trellis',
-      'prop:berry-bush',
+      'prop:pomegranate',
+      'prop:blackberry',
+      'prop:cashew',
     ] as const;
     scatterRing(midFruits, scaleCount(7, 4), plotRadius * 0.14, plotRadius * 0.62, -Math.PI * 0.15, Math.PI * 1.30, [1.0, 1.18]);
 
     // Sunny foreground berries, melons, pineapples & groundcover
     const lowFruits = [
       'prop:strawberry-plant',
-      'prop:melon-vine',
+      'prop:watermelon',
+      'prop:melon',
       'prop:pineapple-plant',
+      'prop:blueberry',
       'prop:lawn',
       'prop:basil',
       'prop:mint',

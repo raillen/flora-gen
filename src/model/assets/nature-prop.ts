@@ -6,178 +6,42 @@ import {
   isRecord,
   isValidSeed,
 } from './contract';
-import type { AssetLod } from './contract';
-import { shrubArtStyles } from './vegetation-style';
-import type { ShrubArtStyle } from './vegetation-style';
+import {
+  FRUIT_PRESETS,
+  FRUIT_SUBTYPES,
+  HERB_PRESETS,
+  HERB_SUBTYPES,
+} from './nature-prop-catalog-fruits-herbs';
+import {
+  VEGETABLE_PRESETS,
+  VEGETABLE_SUBTYPES,
+} from './nature-prop-catalog-vegetables';
+import {
+  flowerVariants,
+  fruitVariants,
+  grassVariants,
+  herbVariants,
+  naturePropCategories,
+  naturePropStyles,
+  naturePropVariants,
+  vegetableVariants,
+  wildFloraVariants,
+} from './nature-prop-types';
+import type {
+  FlowerVariant,
+  GrassVariant,
+  NaturePropCategory,
+  NaturePropCategoryMeta,
+  NaturePropParameters,
+  NaturePropPresetMeta,
+  NaturePropRecipe,
+  NaturePropStyle,
+  NaturePropSubtypeOption,
+  NaturePropVariant,
+  WildFloraVariant,
+} from './nature-prop-types';
 
-export type PropMeshSlot = 'surface' | 'foliage' | 'petals' | 'soil';
-
-export const naturePropCategories = [
-  'flowers',
-  'grasses',
-  'wild-flora',
-  'vegetables',
-  'fruits',
-  'herbs',
-] as const;
-export type NaturePropCategory = typeof naturePropCategories[number];
-
-export const flowerVariants = [
-  'daisy',
-  'tulip',
-  'sunflower',
-  'rose',
-  'lily',
-  'orchid',
-  'hibiscus',
-  'bromeliad',
-  'bird-of-paradise',
-  'monstera',
-  'snake-plant',
-  'aloe-agave',
-  'rosette-succulent',
-  'ornamental-bamboo',
-] as const;
-export const grassVariants = ['lawn', 'meadow', 'dry-tuft', 'pampas', 'cattail'] as const;
-export const wildFloraVariants = [
-  'mushroom',
-  'fern',
-  'cactus',
-  'fallen-log',
-  'stump',
-  'water-lily',
-  'vine',
-  'fallen-branch',
-  'leaf-litter',
-] as const;
-export const vegetableVariants = [
-  'tomato-plant',
-  'corn-stalk',
-  'broccoli-cauliflower',
-  'eggplant-pepper',
-  'leafy-greens',
-  'root-vegetables',
-  'bean-trellis',
-  'cucumber-zucchini',
-  'okra-jilo',
-  'cassava-sweet-potato',
-  'leafy-salad-herbs',
-  'leek-scallion',
-  'artichoke-asparagus',
-] as const;
-export const fruitVariants = [
-  'grapevine',
-  'banana-plant',
-  'strawberry-plant',
-  'melon-vine',
-  'pineapple-plant',
-  'tropical-orchard',
-  'passionfruit-vine',
-  'berry-bush',
-  'papaya-tree',
-  'dragonfruit-trellis',
-  'pomegranate-avocado-persimmon',
-] as const;
-export const herbVariants = [
-  'basil',
-  'rosemary',
-  'mint',
-  'parsley-coriander',
-  'lavender',
-  'chamomile-calendula',
-  'lemongrass-melissa',
-  'thyme-oregano',
-  'sage-bay',
-  'ginger-turmeric',
-] as const;
-
-export const naturePropVariants = [
-  ...flowerVariants,
-  ...grassVariants,
-  ...wildFloraVariants,
-  ...vegetableVariants,
-  ...fruitVariants,
-  ...herbVariants,
-] as const;
-
-export type FlowerVariant = typeof flowerVariants[number];
-export type GrassVariant = typeof grassVariants[number];
-export type WildFloraVariant = typeof wildFloraVariants[number];
-export type VegetableVariant = typeof vegetableVariants[number];
-export type FruitVariant = typeof fruitVariants[number];
-export type HerbVariant = typeof herbVariants[number];
-export type NaturePropVariant = typeof naturePropVariants[number];
-
-export const naturePropStyles = shrubArtStyles;
-export type NaturePropStyle = ShrubArtStyle;
-
-export interface NaturePropSubtypeOption {
-  readonly id: string;
-  readonly label: string;
-  readonly subtitle: string;
-  readonly colors?: {
-    readonly primary: string;
-    readonly secondary: string;
-    readonly accent: string;
-  };
-}
-
-export interface NaturePropParameters {
-  variant: NaturePropVariant;
-  subType?: string;
-  width: number;
-  height: number;
-  depth: number;
-  irregularity: number;
-  formFactor: number;
-  accentFactor: number;
-  detailCount: number;
-  primaryColor: string;
-  secondaryColor: string;
-  accentColor: string;
-  surfaceRoughness: number;
-}
-
-export interface NaturePropRecipe {
-  generatorId: 'nature-prop';
-  generatorVersion: 1;
-  category: NaturePropCategory;
-  style: NaturePropStyle;
-  seed: string;
-  lod: AssetLod;
-  parameters: NaturePropParameters;
-}
-
-export interface NaturePropCategoryMeta {
-  readonly id: NaturePropCategory;
-  readonly label: string;
-  readonly pluralTitle: string;
-  readonly seedPrefix: string;
-  readonly defaultVariant: NaturePropVariant;
-  readonly variants: readonly NaturePropVariant[];
-  readonly fields: readonly [
-    key: 'width' | 'height' | 'depth' | 'irregularity' | 'formFactor' | 'accentFactor' | 'detailCount',
-    label: string,
-    min: number,
-    max: number,
-    step: number,
-    group: 'geometry' | 'detail',
-  ][];
-  readonly colorLabels: {
-    readonly primary: string;
-    readonly secondary: string;
-    readonly accent: string;
-  };
-}
-
-export interface NaturePropPresetMeta {
-  readonly variant: NaturePropVariant;
-  readonly category: NaturePropCategory;
-  readonly label: string;
-  readonly subtitle: string;
-  readonly seed: string;
-  readonly parameters: NaturePropParameters;
-}
+export * from './nature-prop-types';
 
 export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCategoryMeta> = {
   flowers: {
@@ -287,7 +151,7 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
     colorLabels: {
       primary: 'Fruto principal',
       secondary: 'Folhagem / ramos',
-      accent: 'Detalhes / flores / segundo fruto',
+      accent: 'Detalhes / flores / cálice',
     },
   },
   herbs: {
@@ -314,7 +178,7 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
   },
 };
 
-export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly NaturePropSubtypeOption[]>> = {
+const FLOWER_SUBTYPES: Record<FlowerVariant, readonly NaturePropSubtypeOption[]> = {
   daisy: [
     {
       id: 'shasta-classic',
@@ -329,9 +193,9 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#e45646', secondary: '#367028', accent: '#3d2216' },
     },
     {
-      id: 'chamomile-wild',
-      label: 'Camomila Silvestre',
-      subtitle: 'Ramagem aérea de folhagem rendilhada coroada por nuvem de florzinhas com domo mel',
+      id: 'oxeye-meadow-daisy',
+      label: 'Margarida-dos-Prados (Oxeye)',
+      subtitle: 'Ramagem aérea esguia coroada por nuvem de margaridas campestres com disco mel dourado',
       colors: { primary: '#faf5e8', secondary: '#457e30', accent: '#e8b214' },
     },
   ],
@@ -415,7 +279,6 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#e35c14', secondary: '#2f6626', accent: '#42190c' },
     },
   ],
-  // ---- Flores Tropicais, Folhagens Ornamentais e Suculentas (Grupo 4: 9 × 3 = 27 variedades) ----
   orchid: [
     {
       id: 'phalaenopsis-moth',
@@ -479,13 +342,27 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
   'bird-of-paradise': [
     {
       id: 'strelitzia-reginae',
-      label: 'Ave-do-Paraíso (Strelitzia)',
-      subtitle: 'Leque de folhas coriáceas eretas com espatas em bico e cristas laranja-fogo e seta azul-cobalto',
+      label: 'Ave-do-Paraíso Laranja (Reginae)',
+      subtitle: 'Leque de folhas coriáceas eretas com espatas em bico, cristas laranja-fogo e seta azul-cobalto',
       colors: { primary: '#ec6c14', secondary: '#2f6a3c', accent: '#284cd4' },
     },
     {
+      id: 'strelitzia-nicolai-white',
+      label: 'Ave-do-Paraíso Gigante Branca (Nicolai)',
+      subtitle: 'Touceira alta escultural com espatas escuras e cristas alvas sobre grandes folhas tropicais',
+      colors: { primary: '#f4efe4', secondary: '#2c6238', accent: '#364a84' },
+    },
+    {
+      id: 'mandela-gold-strelitzia',
+      label: 'Ave-do-Paraíso Ouro (Mandela’s Gold)',
+      subtitle: 'Variedade rara de sépalas amarelo-ouro luminoso contrastando com língua azul-safira',
+      colors: { primary: '#f2be1a', secondary: '#326e3e', accent: '#2448c8' },
+    },
+  ],
+  heliconia: [
+    {
       id: 'heliconia-rostrata',
-      label: 'Helicônia Rostrata (Bananeirinha)',
+      label: 'Helicônia Rostrata (Pendente)',
       subtitle: 'Folhagem tropical vigorosa com longos cachos pendentes em zigue-zague vermelho-escarlate e pontas ouro',
       colors: { primary: '#d6201c', secondary: '#32762a', accent: '#e8c422' },
     },
@@ -494,6 +371,12 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       label: 'Helicônia Bihai (Garra-de-Lagosta)',
       subtitle: 'Inflorescência ereta escultural de brácteas naviculares carmesim com borda verde-limão',
       colors: { primary: '#cc2824', secondary: '#307428', accent: '#78b434' },
+    },
+    {
+      id: 'heliconia-psittacorum',
+      label: 'Helicônia Papagaio (Psittacorum)',
+      subtitle: 'Hastes esbeltas coroadas por brácteas estreitas coral-alaranjado com ponta verde-esmeralda',
+      colors: { primary: '#ec5c22', secondary: '#367c2c', accent: '#328c38' },
     },
   ],
   monstera: [
@@ -536,7 +419,7 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#7ea48e', secondary: '#3e6250', accent: '#b8d4c2' },
     },
   ],
-  'aloe-agave': [
+  'aloe-vera': [
     {
       id: 'aloe-vera-medicinal',
       label: 'Babosa Medicinal (Aloe vera)',
@@ -544,25 +427,59 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#4e8a52', secondary: '#2f5c36', accent: '#e6b834' },
     },
     {
+      id: 'aloe-arborescens-coral',
+      label: 'Babosa Coral (Aloe arborescens)',
+      subtitle: 'Roseta vigorosa de folhas recurvadas coroada por espiga floral cilíndrica laranja-coral',
+      colors: { primary: '#48844c', secondary: '#2c5832', accent: '#e85224' },
+    },
+    {
+      id: 'aloe-variegata-tiger',
+      label: 'Babosa-Tigre (Aloe variegata)',
+      subtitle: 'Roseta compacta escultural de folhas grossas em V listradas de branco-prateado',
+      colors: { primary: '#386e42', secondary: '#234a2c', accent: '#dfe8d6' },
+    },
+  ],
+  agave: [
+    {
       id: 'agave-americana-blue',
-      label: 'Agave Azul Escultural',
+      label: 'Agave Azul Escultural (Americana)',
       subtitle: 'Grande roseta arquitetônica azul-aço de folhas largas côncavas, espinhos laterais e ponta terminal',
       colors: { primary: '#4c808e', secondary: '#2d525e', accent: '#4e3424' },
     },
     {
       id: 'agave-attenuata-swan',
-      label: 'Agave Pescoço-de-Cisne',
+      label: 'Agave Pescoço-de-Cisne (Attenuata)',
       subtitle: 'Roseta suave sem espinhos em verde-menta prateado sobre caule curto com folhas amplas arqueadas',
       colors: { primary: '#6ca282', secondary: '#467058', accent: '#b4d2b8' },
     },
+    {
+      id: 'agave-victoriae-compact',
+      label: 'Agave Rainha-Vitória Compacta',
+      subtitle: 'Esfera geométrica fechada de folhas rígidas verde-escuro com quilhas brancas e espinho escuro',
+      colors: { primary: '#356a54', secondary: '#21483a', accent: '#edeae0' },
+    },
   ],
-  'rosette-succulent': [
+  echeveria: [
     {
       id: 'echeveria-elegans',
-      label: 'Echeveria (Rosa-de-Pedra)',
+      label: 'Echeveria Elegans (Rosa-de-Pedra)',
       subtitle: 'Roseta geométrica em espiral de Fibonacci de pétalas carnudas verde-azulado com pontas coradas',
       colors: { primary: '#6ea494', secondary: '#3c6c60', accent: '#d85c78' },
     },
+    {
+      id: 'echeveria-perle-violet',
+      label: 'Echeveria Perle von Nürnberg',
+      subtitle: 'Roseta aberta em lilás-pérola prateado com margens rosadas e haste floral arqueada',
+      colors: { primary: '#8e6c8e', secondary: '#563c58', accent: '#e07a9c' },
+    },
+    {
+      id: 'echeveria-black-prince',
+      label: 'Echeveria Príncipe-Negro',
+      subtitle: 'Roseta pontiaguda dramática castanho-vinho quase negro com coração verde-oliva',
+      colors: { primary: '#462a34', secondary: '#2c1820', accent: '#628a46' },
+    },
+  ],
+  sempervivum: [
     {
       id: 'sempervivum-ruby-cluster',
       label: 'Sempervivum Rubi em Colônia',
@@ -570,10 +487,36 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#5c844c', secondary: '#3b5832', accent: '#9e2644' },
     },
     {
-      id: 'sedum-burrito-arrangement',
-      label: 'Arranjo Echeveria & Sedum',
-      subtitle: 'Composição harmoniosa de rosetas azuladas, folhas pendentes em gota e hastes florais corais',
-      colors: { primary: '#66a07e', secondary: '#45765c', accent: '#e26a48' },
+      id: 'sempervivum-cobweb',
+      label: 'Sempervivum Teia-de-Aranha (Arachnoideum)',
+      subtitle: 'Colônia densa de mini-rosetas compactas com ápices prateados claros em almofada',
+      colors: { primary: '#527e4e', secondary: '#365636', accent: '#e8ebe4' },
+    },
+    {
+      id: 'sempervivum-emerald',
+      label: 'Sempervivum Esmeralda',
+      subtitle: 'Roseta vigorosa verde-maçã rodeada por anel fértil de brotos laterais simétricos',
+      colors: { primary: '#4e8a3c', secondary: '#305c26', accent: '#8ec452' },
+    },
+  ],
+  sedum: [
+    {
+      id: 'sedum-burrito-blue',
+      label: 'Sedum Burrito (Dedo-de-Moça)',
+      subtitle: 'Touceira pendente de hastes carnudas revestidas por dezenas de folhinhas gordinhas azul-glaucas',
+      colors: { primary: '#6ca898', secondary: '#457668', accent: '#a8d4c6' },
+    },
+    {
+      id: 'sedum-morganianum-lime',
+      label: 'Sedum Cauda-de-Burro (Verde-Lima)',
+      subtitle: 'Cordões longos cascateantes cobertos por folhas pontiagudas verde-lima e brotos florais corais',
+      colors: { primary: '#7cb468', secondary: '#4e7e42', accent: '#e46c52' },
+    },
+    {
+      id: 'sedum-rubrotinctum-ruby',
+      label: 'Sedum Aurora (Pontas Rubras)',
+      subtitle: 'Ramos suculentos eretos e arqueados de folhas em grão verde-jade com pontas vermelho-rubi',
+      colors: { primary: '#5a9448', secondary: '#3c6832', accent: '#c82c38' },
     },
   ],
   'ornamental-bamboo': [
@@ -596,6 +539,9 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#322622', secondary: '#367426', accent: '#b8a888' },
     },
   ],
+};
+
+const GRASS_SUBTYPES: Record<GrassVariant, readonly NaturePropSubtypeOption[]> = {
   lawn: [
     {
       id: 'esmeralda-turf',
@@ -690,12 +636,35 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#6b7d34', secondary: '#454e22', accent: '#5a2e18' },
     },
     {
-      id: 'marsh-rush-papyrus',
-      label: 'Junco-de-Brejo / Papiro (Cyperus)',
-      subtitle: 'Hastes cilíndricas arqueadas de brejo coroadas por guarda-chuvas estrelados de brácteas',
-      colors: { primary: '#3b7c32', secondary: '#224c1c', accent: '#9e6a32' },
+      id: 'narrowleaf-cattail',
+      label: 'Taboa Folha-Fina (Typha angustifolia)',
+      subtitle: 'Hastes mais altas e esbeltas com espigas canela estreitas separadas do ápice de pólen',
+      colors: { primary: '#3d7434', secondary: '#24481e', accent: '#623218' },
     },
   ],
+  papyrus: [
+    {
+      id: 'marsh-rush-papyrus',
+      label: 'Papiro-Guarda-Chuva (Cyperus)',
+      subtitle: 'Hastes triangulares arqueadas de brejo coroadas por guarda-chuvas estrelados de brácteas',
+      colors: { primary: '#3b7c32', secondary: '#224c1c', accent: '#9e6a32' },
+    },
+    {
+      id: 'egyptian-giant-papyrus',
+      label: 'Papiro Gigante do Nilo (C. papyrus)',
+      subtitle: 'Colmos altos robustos encimados por grandes pompons filamentosos verde-esmeralda e ouro',
+      colors: { primary: '#36782e', secondary: '#20461a', accent: '#b88c38' },
+    },
+    {
+      id: 'dwarf-umbrella-papyrus',
+      label: 'Mini-Papiro de Lago (Gracilis)',
+      subtitle: 'Touceira compacta densa com dezenas de hastes finas e coroas delicadas em estrela',
+      colors: { primary: '#468838', secondary: '#285420', accent: '#8e622c' },
+    },
+  ],
+};
+
+const WILD_FLORA_SUBTYPES: Partial<Record<WildFloraVariant, readonly NaturePropSubtypeOption[]>> = {
   mushroom: [
     {
       id: 'amanita',
@@ -759,12 +728,6 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       subtitle: 'Candelabro de múltiplas colunas arqueadas saindo da mesma base lenhosa',
       colors: { primary: '#3d7444', secondary: '#244b2b', accent: '#f5ead6' },
     },
-    {
-      id: 'agave-succulent',
-      label: 'Agave / Suculenta',
-      subtitle: 'Roseta arquitetônica de folhas carnudas azul-esverdeadas com espinhos marginais',
-      colors: { primary: '#4b8676', secondary: '#2c594e', accent: '#c9a66b' },
-    },
   ],
   'fallen-log': [
     {
@@ -808,22 +771,50 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
   ],
   'water-lily': [
     {
-      id: 'victoria',
+      id: 'nymphaea-classic',
+      label: 'Nenúfar Clássico Branco',
+      subtitle: 'Folhas flutuantes recortadas em V sem sobreposição com flores em estrela branco-rosada',
+      colors: { primary: '#397830', secondary: '#23501c', accent: '#f6d8e4' },
+    },
+    {
+      id: 'nymphaea-rose',
+      label: 'Nenúfar Rosa-Rubi',
+      subtitle: 'Tapete de folhas arredondadas com flores estreladas rosa-intenso e estames dourados',
+      colors: { primary: '#36742e', secondary: '#204c1a', accent: '#e45288' },
+    },
+    {
+      id: 'nymphaea-blue',
+      label: 'Nenúfar Azul-do-Nilo',
+      subtitle: 'Folhas flutuantes brilhantes acompanhadas por flores erguidas azul-lavanda luminosas',
+      colors: { primary: '#387634', secondary: '#224c22', accent: '#6882e4' },
+    },
+  ],
+  'victoria-regia': [
+    {
+      id: 'victoria-amazonica',
       label: 'Vitória-Régia Amazônica',
-      subtitle: 'Discos flutuantes com nervuras radiais, borda vertical elevada e flor multicamadas',
+      subtitle: 'Grandes discos flutuantes de borda vertical elevada, verso rubro e flor branca-rosada',
       colors: { primary: '#3d7d34', secondary: '#6b2f35', accent: '#f4c9d8' },
     },
     {
-      id: 'lotus',
-      label: 'Lótus Sagrado (Nelumbo)',
-      subtitle: 'Folhas peltadas côncavas com flor elevada em taça de pétalas arredondadas',
+      id: 'victoria-cruziana',
+      label: 'Vitória-Régia do Pantanal (Cruziana)',
+      subtitle: 'Discos de borda ainda mais alta verde-esmeralda com flores multicamadas creme-marfim',
+      colors: { primary: '#428436', secondary: '#5e3c2e', accent: '#f8f0dc' },
+    },
+  ],
+  lotus: [
+    {
+      id: 'nelumbo-pink',
+      label: 'Lótus Sagrado Rosa (Nelumbo)',
+      subtitle: 'Folhas peltadas côncavas erguidas sobre a água e flor em taça de pétalas rosa-suave',
       colors: { primary: '#45824b', secondary: '#2b5932', accent: '#f07aa6' },
     },
     {
-      id: 'nymphaea',
-      label: 'Nenúfar Clássico',
-      subtitle: 'Folhas flutuantes recortadas em V sem sobreposição com flores em estrela côncava',
-      colors: { primary: '#397830', secondary: '#23501c', accent: '#f6d8e4' },
+      id: 'nelumbo-white',
+      label: 'Lótus Branco Imperial',
+      subtitle: 'Folhagem glauco-aveludada sustentando flores esculpidas branco-pérola com receptáculo ouro',
+      colors: { primary: '#48864e', secondary: '#2d5c36', accent: '#f8f4ec' },
     },
   ],
   vine: [
@@ -847,8 +838,8 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
     },
     {
       id: 'monstera-philodendron',
-      label: 'Costela-de-Adão / Filodendro',
-      subtitle: 'Trepadeira tropical robusta com raízes aéreas e grandes folhas fenestradas',
+      label: 'Filodendro Trepador',
+      subtitle: 'Trepadeira tropical robusta com raízes aéreas e grandes folhas fenestradas em cortina',
       colors: { primary: '#2d6e36', secondary: '#466434', accent: '#75a84c' },
     },
     {
@@ -922,702 +913,27 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
       colors: { primary: '#9e5828', secondary: '#5c3c22', accent: '#c9883c' },
     },
   ],
-  basil: [
-    {
-      id: 'sweet-genovese',
-      label: 'Genovês Clássico',
-      subtitle: 'Folhas largas e profundamente côncavas verde-esmeralda acetinado com espigas brancas',
-      colors: { primary: '#34832c', secondary: '#4d7c30', accent: '#f4f0e4' },
-    },
-    {
-      id: 'purple-basil',
-      label: 'Manjericão Roxo (Opal)',
-      subtitle: 'Folhagem vinho-púrpura acetinada com nervuras profundas e flores lilás-rosadas',
-      colors: { primary: '#56214c', secondary: '#3e1a36', accent: '#e49ec8' },
-    },
-    {
-      id: 'thai-basil',
-      label: 'Manjericão Tailandês',
-      subtitle: 'Folhas lanceoladas pontiagudas, caules arroxados e inflorescências magenta compactas',
-      colors: { primary: '#2f7a32', secondary: '#5e2c52', accent: '#b83c82' },
-    },
-  ],
-  rosemary: [
-    {
-      id: 'upright-tuscan',
-      label: 'Toscano Ereto',
-      subtitle: 'Subarbusto lenhoso ereto com ramos densos de agulhas verde-oliva e verso prateado',
-      colors: { primary: '#3d6b42', secondary: '#6e523a', accent: '#9bb2d8' },
-    },
-    {
-      id: 'prostrate-trailing',
-      label: 'Alecrim Pendente',
-      subtitle: 'Ramos arqueados e cascateantes ideais para muretas e vasos suspensos',
-      colors: { primary: '#457249', secondary: '#745940', accent: '#8da8d4' },
-    },
-    {
-      id: 'flowering-blue',
-      label: 'Alecrim em Floração Azul',
-      subtitle: 'Hastes aromáticas repletas de pequenas flores bilabiadas azul-violeta',
-      colors: { primary: '#3a6640', secondary: '#694e38', accent: '#6d8ee0' },
-    },
-  ],
-  mint: [
-    {
-      id: 'spearmint',
-      label: 'Hortelã Comum (Spearmint)',
-      subtitle: 'Folhas verde-vivo fortemente serrilhadas e nervuradas com estolões rasteiros',
-      colors: { primary: '#3c9038', secondary: '#4a763a', accent: '#d8c2ea' },
-    },
-    {
-      id: 'peppermint-dark',
-      label: 'Hortelã-Pimenta',
-      subtitle: 'Folhas verde-escuro com caules arroxeados e espigas lilás aromáticas',
-      colors: { primary: '#2c6c34', secondary: '#5c3148', accent: '#c9a6e8' },
-    },
-    {
-      id: 'chocolate-mint',
-      label: 'Hortelã-Chocolate',
-      subtitle: 'Folhagem verde-bronze com bordas e hastes marrom-avermelhadas e flores creme-lilás',
-      colors: { primary: '#3d6336', secondary: '#5a3228', accent: '#dfc8e8' },
-    },
-  ],
-  'parsley-coriander': [
-    {
-      id: 'flat-leaf-parsley',
-      label: 'Salsinha Lisa (Italiana)',
-      subtitle: 'Roseta de pecíolos longos com folíolos tripartidos profundamente recortados',
-      colors: { primary: '#3b8c2c', secondary: '#5b8f38', accent: '#a4cc52' },
-    },
-    {
-      id: 'curly-parsley',
-      label: 'Salsinha Crespa',
-      subtitle: 'Tufos densos de folíolos intensamente franzidos e encaracolados em camadas',
-      colors: { primary: '#368a28', secondary: '#558734', accent: '#82be40' },
-    },
-    {
-      id: 'coriander-cilantro',
-      label: 'Coentro com Umbelas',
-      subtitle: 'Folhas basais recortadas em leque, topo rendilhado e umbelas delicadas de flores brancas',
-      colors: { primary: '#449436', secondary: '#629442', accent: '#f7f5ee' },
-    },
-  ],
-  lavender: [
-    {
-      id: 'english-lavender',
-      label: 'Lavanda Inglesa (Angustifolia)',
-      subtitle: 'Moita verde-prateada compacta coroada por dezenas de espigas aromáticas violeta',
-      colors: { primary: '#6f8b76', secondary: '#6c5a48', accent: '#7c52c8' },
-    },
-    {
-      id: 'french-topped',
-      label: 'Lavanda Francesa (Stoechas)',
-      subtitle: 'Espigas espessas roxo-profundo encimadas por brácteas apicais magenta erguidas',
-      colors: { primary: '#6a8772', secondary: '#685544', accent: '#9e3cb4' },
-    },
-    {
-      id: 'white-lavender',
-      label: 'Lavanda Branca (Alba)',
-      subtitle: 'Folhagem linear prateada contrastando com hastes florais branco-marfim luminosas',
-      colors: { primary: '#75917d', secondary: '#6f5d4b', accent: '#f4f0e8' },
-    },
-  ],
-  // ---- Ervas Medicinais, Chás e Especiarias (Grupo 6: 5 × 3 = 15 variedades) ----
-  'chamomile-calendula': [
-    {
-      id: 'medicinal-duo',
-      label: 'Duo Camomila e Calêndula',
-      subtitle: 'Camomila aérea de folhagem rendilhada ao lado de calêndulas medicinais alaranjadas dobradas',
-      colors: { primary: '#458432', secondary: '#3b6e28', accent: '#f08618' },
-    },
-    {
-      id: 'german-chamomile',
-      label: 'Camomila Alemã (Matricaria)',
-      subtitle: 'Moita delicada de folhas finamente pinadas coroada por nuvem de florzinhas brancas de miolo cônico',
-      colors: { primary: '#4a8a36', secondary: '#42762c', accent: '#faf4e6' },
-    },
-    {
-      id: 'pot-calendula',
-      label: 'Calêndula Medicinal (Officinalis)',
-      subtitle: 'Hastes frondosas de folhas espatuladas com grandes capítulos multicamadas laranja-açafrão e ouro',
-      colors: { primary: '#3d7c2e', secondary: '#386a26', accent: '#eb7814' },
-    },
-  ],
-  'lemongrass-melissa': [
-    {
-      id: 'tea-garden-duo',
-      label: 'Capim-Limão e Erva-Cidreira',
-      subtitle: 'Touceira vigorosa de capim-limão com colmos bulbosos ao lado da moita folhosa de melissa',
-      colors: { primary: '#4e8c32', secondary: '#8fa862', accent: '#d8e0a4' },
-    },
-    {
-      id: 'citronella-lemongrass',
-      label: 'Capim-Santo / Capim-Limão',
-      subtitle: 'Bainhas basais encorpadas creme-esverdeadas abrindo em fonte densa de longas fitas arqueadas',
-      colors: { primary: '#569034', secondary: '#a4b472', accent: '#c8d67a' },
-    },
-    {
-      id: 'lemon-balm-melissa',
-      label: 'Erva-Cidreira Verdadeira (Melissa)',
-      subtitle: 'Moita cheia de folhas cordadas profundamente nervuradas e crenuladas com pequenas flores brancas',
-      colors: { primary: '#428e34', secondary: '#4d7c36', accent: '#f4f0e2' },
-    },
-  ],
-  'thyme-oregano': [
-    {
-      id: 'garden-thyme',
-      label: 'Tomilho-Limão e Comum',
-      subtitle: 'Subarbusto lenhoso rasteiro coberto por dezenas de raminhos de folhas miúdas e florzinhas lilás',
-      colors: { primary: '#3e7442', secondary: '#6b4e38', accent: '#d6a4e2' },
-    },
-    {
-      id: 'mediterranean-oregano',
-      label: 'Orégano Mediterrâneo',
-      subtitle: 'Ramos arqueados de folhas ovais aveludadas coroados por cachos de brácteas rosadas e flores claras',
-      colors: { primary: '#427c38', secondary: '#5c4c38', accent: '#dba0c8' },
-    },
-    {
-      id: 'sweet-marjoram',
-      label: 'Manjerona Doce',
-      subtitle: 'Touceira compacta verde-acinzentada aromática com nós fechados de brácteas redondas e flores creme',
-      colors: { primary: '#568858', secondary: '#68543e', accent: '#f0ece0' },
-    },
-  ],
-  'sage-bay': [
-    {
-      id: 'sage-bay-duo',
-      label: 'Duo Sálvia Prateada e Louro',
-      subtitle: 'Moita aveludada verde-prateada de sálvia ao lado de ramos lenhosos eretos de louro brilhante',
-      colors: { primary: '#6c8c78', secondary: '#5e4632', accent: '#7c5ec8' },
-    },
-    {
-      id: 'silver-sage',
-      label: 'Sálvia Comum (Salvia officinalis)',
-      subtitle: 'Folhas oblongas rugosas aveludadas verde-prateadas com espigas verticiladas de flores azul-violeta',
-      colors: { primary: '#72947e', secondary: '#685442', accent: '#7458cc' },
-    },
-    {
-      id: 'bay-laurel',
-      label: 'Louro Aromático (Laurus nobilis)',
-      subtitle: 'Arvoreta compacta de ramos castanho-avermelhados, folhas elípticas coriáceas onduladas e bagas',
-      colors: { primary: '#2b642c', secondary: '#593d2c', accent: '#d8c456' },
-    },
-  ],
-  'ginger-turmeric': [
-    {
-      id: 'spice-rhizome-duo',
-      label: 'Gengibre e Cúrcuma com Rizomas',
-      subtitle: 'Hastes tropicais lanceoladas, espigas florais esculturais e rizomas dourado-ocre expostos na base',
-      colors: { primary: '#3a7e2e', secondary: '#c89a56', accent: '#dc4a78' },
-    },
-    {
-      id: 'fresh-ginger',
-      label: 'Gengibre (Zingiber officinale)',
-      subtitle: 'Canas folhosas em leque dístico com rizomas ramificados bege-dourados e inflorescência em pinha rubi',
-      colors: { primary: '#3e8430', secondary: '#cfa664', accent: '#c82632' },
-    },
-    {
-      id: 'golden-turmeric',
-      label: 'Cúrcuma / Açafrão-da-Terra',
-      subtitle: 'Folhas largas plissadas emergindo de rizomas alaranjado-açafrão com espiga floral rosa-lótus e creme',
-      colors: { primary: '#367a2c', secondary: '#d87618', accent: '#e6649c' },
-    },
-  ],
-  // ---- Verduras e Legumes (7 × 3 = 21 variedades hortícolas) ----
-  'tomato-plant': [
-    {
-      id: 'heirloom-red',
-      label: 'Tomate Caqui Clássico',
-      subtitle: 'Pé tutorado com cachos abundantes de tomates vermelhos costelados e flores amarelas',
-      colors: { primary: '#d9261c', secondary: '#367424', accent: '#f4d232' },
-    },
-    {
-      id: 'cherry-vine-clusters',
-      label: 'Tomate-Cereja em Cachos',
-      subtitle: 'Cachos pendentes densos de dezenas de tomates-cereja rubi brilhantes em galhos longos',
-      colors: { primary: '#e22c20', secondary: '#3c7e28', accent: '#f7da46' },
-    },
-    {
-      id: 'golden-beefsteak',
-      label: 'Tomate-Coração Dourado',
-      subtitle: 'Frutos grandes dourado-âmbar fortemente lobados com ombros esverdeados e copa cheia',
-      colors: { primary: '#eb9c1e', secondary: '#346e26', accent: '#f6d638' },
-    },
-  ],
-  'corn-stalk': [
-    {
-      id: 'sweet-golden-corn',
-      label: 'Milho-Doce Dourado',
-      subtitle: 'Colmos articulados com espigas douradas expostas em palha aberta, cabelo de milho e pendão',
-      colors: { primary: '#f0be22', secondary: '#45842a', accent: '#d9b466' },
-    },
-    {
-      id: 'purple-heirloom-corn',
-      label: 'Milho Roxo Crioulo (Maíz Morado)',
-      subtitle: 'Espigas andinas de grãos roxo-vinho acetinados em palha levemente arroxeadas e pendão ocre',
-      colors: { primary: '#5a1e4a', secondary: '#40762c', accent: '#c99668' },
-    },
-    {
-      id: 'baby-sweet-corn',
-      label: 'Milho-Verde de Colheita Jovem',
-      subtitle: 'Touceira mais compacta e frondosa com múltiplas espigas amarelo-creme tenras e seda clara',
-      colors: { primary: '#f2d964', secondary: '#4e9430', accent: '#e5cc88' },
-    },
-  ],
-  'broccoli-cauliflower': [
-    {
-      id: 'broccoli-cauliflower-duo',
-      label: 'Brócolis e Couve-Flor',
-      subtitle: 'Dupla hortícola de brócolis verde-escuro e couve-flor marfim envoltos em folhas arredondadas',
-      colors: { primary: '#2b6c26', secondary: '#3a7b4a', accent: '#f0e7cf' },
-    },
-    {
-      id: 'romanesco-fractal',
-      label: 'Brócolis Romanesco Fractal',
-      subtitle: 'Cabeças geométricas em espirais cônicas verde-limão de Fibonacci sobre folhas verde-azuladas',
-      colors: { primary: '#6ea832', secondary: '#397646', accent: '#90c248' },
-    },
-    {
-      id: 'purple-cauliflower-duo',
-      label: 'Couve-Flor Roxa e Brócolis',
-      subtitle: 'Dupla ornamental de couve-flor lilás-violeta aveludada ao lado de brócolis verde-esmeralda',
-      colors: { primary: '#2d6e2c', secondary: '#3d7450', accent: '#7a468c' },
-    },
-  ],
-  'eggplant-pepper': [
-    {
-      id: 'eggplant-bell-duo',
-      label: 'Berinjela e Pimentão Vermelho',
-      subtitle: 'Berinjelas roxas piriformes brilhantes ao lado de pimentões quadrados vermelhos e amarelos',
-      colors: { primary: '#441652', secondary: '#367226', accent: '#d8261e' },
-    },
-    {
-      id: 'tricolor-bell-peppers',
-      label: 'Pimentões Tricolor (Semáforo)',
-      subtitle: 'Dois pés carregados de pimentões quadrados de 4 gomos em vermelho, amarelo-ouro e laranja',
-      colors: { primary: '#e67818', secondary: '#3a7828', accent: '#d8241e' },
-    },
-    {
-      id: 'japanese-striped-eggplant',
-      label: 'Berinjela Japonesa e Pimentão Verde',
-      subtitle: 'Berinjelas alongadas magenta-listradas e pimentões verde-esmeralda e amarelos em arbustos cheios',
-      colors: { primary: '#6e2268', secondary: '#326c24', accent: '#428e28' },
-    },
-  ],
-  'leafy-greens': [
-    {
-      id: 'garden-salad-trio',
-      label: 'Alface, Repolho Roxo e Couve',
-      subtitle: 'Trio clássico de alface crespa, repolho roxo envolvido em folhas largas e couve-manteiga',
-      colors: { primary: '#6c2a6a', secondary: '#68ac34', accent: '#2e6a3c' },
-    },
-    {
-      id: 'lollo-rosso-lettuce',
-      label: 'Alface Lollo Rosso e Repolho Verde',
-      subtitle: 'Roseta ondulada bordô nas bordas, repolho verde-claro acetinado e couve crespa macia',
-      colors: { primary: '#7ca85a', secondary: '#8e3848', accent: '#3d7c3e' },
-    },
-    {
-      id: 'tuscan-kale-chard',
-      label: 'Couve Toscana e Acelga Arco-Íris',
-      subtitle: 'Moita vigorosa de couve-cavalo azulada, acelga de talos rubi/dourados e alface manteiga',
-      colors: { primary: '#2d5c4e', secondary: '#5da038', accent: '#c92e46' },
-    },
-  ],
-  'root-vegetables': [
-    {
-      id: 'harvest-root-mix',
-      label: 'Colheita Mista de Raízes e Bulbos',
-      subtitle: 'Cenouras com rama plumosa, beterraba, rabanetes, batatas douradas, cebola cobre e alho',
-      colors: { primary: '#e86818', secondary: '#3c8228', accent: '#9e1c44' },
-    },
-    {
-      id: 'rainbow-carrots-beets',
-      label: 'Cenouras Arco-Íris e Beterraba Ouro',
-      subtitle: 'Feixe colorido de cenouras laranja, roxas e amarelas com beterrabas dourada e rubi',
-      colors: { primary: '#e86b1a', secondary: '#3d862a', accent: '#e09a1e' },
-    },
-    {
-      id: 'allium-onion-garlic',
-      label: 'Cebolas Roxas, Amarelas e Alhos',
-      subtitle: 'Arranjo aromático de cebolas roxa e dourada com brotos tubulares e cabeças de alho esculpidas',
-      colors: { primary: '#c87e32', secondary: '#448832', accent: '#7e2652' },
-    },
-  ],
-  'bean-trellis': [
-    {
-      id: 'green-pole-beans',
-      label: 'Feijão-de-Vagem Verde',
-      subtitle: 'Tipi de bambu com amarras, trepadeira em espiral, gavinhas e cachos abundantes de vagens verdes',
-      colors: { primary: '#4ea232', secondary: '#337224', accent: '#f6f2f8' },
-    },
-    {
-      id: 'sugar-snap-peas',
-      label: 'Ervilha-Torta (Sugar Snap)',
-      subtitle: 'Trepadeira delicada de folhas arredondadas, flores brancas e vagens gorduchas com grãos marcados',
-      colors: { primary: '#6cb83c', secondary: '#3f8430', accent: '#fbf8f2' },
-    },
-    {
-      id: 'purple-wax-beans',
-      label: 'Vagem Roxa e Amarela (Wax)',
-      subtitle: 'Contraste vibrante de vagens roxo-aveludadas e amarelo-manteiga com flores lilás no bambuzal',
-      colors: { primary: '#6a266e', secondary: '#367028', accent: '#d4a6e8' },
-    },
-  ],
-  'cucumber-zucchini': [
-    {
-      id: 'cucumber-zucchini-duo',
-      label: 'Pepino Japonês e Abobrinha Italiana',
-      subtitle: 'Trepadeira em treliça de bambu com pepinos espinhosos ao lado de moita de abobrinha verde-esmeralda com flores amarelas',
-      colors: { primary: '#2d6e28', secondary: '#3c7a2a', accent: '#f2b81e' },
-    },
-    {
-      id: 'trellis-cucumber',
-      label: 'Pepineiro em Treliça (Caipira & Japonês)',
-      subtitle: 'Ramas com folhas palmadas, gavinhas espiraladas, flores trombeta douradas e pepinos pendentes com gomos',
-      colors: { primary: '#387e2c', secondary: '#387428', accent: '#f5c024' },
-    },
-    {
-      id: 'bush-zucchini',
-      label: 'Abobrinha Italiana e Dourada (Moita)',
-      subtitle: 'Roseta aberta de folhas grandes recortadas com abobrinhas cilíndricas verde-esmeralda e amarelo-ouro',
-      colors: { primary: '#235e28', secondary: '#367028', accent: '#f0b61c' },
-    },
-  ],
-  'okra-jilo': [
-    {
-      id: 'okra-jilo-duo',
-      label: 'Quiabeiro e Pé de Jiló',
-      subtitle: 'Hastes eretas de quiabo com frutos pentagonais e flores creme-vinho ao lado de arbusto carregado de jilós verdes e maduros',
-      colors: { primary: '#4e8a2c', secondary: '#387226', accent: '#efe0a8' },
-    },
-    {
-      id: 'crimson-spineless-okra',
-      label: 'Quiabo Roxo (Burgundy) e Santa Cruz',
-      subtitle: 'Pés vigorosos de quiabo com folhas 5-lobadas, flores estilo hibisco com miolo vinho e vagens prismáticas eretas',
-      colors: { primary: '#7a2236', secondary: '#3d742a', accent: '#f2e2b0' },
-    },
-    {
-      id: 'scarlet-jilo-bush',
-      label: 'Jiloeiro Verde e Escarlate (Morro Grande)',
-      subtitle: 'Arbusto ramificado de Solanum aethiopicum com frutos gota estriados verde-brilhante e laranja-escarlate sob cálices estrelados',
-      colors: { primary: '#4a8e28', secondary: '#356e28', accent: '#e04a1e' },
-    },
-  ],
-  'cassava-sweet-potato': [
-    {
-      id: 'tuber-harvest-duo',
-      label: 'Mandioca (Aipim) e Batata-Doce',
-      subtitle: 'Manivas lenhosas nodosas com folhas 7-palmadas sobre raízes casca-marrom ao lado de ramas cordiformes e batatas-doces roxas',
-      colors: { primary: '#6d472c', secondary: '#3a7a2c', accent: '#982d5e' },
-    },
-    {
-      id: 'manioc-cassava',
-      label: 'Pé de Mandioca / Macaxeira',
-      subtitle: 'Hastes nodosas de maniva com pecíolos avermelhados, guarda-chuvas de folhas palmadas e feixe de raízes tuberosas',
-      colors: { primary: '#684428', secondary: '#347428', accent: '#b83c38' },
-    },
-    {
-      id: 'purple-sweet-potato',
-      label: 'Batata-Doce Roxa e Laranja (Beauregard)',
-      subtitle: 'Ramas rasteiras de folhas em formato de coração bronze-esmeralda sobre tubérculos fusiformes roxos e acobreados',
-      colors: { primary: '#8e2858', secondary: '#407e2c', accent: '#d66e2c' },
-    },
-  ],
-  'leafy-salad-herbs': [
-    {
-      id: 'salad-greens-trio',
-      label: 'Espinafre, Rúcula e Agrião',
-      subtitle: 'Trio de folhosas frescas: roseta crespa de espinafre, folhas recortadas de rúcula com flores creme e moita de agrião',
-      colors: { primary: '#26662c', secondary: '#388232', accent: '#f6f2dc' },
-    },
-    {
-      id: 'savoy-spinach',
-      label: 'Espinafre Savoy Crespo',
-      subtitle: 'Roseta compacta e suculenta de folhas verde-escuro bolhosas com pecíolos tenros e nervuras marcadas',
-      colors: { primary: '#205c26', secondary: '#32782c', accent: '#8cc252' },
-    },
-    {
-      id: 'wild-arugula-watercress',
-      label: 'Rúcula Selvagem e Agrião d’Água',
-      subtitle: 'Folhas pinatifidas serrilhadas de rúcula com hastes florais em cruz junto a ramos tenros de agrião de folhas redondas',
-      colors: { primary: '#2f722c', secondary: '#3e8834', accent: '#f8f4de' },
-    },
-  ],
-  'leek-scallion': [
-    {
-      id: 'allium-greens-duo',
-      label: 'Alho-Poró e Cebolinha Verde',
-      subtitle: 'Talos grossos branqueados de alho-poró em leque azul-esverdeado ao lado de touceira densa de cebolinha tubular florida',
-      colors: { primary: '#e9eadb', secondary: '#3e7d48', accent: '#b87cd8' },
-    },
-    {
-      id: 'giant-garden-leek',
-      label: 'Alho-Poró Gigante (Leque Azul-Glauco)',
-      subtitle: 'Três hastes robustas de colmo branco-pérola com radículas na base abrindo em folhas planas dobradas em V',
-      colors: { primary: '#ececdf', secondary: '#458056', accent: '#7aa874' },
-    },
-    {
-      id: 'bunching-scallions',
-      label: 'Cebolinha Verde e Chive Florido',
-      subtitle: 'Touceira vigorosa de folhas cilíndricas ocas verde-esmeralda com bulbos claros e pompons florais lilás',
-      colors: { primary: '#e6e8d8', secondary: '#368432', accent: '#c27ce0' },
-    },
-  ],
-  'artichoke-asparagus': [
-    {
-      id: 'gourmet-shoots-duo',
-      label: 'Alcachofra e Aspargos Frescos',
-      subtitle: 'Roseta prateada recortada de alcachofra com cabeças escamadas roxo-verde ao lado de lanças de aspargo e plumas delicadas',
-      colors: { primary: '#5e7e56', secondary: '#6c886c', accent: '#7e3c86' },
-    },
-    {
-      id: 'globe-artichoke',
-      label: 'Alcachofra Roxa e Verde (Cynara)',
-      subtitle: 'Grande planta arquitetônica de folhas pinatifidas prateadas e botões globosos de brácteas sobrepostas com penacho violeta',
-      colors: { primary: '#5a7a52', secondary: '#708c70', accent: '#88429e' },
-    },
-    {
-      id: 'spring-asparagus',
-      label: 'Aspargos Verdes e Roxos com Samambaia',
-      subtitle: 'Feixe natural de turiones tenros com escamas triangulares na ponta acompanhados por ramos plumosos de aspargo',
-      colors: { primary: '#488232', secondary: '#3c7a36', accent: '#6c2e68' },
-    },
-  ],
-  // ---- Frutas e Frutíferas (11 × 3 = 33 variedades frutíferas) ----
-  grapevine: [
-    {
-      id: 'concord-purple',
-      label: 'Uva Bordô / Cabernet',
-      subtitle: 'Parreira lenhosa retorcida em latada T carregada de cachos roxo-índigo com pruína acetinada',
-      colors: { primary: '#491d64', secondary: '#3b7828', accent: '#75a632' },
-    },
-    {
-      id: 'niagara-green',
-      label: 'Uva Verde Niágara / Moscato',
-      subtitle: 'Cachos cônicos luminosos verde-jade e dourado-mel sob copa frondosa de folhas palmadas',
-      colors: { primary: '#8ab836', secondary: '#387626', accent: '#c9d858' },
-    },
-    {
-      id: 'crimson-ruby-grape',
-      label: 'Uva Rubi Rosada de Outono',
-      subtitle: 'Cachos densos rubi-magenta com folhagem de vinhedo tocada por tons outonais cobre-ouro',
-      colors: { primary: '#9e244c', secondary: '#4d7624', accent: '#c86428' },
-    },
-  ],
-  'banana-plant': [
-    {
-      id: 'cavendish-yellow',
-      label: 'Banana Prata / Nanica Madura',
-      subtitle: 'Pseudocaule de bainhas fibrosas com broto lateral, pencas curvas douradas e mangará bordô',
-      colors: { primary: '#ebb822', secondary: '#3a7e28', accent: '#6e1b30' },
-    },
-    {
-      id: 'green-plantain',
-      label: 'Banana-da-Terra Verde',
-      subtitle: 'Porte vigoroso com grandes pencas alongadas verde-esmeralda em maturação e folhas rasgadas',
-      colors: { primary: '#6ba42e', secondary: '#347424', accent: '#5e1c2c' },
-    },
-    {
-      id: 'red-dacca-banana',
-      label: 'Banana-Maçã Vermelha (Red Dacca)',
-      subtitle: 'Variedade exótica com pencas bordô-carmim aveludadas, nervuras avermelhadas e mangará vinho',
-      colors: { primary: '#8e242a', secondary: '#366e28', accent: '#4d1222' },
-    },
-  ],
-  'strawberry-plant': [
-    {
-      id: 'red-albion',
-      label: 'Morango Vermelho Clássico',
-      subtitle: 'Morangos cônicos rubi com aquênios dourados em relevo, cálice estrelado, flores brancas e estolão',
-      colors: { primary: '#d61e26', secondary: '#377624', accent: '#f7f3e8' },
-    },
-    {
-      id: 'white-pineberry',
-      label: 'Morango Branco (Pineberry)',
-      subtitle: 'Frutos creme-marfim corados de rosa com sementes rubi contrastantes e folhagem serrilhada',
-      colors: { primary: '#f2e0d4', secondary: '#3a7c28', accent: '#c92232' },
-    },
-    {
-      id: 'alpine-woodland',
-      label: 'Morango Silvestre Alpino',
-      subtitle: 'Touceira delicada de morangos alongados escarlate-vivo e floração abundante em cachos',
-      colors: { primary: '#c81c24', secondary: '#2f6a22', accent: '#faf6ec' },
-    },
-  ],
-  'melon-vine': [
-    {
-      id: 'classic-melon-trio',
-      label: 'Melancia Rajada, Cantaloupe e Melão',
-      subtitle: 'Melancia oblonga rajada, cantaloupe rendilhado e melão verde-jade entre ramas com gavinhas',
-      colors: { primary: '#225e26', secondary: '#44842c', accent: '#d6a452' },
-    },
-    {
-      id: 'golden-melon-harvest',
-      label: 'Melancia Sugar Baby & Melão Amarelo',
-      subtitle: 'Melancia redonda verde-escuro com melões amarelo-ouro vibrantes e flores cucurbitáceas',
-      colors: { primary: '#1d4a22', secondary: '#42802a', accent: '#ebbb24' },
-    },
-    {
-      id: 'cantaloupe-patch',
-      label: 'Canteiro de Cantaloupes & Mini-Melancias',
-      subtitle: 'Múltiplos melões cantaloupe profundamente gomeados e rendilhados ao lado de mini-melancias',
-      colors: { primary: '#28642a', secondary: '#48882e', accent: '#cf9844' },
-    },
-  ],
-  'pineapple-plant': [
-    {
-      id: 'golden-cayenne',
-      label: 'Abacaxi Pérola Dourado',
-      subtitle: 'Roseta firme de folhas em espada verde-azuladas, sincarpo âmbar em escamas e coroa vigorosa',
-      colors: { primary: '#db961a', secondary: '#3b7856', accent: '#568c2a' },
-    },
-    {
-      id: 'pink-glow-pineapple',
-      label: 'Abacaxi Rosa (Pinkglow)',
-      subtitle: 'Variedade ornamental de casca rosa-coral vibrante, brácteas rubi e roseta verde-glauca',
-      colors: { primary: '#db5872', secondary: '#3e785c', accent: '#5d9038' },
-    },
-    {
-      id: 'red-ananas-wild',
-      label: 'Ananás Silvestre Vermelho',
-      subtitle: 'Abacaxi ornamental compacto vermelho-fogo sobre haste longa e roseta bronze-avermelhada',
-      colors: { primary: '#c43224', secondary: '#4f6d3c', accent: '#7c482c' },
-    },
-  ],
-  'tropical-orchard': [
-    {
-      id: 'tropical-quartet',
-      label: 'Quarteto Tropical Completo',
-      subtitle: 'Coqueiro-anão com cocos, cajueiro com castanhas, goiabeira e pitangueira costelada em grupo',
-      colors: { primary: '#e23a1e', secondary: '#387628', accent: '#e8b622' },
-    },
-    {
-      id: 'cashew-guava-grove',
-      label: 'Cajueiro e Goiabeira de Pomar',
-      subtitle: 'Dupla frondosa de cajueiro carregado de cajus/castanhas e goiabeira com frutos maduros',
-      colors: { primary: '#e6421c', secondary: '#357426', accent: '#c9d438' },
-    },
-    {
-      id: 'pitanga-acerola-bush',
-      label: 'Pitangueira e Aceroleira',
-      subtitle: 'Arbustos tropicais de copas cheias repletos de pitangas de 8 gomos e acerolas rubi',
-      colors: { primary: '#d41a26', secondary: '#337228', accent: '#ec6420' },
-    },
-  ],
-  'passionfruit-vine': [
-    {
-      id: 'yellow-maracuja',
-      label: 'Maracujá-Azedo Amarelo',
-      subtitle: 'Parreira com folhas trilobadas, gavinhas, flores-da-paixão roxo-brancas e frutos dourados',
-      colors: { primary: '#ebb81c', secondary: '#327426', accent: '#6c34a6' },
-    },
-    {
-      id: 'purple-passionfruit',
-      label: 'Maracujá-Roxo Doce (Edulis)',
-      subtitle: 'Frutos ovoides roxo-berinjela salpicados de branco com flores-da-paixão lilás-violeta',
-      colors: { primary: '#5e1c4a', secondary: '#2f7024', accent: '#8246bc' },
-    },
-    {
-      id: 'red-passiflora-ornamental',
-      label: 'Maracujá-Vermelho (P. coccinea)',
-      subtitle: 'Trepadeira ornamental com grandes flores escarlate de corona branca e frutos rajados',
-      colors: { primary: '#db6c24', secondary: '#347428', accent: '#d61c34' },
-    },
-  ],
-  'berry-bush': [
-    {
-      id: 'blackberry-bramble',
-      label: 'Amoreira-Preta (Silvestre)',
-      subtitle: 'Arbusto de ramos arqueados com folhas serrilhadas e cachos de amoras negras e rubi em drupas 3D',
-      colors: { primary: '#221428', secondary: '#357226', accent: '#a81c36' },
-    },
-    {
-      id: 'red-raspberry-canes',
-      label: 'Framboeseira Vermelha',
-      subtitle: 'Ramos frutíferos carregados de framboesas coral-carmim aveludadas e florzinhas brancas',
-      colors: { primary: '#c81c44', secondary: '#3c7a2a', accent: '#f7f2e8' },
-    },
-    {
-      id: 'highbush-blueberry',
-      label: 'Mirtilo (Blueberry)',
-      subtitle: 'Arbusto lenhoso refinado com folhas elípticas, sininhos brancos e cachos de mirtilos índigo',
-      colors: { primary: '#2d4278', secondary: '#386e34', accent: '#a8343c' },
-    },
-  ],
-  'papaya-tree': [
-    {
-      id: 'papaya-formosa',
-      label: 'Mamão Formosa Alongado',
-      subtitle: 'Tronco anelado com cicatrizes foliares, coroa palmada de 7 lobos e mamões alongados no caule',
-      colors: { primary: '#e68c1a', secondary: '#387a28', accent: '#62982a' },
-    },
-    {
-      id: 'papaya-hawaii',
-      label: 'Mamão Papaia / Havaí',
-      subtitle: 'Porte compacto carregado de mamões piriformes dourado-âmbar e flores creme nas axilas',
-      colors: { primary: '#eba41e', secondary: '#3c802a', accent: '#f4edd2' },
-    },
-    {
-      id: 'papaya-red-lady',
-      label: 'Mamão Vermelho (Carica)',
-      subtitle: 'Pecíolos levemente rubros sustentando grandes folhas palmadas e frutos alaranjado-intenso',
-      colors: { primary: '#e05e1a', secondary: '#357426', accent: '#8e2d34' },
-    },
-  ],
-  'dragonfruit-trellis': [
-    {
-      id: 'magenta-pitaya',
-      label: 'Pitaya Rosa / Polpa Vermelha',
-      subtitle: 'Tutor com hastes suculentas triangulares em cascata, flores noturnas e pitayas magenta escamadas',
-      colors: { primary: '#d41c68', secondary: '#3c7e34', accent: '#f7f1de' },
-    },
-    {
-      id: 'yellow-pitaya',
-      label: 'Pitaya Amarela Colombiana',
-      subtitle: 'Cacto-trepadeira triangular coroado por pitayas amarelo-ouro de brácteas salientes',
-      colors: { primary: '#e6b21e', secondary: '#3e8036', accent: '#f7f0da' },
-    },
-    {
-      id: 'white-flesh-dragonfruit',
-      label: 'Pitaya em Floração Noturna',
-      subtitle: 'Ramos triangulares pendentes destacando grandes flores brancas Dama-da-Noite e pitayas rubi',
-      colors: { primary: '#c82058', secondary: '#397a32', accent: '#faf4e2' },
-    },
-  ],
-  'pomegranate-avocado-persimmon': [
-    {
-      id: 'orchard-trio',
-      label: 'Trio: Romã, Abacate e Caqui',
-      subtitle: 'Três frutíferas de pomar: romãs coroadas, abacates piriformes e caquis alaranjados outonais',
-      colors: { primary: '#c41e2a', secondary: '#346e26', accent: '#e85e16' },
-    },
-    {
-      id: 'pomegranate-hero',
-      label: 'Romãzeira Carregada',
-      subtitle: 'Arvoreta lenhosa retorcida repleta de romãs rubi com coroa de cálice e flores escarlate',
-      colors: { primary: '#be1c28', secondary: '#367426', accent: '#e64218' },
-    },
-    {
-      id: 'avocado-persimmon-duo',
-      label: 'Abacateiro e Caquizeiro',
-      subtitle: 'Dupla de pomar contrastando abacates verde-escuro texturizados com caquis vermelhão-ouro',
-      colors: { primary: '#2d5824', secondary: '#367028', accent: '#eb6214' },
-    },
-  ],
+};
+
+export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly NaturePropSubtypeOption[]>> = {
+  ...FLOWER_SUBTYPES,
+  ...GRASS_SUBTYPES,
+  ...WILD_FLORA_SUBTYPES,
+  ...VEGETABLE_SUBTYPES,
+  ...FRUIT_SUBTYPES,
+  ...HERB_SUBTYPES,
 };
 
 export function getNaturePropSubtypes(variant: NaturePropVariant): readonly NaturePropSubtypeOption[] {
   return NATURE_PROP_SUBTYPES[variant] ?? [];
 }
 
-export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta> = {
-  // ---- Flores Botânicas (5) ----
+const FLOWER_PRESETS: Record<FlowerVariant, NaturePropPresetMeta> = {
   daisy: {
     variant: 'daisy',
     category: 'flowers',
     label: 'Margarida',
-    subtitle: 'Shasta, Gérbera Coral e Camomila com roseta basal, botões e disco de Fibonacci',
+    subtitle: 'Shasta, Gérbera Coral e Margarida-dos-Prados com roseta basal, botões e disco de Fibonacci',
     seed: 'FG-FLWR-DAISY',
     parameters: {
       variant: 'daisy',
@@ -1792,8 +1108,8 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
   'bird-of-paradise': {
     variant: 'bird-of-paradise',
     category: 'flowers',
-    label: 'Helicônia e Ave-do-paraíso',
-    subtitle: 'Strelitzia reginae em bico flamejante, Helicônia Rostrata pendente e Bihai ereta',
+    label: 'Ave-do-Paraíso',
+    subtitle: 'Strelitzia reginae laranja, Nicolai gigante branca e Mandela’s Gold em leque escultural',
     seed: 'FG-FLWR-STRELITZIA',
     parameters: {
       variant: 'bird-of-paradise',
@@ -1809,6 +1125,28 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       secondaryColor: '#2f6a3c',
       accentColor: '#284cd4',
       surfaceRoughness: 0.52,
+    },
+  },
+  heliconia: {
+    variant: 'heliconia',
+    category: 'flowers',
+    label: 'Helicônia',
+    subtitle: 'Helicônia Rostrata pendente, Bihai garra-de-lagosta e Psittacorum com brácteas tropicais 3D',
+    seed: 'FG-FLWR-HELICONIA',
+    parameters: {
+      variant: 'heliconia',
+      subType: 'heliconia-rostrata',
+      width: 1.12,
+      height: 1.56,
+      depth: 4,
+      irregularity: 0.34,
+      formFactor: 0.74,
+      accentFactor: 0.94,
+      detailCount: 12,
+      primaryColor: '#d6201c',
+      secondaryColor: '#32762a',
+      accentColor: '#e8c422',
+      surfaceRoughness: 0.50,
     },
   },
   monstera: {
@@ -1855,21 +1193,21 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       surfaceRoughness: 0.48,
     },
   },
-  'aloe-agave': {
-    variant: 'aloe-agave',
+  'aloe-vera': {
+    variant: 'aloe-vera',
     category: 'flowers',
-    label: 'Babosa e Agave',
-    subtitle: 'Aloe vera medicinal com haste floral, Agave azul escultural e Agave pescoço-de-cisne',
+    label: 'Babosa (Aloe vera)',
+    subtitle: 'Babosa medicinal com haste floral, Aloe coral arborescens e Babosa-tigre compacta',
     seed: 'FG-FLWR-ALOE',
     parameters: {
-      variant: 'aloe-agave',
+      variant: 'aloe-vera',
       subType: 'aloe-vera-medicinal',
-      width: 0.88,
-      height: 0.76,
+      width: 0.78,
+      height: 0.74,
       depth: 2,
       irregularity: 0.26,
       formFactor: 0.68,
-      accentFactor: 0.82,
+      accentFactor: 0.84,
       detailCount: 18,
       primaryColor: '#4e8a52',
       secondaryColor: '#2f5c36',
@@ -1877,19 +1215,41 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       surfaceRoughness: 0.52,
     },
   },
-  'rosette-succulent': {
-    variant: 'rosette-succulent',
+  agave: {
+    variant: 'agave',
     category: 'flowers',
-    label: 'Suculentas em Roseta',
-    subtitle: 'Echeveria rosa-de-pedra, colônia Sempervivum rubi e arranjo misto com Sedum',
-    seed: 'FG-FLWR-ROSETTE',
+    label: 'Agave',
+    subtitle: 'Agave azul escultural, Pescoço-de-cisne suave e Agave Rainha-Vitória compacta',
+    seed: 'FG-FLWR-AGAVE',
     parameters: {
-      variant: 'rosette-succulent',
+      variant: 'agave',
+      subType: 'agave-americana-blue',
+      width: 1.08,
+      height: 0.86,
+      depth: 2,
+      irregularity: 0.26,
+      formFactor: 0.70,
+      accentFactor: 0.82,
+      detailCount: 20,
+      primaryColor: '#4c808e',
+      secondaryColor: '#2d525e',
+      accentColor: '#4e3424',
+      surfaceRoughness: 0.52,
+    },
+  },
+  echeveria: {
+    variant: 'echeveria',
+    category: 'flowers',
+    label: 'Echeveria',
+    subtitle: 'Rosa-de-Pedra, Perle von Nürnberg e Príncipe-Negro em espiral de Fibonacci perfeita',
+    seed: 'FG-FLWR-ECHEVERIA',
+    parameters: {
+      variant: 'echeveria',
       subType: 'echeveria-elegans',
-      width: 0.48,
-      height: 0.26,
-      depth: 4,
-      irregularity: 0.24,
+      width: 0.46,
+      height: 0.24,
+      depth: 3,
+      irregularity: 0.22,
       formFactor: 0.74,
       accentFactor: 0.88,
       detailCount: 28,
@@ -1897,6 +1257,50 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       secondaryColor: '#3c6c60',
       accentColor: '#d85c78',
       surfaceRoughness: 0.54,
+    },
+  },
+  sempervivum: {
+    variant: 'sempervivum',
+    category: 'flowers',
+    label: 'Sempervivum',
+    subtitle: 'Colônia Rubi, Teia-de-Aranha e Esmeralda com roseta mãe e brotos laterais simétricos',
+    seed: 'FG-FLWR-SEMPERVIVUM',
+    parameters: {
+      variant: 'sempervivum',
+      subType: 'sempervivum-ruby-cluster',
+      width: 0.48,
+      height: 0.22,
+      depth: 5,
+      irregularity: 0.26,
+      formFactor: 0.72,
+      accentFactor: 0.88,
+      detailCount: 26,
+      primaryColor: '#5c844c',
+      secondaryColor: '#3b5832',
+      accentColor: '#9e2644',
+      surfaceRoughness: 0.54,
+    },
+  },
+  sedum: {
+    variant: 'sedum',
+    category: 'flowers',
+    label: 'Sedum (Dedo-de-Moça)',
+    subtitle: 'Sedum Burrito azul-glauco, Cauda-de-Burro lima e Aurora rubro em hastes suculentas pendentes',
+    seed: 'FG-FLWR-SEDUM',
+    parameters: {
+      variant: 'sedum',
+      subType: 'sedum-burrito-blue',
+      width: 0.52,
+      height: 0.34,
+      depth: 6,
+      irregularity: 0.28,
+      formFactor: 0.76,
+      accentFactor: 0.82,
+      detailCount: 26,
+      primaryColor: '#6ca898',
+      secondaryColor: '#457668',
+      accentColor: '#a8d4c6',
+      surfaceRoughness: 0.50,
     },
   },
   'ornamental-bamboo': {
@@ -1921,8 +1325,9 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       surfaceRoughness: 0.44,
     },
   },
+};
 
-  // ---- Gramíneas (5) ----
+const GRASS_PRESETS: Record<GrassVariant, NaturePropPresetMeta> = {
   lawn: {
     variant: 'lawn',
     category: 'grasses',
@@ -2014,8 +1419,8 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
   cattail: {
     variant: 'cattail',
     category: 'grasses',
-    label: 'Junco / Taboa',
-    subtitle: 'Taboa Clássica, Taboa em Dispersão (Algodão) e Junco-de-Brejo / Papiro em leques',
+    label: 'Taboa (Typha)',
+    subtitle: 'Taboa Clássica, em Dispersão (Algodão) e Folha-Fina com espigas aveludadas em leques',
     seed: 'FG-GRSS-CATTAIL',
     parameters: {
       variant: 'cattail',
@@ -2033,8 +1438,31 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       surfaceRoughness: 0.68,
     },
   },
+  papyrus: {
+    variant: 'papyrus',
+    category: 'grasses',
+    label: 'Papiro / Junco (Cyperus)',
+    subtitle: 'Papiro-Guarda-Chuva, Papiro Gigante do Nilo e Mini-Papiro com brácteas estreladas 3D',
+    seed: 'FG-GRSS-PAPYRUS',
+    parameters: {
+      variant: 'papyrus',
+      subType: 'marsh-rush-papyrus',
+      width: 0.86,
+      height: 1.56,
+      depth: 2.4,
+      irregularity: 0.36,
+      formFactor: 0.46,
+      accentFactor: 0.90,
+      detailCount: 64,
+      primaryColor: '#3b7c32',
+      secondaryColor: '#224c1c',
+      accentColor: '#9e6a32',
+      surfaceRoughness: 0.66,
+    },
+  },
+};
 
-  // ---- Flora Silvestre (9) ----
+const WILD_FLORA_PRESETS: Record<WildFloraVariant, NaturePropPresetMeta> = {
   mushroom: {
     variant: 'mushroom',
     category: 'wild-flora',
@@ -2081,8 +1509,8 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
   cactus: {
     variant: 'cactus',
     category: 'wild-flora',
-    label: 'Cactos e Suculentas',
-    subtitle: 'Saguaro, palma opuntia, barril dourado, mandacaru e agave em 3D',
+    label: 'Cactos',
+    subtitle: 'Saguaro colunar, palma opuntia, barril dourado e mandacaru em 3D',
     seed: 'FG-WILD-CACT',
     parameters: {
       variant: 'cactus',
@@ -2147,17 +1575,39 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
   'water-lily': {
     variant: 'water-lily',
     category: 'wild-flora',
-    label: 'Vitória-Régia / Lótus',
-    subtitle: 'Folhas flutuantes radiais sem colisões com flor de lótus multicamadas',
-    seed: 'FG-WILD-LILY',
+    label: 'Nenúfar (Nymphaea)',
+    subtitle: 'Folhas flutuantes recortadas em V sem colisões com flores estreladas sobre a água',
+    seed: 'FG-WILD-NYMPHAEA',
     parameters: {
       variant: 'water-lily',
-      subType: 'victoria',
-      width: 1.65,
-      height: 0.24,
-      depth: 1.55,
+      subType: 'nymphaea-classic',
+      width: 1.55,
+      height: 0.22,
+      depth: 1.48,
       irregularity: 0.34,
       formFactor: 0.58,
+      accentFactor: 0.88,
+      detailCount: 6,
+      primaryColor: '#397830',
+      secondaryColor: '#23501c',
+      accentColor: '#f6d8e4',
+      surfaceRoughness: 0.50,
+    },
+  },
+  'victoria-regia': {
+    variant: 'victoria-regia',
+    category: 'wild-flora',
+    label: 'Vitória-Régia',
+    subtitle: 'Discos flutuantes gigantes de borda elevada, nervuras radiais e flor multicamadas',
+    seed: 'FG-WILD-VICTORIA',
+    parameters: {
+      variant: 'victoria-regia',
+      subType: 'victoria-amazonica',
+      width: 1.72,
+      height: 0.24,
+      depth: 1.62,
+      irregularity: 0.34,
+      formFactor: 0.60,
       accentFactor: 0.88,
       detailCount: 5,
       primaryColor: '#3d7d34',
@@ -2166,11 +1616,33 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       surfaceRoughness: 0.52,
     },
   },
+  lotus: {
+    variant: 'lotus',
+    category: 'wild-flora',
+    label: 'Lótus Sagrado',
+    subtitle: 'Folhas peltadas côncavas erguidas e flores de Nelumbo em taça de pétalas rosadas',
+    seed: 'FG-WILD-LOTUS',
+    parameters: {
+      variant: 'lotus',
+      subType: 'nelumbo-pink',
+      width: 1.52,
+      height: 0.42,
+      depth: 1.44,
+      irregularity: 0.32,
+      formFactor: 0.62,
+      accentFactor: 0.90,
+      detailCount: 6,
+      primaryColor: '#45824b',
+      secondaryColor: '#2b5932',
+      accentColor: '#f07aa6',
+      surfaceRoughness: 0.52,
+    },
+  },
   vine: {
     variant: 'vine',
     category: 'wild-flora',
     label: 'Trepadeira',
-    subtitle: 'Hera, glicínia, primavera, costela-de-adão e ipomeia em cortina 3D',
+    subtitle: 'Hera, glicínia, primavera, filodendro e ipomeia em cortina 3D',
     seed: 'FG-WILD-VINE',
     parameters: {
       variant: 'vine',
@@ -2232,761 +1704,15 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
       surfaceRoughness: 0.74,
     },
   },
+};
 
-  // ---- Verduras, Legumes e Raízes (7) ----
-  'tomato-plant': {
-    variant: 'tomato-plant',
-    category: 'vegetables',
-    label: 'Tomateiro',
-    subtitle: 'Caqui, Cereja em Cachos e Coração Dourado com folhagem pinada cheia e cachos maduros',
-    seed: 'FG-VEG-TOMATO',
-    parameters: {
-      variant: 'tomato-plant',
-      subType: 'heirloom-red',
-      width: 0.92,
-      height: 1.65,
-      depth: 0.92,
-      irregularity: 0.45,
-      formFactor: 0.68,
-      accentFactor: 0.88,
-      detailCount: 7,
-      primaryColor: '#d9261c',
-      secondaryColor: '#367424',
-      accentColor: '#f4d232',
-      surfaceRoughness: 0.40,
-    },
-  },
-  'corn-stalk': {
-    variant: 'corn-stalk',
-    category: 'vegetables',
-    label: 'Milharal / Pé de Milho',
-    subtitle: 'Milho-Doce, Roxo Crioulo e Jovem com espigas granuladas abertas, seda e pendão plumoso',
-    seed: 'FG-VEG-CORN',
-    parameters: {
-      variant: 'corn-stalk',
-      subType: 'sweet-golden-corn',
-      width: 1.35,
-      height: 2.35,
-      depth: 1.25,
-      irregularity: 0.42,
-      formFactor: 0.72,
-      accentFactor: 0.85,
-      detailCount: 4,
-      primaryColor: '#f0be22',
-      secondaryColor: '#45842a',
-      accentColor: '#d9b466',
-      surfaceRoughness: 0.56,
-    },
-  },
-  'broccoli-cauliflower': {
-    variant: 'broccoli-cauliflower',
-    category: 'vegetables',
-    label: 'Brócolis e Couve-flor',
-    subtitle: 'Duo Clássico, Romanesco Fractal e Couve-Flor Roxa com micro-botões foscos e folhas arredondadas',
-    seed: 'FG-VEG-BROCCOLI',
-    parameters: {
-      variant: 'broccoli-cauliflower',
-      subType: 'broccoli-cauliflower-duo',
-      width: 1.12,
-      height: 0.56,
-      depth: 0.86,
-      irregularity: 0.38,
-      formFactor: 0.74,
-      accentFactor: 0.86,
-      detailCount: 10,
-      primaryColor: '#2b6c26',
-      secondaryColor: '#3a7b4a',
-      accentColor: '#f0e7cf',
-      surfaceRoughness: 0.86,
-    },
-  },
-  'eggplant-pepper': {
-    variant: 'eggplant-pepper',
-    category: 'vegetables',
-    label: 'Berinjela e Pimentão',
-    subtitle: 'Duo Clássico, Pimentões Tricolor e Berinjela Japonesa com frutos 4-lobados e copas cheias',
-    seed: 'FG-VEG-EGGPLANT',
-    parameters: {
-      variant: 'eggplant-pepper',
-      subType: 'eggplant-bell-duo',
-      width: 1.38,
-      height: 1.02,
-      depth: 0.96,
-      irregularity: 0.40,
-      formFactor: 0.70,
-      accentFactor: 0.88,
-      detailCount: 7,
-      primaryColor: '#441652',
-      secondaryColor: '#367226',
-      accentColor: '#d8261e',
-      surfaceRoughness: 0.36,
-    },
-  },
-  'leafy-greens': {
-    variant: 'leafy-greens',
-    category: 'vegetables',
-    label: 'Alface, Couve e Repolho',
-    subtitle: 'Trio Salada, Lollo Rosso e Couve Toscana com folhas arredondadas franzidas e repolho envolvido',
-    seed: 'FG-VEG-GREENS',
-    parameters: {
-      variant: 'leafy-greens',
-      subType: 'garden-salad-trio',
-      width: 1.32,
-      height: 0.64,
-      depth: 1.12,
-      irregularity: 0.44,
-      formFactor: 0.76,
-      accentFactor: 0.82,
-      detailCount: 12,
-      primaryColor: '#6c2a6a',
-      secondaryColor: '#68ac34',
-      accentColor: '#2e6a3c',
-      surfaceRoughness: 0.74,
-    },
-  },
-  'root-vegetables': {
-    variant: 'root-vegetables',
-    category: 'vegetables',
-    label: 'Raízes e Bulbos',
-    subtitle: 'Colheita Mista, Arco-Íris e Cebolas/Alhos com radículas, casca estriada e ramagem aberta',
-    seed: 'FG-VEG-ROOTS',
-    parameters: {
-      variant: 'root-vegetables',
-      subType: 'harvest-root-mix',
-      width: 1.24,
-      height: 0.52,
-      depth: 1.02,
-      irregularity: 0.36,
-      formFactor: 0.72,
-      accentFactor: 0.84,
-      detailCount: 8,
-      primaryColor: '#e86818',
-      secondaryColor: '#3c8228',
-      accentColor: '#9e1c44',
-      surfaceRoughness: 0.68,
-    },
-  },
-  'bean-trellis': {
-    variant: 'bean-trellis',
-    category: 'vegetables',
-    label: 'Vagem e Ervilha',
-    subtitle: 'Vagem Verde, Ervilha-Torta e Vagem Roxa em tipi de bambu amarrado com cachos densos e gavinhas',
-    seed: 'FG-VEG-BEANS',
-    parameters: {
-      variant: 'bean-trellis',
-      subType: 'green-pole-beans',
-      width: 1.28,
-      height: 1.88,
-      depth: 1.06,
-      irregularity: 0.42,
-      formFactor: 0.74,
-      accentFactor: 0.86,
-      detailCount: 14,
-      primaryColor: '#4ea232',
-      secondaryColor: '#337224',
-      accentColor: '#f6f2f8',
-      surfaceRoughness: 0.58,
-    },
-  },
-  'cucumber-zucchini': {
-    variant: 'cucumber-zucchini',
-    category: 'vegetables',
-    label: 'Pepino e Abobrinha',
-    subtitle: 'Pepineiro em treliça de bambu, abobrinha italiana em moita, gavinhas e flores trombeta amarelas',
-    seed: 'FG-VEG-CUCURBIT',
-    parameters: {
-      variant: 'cucumber-zucchini',
-      subType: 'cucumber-zucchini-duo',
-      width: 1.54,
-      height: 1.48,
-      depth: 1.18,
-      irregularity: 0.42,
-      formFactor: 0.74,
-      accentFactor: 0.88,
-      detailCount: 8,
-      primaryColor: '#2d6e28',
-      secondaryColor: '#3c7a2a',
-      accentColor: '#f2b81e',
-      surfaceRoughness: 0.42,
-    },
-  },
-  'okra-jilo': {
-    variant: 'okra-jilo',
-    category: 'vegetables',
-    label: 'Quiabo e Jiló',
-    subtitle: 'Quiabeiro de frutos prismáticos e flores creme-vinho com arbusto carregado de jilós verdes e escarlates',
-    seed: 'FG-VEG-OKRA',
-    parameters: {
-      variant: 'okra-jilo',
-      subType: 'okra-jilo-duo',
-      width: 1.38,
-      height: 1.42,
-      depth: 1.06,
-      irregularity: 0.40,
-      formFactor: 0.72,
-      accentFactor: 0.88,
-      detailCount: 9,
-      primaryColor: '#4e8a2c',
-      secondaryColor: '#387226',
-      accentColor: '#efe0a8',
-      surfaceRoughness: 0.48,
-    },
-  },
-  'cassava-sweet-potato': {
-    variant: 'cassava-sweet-potato',
-    category: 'vegetables',
-    label: 'Mandioca e Batata-Doce',
-    subtitle: 'Manivas lenhosas com folhas palmadas sobre raízes de mandioca e ramas cordiformes de batata-doce',
-    seed: 'FG-VEG-TUBERS',
-    parameters: {
-      variant: 'cassava-sweet-potato',
-      subType: 'tuber-harvest-duo',
-      width: 1.52,
-      height: 1.56,
-      depth: 1.24,
-      irregularity: 0.44,
-      formFactor: 0.74,
-      accentFactor: 0.86,
-      detailCount: 8,
-      primaryColor: '#6d472c',
-      secondaryColor: '#3a7a2c',
-      accentColor: '#982d5e',
-      surfaceRoughness: 0.82,
-    },
-  },
-  'leafy-salad-herbs': {
-    variant: 'leafy-salad-herbs',
-    category: 'vegetables',
-    label: 'Espinafre, Rúcula e Agrião',
-    subtitle: 'Folhosas frescas: espinafre savoy crespo, rúcula selvagem recortada com flores e moita de agrião',
-    seed: 'FG-VEG-SALAD',
-    parameters: {
-      variant: 'leafy-salad-herbs',
-      subType: 'salad-greens-trio',
-      width: 1.22,
-      height: 0.56,
-      depth: 1.04,
-      irregularity: 0.42,
-      formFactor: 0.74,
-      accentFactor: 0.82,
-      detailCount: 12,
-      primaryColor: '#26662c',
-      secondaryColor: '#388232',
-      accentColor: '#f6f2dc',
-      surfaceRoughness: 0.62,
-    },
-  },
-  'leek-scallion': {
-    variant: 'leek-scallion',
-    category: 'vegetables',
-    label: 'Alho-Poró e Cebolinha',
-    subtitle: 'Colmos branqueados de alho-poró em leque azul-glauco e touceira de cebolinha tubular com pompons lilás',
-    seed: 'FG-VEG-ALLIUM',
-    parameters: {
-      variant: 'leek-scallion',
-      subType: 'allium-greens-duo',
-      width: 1.12,
-      height: 0.92,
-      depth: 0.88,
-      irregularity: 0.36,
-      formFactor: 0.72,
-      accentFactor: 0.84,
-      detailCount: 12,
-      primaryColor: '#e9eadb',
-      secondaryColor: '#3e7d48',
-      accentColor: '#b87cd8',
-      surfaceRoughness: 0.56,
-    },
-  },
-  'artichoke-asparagus': {
-    variant: 'artichoke-asparagus',
-    category: 'vegetables',
-    label: 'Alcachofra e Aspargo',
-    subtitle: 'Alcachofra prateada com brácteas escamadas e penacho violeta ao lado de lanças e plumas de aspargo',
-    seed: 'FG-VEG-GOURMET',
-    parameters: {
-      variant: 'artichoke-asparagus',
-      subType: 'gourmet-shoots-duo',
-      width: 1.44,
-      height: 1.22,
-      depth: 1.16,
-      irregularity: 0.40,
-      formFactor: 0.76,
-      accentFactor: 0.86,
-      detailCount: 9,
-      primaryColor: '#5e7e56',
-      secondaryColor: '#6c886c',
-      accentColor: '#7e3c86',
-      surfaceRoughness: 0.74,
-    },
-  },
-
-  // ---- Frutas e Frutíferas (11) ----
-  grapevine: {
-    variant: 'grapevine',
-    category: 'fruits',
-    label: 'Videira / Parreira',
-    subtitle: 'Uva Bordô, Verde Niágara e Rubi em latada com folhas palmadas, gavinhas e cachos densos',
-    seed: 'FG-FRUIT-GRAPE',
-    parameters: {
-      variant: 'grapevine',
-      subType: 'concord-purple',
-      width: 1.98,
-      height: 2.15,
-      depth: 1.08,
-      irregularity: 0.44,
-      formFactor: 0.74,
-      accentFactor: 0.88,
-      detailCount: 10,
-      primaryColor: '#491d64',
-      secondaryColor: '#3b7828',
-      accentColor: '#75a632',
-      surfaceRoughness: 0.44,
-    },
-  },
-  'banana-plant': {
-    variant: 'banana-plant',
-    category: 'fruits',
-    label: 'Bananeira',
-    subtitle: 'Prata Madura, Banana-da-Terra e Vermelha com bainhas fibrosas, pencas curvas e mangará',
-    seed: 'FG-FRUIT-BANANA',
-    parameters: {
-      variant: 'banana-plant',
-      subType: 'cavendish-yellow',
-      width: 2.38,
-      height: 2.85,
-      depth: 2.28,
-      irregularity: 0.40,
-      formFactor: 0.78,
-      accentFactor: 0.90,
-      detailCount: 6,
-      primaryColor: '#ebb822',
-      secondaryColor: '#3a7e28',
-      accentColor: '#6e1b30',
-      surfaceRoughness: 0.62,
-    },
-  },
-  'strawberry-plant': {
-    variant: 'strawberry-plant',
-    category: 'fruits',
-    label: 'Morangueiro',
-    subtitle: 'Vermelho Clássico, Branco Pineberry e Alpino com sementes em relevo, flores e estolões',
-    seed: 'FG-FRUIT-STRAWBERRY',
-    parameters: {
-      variant: 'strawberry-plant',
-      subType: 'red-albion',
-      width: 0.80,
-      height: 0.44,
-      depth: 0.76,
-      irregularity: 0.36,
-      formFactor: 0.76,
-      accentFactor: 0.90,
-      detailCount: 10,
-      primaryColor: '#d61e26',
-      secondaryColor: '#377624',
-      accentColor: '#f7f3e8',
-      surfaceRoughness: 0.46,
-    },
-  },
-  'melon-vine': {
-    variant: 'melon-vine',
-    category: 'fruits',
-    label: 'Melancia e Melão',
-    subtitle: 'Trio Rajado, Melão Amarelo e Cantaloupes com casca rendilhada, gavinhas e folhas amplas',
-    seed: 'FG-FRUIT-MELON',
-    parameters: {
-      variant: 'melon-vine',
-      subType: 'classic-melon-trio',
-      width: 1.66,
-      height: 0.50,
-      depth: 1.42,
-      irregularity: 0.38,
-      formFactor: 0.76,
-      accentFactor: 0.88,
-      detailCount: 7,
-      primaryColor: '#225e26',
-      secondaryColor: '#44842c',
-      accentColor: '#d6a452',
-      surfaceRoughness: 0.64,
-    },
-  },
-  'pineapple-plant': {
-    variant: 'pineapple-plant',
-    category: 'fruits',
-    label: 'Abacaxizeiro',
-    subtitle: 'Pérola Dourado, Rosa Pinkglow e Ananás Vermelho com roseta firme, escamas 3D e coroa cheia',
-    seed: 'FG-FRUIT-PINEAPPLE',
-    parameters: {
-      variant: 'pineapple-plant',
-      subType: 'golden-cayenne',
-      width: 1.18,
-      height: 0.98,
-      depth: 1.18,
-      irregularity: 0.32,
-      formFactor: 0.74,
-      accentFactor: 0.90,
-      detailCount: 16,
-      primaryColor: '#db961a',
-      secondaryColor: '#3b7856',
-      accentColor: '#568c2a',
-      surfaceRoughness: 0.66,
-    },
-  },
-  'tropical-orchard': {
-    variant: 'tropical-orchard',
-    category: 'fruits',
-    label: 'Frutíferas Tropicais',
-    subtitle: 'Quarteto Tropical, Cajueiro/Goiabeira e Pitangueira/Acerola com copas cheias e frutos 3D',
-    seed: 'FG-FRUIT-TROPICAL',
-    parameters: {
-      variant: 'tropical-orchard',
-      subType: 'tropical-quartet',
-      width: 2.20,
-      height: 2.08,
-      depth: 1.90,
-      irregularity: 0.40,
-      formFactor: 0.76,
-      accentFactor: 0.90,
-      detailCount: 12,
-      primaryColor: '#e23a1e',
-      secondaryColor: '#387628',
-      accentColor: '#e8b622',
-      surfaceRoughness: 0.46,
-    },
-  },
-  'passionfruit-vine': {
-    variant: 'passionfruit-vine',
-    category: 'fruits',
-    label: 'Maracujazeiro',
-    subtitle: 'Maracujá Amarelo, Roxo e Vermelho em parreira com folhas trilobadas, gavinhas e flor-da-paixão 3D',
-    seed: 'FG-FRUIT-PASSION',
-    parameters: {
-      variant: 'passionfruit-vine',
-      subType: 'yellow-maracuja',
-      width: 1.92,
-      height: 2.08,
-      depth: 1.04,
-      irregularity: 0.42,
-      formFactor: 0.76,
-      accentFactor: 0.92,
-      detailCount: 10,
-      primaryColor: '#ebb81c',
-      secondaryColor: '#327426',
-      accentColor: '#6c34a6',
-      surfaceRoughness: 0.40,
-    },
-  },
-  'berry-bush': {
-    variant: 'berry-bush',
-    category: 'fruits',
-    label: 'Amora, Framboesa e Mirtilo',
-    subtitle: 'Amoreira-Preta, Framboeseira e Mirtilo com ramos arqueados e cachos de bagas 3D',
-    seed: 'FG-FRUIT-BERRIES',
-    parameters: {
-      variant: 'berry-bush',
-      subType: 'blackberry-bramble',
-      width: 1.24,
-      height: 1.18,
-      depth: 1.18,
-      irregularity: 0.44,
-      formFactor: 0.74,
-      accentFactor: 0.90,
-      detailCount: 14,
-      primaryColor: '#221428',
-      secondaryColor: '#357226',
-      accentColor: '#a81c36',
-      surfaceRoughness: 0.42,
-    },
-  },
-  'papaya-tree': {
-    variant: 'papaya-tree',
-    category: 'fruits',
-    label: 'Mamoeiro',
-    subtitle: 'Mamão Formosa, Papaia e Vermelho com tronco anelado, folhas palmadas de 7 lobos e frutos no caule',
-    seed: 'FG-FRUIT-PAPAYA',
-    parameters: {
-      variant: 'papaya-tree',
-      subType: 'papaya-formosa',
-      width: 1.92,
-      height: 2.95,
-      depth: 1.92,
-      irregularity: 0.34,
-      formFactor: 0.78,
-      accentFactor: 0.92,
-      detailCount: 12,
-      primaryColor: '#e68c1a',
-      secondaryColor: '#387a28',
-      accentColor: '#62982a',
-      surfaceRoughness: 0.50,
-    },
-  },
-  'dragonfruit-trellis': {
-    variant: 'dragonfruit-trellis',
-    category: 'fruits',
-    label: 'Pitaya em Tutor',
-    subtitle: 'Pitaya Rosa, Amarela e Floração Noturna com ramos triangulares suculentos e frutos escamados',
-    seed: 'FG-FRUIT-PITAYA',
-    parameters: {
-      variant: 'dragonfruit-trellis',
-      subType: 'magenta-pitaya',
-      width: 1.38,
-      height: 1.95,
-      depth: 1.38,
-      irregularity: 0.38,
-      formFactor: 0.76,
-      accentFactor: 0.92,
-      detailCount: 10,
-      primaryColor: '#d41c68',
-      secondaryColor: '#3c7e34',
-      accentColor: '#f7f1de',
-      surfaceRoughness: 0.54,
-    },
-  },
-  'pomegranate-avocado-persimmon': {
-    variant: 'pomegranate-avocado-persimmon',
-    category: 'fruits',
-    label: 'Romã, Abacate e Caqui',
-    subtitle: 'Trio de Pomar, Romãzeira Carregada e Abacateiro/Caquizeiro com frutos detalhados',
-    seed: 'FG-FRUIT-ORCHARD3',
-    parameters: {
-      variant: 'pomegranate-avocado-persimmon',
-      subType: 'orchard-trio',
-      width: 2.38,
-      height: 2.15,
-      depth: 1.88,
-      irregularity: 0.40,
-      formFactor: 0.76,
-      accentFactor: 0.92,
-      detailCount: 12,
-      primaryColor: '#c41e2a',
-      secondaryColor: '#346e26',
-      accentColor: '#e85e16',
-      surfaceRoughness: 0.44,
-    },
-  },
-
-  // ---- Ervas e Temperos (5) ----
-  basil: {
-    variant: 'basil',
-    category: 'herbs',
-    label: 'Manjericão',
-    subtitle: 'Moita aromática de folhas opostas côncavas e brilhantes com espigas florais terminais',
-    seed: 'FG-HERB-BASIL',
-    parameters: {
-      variant: 'basil',
-      subType: 'sweet-genovese',
-      width: 0.46,
-      height: 0.50,
-      depth: 0.46,
-      irregularity: 0.34,
-      formFactor: 0.72,
-      accentFactor: 0.62,
-      detailCount: 11,
-      primaryColor: '#34832c',
-      secondaryColor: '#4d7c30',
-      accentColor: '#f4f0e4',
-      surfaceRoughness: 0.46,
-    },
-  },
-  rosemary: {
-    variant: 'rosemary',
-    category: 'herbs',
-    label: 'Alecrim',
-    subtitle: 'Subarbusto mediterrâneo lenhoso com ramos densos de agulhas aromáticas e flores azuis',
-    seed: 'FG-HERB-ROSEMARY',
-    parameters: {
-      variant: 'rosemary',
-      subType: 'upright-tuscan',
-      width: 0.58,
-      height: 0.68,
-      depth: 0.58,
-      irregularity: 0.38,
-      formFactor: 0.66,
-      accentFactor: 0.48,
-      detailCount: 14,
-      primaryColor: '#3d6b42',
-      secondaryColor: '#6e523a',
-      accentColor: '#9bb2d8',
-      surfaceRoughness: 0.68,
-    },
-  },
-  mint: {
-    variant: 'mint',
-    category: 'herbs',
-    label: 'Hortelã',
-    subtitle: 'Touceira vigorosa de folhas serrilhadas e nervuradas com estolões rasteiros e brotos',
-    seed: 'FG-HERB-MINT',
-    parameters: {
-      variant: 'mint',
-      subType: 'spearmint',
-      width: 0.56,
-      height: 0.42,
-      depth: 0.56,
-      irregularity: 0.36,
-      formFactor: 0.68,
-      accentFactor: 0.52,
-      detailCount: 14,
-      primaryColor: '#3c9038',
-      secondaryColor: '#4a763a',
-      accentColor: '#d8c2ea',
-      surfaceRoughness: 0.62,
-    },
-  },
-  'parsley-coriander': {
-    variant: 'parsley-coriander',
-    category: 'herbs',
-    label: 'Salsinha e Coentro',
-    subtitle: 'Roseta radial de pecíolos finos com folíolos recortados, versão crespa e umbelas de coentro',
-    seed: 'FG-HERB-PARSLEY',
-    parameters: {
-      variant: 'parsley-coriander',
-      subType: 'flat-leaf-parsley',
-      width: 0.48,
-      height: 0.40,
-      depth: 0.48,
-      irregularity: 0.34,
-      formFactor: 0.70,
-      accentFactor: 0.65,
-      detailCount: 16,
-      primaryColor: '#3b8c2c',
-      secondaryColor: '#5b8f38',
-      accentColor: '#a4cc52',
-      surfaceRoughness: 0.56,
-    },
-  },
-  lavender: {
-    variant: 'lavender',
-    category: 'herbs',
-    label: 'Lavanda',
-    subtitle: 'Moita verde-prateada com dezenas de hastes arqueadas e espigas florais violeta',
-    seed: 'FG-HERB-LAVENDER',
-    parameters: {
-      variant: 'lavender',
-      subType: 'english-lavender',
-      width: 0.68,
-      height: 0.74,
-      depth: 0.68,
-      irregularity: 0.36,
-      formFactor: 0.72,
-      accentFactor: 0.88,
-      detailCount: 22,
-      primaryColor: '#6f8b76',
-      secondaryColor: '#6c5a48',
-      accentColor: '#7c52c8',
-      surfaceRoughness: 0.78,
-    },
-  },
-  // ---- Ervas Medicinais, Chás e Especiarias (Grupo 6: 5 modelos) ----
-  'chamomile-calendula': {
-    variant: 'chamomile-calendula',
-    category: 'herbs',
-    label: 'Camomila e Calêndula',
-    subtitle: 'Duo medicinal, Camomila Alemã aérea e Calêndula dobrada com capítulos de Fibonacci',
-    seed: 'FG-HERB-CHAMOMILE',
-    parameters: {
-      variant: 'chamomile-calendula',
-      subType: 'medicinal-duo',
-      width: 0.84,
-      height: 0.62,
-      depth: 0.72,
-      irregularity: 0.38,
-      formFactor: 0.72,
-      accentFactor: 0.92,
-      detailCount: 16,
-      primaryColor: '#458432',
-      secondaryColor: '#3b6e28',
-      accentColor: '#f08618',
-      surfaceRoughness: 0.66,
-    },
-  },
-  'lemongrass-melissa': {
-    variant: 'lemongrass-melissa',
-    category: 'herbs',
-    label: 'Erva-cidreira e Capim-limão',
-    subtitle: 'Capim-limão de bainhas encorpadas em fonte e Erva-cidreira Melissa de folhas nervuradas',
-    seed: 'FG-HERB-LEMONGRASS',
-    parameters: {
-      variant: 'lemongrass-melissa',
-      subType: 'tea-garden-duo',
-      width: 1.05,
-      height: 1.08,
-      depth: 0.88,
-      irregularity: 0.38,
-      formFactor: 0.76,
-      accentFactor: 0.65,
-      detailCount: 22,
-      primaryColor: '#4e8c32',
-      secondaryColor: '#8fa862',
-      accentColor: '#d8e0a4',
-      surfaceRoughness: 0.62,
-    },
-  },
-  'thyme-oregano': {
-    variant: 'thyme-oregano',
-    category: 'herbs',
-    label: 'Tomilho, Orégano e Manjerona',
-    subtitle: 'Subarbustos mediterrâneos rasteiros e arqueados de folhinhas aromáticas e brácteas florais',
-    seed: 'FG-HERB-THYME',
-    parameters: {
-      variant: 'thyme-oregano',
-      subType: 'garden-thyme',
-      width: 0.64,
-      height: 0.36,
-      depth: 0.62,
-      irregularity: 0.42,
-      formFactor: 0.70,
-      accentFactor: 0.78,
-      detailCount: 18,
-      primaryColor: '#3e7442',
-      secondaryColor: '#6b4e38',
-      accentColor: '#d6a4e2',
-      surfaceRoughness: 0.70,
-    },
-  },
-  'sage-bay': {
-    variant: 'sage-bay',
-    category: 'herbs',
-    label: 'Sálvia e Louro',
-    subtitle: 'Sálvia prateada aveludada com espigas violeta e ramos aromáticos brilhantes de Louro',
-    seed: 'FG-HERB-SAGEBAY',
-    parameters: {
-      variant: 'sage-bay',
-      subType: 'sage-bay-duo',
-      width: 0.98,
-      height: 0.96,
-      depth: 0.82,
-      irregularity: 0.36,
-      formFactor: 0.72,
-      accentFactor: 0.82,
-      detailCount: 16,
-      primaryColor: '#6c8c78',
-      secondaryColor: '#5e4632',
-      accentColor: '#7c5ec8',
-      surfaceRoughness: 0.74,
-    },
-  },
-  'ginger-turmeric': {
-    variant: 'ginger-turmeric',
-    category: 'herbs',
-    label: 'Gengibre e Cúrcuma',
-    subtitle: 'Hastes tropicais lanceoladas, espigas florais esculturais e rizomas dourado-açafrão na base',
-    seed: 'FG-HERB-GINGER',
-    parameters: {
-      variant: 'ginger-turmeric',
-      subType: 'spice-rhizome-duo',
-      width: 1.08,
-      height: 1.18,
-      depth: 0.92,
-      irregularity: 0.34,
-      formFactor: 0.74,
-      accentFactor: 0.92,
-      detailCount: 14,
-      primaryColor: '#3a7e2e',
-      secondaryColor: '#c89a56',
-      accentColor: '#dc4a78',
-      surfaceRoughness: 0.64,
-    },
-  },
+export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta> = {
+  ...FLOWER_PRESETS,
+  ...GRASS_PRESETS,
+  ...WILD_FLORA_PRESETS,
+  ...VEGETABLE_PRESETS,
+  ...FRUIT_PRESETS,
+  ...HERB_PRESETS,
 };
 
 export function isNaturePropCategory(value: unknown): value is NaturePropCategory {

@@ -13,6 +13,14 @@ export function downloadBlob(filename: string, blob: Blob): void {
   }
 }
 
-export function downloadFile(content: string | ArrayBuffer, mimeType: string, filename: string): void {
-  downloadBlob(filename, new Blob([content], { type: mimeType }));
+export function downloadFile(
+  content: string | ArrayBuffer | Uint8Array,
+  mimeType: string,
+  filename: string,
+): void {
+  const blobPart: BlobPart =
+    content instanceof Uint8Array
+      ? content.slice().buffer
+      : content;
+  downloadBlob(filename, new Blob([blobPart], { type: mimeType }));
 }

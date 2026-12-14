@@ -238,12 +238,21 @@ function createPropLabMarkup(category: NaturePropCategory): string {
       </div>`;
   } else if (category === 'flowers') {
     const classicFlowers: readonly NaturePropVariant[] = ['daisy', 'tulip', 'sunflower', 'rose', 'lily'];
-    const tropicalFlowers: readonly NaturePropVariant[] = ['orchid', 'hibiscus', 'bromeliad', 'bird-of-paradise'];
+    const tropicalFlowers: readonly NaturePropVariant[] = [
+      'orchid',
+      'hibiscus',
+      'bromeliad',
+      'bird-of-paradise',
+      'heliconia',
+    ];
     const ornamentalFoliages: readonly NaturePropVariant[] = [
       'monstera',
       'snake-plant',
-      'aloe-agave',
-      'rosette-succulent',
+      'aloe-vera',
+      'agave',
+      'echeveria',
+      'sempervivum',
+      'sedum',
       'ornamental-bamboo',
     ];
     catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar flores e ornamentais por grupo">
@@ -280,15 +289,22 @@ function createPropLabMarkup(category: NaturePropCategory): string {
       'basil',
       'rosemary',
       'mint',
-      'parsley-coriander',
+      'parsley',
+      'coriander',
       'lavender',
     ];
     const medicinalHerbs: readonly NaturePropVariant[] = [
-      'chamomile-calendula',
-      'lemongrass-melissa',
-      'thyme-oregano',
-      'sage-bay',
-      'ginger-turmeric',
+      'chamomile',
+      'calendula',
+      'lemongrass',
+      'melissa',
+      'thyme',
+      'oregano',
+      'marjoram',
+      'sage',
+      'bay-laurel',
+      'ginger',
+      'turmeric',
     ];
     catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar ervas por grupo">
         <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
@@ -315,19 +331,37 @@ function createPropLabMarkup(category: NaturePropCategory): string {
     const classicVegetables: readonly NaturePropVariant[] = [
       'tomato-plant',
       'corn-stalk',
-      'broccoli-cauliflower',
-      'eggplant-pepper',
-      'leafy-greens',
-      'root-vegetables',
-      'bean-trellis',
+      'broccoli',
+      'cauliflower',
+      'eggplant',
+      'bell-pepper',
+      'lettuce',
+      'cabbage',
+      'kale',
+      'chard',
+      'carrot',
+      'beetroot',
+      'radish',
+      'potato',
+      'onion',
+      'garlic',
+      'green-bean',
+      'pea-plant',
     ];
     const complementaryVegetables: readonly NaturePropVariant[] = [
-      'cucumber-zucchini',
-      'okra-jilo',
-      'cassava-sweet-potato',
-      'leafy-salad-herbs',
-      'leek-scallion',
-      'artichoke-asparagus',
+      'cucumber',
+      'zucchini',
+      'okra',
+      'jilo',
+      'cassava',
+      'sweet-potato',
+      'spinach',
+      'arugula',
+      'watercress',
+      'leek',
+      'scallion',
+      'artichoke',
+      'asparagus',
     ];
     catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar hortaliças por grupo">
         <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
@@ -421,7 +455,7 @@ function createPropLabMarkup(category: NaturePropCategory): string {
               <button type="button" data-menu-action="material-studio"><i class="ph-bold ph-swatches" aria-hidden="true"></i> Estúdio de Materiais PBR (.zip)…</button>
               <div class="dropdown-divider"></div>
               <button id="prop-glb" type="button"><i class="ph-bold ph-cube" aria-hidden="true"></i> Exportar GLB 2.0 (Recomendado)</button>
-              <button id="prop-obj" type="button"><i class="ph-bold ph-polygon" aria-hidden="true"></i> Exportar OBJ</button>
+              <button id="prop-obj" type="button"><i class="ph-bold ph-polygon" aria-hidden="true"></i> Exportar OBJ + MTL (.zip)</button>
               <button id="prop-html" type="button"><i class="ph-bold ph-browser" aria-hidden="true"></i> Exportar Viewer HTML</button>
               <div class="dropdown-divider"></div>
               <button id="prop-json" type="button"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Salvar receita JSON</button>
@@ -1096,7 +1130,7 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
       const button = document.querySelector<HTMLButtonElement>(`.nature-preset-card[data-model="${variant}"]`);
       if (!button) return undefined;
       return {
-        key: `prop:v17:${category}:${variant}`,
+        key: `prop:v18:${category}:${variant}`,
         button,
         generate: () => {
           const previewRecipe = createNaturePropRecipe(variant);

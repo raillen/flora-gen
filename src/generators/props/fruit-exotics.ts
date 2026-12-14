@@ -35,7 +35,7 @@ export function buildPassionfruitVine(ctx: FruitBuildContext): void {
   const { width, height, depth, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
 
   const isPurple = subType === 'purple-passionfruit';
-  const isRed = subType === 'red-passiflora-ornamental';
+  const isRed = subType === 'sweet-red-maracuja';
 
   const postDark = srgbHexToLinear('#573e28');
   const postLight = srgbHexToLinear('#876546');
@@ -325,22 +325,24 @@ export function buildPassionfruitVine(ctx: FruitBuildContext): void {
   }
 }
 
-/** 8. Berry Bush (Amora, Framboesa e Mirtilo) — arched canes with 3D aggregate drupelet blackberries/raspberries or refined highbush blueberry shrub with powdery indigo berry clusters. */
-export function buildBerryBush(ctx: FruitBuildContext): void {
+/** Shared arched bramble bush builder for Blackberry and Raspberry (3D aggregate drupelets + serrated trifoliolate leaves). */
+function buildBrambleBerryBush(
+  ctx: FruitBuildContext,
+  species: 'blackberry' | 'raspberry',
+): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
 
-  const isRaspberry = subType === 'red-raspberry-canes';
-  const isBlueberry = subType === 'highbush-blueberry';
+  const isRaspberry = species === 'raspberry';
+  const isGiantOrGolden = subType === 'thornless-giant-blackberry' || subType === 'golden-raspberry';
+  const isFloweringOrBlack = subType === 'flowering-blackberry' || subType === 'black-raspberry';
 
-  const barkDark = srgbHexToLinear(isBlueberry ? '#5b4332' : '#4f3a26');
-  const caneColor = srgbHexToLinear(isBlueberry ? '#6c563a' : isRaspberry ? '#724c34' : '#5e4234');
+  const barkDark = srgbHexToLinear('#4f3a26');
+  const caneColor = srgbHexToLinear(isRaspberry ? '#724c34' : '#5e4234');
   const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#74b83c'), 0.28);
   const leafMidrib = mixVectors(secondaryColor, srgbHexToLinear('#a2cf58'), 0.44);
   const whiteFlower = srgbHexToLinear('#faf6ee');
-  const blushRed = srgbHexToLinear('#a8343c');
 
-  // Compact woody basal root crown at y = 0
   appendClosedPole(soil, {
     start: [0, 0, 0],
     end: [0, height * 0.10, 0],
@@ -352,10 +354,11 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
     colorEnd: caneColor,
   });
 
-  const caneCount = lod === 0 ? (isBlueberry ? 10 : 9) : lod === 1 ? 7 : 5;
+  const baseCanes = isGiantOrGolden ? 10 : isFloweringOrBlack ? 8 : 9;
+  const caneCount = lod === 0 ? baseCanes : lod === 1 ? Math.max(6, baseCanes - 2) : 5;
   const leafRows = lod === 0 ? 6 : 4;
   const leafCols = lod === 0 ? 3 : 2;
-  const drupeCount = lod === 0 ? 11 : lod === 1 ? 8 : 6;
+  const drupeCount = lod === 0 ? (isGiantOrGolden ? 13 : 11) : lod === 1 ? 8 : 6;
   const berryBudgets = clamp(Math.round(detailCount * clamp(accentFactor + 0.45, 0.65, 1.65)), 14, 28);
   let berriesPlaced = 0;
 
@@ -366,7 +369,7 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
     const spread = width * lerp(0.46, 0.24, tier) * (0.85 + 0.28 * formFactor);
     const cosP = Math.cos(phi);
     const sinP = Math.sin(phi);
-    const archDrop = isBlueberry ? caneH * 0.92 : caneH * lerp(0.68, 0.86, tier);
+    const archDrop = caneH * lerp(0.68, 0.86, tier);
 
     const caneCurve: BezierPoints = {
       p0: [cosP * width * 0.03, 0, sinP * width * 0.03],
@@ -387,7 +390,6 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
       windEnd: 0.42,
     });
 
-    // Lower-and-mid cane foliage clusters so the shrub reads lush from base to crown (zero bare leggy stems!)
     const caneNodes = lod === 0 ? [0.22, 0.44, 0.66] : [0.30, 0.58];
     for (let cn = 0; cn < caneNodes.length; cn++) {
       const cPos = sampleBezierPoint(caneCurve, caneNodes[cn]!).position;
@@ -396,12 +398,12 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
         appendRoundedFruitLeaf(foliage, {
           origin: cPos,
           direction: normalizeVector([Math.cos(ca), 0.18 + 0.22 * rand(), Math.sin(ca)]),
-          length: width * (isBlueberry ? 0.095 : 0.125),
-          width: width * (isBlueberry ? 0.056 : 0.088),
+          length: width * 0.125,
+          width: width * 0.088,
           rows: leafRows,
           cols: leafCols,
-          apexRoundness: isBlueberry ? 0.58 : 0.52,
-          serrationAmp: isBlueberry ? 0 : 0.12,
+          apexRoundness: 0.52,
+          serrationAmp: 0.12,
           serrationCount: 9,
           arch: 0.12,
           droop: 0.26,
@@ -415,7 +417,6 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
       }
     }
 
-    // Forked lateral fruiting shoots along each cane
     const laterals = lod === 0 ? 4 : lod === 1 ? 3 : 2;
     for (let lt = 0; lt < laterals; lt++) {
       const t = lerp(0.32, 0.94, lt / Math.max(1, laterals - 1));
@@ -425,7 +426,7 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
       const latLen = width * (0.14 + 0.08 * rand());
       const latEnd: Vector3Tuple = [
         basePos[0] + Math.cos(latAng) * latLen,
-        basePos[1] + latLen * (isBlueberry ? 0.32 : 0.16),
+        basePos[1] + latLen * 0.16,
         basePos[2] + Math.sin(latAng) * latLen,
       ];
 
@@ -442,164 +443,79 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
         windEnd: 0.42,
       });
 
-      if (isBlueberry) {
-        // Dense clusters of neat elliptical blueberry leaves (with subtle autumn burgundy flush)
-        const leafN = lod === 0 ? 5 : 3;
-        for (let lf = 0; lf < leafN; lf++) {
-          const lfPos = mixVectors(basePos, latEnd, lerp(0.22, 1.0, lf / Math.max(1, leafN - 1)));
-          const la = latAng + (lf - 2) * 0.68;
-          const isBlushed = (c + lt + lf) % 5 === 0;
-          appendRoundedFruitLeaf(foliage, {
-            origin: lfPos,
-            direction: normalizeVector([Math.cos(la), 0.22 + 0.2 * rand(), Math.sin(la)]),
-            length: width * 0.088,
-            width: width * 0.048,
-            rows: leafRows,
-            cols: leafCols,
-            apexRoundness: 0.56,
-            arch: 0.12,
-            droop: 0.20,
-            colorBase: secondaryColor,
-            colorTip: isBlushed ? mixVectors(leafTip, blushRed, 0.52) : leafTip,
-            midribColor: leafMidrib,
-            windBase: 0.22,
-            windTip: 0.65,
-          });
-        }
+      const leafletLen = width * (0.115 + 0.025 * rand());
+      for (const offsetAng of [0, 0.92, -0.92]) {
+        const la = latAng + offsetAng;
+        appendRoundedFruitLeaf(foliage, {
+          origin: latEnd,
+          direction: normalizeVector([Math.cos(la), 0.12 - Math.abs(offsetAng) * 0.06, Math.sin(la)]),
+          length: leafletLen * (offsetAng === 0 ? 1.12 : 0.86),
+          width: leafletLen * (offsetAng === 0 ? 0.72 : 0.58),
+          rows: leafRows,
+          cols: leafCols,
+          apexRoundness: 0.46,
+          serrationAmp: 0.12,
+          serrationCount: 9,
+          arch: 0.12,
+          droop: 0.28,
+          vFold: 0.12,
+          colorBase: secondaryColor,
+          colorTip: leafTip,
+          midribColor: leafMidrib,
+          windBase: 0.26,
+          windTip: 0.72,
+          seed: c * 11 + lt * 3 + offsetAng,
+        });
+      }
 
-        // Clustered powdery indigo blueberries with 5-point calyx crowns + drooping white urn flowers
-        if (berriesPlaced < berryBudgets && lt >= 1) {
+      if (berriesPlaced < berryBudgets && lt >= 1) {
+        const pairCount = lod === 0 ? (lt >= 2 ? 2 : 1) : 1;
+        for (let bp = 0; bp < pairCount; bp++) {
           berriesPlaced++;
-          const clusterBase = mixVectors(basePos, latEnd, 0.76);
-          const countInCluster = lod === 0 ? 5 : 4;
-          const bR = width * 0.017;
-          const bloomBlue = mixVectors(primaryColor, srgbHexToLinear('#7c98c8'), 0.48);
-          for (let bi = 0; bi < countInCluster; bi++) {
-            const ba = (bi / countInCluster) * TAU + c * 0.7;
-            const dropY = -0.016 - (bi % 2) * 0.018;
-            const bCenter: Vector3Tuple = [
-              clusterBase[0] + Math.cos(ba) * bR * 1.45,
-              clusterBase[1] + dropY,
-              clusterBase[2] + Math.sin(ba) * bR * 1.45,
-            ];
-            appendClosedPole(foliage, {
-              start: clusterBase,
-              end: [bCenter[0], bCenter[1] + bR * 0.85, bCenter[2]],
-              radiusStart: 0.0022,
-              radiusEnd: 0.0018,
-              sides: 4,
-              segments: 1,
-              colorStart: secondaryColor,
-              colorEnd: secondaryColor,
-            });
-            const unripe = bi === countInCluster - 1 && rand() < 0.35;
-            const berryCol = unripe ? mixVectors(primaryColor, blushRed, 0.55) : primaryColor;
-            appendSeamlessLatheSolid(surface, {
-              center: bCenter,
-              height: bR * 1.82,
-              rings: lod === 0 ? 8 : 6,
-              sides: lod === 0 ? 10 : 7,
-              bottomCavityDepth: bR * 0.22,
-              radiusFn: (rt, angle) => {
-                // Iconic 5-point scalloped calyx crown at the bottom of each blueberry
-                const crown = rt < 0.22 ? 1 + 0.16 * Math.cos(angle * 5) : 1;
-                return bR * Math.pow(Math.sin(rt * Math.PI), 0.68) * crown;
-              },
-              colorFn: rt => mixVectors(berryCol, bloomBlue, Math.pow(Math.sin(rt * Math.PI), 1.4) * 0.42),
-              wind: 0.38,
-            });
-          }
-
-          // Charming white bell-shaped blueberry blossom near shoot tip
-          if (lt === laterals - 1 && lod < 2) {
-            appendSeamlessLatheSolid(petals, {
-              center: [latEnd[0], latEnd[1] - 0.016, latEnd[2]],
-              height: 0.026,
-              rings: 6,
-              sides: 8,
-              radiusFn: rt => 0.012 * (0.42 + 0.58 * Math.sin(rt * Math.PI)) * (rt < 0.2 ? 0.72 : 1),
-              colorFn: rt => mixVectors(whiteFlower, srgbHexToLinear('#f2dce2'), (1 - rt) * 0.25),
-              wind: 0.44,
-            });
-          }
-        }
-      } else {
-        // Bramble trifoliolate serrated leaves (blackberry / raspberry)
-        const leafletLen = width * (0.115 + 0.025 * rand());
-        for (const offsetAng of [0, 0.92, -0.92]) {
-          const la = latAng + offsetAng;
-          appendRoundedFruitLeaf(foliage, {
-            origin: latEnd,
-            direction: normalizeVector([Math.cos(la), 0.12 - Math.abs(offsetAng) * 0.06, Math.sin(la)]),
-            length: leafletLen * (offsetAng === 0 ? 1.12 : 0.86),
-            width: leafletLen * (offsetAng === 0 ? 0.72 : 0.58),
-            rows: leafRows,
-            cols: leafCols,
-            apexRoundness: 0.46,
-            serrationAmp: 0.12,
-            serrationCount: 9,
-            arch: 0.12,
-            droop: 0.28,
-            vFold: 0.12,
-            colorBase: secondaryColor,
-            colorTip: leafTip,
-            midribColor: leafMidrib,
-            windBase: 0.26,
-            windTip: 0.72,
-            seed: c * 11 + lt * 3 + offsetAng,
+          const bAnchor = mixVectors(basePos, latEnd, 0.58 + bp * 0.30);
+          const dropLen = 0.028 + 0.016 * rand();
+          const berryOrigin: Vector3Tuple = [
+            bAnchor[0] + (bp - 0.5) * 0.036,
+            bAnchor[1] - dropLen,
+            bAnchor[2] + (bp % 2 === 0 ? 0.024 : -0.024),
+          ];
+          appendClosedPole(foliage, {
+            start: bAnchor,
+            end: berryOrigin,
+            radiusStart: 0.0028,
+            radiusEnd: 0.0020,
+            sides: 4,
+            segments: 1,
+            colorStart: secondaryColor,
+            colorEnd: secondaryColor,
           });
-        }
-
-        // Hanging fruiting cluster of 2 plump 3D aggregate drupelet berries per fruiting lateral!
-        if (berriesPlaced < berryBudgets && lt >= 1) {
-          const pairCount = lod === 0 ? (lt >= 2 ? 2 : 1) : 1;
-          for (let bp = 0; bp < pairCount; bp++) {
-            berriesPlaced++;
-            const bAnchor = mixVectors(basePos, latEnd, 0.58 + bp * 0.30);
-            const dropLen = 0.028 + 0.016 * rand();
-            const berryOrigin: Vector3Tuple = [
-              bAnchor[0] + (bp - 0.5) * 0.036,
-              bAnchor[1] - dropLen,
-              bAnchor[2] + (bp % 2 === 0 ? 0.024 : -0.024),
-            ];
-            appendClosedPole(foliage, {
-              start: bAnchor,
-              end: berryOrigin,
-              radiusStart: 0.0028,
-              radiusEnd: 0.0020,
-              sides: 4,
-              segments: 1,
-              colorStart: secondaryColor,
-              colorEnd: secondaryColor,
-            });
-            // On blackberries, mix glossy ripe black berries with ripening ruby-red berries for realism!
-            const isRipeningRuby = !isRaspberry && (c + lt + bp) % 3 === 0;
-            const berryBase = isRipeningRuby ? accentColor : primaryColor;
-            const berryHi = isRaspberry
-              ? mixVectors(primaryColor, srgbHexToLinear('#f25a72'), 0.44)
-              : isRipeningRuby
-                ? mixVectors(accentColor, srgbHexToLinear('#e0384c'), 0.45)
-                : mixVectors(primaryColor, srgbHexToLinear('#5c3e74'), 0.48);
-            appendAggregateBerry(surface, foliage, {
-              origin: berryOrigin,
-              axis: normalizeVector([(rand() - 0.5) * 0.22, -1, (rand() - 0.5) * 0.22]),
-              length: width * (isRaspberry ? 0.054 : 0.058),
-              radius: width * (isRaspberry ? 0.028 : 0.032),
-              drupeletCount: drupeCount,
-              lod,
-              colorBase: berryBase,
-              colorHighlight: berryHi,
-              calyxColor: secondaryColor,
-              wind: 0.40,
-              seed: c * 7.3 + lt * 2.9 + bp * 4.1,
-            });
-          }
+          const isRipeningRuby = !isRaspberry && subType !== 'flowering-blackberry' && (c + lt + bp) % 3 === 0;
+          const berryBase = isRipeningRuby ? accentColor : primaryColor;
+          const berryHi = isRaspberry
+            ? mixVectors(primaryColor, accentColor, 0.44)
+            : isRipeningRuby
+              ? mixVectors(accentColor, srgbHexToLinear('#e0384c'), 0.45)
+              : mixVectors(primaryColor, srgbHexToLinear('#5c3e74'), 0.48);
+          const sizeBoost = isGiantOrGolden ? 1.14 : 1.0;
+          appendAggregateBerry(surface, foliage, {
+            origin: berryOrigin,
+            axis: normalizeVector([(rand() - 0.5) * 0.22, -1, (rand() - 0.5) * 0.22]),
+            length: width * (isRaspberry ? 0.054 : 0.058) * sizeBoost,
+            radius: width * (isRaspberry ? 0.028 : 0.032) * sizeBoost,
+            drupeletCount: drupeCount,
+            lod,
+            colorBase: berryBase,
+            colorHighlight: berryHi,
+            calyxColor: secondaryColor,
+            wind: 0.40,
+            seed: c * 7.3 + lt * 2.9 + bp * 4.1,
+          });
         }
       }
     }
 
-    // Delicate 5-petal white bramble flowers on outer cane tips
-    if (!isBlueberry && accentFactor > 0.22 && c % 2 === 0) {
+    const flowerMod = subType === 'flowering-blackberry' ? 1 : 2;
+    if (accentFactor > 0.22 && c % flowerMod === 0) {
       const flAnchor = sampleBezierPoint(caneCurve, 0.88).position;
       const flCenter: Vector3Tuple = [flAnchor[0], flAnchor[1] + 0.042, flAnchor[2]];
       appendClosedPole(foliage, {
@@ -615,7 +531,7 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
       appendSculptedStarFlower(petals, foliage, {
         center: flCenter,
         normal: normalizeVector([cosP * 0.35, 0.92, sinP * 0.35]),
-        radius: width * 0.034,
+        radius: width * (subType === 'flowering-blackberry' ? 0.042 : 0.034),
         petalCount: 5,
         petalColorBase: whiteFlower,
         petalColorTip: mixVectors(whiteFlower, srgbHexToLinear('#f6dbe4'), 0.22),
@@ -624,6 +540,209 @@ export function buildBerryBush(ctx: FruitBuildContext): void {
         cup: 0.14,
         wind: 0.48,
       });
+    }
+  }
+}
+
+/** 8a. Blackberry Bush (Amoreira-Preta). */
+export function buildBlackberryBush(ctx: FruitBuildContext): void {
+  buildBrambleBerryBush(ctx, 'blackberry');
+}
+
+/** 8b. Raspberry Bush (Framboeseira). */
+export function buildRaspberryBush(ctx: FruitBuildContext): void {
+  buildBrambleBerryBush(ctx, 'raspberry');
+}
+
+/** 8c. Highbush Blueberry (Mirtilo) — refined woody shrub with elliptical foliage, 5-point scalloped indigo/pink berry clusters & white bell blossoms. */
+export function buildBlueberryBush(ctx: FruitBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
+
+  const isAutumn = subType === 'autumn-blush-blueberry';
+  const isPink = subType === 'pink-lemonade-blueberry';
+
+  const barkDark = srgbHexToLinear('#5b4332');
+  const caneColor = srgbHexToLinear('#6c563a');
+  const leafTip = isAutumn
+    ? mixVectors(secondaryColor, accentColor, 0.58)
+    : mixVectors(secondaryColor, srgbHexToLinear('#74b83c'), 0.28);
+  const leafMidrib = mixVectors(secondaryColor, srgbHexToLinear('#a2cf58'), 0.44);
+  const whiteFlower = srgbHexToLinear('#faf6ee');
+  const blushRed = isPink ? accentColor : srgbHexToLinear('#a8343c');
+
+  appendClosedPole(soil, {
+    start: [0, 0, 0],
+    end: [0, height * 0.10, 0],
+    radiusStart: width * 0.062,
+    radiusEnd: width * 0.048,
+    sides: 9,
+    segments: 2,
+    colorStart: barkDark,
+    colorEnd: caneColor,
+  });
+
+  const baseCanes = isAutumn ? 11 : isPink ? 9 : 10;
+  const caneCount = lod === 0 ? baseCanes : lod === 1 ? Math.max(6, baseCanes - 3) : 5;
+  const leafRows = lod === 0 ? 6 : 4;
+  const leafCols = lod === 0 ? 3 : 2;
+  const berryBudgets = clamp(Math.round(detailCount * clamp(accentFactor + 0.45, 0.65, 1.65)), 14, 28);
+  let berriesPlaced = 0;
+
+  for (let c = 0; c < caneCount; c++) {
+    const phi = c * GOLDEN_ANGLE + 0.25;
+    const tier = c / Math.max(1, caneCount - 1);
+    const caneH = height * lerp(0.76, 1.04, tier) * (0.88 + 0.22 * rand());
+    const spread = width * lerp(0.46, 0.24, tier) * (0.85 + 0.28 * formFactor);
+    const cosP = Math.cos(phi);
+    const sinP = Math.sin(phi);
+
+    const caneCurve: BezierPoints = {
+      p0: [cosP * width * 0.03, 0, sinP * width * 0.03],
+      p1: [cosP * spread * 0.26, caneH * 0.62, sinP * spread * 0.26],
+      p2: [cosP * spread * 0.72, caneH * 1.04, sinP * spread * 0.72],
+      p3: [cosP * spread, caneH * 0.92, sinP * spread],
+    };
+
+    appendCappedBezierTube(soil, {
+      curve: caneCurve,
+      segments: lod === 0 ? 12 : 8,
+      sides: lod === 0 ? 7 : 5,
+      radiusStart: clamp(width * 0.015, 0.010, 0.022),
+      radiusEnd: clamp(width * 0.0055, 0.004, 0.009),
+      colorStart: barkDark,
+      colorEnd: caneColor,
+      windStart: 0.04,
+      windEnd: 0.42,
+    });
+
+    const caneNodes = lod === 0 ? [0.22, 0.44, 0.66] : [0.30, 0.58];
+    for (let cn = 0; cn < caneNodes.length; cn++) {
+      const cPos = sampleBezierPoint(caneCurve, caneNodes[cn]!).position;
+      for (const side of [-1, 1] as const) {
+        const ca = phi + side * (0.95 + 0.25 * rand());
+        appendRoundedFruitLeaf(foliage, {
+          origin: cPos,
+          direction: normalizeVector([Math.cos(ca), 0.18 + 0.22 * rand(), Math.sin(ca)]),
+          length: width * 0.095,
+          width: width * 0.056,
+          rows: leafRows,
+          cols: leafCols,
+          apexRoundness: 0.58,
+          arch: 0.12,
+          droop: 0.24,
+          colorBase: secondaryColor,
+          colorTip: leafTip,
+          midribColor: leafMidrib,
+          windBase: 0.16,
+          windTip: 0.58,
+          seed: c * 17 + cn * 5 + side,
+        });
+      }
+    }
+
+    const laterals = lod === 0 ? 4 : lod === 1 ? 3 : 2;
+    for (let lt = 0; lt < laterals; lt++) {
+      const t = lerp(0.32, 0.94, lt / Math.max(1, laterals - 1));
+      const basePos = sampleBezierPoint(caneCurve, t).position;
+      const sideSign = lt % 2 === 0 ? 1 : -1;
+      const latAng = phi + sideSign * (0.65 + 0.30 * rand());
+      const latLen = width * (0.14 + 0.08 * rand());
+      const latEnd: Vector3Tuple = [
+        basePos[0] + Math.cos(latAng) * latLen,
+        basePos[1] + latLen * 0.32,
+        basePos[2] + Math.sin(latAng) * latLen,
+      ];
+
+      appendClosedPole(soil, {
+        start: basePos,
+        end: latEnd,
+        radiusStart: 0.0055,
+        radiusEnd: 0.0030,
+        sides: 5,
+        segments: 2,
+        colorStart: caneColor,
+        colorEnd: scaleVector(secondaryColor, 0.75),
+        windStart: 0.18,
+        windEnd: 0.42,
+      });
+
+      const leafN = lod === 0 ? 5 : 3;
+      for (let lf = 0; lf < leafN; lf++) {
+        const lfPos = mixVectors(basePos, latEnd, lerp(0.22, 1.0, lf / Math.max(1, leafN - 1)));
+        const la = latAng + (lf - 2) * 0.68;
+        const isBlushed = isAutumn ? (c + lt + lf) % 2 === 0 : (c + lt + lf) % 5 === 0;
+        appendRoundedFruitLeaf(foliage, {
+          origin: lfPos,
+          direction: normalizeVector([Math.cos(la), 0.22 + 0.2 * rand(), Math.sin(la)]),
+          length: width * 0.088,
+          width: width * 0.048,
+          rows: leafRows,
+          cols: leafCols,
+          apexRoundness: 0.56,
+          arch: 0.12,
+          droop: 0.20,
+          colorBase: secondaryColor,
+          colorTip: isBlushed ? mixVectors(leafTip, blushRed, 0.56) : leafTip,
+          midribColor: leafMidrib,
+          windBase: 0.22,
+          windTip: 0.65,
+        });
+      }
+
+      if (berriesPlaced < berryBudgets && lt >= 1) {
+        berriesPlaced++;
+        const clusterBase = mixVectors(basePos, latEnd, 0.76);
+        const countInCluster = lod === 0 ? (isPink ? 6 : 5) : 4;
+        const bR = width * 0.018;
+        const bloomTint = mixVectors(primaryColor, accentColor, 0.48);
+        for (let bi = 0; bi < countInCluster; bi++) {
+          const ba = (bi / countInCluster) * TAU + c * 0.7;
+          const dropY = -0.016 - (bi % 2) * 0.018;
+          const bCenter: Vector3Tuple = [
+            clusterBase[0] + Math.cos(ba) * bR * 1.45,
+            clusterBase[1] + dropY,
+            clusterBase[2] + Math.sin(ba) * bR * 1.45,
+          ];
+          appendClosedPole(foliage, {
+            start: clusterBase,
+            end: [bCenter[0], bCenter[1] + bR * 0.85, bCenter[2]],
+            radiusStart: 0.0022,
+            radiusEnd: 0.0018,
+            sides: 4,
+            segments: 1,
+            colorStart: secondaryColor,
+            colorEnd: secondaryColor,
+          });
+          const unripe = bi === countInCluster - 1 && rand() < 0.35;
+          const berryCol = unripe ? mixVectors(primaryColor, blushRed, 0.55) : primaryColor;
+          appendSeamlessLatheSolid(surface, {
+            center: bCenter,
+            height: bR * 1.82,
+            rings: lod === 0 ? 8 : 6,
+            sides: lod === 0 ? 10 : 7,
+            bottomCavityDepth: bR * 0.22,
+            radiusFn: (rt, angle) => {
+              const crown = rt < 0.22 ? 1 + 0.16 * Math.cos(angle * 5) : 1;
+              return bR * Math.pow(Math.sin(rt * Math.PI), 0.68) * crown;
+            },
+            colorFn: rt => mixVectors(berryCol, bloomTint, Math.pow(Math.sin(rt * Math.PI), 1.4) * 0.42),
+            wind: 0.38,
+          });
+        }
+
+        if (lt === laterals - 1 && lod < 2) {
+          appendSeamlessLatheSolid(petals, {
+            center: [latEnd[0], latEnd[1] - 0.016, latEnd[2]],
+            height: 0.026,
+            rings: 6,
+            sides: 8,
+            radiusFn: rt => 0.012 * (0.42 + 0.58 * Math.sin(rt * Math.PI)) * (rt < 0.2 ? 0.72 : 1),
+            colorFn: rt => mixVectors(whiteFlower, srgbHexToLinear('#f2dce2'), (1 - rt) * 0.25),
+            wind: 0.44,
+          });
+        }
+      }
     }
   }
 }
@@ -1086,303 +1205,259 @@ export function buildDragonfruitTrellis(ctx: FruitBuildContext): void {
   }
 }
 
-/** 11. Pomegranate, Avocado & Persimmon (Romã, Abacate e Caqui) — lush orchard trees with crowned ruby pomegranates, pendulous pear-shaped avocados, and 4-lobed vermilion persimmons. */
-export function buildPomegranateAvocadoPersimmon(ctx: FruitBuildContext): void {
+/** 11a. Pomegranate Tree (Romãzeira) — single centered orchard tree loaded with crowned ruby/golden pomegranates and scarlet tubular blossoms. */
+export function buildPomegranateTree(ctx: FruitBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, formFactor, accentFactor } = recipe.parameters;
 
-  const isHeroPomegranate = subType === 'pomegranate-hero';
-  const isAvocadoPersimmon = subType === 'avocado-persimmon-duo';
+  const isGolden = subType === 'golden-blush-pomegranate';
+  const isFlowering = subType === 'flowering-pomegranate';
 
   const barkDark = srgbHexToLinear('#57402e');
   const barkLight = srgbHexToLinear('#826850');
-  const pomRuby = isAvocadoPersimmon ? srgbHexToLinear('#c41e2a') : primaryColor;
-  const pomBlossom = srgbHexToLinear('#e8381c');
-  const avocadoGreen = isAvocadoPersimmon ? primaryColor : srgbHexToLinear('#2c5522');
-  const avocadoDeep = srgbHexToLinear('#1e3818');
-  const persimmonOrange = accentColor;
-  const persimmonCalyx = srgbHexToLinear('#4b6e24');
-
   const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#72b838'), 0.28);
-  const autumnLeafTip = mixVectors(secondaryColor, srgbHexToLinear('#c97822'), 0.42);
 
-  const attachPomegranates = (anchors: { position: Vector3Tuple; outward: Vector3Tuple }[], scale: number): void => {
-    const fR = scale * 0.044;
-    const rings = lod === 0 ? 11 : 7;
-    const sides = lod === 0 ? 14 : 9;
-    for (let i = 0; i < anchors.length; i++) {
-      const a = anchors[i]!;
-      const stemEnd: Vector3Tuple = [a.position[0], a.position[1] - fR * 0.72, a.position[2]];
-      appendClosedPole(soil, {
-        start: a.position,
-        end: stemEnd,
-        radiusStart: 0.004,
-        radiusEnd: 0.003,
-        sides: 4,
-        segments: 1,
-        colorStart: barkLight,
-        colorEnd: barkLight,
-      });
-      const center: Vector3Tuple = [stemEnd[0], stemEnd[1] - fR * 0.92, stemEnd[2]];
-      appendSeamlessLatheSolid(surface, {
-        center,
-        height: fR * 1.88,
-        rings,
-        sides,
-        radiusFn: (rt, angle) => {
-          // Slightly hexagonal plump globe + flared tubular 6-point calyx crown at the bottom!
-          if (rt < 0.16) {
-            const crownT = rt / 0.16;
-            const flare = lerp(0.42, 0.28, crownT);
-            const points = 1 + 0.24 * Math.cos(angle * 6) * (1 - crownT);
-            return fR * flare * points;
-          }
-          const bodyT = (rt - 0.16) / 0.84;
-          const hex = 1 + 0.045 * Math.cos(angle * 6) * Math.sin(bodyT * Math.PI);
-          return fR * Math.pow(Math.sin(bodyT * Math.PI), 0.66) * hex;
-        },
-        colorFn: rt =>
-          rt < 0.16
-            ? scaleVector(pomRuby, 0.72)
-            : mixVectors(scaleVector(pomRuby, 0.82), mixVectors(pomRuby, srgbHexToLinear('#e87832'), 0.28), rt),
-        wind: 0.28,
-      });
+  const anchors = appendFruitTreeCanopy(soil, foliage, {
+    baseX: 0,
+    baseZ: 0,
+    height: height * 0.96,
+    canopyRadius: width * 0.42 * (0.88 + 0.20 * formFactor),
+    trunkRadius: width * 0.036,
+    branchCount: isFlowering ? 11 : isGolden ? 9 : 10,
+    lod,
+    rand,
+    barkDark,
+    barkLight,
+    leafBase: secondaryColor,
+    leafTip,
+    leafLength: width * 0.088,
+    leafWidth: width * 0.038,
+    leafRoundness: 0.42,
+    crownStartRatio: 0.25,
+    phaseOffset: 0.4,
+  });
 
-      if (accentFactor > 0.35 && i % 3 === 0 && lod < 2) {
-        appendSculptedStarFlower(petals, foliage, {
-          center: [a.position[0] + a.outward[0] * 0.045, a.position[1] + 0.032, a.position[2] + a.outward[2] * 0.045],
-          normal: normalizeVector([a.outward[0], 0.65, a.outward[2]]),
-          radius: fR * 0.72,
-          petalCount: 6,
-          petalColorBase: pomBlossom,
-          petalColorTip: mixVectors(pomBlossom, srgbHexToLinear('#ff7c2c'), 0.35),
-          centerColor: srgbHexToLinear('#f2c21c'),
-          sepalColor: pomRuby,
-          cup: 0.28,
-          wind: 0.40,
-        });
-      }
-    }
-  };
-
-  const attachAvocados = (anchors: { position: Vector3Tuple; outward: Vector3Tuple }[], scale: number): void => {
-    const fLen = scale * 0.102;
-    const fR = fLen * 0.36;
-    const rings = lod === 0 ? 11 : 7;
-    const sides = lod === 0 ? 12 : 8;
-    for (let i = 0; i < anchors.length; i++) {
-      const a = anchors[i]!;
-      const stemEnd: Vector3Tuple = [a.position[0], a.position[1] - fLen * 0.45, a.position[2]];
-      appendClosedPole(foliage, {
-        start: a.position,
-        end: stemEnd,
-        radiusStart: 0.0042,
-        radiusEnd: 0.0036,
-        sides: 5,
-        segments: 2,
-        colorStart: secondaryColor,
-        colorEnd: scaleVector(secondaryColor, 0.85),
-      });
-      appendSeamlessLatheSolid(surface, {
-        center: [stemEnd[0], stemEnd[1] - fLen * 0.48, stemEnd[2]],
-        height: fLen,
-        rings,
-        sides,
-        radiusFn: (rt, angle) => {
-          // Classic pear-shaped Hass avocado: plump rounded bottom, graceful narrow neck above
-          const pear = Math.pow(Math.sin(rt * Math.PI), 0.68) * lerp(1.18, 0.56, Math.pow(rt, 0.78));
-          const pebble = 1 + 0.025 * Math.sin(angle * 9 + rt * 18);
-          return fR * pear * pebble;
-        },
-        colorFn: rt => mixVectors(avocadoDeep, avocadoGreen, 0.35 + 0.65 * Math.sin(rt * Math.PI * 0.85)),
-        wind: 0.26,
-      });
-    }
-  };
-
-  const attachPersimmons = (anchors: { position: Vector3Tuple; outward: Vector3Tuple }[], scale: number): void => {
-    const fR = scale * 0.044;
-    const rings = lod === 0 ? 10 : 7;
-    const sides = lod === 0 ? 14 : 9;
-    for (let i = 0; i < anchors.length; i++) {
-      const a = anchors[i]!;
-      const topPos: Vector3Tuple = [a.position[0], a.position[1] - fR * 0.52, a.position[2]];
-      appendClosedPole(soil, {
-        start: a.position,
-        end: topPos,
-        radiusStart: 0.004,
-        radiusEnd: 0.0034,
-        sides: 4,
-        segments: 1,
-        colorStart: barkLight,
-        colorEnd: persimmonCalyx,
-      });
-      // Oblate 4-lobed glossy persimmon body
-      appendSeamlessLatheSolid(surface, {
-        center: [topPos[0], topPos[1] - fR * 0.74, topPos[2]],
-        height: fR * 1.46,
-        rings,
-        sides,
-        topCavityDepth: fR * 0.14,
-        radiusFn: (rt, angle) => {
-          const oblate = Math.pow(Math.sin(rt * Math.PI), 0.62);
-          const fourLobes = 1 + 0.055 * Math.cos(angle * 4) * Math.sin(rt * Math.PI);
-          return fR * oblate * fourLobes;
-        },
-        colorFn: rt => mixVectors(scaleVector(persimmonOrange, 0.86), mixVectors(persimmonOrange, srgbHexToLinear('#ff9a22'), 0.32), rt),
-        wind: 0.28,
-      });
-      // Bold iconic 4-leaf olive-green calyx clasping the flat top shoulder!
-      for (let c = 0; c < 4; c++) {
-        const ca = (c / 4) * TAU + i * 0.5;
-        appendRoundedFruitLeaf(foliage, {
-          origin: [topPos[0], topPos[1] - 0.003, topPos[2]],
-          direction: normalizeVector([Math.cos(ca) * 0.92, -0.34, Math.sin(ca) * 0.92]),
-          length: fR * 1.15,
-          width: fR * 0.66,
-          rows: 4,
-          cols: 2,
-          apexRoundness: 0.45,
-          droop: 0.20,
-          colorBase: persimmonCalyx,
-          colorTip: scaleVector(persimmonCalyx, 0.82),
-        });
-      }
-    }
-  };
-
-  if (isHeroPomegranate) {
-    const anchors = appendFruitTreeCanopy(soil, foliage, {
-      baseX: 0,
-      baseZ: 0,
-      height: height * 0.96,
-      canopyRadius: width * 0.34 * (0.88 + 0.22 * formFactor),
-      trunkRadius: width * 0.032,
-      branchCount: 10,
-      lod,
-      rand,
-      barkDark,
-      barkLight,
-      leafBase: secondaryColor,
-      leafTip,
-      leafLength: width * 0.072,
-      leafWidth: width * 0.032,
-      leafRoundness: 0.42,
-      crownStartRatio: 0.26,
-      phaseOffset: 0.4,
+  const fR = height * 0.044;
+  const fruitH = fR * 2.24;
+  const rings = lod === 0 ? 15 : lod === 1 ? 10 : 7;
+  const sides = lod === 0 ? 18 : lod === 1 ? 12 : 8;
+  for (let i = 0; i < anchors.length; i++) {
+    const a = anchors[i]!;
+    // Short woody spur connects branch anchor to the rounded fruit base so the pomegranate sits upright with its 6-pointed calyx crown on top
+    const tiltOut = lerp(0.22, 0.42, rand());
+    const axis = normalizeVector([a.outward[0] * tiltOut, 0.94, a.outward[2] * tiltOut]);
+    const basePos: Vector3Tuple = [
+      a.position[0] + a.outward[0] * fR * 0.44,
+      a.position[1] - fR * 0.14,
+      a.position[2] + a.outward[2] * fR * 0.44,
+    ];
+    appendClosedPole(soil, {
+      start: a.position,
+      end: addVectors(basePos, scaleVector(axis, fR * 0.10)),
+      radiusStart: 0.0052,
+      radiusEnd: 0.0038,
+      sides: 5,
+      segments: 1,
+      colorStart: barkDark,
+      colorEnd: barkLight,
     });
-    attachPomegranates(anchors, height * 0.95);
-    return;
+    const center = addVectors(basePos, scaleVector(axis, fruitH * 0.47));
+    appendSeamlessLatheSolid(surface, {
+      center,
+      axis,
+      height: fruitH,
+      rings,
+      sides,
+      topCavityDepth: fR * 0.18,
+      radiusFn: (rt, angle) => {
+        if (rt <= 0.80) {
+          const u = rt / 0.80;
+          const arch = Math.pow(Math.sin(u * Math.PI * 0.92), 0.68) * lerp(1.0, 0.72, Math.pow(u, 4));
+          const hex = 1 + 0.042 * Math.cos(angle * 6) * Math.sin(u * Math.PI);
+          return fR * arch * hex;
+        }
+        const crownT = (rt - 0.80) / 0.20;
+        const flare = lerp(0.279, 0.35, Math.pow(crownT, 0.85));
+        const star = 1 + 0.18 * Math.cos(angle * 6) * crownT;
+        return fR * flare * star;
+      },
+      yOffsetFn: (rt, angle) => {
+        if (rt <= 0.82) return 0;
+        const tipT = (rt - 0.82) / 0.18;
+        return fR * 0.15 * tipT * (0.5 + 0.5 * Math.cos(angle * 6));
+      },
+      colorFn: rt => {
+        if (rt > 0.96) return scaleVector(primaryColor, 0.44);
+        if (rt > 0.80) return scaleVector(primaryColor, 0.72);
+        return mixVectors(scaleVector(primaryColor, 0.78), mixVectors(primaryColor, accentColor, isGolden ? 0.55 : 0.28), rt / 0.80);
+      },
+      wind: 0.26,
+    });
+
+    const flowerStride = isFlowering ? 1 : 3;
+    if (accentFactor > 0.28 && i % flowerStride === 0 && lod < 2) {
+      appendSculptedStarFlower(petals, foliage, {
+        center: [a.position[0] + a.outward[0] * 0.048, a.position[1] + 0.032, a.position[2] + a.outward[2] * 0.048],
+        normal: normalizeVector([a.outward[0], 0.65, a.outward[2]]),
+        radius: fR * (isFlowering ? 0.86 : 0.72),
+        petalCount: 6,
+        petalColorBase: accentColor,
+        petalColorTip: mixVectors(accentColor, srgbHexToLinear('#ff7c2c'), 0.35),
+        centerColor: srgbHexToLinear('#f2c21c'),
+        sepalColor: primaryColor,
+        cup: 0.28,
+        wind: 0.40,
+      });
+    }
   }
+}
 
-  if (isAvocadoPersimmon) {
-    // Left: Lush Avocado Tree
-    const avoAnchors = appendFruitTreeCanopy(soil, foliage, {
-      baseX: -width * 0.24,
-      baseZ: 0.04,
-      height: height * 0.96,
-      canopyRadius: width * 0.25 * (0.88 + 0.22 * formFactor),
-      trunkRadius: width * 0.028,
-      branchCount: 8,
-      lod,
-      rand,
-      barkDark,
-      barkLight,
-      leafBase: scaleVector(secondaryColor, 0.88),
-      leafTip,
-      leafLength: width * 0.095,
-      leafWidth: width * 0.052,
-      leafRoundness: 0.56,
-      crownStartRatio: 0.34,
-      phaseOffset: 0.2,
-    });
-    attachAvocados(avoAnchors, height * 0.90);
+/** 11b. Avocado Tree (Abacateiro) — single centered orchard tree with broad glossy canopy and pendulous pear-shaped avocados. */
+export function buildAvocadoTree(ctx: FruitBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor } = ctx;
+  const { width, height, formFactor } = recipe.parameters;
 
-    // Right: Autumn Persimmon Tree
-    const perAnchors = appendFruitTreeCanopy(soil, foliage, {
-      baseX: width * 0.24,
-      baseZ: -0.04,
-      height: height * 0.88,
-      canopyRadius: width * 0.24 * (0.88 + 0.22 * formFactor),
-      trunkRadius: width * 0.026,
-      branchCount: 8,
-      lod,
-      rand,
-      barkDark,
-      barkLight,
-      leafBase: secondaryColor,
-      leafTip: autumnLeafTip,
-      leafLength: width * 0.088,
-      leafWidth: width * 0.054,
-      leafRoundness: 0.64,
-      crownStartRatio: 0.32,
-      phaseOffset: 1.7,
-    });
-    attachPersimmons(perAnchors, height * 0.88);
-    return;
-  }
+  const isFuerte = subType === 'fuerte-green-avocado';
+  const isBacon = subType === 'bacon-orchard-avocado';
 
-  // Default: Balanced Orchard Trio (Avocado rear-left, Persimmon rear-right, Pomegranate front-center)
-  const avoAnchors = appendFruitTreeCanopy(soil, foliage, {
-    baseX: -width * 0.24,
-    baseZ: -width * 0.14,
-    height: height * 0.94,
-    canopyRadius: width * 0.22 * (0.88 + 0.20 * formFactor),
-    trunkRadius: width * 0.025,
-    branchCount: 7,
+  const barkDark = srgbHexToLinear('#57402e');
+  const barkLight = srgbHexToLinear('#826850');
+  const avocadoDeep = scaleVector(primaryColor, 0.64);
+  const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#72b838'), 0.28);
+
+  const anchors = appendFruitTreeCanopy(soil, foliage, {
+    baseX: 0,
+    baseZ: 0,
+    height: height * 0.96,
+    canopyRadius: width * 0.41 * (0.88 + 0.20 * formFactor),
+    trunkRadius: width * 0.038,
+    branchCount: isFuerte ? 10 : isBacon ? 8 : 9,
     lod,
     rand,
     barkDark,
     barkLight,
     leafBase: scaleVector(secondaryColor, 0.88),
     leafTip,
-    leafLength: width * 0.085,
-    leafWidth: width * 0.046,
+    leafLength: width * 0.115,
+    leafWidth: width * 0.062,
     leafRoundness: 0.56,
-    crownStartRatio: 0.36,
-    phaseOffset: 0.3,
+    crownStartRatio: 0.34,
+    phaseOffset: 0.25,
   });
-  attachAvocados(avoAnchors, height * 0.86);
 
-  const perAnchors = appendFruitTreeCanopy(soil, foliage, {
-    baseX: width * 0.24,
-    baseZ: -width * 0.10,
-    height: height * 0.84,
-    canopyRadius: width * 0.21 * (0.88 + 0.20 * formFactor),
-    trunkRadius: width * 0.023,
-    branchCount: 7,
+  const fLen = height * (isFuerte ? 0.098 : isBacon ? 0.094 : 0.088);
+  const fR = fLen * (isFuerte ? 0.33 : isBacon ? 0.40 : 0.37);
+  const rings = lod === 0 ? 11 : 7;
+  const sides = lod === 0 ? 12 : 8;
+  for (let i = 0; i < anchors.length; i++) {
+    const a = anchors[i]!;
+    const stemEnd: Vector3Tuple = [a.position[0], a.position[1] - fLen * 0.45, a.position[2]];
+    appendClosedPole(foliage, {
+      start: a.position,
+      end: stemEnd,
+      radiusStart: 0.0044,
+      radiusEnd: 0.0038,
+      sides: 5,
+      segments: 2,
+      colorStart: secondaryColor,
+      colorEnd: scaleVector(secondaryColor, 0.85),
+    });
+    appendSeamlessLatheSolid(surface, {
+      center: [stemEnd[0], stemEnd[1] - fLen * 0.48, stemEnd[2]],
+      height: fLen,
+      rings,
+      sides,
+      radiusFn: (rt, angle) => {
+        const pear = Math.pow(Math.sin(rt * Math.PI), 0.68) * lerp(1.18, isFuerte ? 0.48 : 0.58, Math.pow(rt, 0.78));
+        const pebble = isFuerte ? 1 : 1 + 0.028 * Math.sin(angle * 9 + rt * 18);
+        return fR * pear * pebble;
+      },
+      colorFn: rt => mixVectors(avocadoDeep, primaryColor, 0.35 + 0.65 * Math.sin(rt * Math.PI * 0.85)),
+      wind: 0.26,
+    });
+  }
+}
+
+/** 11c. Persimmon Tree (Caquizeiro) — single centered autumn orchard tree with 4-lobed glossy persimmons and olive star calyxes. */
+export function buildPersimmonTree(ctx: FruitBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor } = recipe.parameters;
+
+  const isHachiya = subType === 'hachiya-crimson-persimmon';
+  const isChocolate = subType === 'chocolate-persimmon';
+
+  const barkDark = srgbHexToLinear('#57402e');
+  const barkLight = srgbHexToLinear('#826850');
+  const persimmonCalyx = srgbHexToLinear('#4b6e24');
+  const autumnLeafTip = mixVectors(secondaryColor, accentColor, 0.46);
+
+  const anchors = appendFruitTreeCanopy(soil, foliage, {
+    baseX: 0,
+    baseZ: 0,
+    height: height * 0.95,
+    canopyRadius: width * 0.41 * (0.88 + 0.20 * formFactor),
+    trunkRadius: width * 0.036,
+    branchCount: isHachiya ? 10 : isChocolate ? 8 : 9,
     lod,
     rand,
     barkDark,
     barkLight,
     leafBase: secondaryColor,
     leafTip: autumnLeafTip,
-    leafLength: width * 0.080,
-    leafWidth: width * 0.048,
+    leafLength: width * 0.105,
+    leafWidth: width * 0.064,
     leafRoundness: 0.64,
-    crownStartRatio: 0.34,
-    phaseOffset: 1.4,
+    crownStartRatio: 0.32,
+    phaseOffset: 1.7,
   });
-  attachPersimmons(perAnchors, height * 0.84);
 
-  const pomAnchors = appendFruitTreeCanopy(soil, foliage, {
-    baseX: 0.02,
-    baseZ: width * 0.20,
-    height: height * 0.72,
-    canopyRadius: width * 0.20 * (0.88 + 0.20 * formFactor),
-    trunkRadius: width * 0.022,
-    branchCount: 7,
-    lod,
-    rand,
-    barkDark,
-    barkLight,
-    leafBase: secondaryColor,
-    leafTip,
-    leafLength: width * 0.064,
-    leafWidth: width * 0.030,
-    leafRoundness: 0.42,
-    crownStartRatio: 0.26,
-    phaseOffset: 2.5,
-  });
-  attachPomegranates(pomAnchors, height * 0.80);
+  const fR = height * 0.044;
+  const rings = lod === 0 ? 10 : 7;
+  const sides = lod === 0 ? 14 : 9;
+  for (let i = 0; i < anchors.length; i++) {
+    const a = anchors[i]!;
+    const topPos: Vector3Tuple = [a.position[0], a.position[1] - fR * 0.52, a.position[2]];
+    appendClosedPole(soil, {
+      start: a.position,
+      end: topPos,
+      radiusStart: 0.004,
+      radiusEnd: 0.0034,
+      sides: 4,
+      segments: 1,
+      colorStart: barkLight,
+      colorEnd: persimmonCalyx,
+    });
+    const fruitH = fR * (isHachiya ? 1.88 : isChocolate ? 1.62 : 1.46);
+    appendSeamlessLatheSolid(surface, {
+      center: [topPos[0], topPos[1] - fruitH * 0.50, topPos[2]],
+      height: fruitH,
+      rings,
+      sides,
+      topCavityDepth: fR * 0.14,
+      radiusFn: (rt, angle) => {
+        const body = isHachiya
+          ? Math.pow(Math.sin(rt * Math.PI), 0.66) * lerp(0.76, 1.12, Math.pow(rt, 0.55))
+          : Math.pow(Math.sin(rt * Math.PI), 0.62);
+        const fourLobes = 1 + 0.055 * Math.cos(angle * 4) * Math.sin(rt * Math.PI);
+        return fR * body * fourLobes;
+      },
+      colorFn: rt => mixVectors(scaleVector(primaryColor, 0.86), mixVectors(primaryColor, srgbHexToLinear('#ff9a22'), 0.30), rt),
+      wind: 0.28,
+    });
+    for (let c = 0; c < 4; c++) {
+      const ca = (c / 4) * TAU + i * 0.5;
+      appendRoundedFruitLeaf(foliage, {
+        origin: [topPos[0], topPos[1] - 0.003, topPos[2]],
+        direction: normalizeVector([Math.cos(ca) * 0.92, -0.34, Math.sin(ca) * 0.92]),
+        length: fR * 1.15,
+        width: fR * 0.66,
+        rows: 4,
+        cols: 2,
+        apexRoundness: 0.45,
+        droop: 0.20,
+        colorBase: persimmonCalyx,
+        colorTip: scaleVector(persimmonCalyx, 0.82),
+      });
+    }
+  }
 }

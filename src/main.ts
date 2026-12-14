@@ -37,6 +37,11 @@ if (natureCategory === 'shrubs') {
     console.error('Erro no compositor de mapas botânicos:', error);
     document.body.textContent = 'Não foi possível iniciar o compositor de mapas. Recarregue a página.';
   });
+} else if (natureCategory === 'impostor') {
+  void import('./ui/impostor/impostor-lab').then(({ startImpostorLab }) => startImpostorLab()).catch(error => {
+    console.error('Erro no estúdio de impostores e foto para 3D:', error);
+    document.body.textContent = 'Não foi possível iniciar o estúdio de impostores. Recarregue a página.';
+  });
 } else if (isNaturePropCategory(natureCategory)) {
   void import('./ui/props/prop-lab')
     .then(({ startNaturePropLab }) => startNaturePropLab(natureCategory, modelParam))

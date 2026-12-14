@@ -157,7 +157,7 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
     if (slot === 'foliage') return 'grass-blade';
     if (slot === 'soil') return 'grass-culm';
     if (slot === 'petals') return 'grass-plume';
-    if (v === 'cattail' && sub !== 'marsh-rush-papyrus') return 'cattail-velvet';
+    if (v === 'cattail') return 'cattail-velvet';
     return 'grass-plume';
   }
 
@@ -168,11 +168,13 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
   }
 
   if (slot === 'foliage') {
-    if (v === 'water-lily') return 'lily-pad';
+    if (v === 'water-lily' || v === 'victoria-regia' || v === 'lotus') return 'lily-pad';
     if (v === 'snake-plant') return 'sansevieria-band';
-    if (v === 'aloe-agave' || v === 'rosette-succulent') return 'succulent-wax';
-    if ((v === 'sage-bay' && sub !== 'bay-laurel') || v === 'artichoke-asparagus') return 'velvet-sage';
-    if ((v === 'lemongrass-melissa' && sub === 'citronella-lemongrass') || v === 'leek-scallion') return 'grass-blade';
+    if (v === 'aloe-vera' || v === 'agave' || v === 'echeveria' || v === 'sempervivum' || v === 'sedum') {
+      return 'succulent-wax';
+    }
+    if (v === 'sage' || v === 'artichoke') return 'velvet-sage';
+    if (v === 'lemongrass' || v === 'leek' || v === 'scallion') return 'grass-blade';
     if (v === 'cactus' || v === 'pineapple-plant' || v === 'dragonfruit-trellis') return 'cactus-skin';
     if (v === 'leaf-litter') return 'dried-leaf';
     if (v === 'fallen-log' || v === 'stump') return 'moss-velvet';
@@ -181,33 +183,64 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
   }
 
   if (slot === 'soil') {
-    if (v === 'ornamental-bamboo' || v === 'bean-trellis' || v === 'cucumber-zucchini') return 'wood-bamboo';
-    if (v === 'hibiscus' || v === 'cassava-sweet-potato') return 'wood-bark-oak';
-    if (v === 'lemongrass-melissa') return 'fibrous-pseudostem';
+    if (v === 'ornamental-bamboo' || v === 'green-bean' || v === 'pea-plant' || v === 'cucumber') {
+      return 'wood-bamboo';
+    }
+    if (v === 'hibiscus' || v === 'cassava' || v === 'sweet-potato') return 'wood-bark-oak';
+    if (v === 'lemongrass') return 'fibrous-pseudostem';
     if (recipe.category === 'flowers') return 'herbaceous-stem';
     if (
-      v === 'broccoli-cauliflower'
-      || v === 'leafy-greens'
-      || v === 'melon-vine'
-      || v === 'okra-jilo'
-      || v === 'leafy-salad-herbs'
-      || v === 'leek-scallion'
-      || v === 'artichoke-asparagus'
+      v === 'broccoli'
+      || v === 'cauliflower'
+      || v === 'lettuce'
+      || v === 'cabbage'
+      || v === 'kale'
+      || v === 'chard'
+      || v === 'watermelon'
+      || v === 'melon'
+      || v === 'zucchini'
+      || v === 'okra'
+      || v === 'jilo'
+      || v === 'spinach'
+      || v === 'arugula'
+      || v === 'watercress'
+      || v === 'leek'
+      || v === 'scallion'
+      || v === 'artichoke'
+      || v === 'asparagus'
+      || v === 'melissa'
     ) {
       return 'herbaceous-stem';
     }
     if (v === 'banana-plant' || v === 'pineapple-plant' || v === 'papaya-tree') return 'fibrous-pseudostem';
     if (
       v === 'grapevine'
-      || v === 'tropical-orchard'
+      || v === 'dwarf-coconut'
+      || v === 'cashew'
+      || v === 'guava'
+      || v === 'pitanga'
+      || v === 'acerola'
       || v === 'passionfruit-vine'
-      || v === 'berry-bush'
+      || v === 'blackberry'
+      || v === 'raspberry'
+      || v === 'blueberry'
       || v === 'dragonfruit-trellis'
-      || v === 'pomegranate-avocado-persimmon'
+      || v === 'pomegranate'
+      || v === 'avocado'
+      || v === 'persimmon'
     ) {
       return 'wood-bark-oak';
     }
-    if (v === 'root-vegetables') return 'soil';
+    if (
+      v === 'carrot'
+      || v === 'beetroot'
+      || v === 'radish'
+      || v === 'potato'
+      || v === 'onion'
+      || v === 'garlic'
+    ) {
+      return 'soil';
+    }
     if (v === 'mushroom') return 'mushroom-stipe';
     if (v === 'fallen-log' || v === 'stump' || v === 'fallen-branch') return 'wood-endgrain';
     if (v === 'leaf-litter') return 'wood-bark-oak';
@@ -216,20 +249,39 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
 
   // slot === 'surface'
   if (v === 'ornamental-bamboo') return 'wood-bamboo';
-  if (v === 'aloe-agave' || v === 'rosette-succulent') return 'succulent-wax';
+  if (v === 'aloe-vera' || v === 'agave' || v === 'echeveria' || v === 'sempervivum' || v === 'sedum') {
+    return 'succulent-wax';
+  }
   if (v === 'snake-plant') return 'sansevieria-band';
   if (v === 'hibiscus') return 'wood-bark-oak';
-  if (v === 'ginger-turmeric') return 'rhizome-skin';
-  if (v === 'cassava-sweet-potato') return 'tuber-bark';
-  if (v === 'artichoke-asparagus') return 'artichoke-bract';
-  if (v === 'chamomile-calendula') return 'floral-disc';
+  if (v === 'ginger' || v === 'turmeric') return 'rhizome-skin';
+  if (v === 'cassava' || v === 'sweet-potato') return 'tuber-bark';
+  if (v === 'artichoke' || v === 'asparagus') return 'artichoke-bract';
+  if (v === 'chamomile' || v === 'calendula') return 'floral-disc';
   if (recipe.category === 'flowers') return 'floral-disc';
-  if (v === 'broccoli-cauliflower') return 'brassica-curd';
+  if (v === 'broccoli' || v === 'cauliflower') return 'brassica-curd';
   if (v === 'corn-stalk') return 'corn-kernel';
-  if (v === 'leafy-greens' || v === 'root-vegetables' || v === 'leek-scallion') return 'vegetable-skin';
-  if (v === 'leafy-salad-herbs') return 'herbaceous-stem';
-  if (v === 'strawberry-plant' || v === 'berry-bush') return 'berry-skin';
-  if (v === 'melon-vine') return 'melon-rind';
+  if (
+    v === 'lettuce'
+    || v === 'cabbage'
+    || v === 'kale'
+    || v === 'chard'
+    || v === 'carrot'
+    || v === 'beetroot'
+    || v === 'radish'
+    || v === 'potato'
+    || v === 'onion'
+    || v === 'garlic'
+    || v === 'leek'
+    || v === 'scallion'
+  ) {
+    return 'vegetable-skin';
+  }
+  if (v === 'spinach' || v === 'arugula' || v === 'watercress') return 'herbaceous-stem';
+  if (v === 'strawberry-plant' || v === 'blackberry' || v === 'raspberry' || v === 'blueberry') {
+    return 'berry-skin';
+  }
+  if (v === 'watermelon' || v === 'melon') return 'melon-rind';
   if (v === 'pineapple-plant' || v === 'dragonfruit-trellis') return 'pineapple-skin';
   if (v === 'fallen-branch') {
     if (sub === 'birch-pale') return 'wood-bark-birch';
@@ -243,24 +295,37 @@ export function resolvePropSurfaceProfile(recipe: NaturePropRecipe, slot: PropMe
     || v === 'stump'
     || v === 'rosemary'
     || v === 'lavender'
-    || v === 'thyme-oregano'
-    || v === 'sage-bay'
+    || v === 'thyme'
+    || v === 'oregano'
+    || v === 'marjoram'
+    || v === 'sage'
+    || v === 'bay-laurel'
   ) {
     return 'wood-bark-oak';
   }
 
   if (
     v === 'tomato-plant'
-    || v === 'eggplant-pepper'
-    || v === 'bean-trellis'
-    || v === 'cucumber-zucchini'
-    || v === 'okra-jilo'
+    || v === 'eggplant'
+    || v === 'bell-pepper'
+    || v === 'green-bean'
+    || v === 'pea-plant'
+    || v === 'cucumber'
+    || v === 'zucchini'
+    || v === 'okra'
+    || v === 'jilo'
     || v === 'grapevine'
     || v === 'banana-plant'
-    || v === 'tropical-orchard'
+    || v === 'dwarf-coconut'
+    || v === 'cashew'
+    || v === 'guava'
+    || v === 'pitanga'
+    || v === 'acerola'
     || v === 'passionfruit-vine'
     || v === 'papaya-tree'
-    || v === 'pomegranate-avocado-persimmon'
+    || v === 'pomegranate'
+    || v === 'avocado'
+    || v === 'persimmon'
     || v === 'mushroom'
   ) {
     return 'waxy-fruit';

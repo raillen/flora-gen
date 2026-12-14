@@ -936,14 +936,14 @@ function appendFeatheryChamomileLeaf(
   }
 }
 
-/** Builds a complete Daisy (Shasta Classic, Gerbera Coral, or Wild Chamomile). */
+/** Builds a complete Daisy (Shasta Classic, Gerbera Coral, or Oxeye Meadow Daisy). */
 function buildDaisy(ctx: FlowerBuildContext): void {
   const { recipe, subType, lod, rng, stemMesh, foliageMesh, petalsMesh, surfaceMesh } = ctx;
   const { width, height, depth, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
   const isGerbera = subType === 'gerbera-coral';
-  const isChamomile = subType === 'chamomile-wild';
+  const isOxeye = subType === 'oxeye-meadow-daisy';
 
-  const stemCount = isChamomile
+  const stemCount = isOxeye
     ? Math.max(4, Math.min(7, Math.round(depth) + 2))
     : Math.max(1, Math.min(5, Math.round(depth)));
   const stemRings = lod === 0 ? 10 : lod === 1 ? 7 : 4;
@@ -952,16 +952,16 @@ function buildDaisy(ctx: FlowerBuildContext): void {
   const segsW = lod === 0 ? 4 : lod === 1 ? 2 : 2;
 
   // 1. Lush basal rosette of toothed/lobed leaves hugging y = 0 (eliminates bare stick look!)
-  const basalCount = isGerbera ? (lod === 0 ? 11 : 7) : isChamomile ? (lod === 0 ? 9 : 5) : (lod === 0 ? 12 : 7);
+  const basalCount = isGerbera ? (lod === 0 ? 11 : 7) : isOxeye ? (lod === 0 ? 9 : 5) : (lod === 0 ? 12 : 7);
   for (let b = 0; b < basalCount; b++) {
     const yaw = b * GOLDEN_ANGLE + (rng() - 0.5) * 0.25;
     const pitch = isGerbera ? lerp(0.18, 0.54, b / basalCount) : lerp(0.24, 0.72, b / basalCount);
-    const leafLen = height * (isGerbera ? 0.52 : isChamomile ? 0.34 : 0.42) * (0.82 + rng() * 0.28);
-    const leafW = leafLen * (isGerbera ? 0.44 : isChamomile ? 0.36 : 0.30);
+    const leafLen = height * (isGerbera ? 0.52 : isOxeye ? 0.34 : 0.42) * (0.82 + rng() * 0.28);
+    const leafW = leafLen * (isGerbera ? 0.44 : isOxeye ? 0.36 : 0.30);
     const origin: Vector3Tuple = [Math.cos(yaw) * 0.018, 0.012, Math.sin(yaw) * 0.018];
     const dir = normalizeVector([Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)]);
 
-    if (isChamomile) {
+    if (isOxeye) {
       appendFeatheryChamomileLeaf(ctx, origin, yaw, leafLen, 0.08, 0.42);
     } else {
       appendSculptedBlade(foliageMesh, {
@@ -1009,8 +1009,8 @@ function buildDaisy(ctx: FlowerBuildContext): void {
   ): void => {
     const frame = createOrthonormalBasis(headAxis);
     const rad = diam * 0.5;
-    const discR = rad * (isChamomile ? 0.34 : isGerbera ? 0.28 : 0.30);
-    const discH = discR * (isChamomile ? 0.76 : isGerbera ? 0.32 : 0.44);
+    const discR = rad * (isOxeye ? 0.34 : isGerbera ? 0.28 : 0.30);
+    const discH = discR * (isOxeye ? 0.76 : isGerbera ? 0.32 : 0.44);
 
     // Calyx involucre wrapping underside
     appendCalyxRing(
@@ -1052,14 +1052,14 @@ function buildDaisy(ctx: FlowerBuildContext): void {
       discR,
       discH,
       floretCount,
-      isGerbera ? 'gerbera' : isChamomile ? 'chamomile' : 'daisy',
+      isGerbera ? 'gerbera' : isOxeye ? 'chamomile' : 'daisy',
       discInner,
       mixVectors(ctx.accentColor, LIN_POLLEN_GOLD, 0.45),
       windW,
     );
 
-    const layers = isGerbera ? 3 : isChamomile ? 1 : 2;
-    const baseCount = isChamomile
+    const layers = isGerbera ? 3 : isOxeye ? 1 : 2;
+    const baseCount = isOxeye
       ? Math.max(10, Math.round(detailCount * 0.72 * (lod === 2 ? 0.65 : 1)))
       : isGerbera
         ? Math.max(18, Math.round(detailCount * 1.35 * (lod === 2 ? 0.65 : 1)))
@@ -1076,7 +1076,7 @@ function buildDaisy(ctx: FlowerBuildContext): void {
         const radial = addVectors(scaleVector(frame.right, Math.cos(angle)), scaleVector(frame.up, Math.sin(angle)));
         const pitch = isInnerGerberaCollar
           ? 0.48 + (rng() - 0.5) * 0.10
-          : isChamomile
+          : isOxeye
             ? -0.22 - (1 - openAmt) * -0.8 + (rng() - 0.5) * 0.10 * irregularity
             : (1 - openAmt) * 1.05 + (layer === 0 ? 0.08 : -0.05) + (rng() - 0.5) * 0.08 * irregularity;
         const dir = normalizeVector(addVectors(scaleVector(radial, Math.cos(pitch)), scaleVector(frame.forward, Math.sin(pitch))));
@@ -1087,12 +1087,11 @@ function buildDaisy(ctx: FlowerBuildContext): void {
             scaleVector(frame.forward, isInnerGerberaCollar ? discH * 0.28 : layer === 0 ? 0.005 : -0.003),
           ),
         );
-        const petalLen = rad * (isInnerGerberaCollar ? 0.36 : isGerbera ? 0.88 : isChamomile ? 0.78 : 0.85) * (0.91 + rng() * 0.16 * irregularity);
+        const petalLen = rad * (isInnerGerberaCollar ? 0.36 : isGerbera ? 0.88 : isOxeye ? 0.78 : 0.85) * (0.91 + rng() * 0.16 * irregularity);
         const petalW = isInnerGerberaCollar
           ? rad * 0.105
-          : (TAU * discR) / count * (isGerbera ? 1.65 : isChamomile ? 1.34 : 1.68);
+          : (TAU * discR) / count * (isGerbera ? 1.65 : isOxeye ? 1.34 : 1.68);
 
-        // Give white Shasta/Chamomile petals warm parchment-ivory depth so they read crisply against light studio skies!
         const warmBase = isGerbera
           ? mixVectors(ctx.petalShade, ctx.accentColor, 0.24)
           : mixVectors(ctx.petalPrimary, LIN_WARM_SHADOW, 0.48);
@@ -1109,8 +1108,8 @@ function buildDaisy(ctx: FlowerBuildContext): void {
           upHint: frame.forward,
           length: petalLen,
           maxWidth: petalW,
-          archUp: (isChamomile ? 0.06 : 0.13) * formFactor,
-          tipReflex: (isChamomile ? 0.34 : 0.19) * formFactor * openAmt,
+          archUp: (isOxeye ? 0.06 : 0.13) * formFactor,
+          tipReflex: (isOxeye ? 0.34 : 0.19) * formFactor * openAmt,
           cupping: isInnerGerberaCollar ? 0.34 : 0.16,
           widthProfile: v => isGerbera
             ? 0.24 + 0.76 * Math.sin(Math.PI * Math.pow(clamp(v, 0.01, 0.99), 0.72)) * (1.05 - 0.18 * v)
@@ -1118,12 +1117,12 @@ function buildDaisy(ctx: FlowerBuildContext): void {
           baseColor: warmBase,
           midColor: midCol,
           tipColor: tipCol,
-          segsL: isChamomile ? Math.max(3, segsL - 2) : segsL,
-          segsW: isChamomile ? 2 : segsW,
+          segsL: isOxeye ? Math.max(3, segsL - 2) : segsL,
+          segsW: isOxeye ? 2 : segsW,
           windBase: windW,
           windTip: windW,
           tipRoundness: isGerbera ? 0.10 : 0.22,
-          tipNotch: !isGerbera && !isChamomile ? 0.028 : 0,
+          tipNotch: !isGerbera && !isOxeye ? 0.028 : 0,
         });
       }
     }
@@ -1135,7 +1134,7 @@ function buildDaisy(ctx: FlowerBuildContext): void {
     const a = (TAU * s) / stemCount + (rng() - 0.5) * 0.42;
     const spread = isHero ? 0.015 : width * (0.26 + rng() * 0.30);
     const stemH = height * (isHero ? 1.0 : 0.72 + rng() * 0.24);
-    const headDiam = width * (isChamomile ? 0.42 : isGerbera ? 1.18 : 1.0) * (isHero ? 1 : 0.78 + rng() * 0.18);
+    const headDiam = width * (isOxeye ? 0.42 : isGerbera ? 1.18 : 1.0) * (isHero ? 1 : 0.78 + rng() * 0.18);
     const leanMag = stemH * (0.14 + irregularity * 0.20 + (isHero ? 0 : 0.14));
 
     const basePos: Vector3Tuple = [Math.cos(a) * spread * 0.25, 0, Math.sin(a) * spread * 0.25];
@@ -1144,8 +1143,7 @@ function buildDaisy(ctx: FlowerBuildContext): void {
     const topPos: Vector3Tuple = [basePos[0] + Math.cos(a) * leanMag, stemH, basePos[2] + Math.sin(a) * leanMag];
     const stemCurve: CubicBezierCurve = [basePos, p1, p2, topPos];
 
-    // Slender herbaceous daisy scape (NEVER thick broomsticks!)
-    const stemR = Math.max(0.0026, headDiam * (isGerbera ? 0.028 : isChamomile ? 0.022 : 0.020));
+    const stemR = Math.max(0.0026, headDiam * (isGerbera ? 0.028 : isOxeye ? 0.022 : 0.020));
     appendCappedBezierTube(stemMesh, stemCurve, {
       radiusStart: stemR * 1.25,
       radiusEnd: stemR * 0.72,
@@ -1157,15 +1155,14 @@ function buildDaisy(ctx: FlowerBuildContext): void {
       windEnd: 0.85,
     });
 
-    // Small stem leaves along mid-stem (Shasta & Chamomile — Gerbera has leafless scapes!)
     if (!isGerbera) {
-      const stemLeafCount = isChamomile ? 4 : 3;
+      const stemLeafCount = isOxeye ? 4 : 3;
       for (let l = 0; l < stemLeafCount; l++) {
         const lt = 0.24 + (l / stemLeafCount) * 0.44;
         const attach = sampleCubicBezier(stemCurve, lt);
         const lyaw = l * GOLDEN_ANGLE + a + 0.6;
-        const lLen = stemH * (isChamomile ? 0.24 : 0.22) * (1 - lt * 0.42);
-        if (isChamomile) {
+        const lLen = stemH * (isOxeye ? 0.24 : 0.22) * (1 - lt * 0.42);
+        if (isOxeye) {
           appendFeatheryChamomileLeaf(ctx, attach, lyaw, lLen, lt * 0.5, clamp(lt + 0.3, 0, 1));
         } else {
           appendSculptedBlade(foliageMesh, {
@@ -1195,8 +1192,7 @@ function buildDaisy(ctx: FlowerBuildContext): void {
     const headAxis = normalizeVector([Math.cos(faceAng) * tiltAmt, 0.84, Math.sin(faceAng) * tiltAmt]);
     renderDaisyHead(topPos, headAxis, headDiam, isHero ? accentFactor : clamp(accentFactor * 0.9, 0.4, 1), 0.88);
 
-    // Side branching sprays for Chamomile, or cute closed buds for Shasta
-    if (isChamomile) {
+    if (isOxeye) {
       const subBlooms = lod === 2 ? 1 : 2;
       for (let b = 0; b < subBlooms; b++) {
         const bt = 0.56 + b * 0.18;
@@ -2210,7 +2206,8 @@ export function generateFlowerPropBuffers(recipe: NaturePropRecipe): PlantMeshBu
     case 'orchid':
     case 'hibiscus':
     case 'bromeliad':
-    case 'bird-of-paradise': {
+    case 'bird-of-paradise':
+    case 'heliconia': {
       const ornCtx: OrnamentalPropBuildContext = {
         recipe,
         subType,
@@ -2229,8 +2226,11 @@ export function generateFlowerPropBuffers(recipe: NaturePropRecipe): PlantMeshBu
     }
     case 'monstera':
     case 'snake-plant':
-    case 'aloe-agave':
-    case 'rosette-succulent':
+    case 'aloe-vera':
+    case 'agave':
+    case 'echeveria':
+    case 'sempervivum':
+    case 'sedum':
     case 'ornamental-bamboo': {
       const ornCtx: OrnamentalPropBuildContext = {
         recipe,

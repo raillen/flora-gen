@@ -29,7 +29,8 @@ export type OrnamentalFlowerVariant =
   | 'orchid'
   | 'hibiscus'
   | 'bromeliad'
-  | 'bird-of-paradise';
+  | 'bird-of-paradise'
+  | 'heliconia';
 
 export interface OrnamentalPropBuildContext {
   readonly recipe: NaturePropRecipe;
@@ -1160,36 +1161,93 @@ function smoothBand(value: number, edge0: number, edge1: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** Helper to sculpt a hollow 3D boat-shaped bract (spathe for Strelitzia or lobster claw for Heliconia). */
+function appendBoatBract(
+  petalsMesh: PlantMeshBuffers<PropMeshSlot>,
+  lod: 0 | 1 | 2,
+  origin: Vector3Tuple,
+  forward: Vector3Tuple,
+  upHint: Vector3Tuple,
+  length: number,
+  boatWidth: number,
+  baseCol: ReadonlyVector3Tuple,
+  midCol: ReadonlyVector3Tuple,
+  tipCol: ReadonlyVector3Tuple,
+  rimCol: ReadonlyVector3Tuple,
+  windW: number,
+): void {
+  const fwd = normalizeVector(forward);
+  const sideRaw = crossProduct(fwd, upHint);
+  const side = Math.hypot(sideRaw[0], sideRaw[1], sideRaw[2]) > 1e-5
+    ? normalizeVector(sideRaw)
+    : createOrthonormalBasis(fwd).right;
+  const up = normalizeVector(crossProduct(side, fwd));
+  const segsL = lod === 0 ? 7 : 4;
+  const segsW = lod === 0 ? 6 : 4;
+  const start = petalsMesh.positions.length / 3;
+
+  const evalBoat = (u: number, v: number): Vector3Tuple => {
+    const s = (u - 0.5) * 2;
+    const absS = Math.abs(s);
+    const env = Math.sin(Math.PI * Math.pow(clamp(v, 0.01, 0.99), 0.62)) * (1 - 0.22 * v);
+    const halfOpen = boatWidth * 0.52 * env;
+    const depthKeel = boatWidth * 0.72 * env;
+    const along = length * v;
+    const localSide = s * halfOpen * (0.72 + 0.28 * absS);
+    const localUp = -depthKeel * (1 - absS * absS) + length * 0.12 * Math.sin(v * Math.PI);
+    return addVectors(
+      origin,
+      addVectors(
+        scaleVector(fwd, along),
+        addVectors(scaleVector(side, localSide), scaleVector(up, localUp)),
+      ),
+    );
+  };
+
+  for (let i = 0; i <= segsL; i++) {
+    const v = i / segsL;
+    const baseC = v < 0.65
+      ? mixVectors(baseCol, midCol, v / 0.65)
+      : mixVectors(midCol, tipCol, (v - 0.65) / 0.35);
+    for (let j = 0; j <= segsW; j++) {
+      const u = j / segsW;
+      const absS = Math.abs((u - 0.5) * 2);
+      const p = evalBoat(u, v);
+      const pU0 = evalBoat(clamp(u - 0.04, 0, 1), v);
+      const pU1 = evalBoat(clamp(u + 0.04, 0, 1), v);
+      const pV0 = evalBoat(u, clamp(v - 0.04, 0, 1));
+      const pV1 = evalBoat(u, clamp(v + 0.04, 0, 1));
+      const n = normalizeVector(crossProduct(subtractVectors(pU1, pU0), subtractVectors(pV1, pV0)));
+      const rimMask = clamp((absS - 0.70) / 0.30, 0, 1);
+      const col = mixVectors(baseC, rimCol, rimMask * 0.85);
+      appendMeshVertex(petalsMesh, p, n, u, v, col, windW);
+    }
+  }
+  appendQuadGridIndices(petalsMesh, start, segsL, segsW);
+}
+
 /**
- * 4. Bird-of-Paradise & Heliconia (Strelitzia reginae, Heliconia rostrata, Heliconia bihai)
- * - Strelitzia reginae: fan of tall paddle leaves on long petioles + horizontal green-purple
- *   boat-shaped spathe beak + 3 fiery-orange pointed crest sepals + electric-blue arrow tongue!
- * - Heliconia rostrata: lush banana-like leaves + hanging zigzag chains of scarlet lobster-claw
- *   boat bracts tipped in golden yellow & lime!
- * - Heliconia bihai: rigid upright sculptural zigzag stacks of crimson lobster-claw boat bracts
- *   with crisp lime-green rims!
+ * 4. Bird-of-Paradise (Strelitzia reginae | Strelitzia nicolai white | Mandela's Gold)
+ * Interlocking distichous fan of tall paddle leaves on sturdy petioles + boat-shaped spathe beak
+ * erupting with pointed bird-plumage crest sepals and arrow-shaped tongue!
  */
 function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
   const { recipe, subType, lod, rng, stemMesh, foliageMesh, petalsMesh, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, depth, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
-  const isRostrata = subType === 'heliconia-rostrata';
-  const isBihai = subType === 'heliconia-bihai';
+  const isGiantWhite = subType === 'strelitzia-nicolai-white';
+  const isMandelaGold = subType === 'mandela-gold-strelitzia';
 
   const leafBase = tintColor(secondaryColor, 0.72);
   const leafTip = mixVectors(secondaryColor, LIN_LEAF_BRIGHT, 0.22);
   const stemStart = tintColor(secondaryColor, 0.68);
   const stemEnd = mixVectors(secondaryColor, LIN_LIME_TIP, 0.18);
 
-  // 1. Lush fan/clump of tall tropical paddle leaves on sturdy petioles emerging cleanly from y = 0
-  const leafCount = clamp(Math.round(detailCount * (lod === 2 ? 0.58 : 1)), 7, 16);
+  const leafCount = clamp(Math.round((isGiantWhite ? detailCount * 1.15 : detailCount) * (lod === 2 ? 0.58 : 1)), 7, 18);
   for (let i = 0; i < leafCount; i++) {
     const frac = i / Math.max(1, leafCount - 1);
-    // Strelitzia forms dramatic interlocking distichous fans; Heliconia clumps more radially
-    const yaw = !isRostrata && !isBihai
-      ? (i % 2 === 0 ? 0.15 : Math.PI + 0.15) + (frac - 0.5) * 1.15 + (rng() - 0.5) * 0.24 * irregularity
-      : i * GOLDEN_ANGLE + (rng() - 0.5) * 0.30 * irregularity;
-    const petioleH = height * lerp(0.36, 0.66, 0.5 + 0.5 * Math.sin(i * 1.9));
-    const reach = width * lerp(0.24, 0.54, frac * 0.7 + 0.3 * formFactor);
+    const yaw = (i % 2 === 0 ? 0.15 : Math.PI + 0.15) + (frac - 0.5) * (isGiantWhite ? 0.82 : 1.15) + (rng() - 0.5) * 0.24 * irregularity;
+    const petioleH = height * lerp(isGiantWhite ? 0.44 : 0.36, isGiantWhite ? 0.76 : 0.66, 0.5 + 0.5 * Math.sin(i * 1.9));
+    const reach = width * lerp(0.22, isGiantWhite ? 0.60 : 0.54, frac * 0.7 + 0.3 * formFactor);
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
 
@@ -1200,7 +1258,7 @@ function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
       p3: [cosY * reach, petioleH, sinY * reach],
     };
 
-    const petR = clamp(height * 0.011, 0.006, 0.014);
+    const petR = clamp(height * (isGiantWhite ? 0.013 : 0.011), 0.006, 0.017);
     appendCappedBezierTube(stemMesh, {
       curve: petCurve,
       segments: lod === 0 ? 7 : 5,
@@ -1214,20 +1272,20 @@ function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
     });
 
     const bladeStart = sampleBezierPoint(petCurve, 1).position;
-    const bladeLen = height * (isRostrata || isBihai ? 0.46 : 0.36) * (0.86 + rng() * 0.24);
-    const bladeW = bladeLen * (isRostrata || isBihai ? 0.34 : 0.32);
-    const bladeDir = normalizeVector([cosY * 0.76, isRostrata ? 0.54 : 0.64, sinY * 0.76]);
+    const bladeLen = height * (isGiantWhite ? 0.44 : 0.36) * (0.86 + rng() * 0.24);
+    const bladeW = bladeLen * (isGiantWhite ? 0.40 : 0.32);
+    const bladeDir = normalizeVector([cosY * 0.76, isGiantWhite ? 0.56 : 0.64, sinY * 0.76]);
 
     appendHighResBotanicalLeaf(foliageMesh, {
       origin: bladeStart,
       direction: bladeDir,
       length: bladeLen,
       width: bladeW,
-      shape: isRostrata || isBihai ? 'tropical-split' : 'ovate',
+      shape: isGiantWhite ? 'tropical-split' : 'ovate',
       rows: lod === 0 ? 8 : 5,
       cols: lod === 0 ? 5 : 3,
       arch: 0.22,
-      droop: isRostrata ? 0.38 : 0.26,
+      droop: isGiantWhite ? 0.34 : 0.26,
       cup: 0.14,
       vFold: 0.16,
       colorBase: leafBase,
@@ -1239,72 +1297,7 @@ function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
     });
   }
 
-  // Helper to sculpt a hollow 3D boat-shaped bract (spathe for Strelitzia or lobster claw for Heliconia)
-  const appendBoatBract = (
-    origin: Vector3Tuple,
-    forward: Vector3Tuple,
-    upHint: Vector3Tuple,
-    length: number,
-    boatWidth: number,
-    baseCol: ReadonlyVector3Tuple,
-    midCol: ReadonlyVector3Tuple,
-    tipCol: ReadonlyVector3Tuple,
-    rimCol: ReadonlyVector3Tuple,
-    windW: number,
-  ): void => {
-    const fwd = normalizeVector(forward);
-    const sideRaw = crossProduct(fwd, upHint);
-    const side = Math.hypot(sideRaw[0], sideRaw[1], sideRaw[2]) > 1e-5
-      ? normalizeVector(sideRaw)
-      : createOrthonormalBasis(fwd).right;
-    const up = normalizeVector(crossProduct(side, fwd));
-    const segsL = lod === 0 ? 7 : 4;
-    const segsW = lod === 0 ? 6 : 4;
-    const start = petalsMesh.positions.length / 3;
-
-    const evalBoat = (u: number, v: number): Vector3Tuple => {
-      const s = (u - 0.5) * 2; // -1..1 across keel U-shape
-      const absS = Math.abs(s);
-      const env = Math.sin(Math.PI * Math.pow(clamp(v, 0.01, 0.99), 0.62)) * (1 - 0.22 * v);
-      const halfOpen = boatWidth * 0.52 * env;
-      const depthKeel = boatWidth * 0.72 * env;
-      const along = length * v;
-      // U-shaped keel profile: bottom at s = 0, rims rising upward at |s| = 1
-      const localSide = s * halfOpen * (0.72 + 0.28 * absS);
-      const localUp = -depthKeel * (1 - absS * absS) + length * 0.12 * Math.sin(v * Math.PI);
-      return addVectors(
-        origin,
-        addVectors(
-          scaleVector(fwd, along),
-          addVectors(scaleVector(side, localSide), scaleVector(up, localUp)),
-        ),
-      );
-    };
-
-    for (let i = 0; i <= segsL; i++) {
-      const v = i / segsL;
-      const baseC = v < 0.65
-        ? mixVectors(baseCol, midCol, v / 0.65)
-        : mixVectors(midCol, tipCol, (v - 0.65) / 0.35);
-      for (let j = 0; j <= segsW; j++) {
-        const u = j / segsW;
-        const absS = Math.abs((u - 0.5) * 2);
-        const p = evalBoat(u, v);
-        const pU0 = evalBoat(clamp(u - 0.04, 0, 1), v);
-        const pU1 = evalBoat(clamp(u + 0.04, 0, 1), v);
-        const pV0 = evalBoat(u, clamp(v - 0.04, 0, 1));
-        const pV1 = evalBoat(u, clamp(v + 0.04, 0, 1));
-        const n = normalizeVector(crossProduct(subtractVectors(pU1, pU0), subtractVectors(pV1, pV0)));
-        const rimMask = clamp((absS - 0.70) / 0.30, 0, 1);
-        const col = mixVectors(baseC, rimCol, rimMask * 0.85);
-        appendMeshVertex(petalsMesh, p, n, u, v, col, windW);
-      }
-    }
-    appendQuadGridIndices(petalsMesh, start, segsL, segsW);
-  };
-
-  // 2. Sculptural Floral Scapes
-  const scapeCount = clamp(Math.round(depth), 2, 6);
+  const scapeCount = clamp(Math.round(depth) + (isMandelaGold ? 1 : 0), 2, 6);
   for (let s = 0; s < scapeCount; s++) {
     const az = (s / scapeCount) * TAU + 0.42 + (rng() - 0.5) * 0.28 * irregularity;
     const cosA = Math.cos(az);
@@ -1312,8 +1305,238 @@ function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
     const scapeH = height * (s === 0 ? 0.98 : lerp(0.76, 0.94, rng()));
     const reach = width * (s === 0 ? 0.16 : lerp(0.22, 0.42, rng()));
 
-    if (isRostrata) {
-      // Heliconia rostrata: tall arching scape curving DOWN into a hanging zigzag chain of scarlet-gold lobster claws!
+    const tipPos: Vector3Tuple = [cosA * reach, scapeH, sinA * reach];
+    appendCappedBezierTube(stemMesh, {
+      curve: {
+        p0: [cosA * 0.018, 0, sinA * 0.018],
+        p1: [cosA * reach * 0.25, scapeH * 0.36, sinA * reach * 0.25],
+        p2: [cosA * reach * 0.72, scapeH * 0.76, sinA * reach * 0.72],
+        p3: tipPos,
+      },
+      segments: lod === 0 ? 9 : 6,
+      sides: 6,
+      radiusStart: 0.011,
+      radiusEnd: 0.0068,
+      colorStart: stemStart,
+      colorEnd: stemEnd,
+      windStart: 0,
+      windEnd: 0.74,
+    });
+
+    const beakLen = clamp(height * (isGiantWhite ? 0.22 : 0.18), 0.16, 0.32);
+    const beakDir = normalizeVector([cosA * 0.96, 0.16, sinA * 0.96]);
+    appendBoatBract(
+      petalsMesh,
+      lod,
+      addVectors(tipPos, scaleVector(beakDir, -beakLen * 0.14)),
+      beakDir,
+      [0, 1, 0],
+      beakLen,
+      beakLen * (isGiantWhite ? 0.34 : 0.28),
+      isGiantWhite ? LIN_SPATHE_PURPLE : stemEnd,
+      mixVectors(stemEnd, LIN_SPATHE_PURPLE, 0.55),
+      LIN_SPATHE_PURPLE,
+      mixVectors(LIN_SPATHE_PURPLE, primaryColor, 0.45),
+      0.78,
+    );
+
+    const crestCount = isMandelaGold ? 5 : isGiantWhite ? 4 : (accentFactor > 0.45 ? 4 : 3);
+    const sideVec: Vector3Tuple = [-sinA, 0, cosA];
+    for (let f = 0; f < crestCount; f++) {
+      const fFrac = f / Math.max(1, crestCount - 1);
+      const anchor = addVectors(tipPos, scaleVector(beakDir, beakLen * lerp(0.14, 0.60, fFrac)));
+      const splay = (f % 2 === 0 ? 1 : -1) * (isGiantWhite ? 0.24 : 0.16);
+      const crestDir = normalizeVector(
+        addVectors(
+          addVectors(scaleVector(beakDir, lerp(-0.14, 0.48, fFrac)), [0, lerp(0.98, 0.78, fFrac), 0]),
+          scaleVector(sideVec, splay),
+        ),
+      );
+      appendCurvedPetal(petalsMesh, {
+        origin: anchor,
+        forward: crestDir,
+        upHint: beakDir,
+        length: beakLen * lerp(0.90, 0.66, fFrac),
+        maxWidth: beakLen * (isGiantWhite ? 0.24 : 0.20),
+        archUp: 0.14,
+        tipReflex: 0.12,
+        cupping: 0.30,
+        widthProfile: v => Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.72)) * (1 - 0.32 * v),
+        baseColor: isGiantWhite ? LIN_WARM_CREAM : mixVectors(primaryColor, LIN_GOLD_RIM, 0.25),
+        midColor: primaryColor,
+        tipColor: isGiantWhite ? primaryColor : mixVectors(primaryColor, LIN_GOLD_RIM, 0.36),
+        segsL: lod === 0 ? 6 : 4,
+        segsW: 3,
+        windBase: 0.78,
+        windTip: 0.88,
+      });
+    }
+
+    const tongueOrigin = addVectors(tipPos, addVectors(scaleVector(beakDir, beakLen * 0.32), [0, beakLen * 0.04, 0]));
+    const tongueDir = normalizeVector(addVectors(scaleVector(beakDir, 0.92), [0, 0.38, 0]));
+    appendCurvedPetal(petalsMesh, {
+      origin: tongueOrigin,
+      forward: tongueDir,
+      upHint: [0, 1, 0],
+      length: beakLen * 0.64,
+      maxWidth: beakLen * 0.22,
+      archUp: 0.08,
+      tipReflex: 0.06,
+      cupping: 0.38,
+      widthProfile: v => {
+        const arrowBarb = v < 0.35 ? Math.sin((v / 0.35) * Math.PI * 0.5) : 1 - (v - 0.35) / 0.65;
+        return clamp(arrowBarb * 0.95 + 0.05, 0.04, 1.0);
+      },
+      baseColor: mixVectors(accentColor, LIN_BLUE_TONGUE, 0.45),
+      midColor: accentColor,
+      tipColor: tintColor(accentColor, 1.15),
+      segsL: 5,
+      segsW: 3,
+      windBase: 0.80,
+      windTip: 0.88,
+    });
+  }
+}
+
+/**
+ * 5. Heliconia (Heliconia rostrata pendulous | Heliconia bihai upright | Heliconia psittacorum parakeet)
+ * Lush radial clump of tropical banana-like leaves with sculptural zigzag lobster-claw bracts!
+ */
+function buildHeliconia(ctx: OrnamentalPropBuildContext): void {
+  const { recipe, subType, lod, rng, stemMesh, foliageMesh, petalsMesh, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, depth, irregularity, formFactor, detailCount } = recipe.parameters;
+  const isBihai = subType === 'heliconia-bihai';
+  const isParakeet = subType === 'heliconia-psittacorum';
+
+  const leafBase = tintColor(secondaryColor, 0.72);
+  const leafTip = mixVectors(secondaryColor, LIN_LEAF_BRIGHT, 0.22);
+  const stemStart = tintColor(secondaryColor, 0.68);
+  const stemEnd = mixVectors(secondaryColor, LIN_LIME_TIP, 0.18);
+
+  const leafCount = clamp(Math.round((isParakeet ? detailCount * 1.15 : detailCount) * (lod === 2 ? 0.58 : 1)), 7, 18);
+  for (let i = 0; i < leafCount; i++) {
+    const frac = i / Math.max(1, leafCount - 1);
+    const yaw = i * GOLDEN_ANGLE + (rng() - 0.5) * 0.30 * irregularity;
+    const petioleH = height * lerp(isParakeet ? 0.28 : 0.36, isParakeet ? 0.56 : 0.66, 0.5 + 0.5 * Math.sin(i * 1.9));
+    const reach = width * lerp(0.22, 0.52, frac * 0.7 + 0.3 * formFactor);
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+
+    const petCurve: BezierPoints = {
+      p0: [cosY * 0.025, 0, sinY * 0.025],
+      p1: [cosY * reach * 0.22, petioleH * 0.45, sinY * reach * 0.22],
+      p2: [cosY * reach * 0.66, petioleH * 0.86, sinY * reach * 0.66],
+      p3: [cosY * reach, petioleH, sinY * reach],
+    };
+
+    const petR = clamp(height * (isParakeet ? 0.0085 : 0.011), 0.005, 0.014);
+    appendCappedBezierTube(stemMesh, {
+      curve: petCurve,
+      segments: lod === 0 ? 7 : 5,
+      sides: lod === 0 ? 6 : 5,
+      radiusStart: petR * 1.35,
+      radiusEnd: petR * 0.62,
+      colorStart: stemStart,
+      colorEnd: stemEnd,
+      windStart: 0,
+      windEnd: 0.42,
+    });
+
+    const bladeStart = sampleBezierPoint(petCurve, 1).position;
+    const bladeLen = height * (isParakeet ? 0.40 : 0.46) * (0.86 + rng() * 0.24);
+    const bladeW = bladeLen * (isParakeet ? 0.24 : 0.35);
+    const bladeDir = normalizeVector([cosY * 0.76, isBihai ? 0.66 : 0.54, sinY * 0.76]);
+
+    appendHighResBotanicalLeaf(foliageMesh, {
+      origin: bladeStart,
+      direction: bladeDir,
+      length: bladeLen,
+      width: bladeW,
+      shape: isParakeet ? 'lanceolate' : 'tropical-split',
+      rows: lod === 0 ? 8 : 5,
+      cols: lod === 0 ? 5 : 3,
+      arch: 0.22,
+      droop: isBihai ? 0.26 : 0.38,
+      cup: 0.14,
+      vFold: 0.16,
+      colorBase: leafBase,
+      colorTip: leafTip,
+      midribColor: mixVectors(stemEnd, LIN_WARM_CREAM, 0.22),
+      windBase: 0.38,
+      windTip: 0.84,
+      splitSeed: i * 4.3,
+    });
+  }
+
+  const scapeCount = clamp(Math.round(depth) + (isParakeet ? 2 : 0), 2, 7);
+  for (let s = 0; s < scapeCount; s++) {
+    const az = (s / scapeCount) * TAU + 0.42 + (rng() - 0.5) * 0.28 * irregularity;
+    const cosA = Math.cos(az);
+    const sinA = Math.sin(az);
+    const scapeH = height * (s === 0 ? 0.98 : lerp(0.76, 0.94, rng()));
+    const reach = width * (s === 0 ? 0.16 : lerp(0.22, 0.42, rng()));
+
+    if (isBihai || isParakeet) {
+      const torchBase: Vector3Tuple = [cosA * reach, scapeH * (isParakeet ? 0.64 : 0.54), sinA * reach];
+      const torchTop: Vector3Tuple = [cosA * (reach * 1.12), scapeH * 0.98, sinA * (reach * 1.12)];
+      appendCappedBezierTube(stemMesh, {
+        curve: {
+          p0: [cosA * 0.02, 0, sinA * 0.02],
+          p1: [cosA * reach * 0.35, scapeH * 0.26, sinA * reach * 0.35],
+          p2: [cosA * reach * 0.78, scapeH * 0.46, sinA * reach * 0.78],
+          p3: torchBase,
+        },
+        segments: 7,
+        sides: 6,
+        radiusStart: isParakeet ? 0.0085 : 0.013,
+        radiusEnd: isParakeet ? 0.0052 : 0.0085,
+        colorStart: stemStart,
+        colorEnd: isParakeet ? primaryColor : stemEnd,
+        windStart: 0,
+        windEnd: 0.46,
+      });
+
+      const claws = isParakeet ? (lod === 0 ? 5 : 4) : (lod === 0 ? 7 : 5);
+      const sideVec: Vector3Tuple = [-sinA, 0, cosA];
+      let prevPt = torchBase;
+      for (let c = 0; c < claws; c++) {
+        const frac = c / Math.max(1, claws - 1);
+        const zigSign = c % 2 === 0 ? 1 : -1;
+        const pt = addVectors(mixVectors(torchBase, torchTop, frac), scaleVector(sideVec, zigSign * (isParakeet ? 0.012 : 0.020)));
+        if (c > 0) {
+          appendClosedPole(petalsMesh, {
+            start: prevPt,
+            end: pt,
+            radiusStart: isParakeet ? 0.0048 : 0.0075,
+            radiusEnd: isParakeet ? 0.0036 : 0.0058,
+            sides: 5,
+            segments: 1,
+            colorStart: primaryColor,
+            colorEnd: primaryColor,
+            windStart: lerp(0.48, 0.80, frac),
+            windEnd: lerp(0.52, 0.84, frac),
+          });
+        }
+        const clawDir = normalizeVector(addVectors(scaleVector(sideVec, zigSign * (isParakeet ? 0.64 : 0.84)), [0, isParakeet ? 0.76 : 0.54, 0]));
+        const clawLen = clamp(height * (isParakeet ? 0.14 : 0.19), 0.10, 0.28) * lerp(1.14, 0.56, frac);
+        appendBoatBract(
+          petalsMesh,
+          lod,
+          pt,
+          clawDir,
+          [0, 1, 0],
+          clawLen,
+          clawLen * (isParakeet ? 0.24 : 0.36),
+          tintColor(primaryColor, 0.84),
+          primaryColor,
+          mixVectors(primaryColor, accentColor, isParakeet ? 0.58 : 0.25),
+          accentColor,
+          lerp(0.52, 0.86, frac),
+        );
+        prevPt = pt;
+      }
+    } else {
+      // Heliconia rostrata: hanging zigzag chain of scarlet-gold lobster claws
       const topPos: Vector3Tuple = [cosA * reach, scapeH * 0.84, sinA * reach];
       const dropEnd: Vector3Tuple = [cosA * (reach + width * 0.22), scapeH * 0.30, sinA * (reach + width * 0.22)];
       const scapeCurve: BezierPoints = {
@@ -1334,7 +1557,6 @@ function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
         windEnd: 0.68,
       });
 
-      // Zigzag hanging crimson rachis + 7-10 alternating lobster-claw bracts tipped yellow & lime
       const claws = lod === 0 ? 9 : lod === 1 ? 7 : 5;
       const sideVec: Vector3Tuple = [-sinA, 0, cosA];
       let prevPt = topPos;
@@ -1361,6 +1583,8 @@ function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
         );
         const clawLen = clamp(height * 0.135, 0.11, 0.20) * lerp(1.12, 0.58, frac);
         appendBoatBract(
+          petalsMesh,
+          lod,
           zigPt,
           clawDir,
           [0, 1, 0],
@@ -1374,160 +1598,6 @@ function buildBirdOfParadise(ctx: OrnamentalPropBuildContext): void {
         );
         prevPt = zigPt;
       }
-    } else if (isBihai) {
-      // Heliconia bihai: rigid upright sculptural zigzag lobster-claw torch in crimson + lime margins!
-      const torchBase: Vector3Tuple = [cosA * reach, scapeH * 0.54, sinA * reach];
-      const torchTop: Vector3Tuple = [cosA * (reach * 1.12), scapeH * 0.98, sinA * (reach * 1.12)];
-      appendCappedBezierTube(stemMesh, {
-        curve: {
-          p0: [cosA * 0.02, 0, sinA * 0.02],
-          p1: [cosA * reach * 0.35, scapeH * 0.24, sinA * reach * 0.35],
-          p2: [cosA * reach * 0.78, scapeH * 0.42, sinA * reach * 0.78],
-          p3: torchBase,
-        },
-        segments: 7,
-        sides: 6,
-        radiusStart: 0.013,
-        radiusEnd: 0.0085,
-        colorStart: stemStart,
-        colorEnd: stemEnd,
-        windStart: 0,
-        windEnd: 0.46,
-      });
-
-      const claws = lod === 0 ? 7 : 5;
-      const sideVec: Vector3Tuple = [-sinA, 0, cosA];
-      let prevPt = torchBase;
-      for (let c = 0; c < claws; c++) {
-        const frac = c / Math.max(1, claws - 1);
-        const zigSign = c % 2 === 0 ? 1 : -1;
-        const pt = addVectors(mixVectors(torchBase, torchTop, frac), scaleVector(sideVec, zigSign * 0.020));
-        if (c > 0) {
-          appendClosedPole(petalsMesh, {
-            start: prevPt,
-            end: pt,
-            radiusStart: 0.0075,
-            radiusEnd: 0.0058,
-            sides: 5,
-            segments: 1,
-            colorStart: primaryColor,
-            colorEnd: primaryColor,
-            windStart: lerp(0.48, 0.80, frac),
-            windEnd: lerp(0.52, 0.84, frac),
-          });
-        }
-        const clawDir = normalizeVector(addVectors(scaleVector(sideVec, zigSign * 0.84), [0, 0.54, 0]));
-        const clawLen = clamp(height * 0.19, 0.15, 0.28) * lerp(1.14, 0.56, frac);
-        appendBoatBract(
-          pt,
-          clawDir,
-          [0, 1, 0],
-          clawLen,
-          clawLen * 0.36,
-          tintColor(primaryColor, 0.84),
-          primaryColor,
-          mixVectors(primaryColor, accentColor, 0.25),
-          accentColor,
-          lerp(0.52, 0.86, frac),
-        );
-        prevPt = pt;
-      }
-    } else {
-      // Strelitzia reginae (Classic Bird-of-Paradise):
-      // Tall slender green scape -> horizontal boat-shaped green-purple spathe beak ->
-      // 3 fiery-orange pointed crest sepals + electric-blue arrow tongue!
-      const tipPos: Vector3Tuple = [cosA * reach, scapeH, sinA * reach];
-      appendCappedBezierTube(stemMesh, {
-        curve: {
-          p0: [cosA * 0.018, 0, sinA * 0.018],
-          p1: [cosA * reach * 0.25, scapeH * 0.36, sinA * reach * 0.25],
-          p2: [cosA * reach * 0.72, scapeH * 0.76, sinA * reach * 0.72],
-          p3: tipPos,
-        },
-        segments: lod === 0 ? 9 : 6,
-        sides: 6,
-        radiusStart: 0.011,
-        radiusEnd: 0.0068,
-        colorStart: stemStart,
-        colorEnd: stemEnd,
-        windStart: 0,
-        windEnd: 0.74,
-      });
-
-      const beakLen = clamp(height * 0.18, 0.16, 0.26);
-      const beakDir = normalizeVector([cosA * 0.96, 0.16, sinA * 0.96]);
-      // Boat-shaped green-purple spathe beak
-      appendBoatBract(
-        addVectors(tipPos, scaleVector(beakDir, -beakLen * 0.14)),
-        beakDir,
-        [0, 1, 0],
-        beakLen,
-        beakLen * 0.28,
-        stemEnd,
-        mixVectors(stemEnd, LIN_SPATHE_PURPLE, 0.45),
-        LIN_SPATHE_PURPLE,
-        mixVectors(LIN_SPATHE_PURPLE, primaryColor, 0.45),
-        0.78,
-      );
-
-      // 3 Fiery-orange pointed crest sepals erupting upward like bird plumage!
-      const crestCount = accentFactor > 0.45 ? 4 : 3;
-      const sideVec: Vector3Tuple = [-sinA, 0, cosA];
-      for (let f = 0; f < crestCount; f++) {
-        const fFrac = f / Math.max(1, crestCount - 1);
-        const anchor = addVectors(tipPos, scaleVector(beakDir, beakLen * lerp(0.16, 0.56, fFrac)));
-        const splay = (f % 2 === 0 ? 1 : -1) * 0.16;
-        const crestDir = normalizeVector(
-          addVectors(
-            addVectors(scaleVector(beakDir, lerp(-0.14, 0.46, fFrac)), [0, lerp(0.98, 0.80, fFrac), 0]),
-            scaleVector(sideVec, splay),
-          ),
-        );
-        appendCurvedPetal(petalsMesh, {
-          origin: anchor,
-          forward: crestDir,
-          upHint: beakDir,
-          length: beakLen * lerp(0.88, 0.66, fFrac),
-          maxWidth: beakLen * 0.20,
-          archUp: 0.14,
-          tipReflex: 0.12,
-          cupping: 0.30,
-          widthProfile: v => Math.sin(Math.PI * Math.pow(clamp(v, 0.02, 0.98), 0.72)) * (1 - 0.32 * v),
-          baseColor: mixVectors(primaryColor, LIN_GOLD_RIM, 0.25),
-          midColor: primaryColor,
-          tipColor: mixVectors(primaryColor, LIN_GOLD_RIM, 0.36),
-          segsL: lod === 0 ? 6 : 4,
-          segsW: 3,
-          windBase: 0.78,
-          windTip: 0.88,
-        });
-      }
-
-      // Electric-blue arrow-shaped fused petal tongue pointing forward along the beak!
-      const tongueOrigin = addVectors(tipPos, addVectors(scaleVector(beakDir, beakLen * 0.32), [0, beakLen * 0.04, 0]));
-      const tongueDir = normalizeVector(addVectors(scaleVector(beakDir, 0.92), [0, 0.38, 0]));
-      appendCurvedPetal(petalsMesh, {
-        origin: tongueOrigin,
-        forward: tongueDir,
-        upHint: [0, 1, 0],
-        length: beakLen * 0.64,
-        maxWidth: beakLen * 0.22,
-        archUp: 0.08,
-        tipReflex: 0.06,
-        cupping: 0.38,
-        widthProfile: v => {
-          // Arrowhead flare near base tapering to sharp dart point
-          const arrowBarb = v < 0.35 ? Math.sin((v / 0.35) * Math.PI * 0.5) : 1 - (v - 0.35) / 0.65;
-          return clamp(arrowBarb * 0.95 + 0.05, 0.04, 1.0);
-        },
-        baseColor: mixVectors(accentColor, LIN_BLUE_TONGUE, 0.5),
-        midColor: accentColor,
-        tipColor: tintColor(accentColor, 1.15),
-        segsL: 5,
-        segsW: 3,
-        windBase: 0.80,
-        windTip: 0.88,
-      });
     }
   }
 }
@@ -1548,6 +1618,9 @@ export function buildOrnamentalFlowerProp(
       break;
     case 'bird-of-paradise':
       buildBirdOfParadise(ctx);
+      break;
+    case 'heliconia':
+      buildHeliconia(ctx);
       break;
   }
 }

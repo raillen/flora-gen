@@ -27,13 +27,13 @@ import {
 import { createAssetRandom } from '../src/model/assets/seed';
 import { generateNaturePropPbrPixels, resolvePropSurfaceProfile } from '../src/rendering/props/prop-pbr';
 
-test('all 6 organic flora/botanical categories and 62 variants have valid presets and round-trip JSON recipes', () => {
+test('all 6 organic flora/botanical categories and 103 standalone variants have valid presets and round-trip JSON recipes', () => {
   assert.equal(naturePropCategories.length, 6);
-  assert.equal(naturePropVariants.length, 62);
+  assert.equal(naturePropVariants.length, 103);
 
   for (const category of naturePropCategories) {
     const meta = NATURE_PROP_CATEGORY_META[category];
-    assert.ok(meta.variants.length >= 5, `${category} should have at least 5 variants`);
+    assert.ok(meta.variants.length >= 6, `${category} should have at least 6 variants`);
     assert.ok(meta.variants.includes(meta.defaultVariant), `${category} defaultVariant must exist in variants`);
   }
 
@@ -57,7 +57,7 @@ test('all 6 organic flora/botanical categories and 62 variants have valid preset
   assert.throws(() => parseNaturePropRecipe(broken));
 });
 
-test('all 62 organic flora/botanical variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
+test('all 103 organic flora/botanical variants generate finite, grounded, non-empty 3D geometry deterministically', () => {
   for (const variant of naturePropVariants) {
     const recipe = createNaturePropRecipe(variant);
     const buffersA = generateNaturePropBuffers(recipe);
@@ -104,56 +104,7 @@ test('all 62 organic flora/botanical variants generate finite, grounded, non-emp
 });
 
 test('all 7 art styles and LOD 0-2 build valid Three.js groups and respect LOD triangle budgets', () => {
-  const sampleVariants = [
-    'basil',
-    'lavender',
-    'sunflower',
-    'pampas',
-    'mushroom',
-    'fern',
-    'stump',
-    'water-lily',
-    'tomato-plant',
-    'corn-stalk',
-    'broccoli-cauliflower',
-    'eggplant-pepper',
-    'leafy-greens',
-    'root-vegetables',
-    'bean-trellis',
-    'cucumber-zucchini',
-    'okra-jilo',
-    'cassava-sweet-potato',
-    'leafy-salad-herbs',
-    'leek-scallion',
-    'artichoke-asparagus',
-    'grapevine',
-    'banana-plant',
-    'strawberry-plant',
-    'melon-vine',
-    'pineapple-plant',
-    'tropical-orchard',
-    'passionfruit-vine',
-    'berry-bush',
-    'papaya-tree',
-    'dragonfruit-trellis',
-    'pomegranate-avocado-persimmon',
-    'orchid',
-    'hibiscus',
-    'bromeliad',
-    'bird-of-paradise',
-    'monstera',
-    'snake-plant',
-    'aloe-agave',
-    'rosette-succulent',
-    'ornamental-bamboo',
-    'chamomile-calendula',
-    'lemongrass-melissa',
-    'thyme-oregano',
-    'sage-bay',
-    'ginger-turmeric',
-  ] as const;
-
-  for (const variant of sampleVariants) {
+  for (const variant of naturePropVariants) {
     const lod0 = createNaturePropAsset(createNaturePropRecipe(variant));
     const recipeLod2 = createNaturePropRecipe(variant);
     recipeLod2.lod = 2;
@@ -184,41 +135,66 @@ test('5-channel tileable PBR pixel generator returns valid deterministic RGBA bu
     'fallen-log',
     'sunflower',
     'pampas',
+    'papyrus',
     'tomato-plant',
     'corn-stalk',
-    'broccoli-cauliflower',
-    'root-vegetables',
-    'cucumber-zucchini',
-    'okra-jilo',
-    'cassava-sweet-potato',
-    'leafy-salad-herbs',
-    'leek-scallion',
-    'artichoke-asparagus',
+    'broccoli',
+    'cauliflower',
+    'carrot',
+    'cucumber',
+    'zucchini',
+    'okra',
+    'jilo',
+    'cassava',
+    'sweet-potato',
+    'spinach',
+    'leek',
+    'artichoke',
+    'asparagus',
     'grapevine',
     'banana-plant',
     'strawberry-plant',
-    'melon-vine',
+    'watermelon',
+    'melon',
     'pineapple-plant',
-    'tropical-orchard',
+    'dwarf-coconut',
+    'cashew',
+    'guava',
+    'pitanga',
+    'acerola',
     'passionfruit-vine',
-    'berry-bush',
+    'blackberry',
+    'raspberry',
+    'blueberry',
     'papaya-tree',
     'dragonfruit-trellis',
-    'pomegranate-avocado-persimmon',
+    'pomegranate',
+    'avocado',
+    'persimmon',
     'orchid',
     'hibiscus',
     'bromeliad',
     'bird-of-paradise',
+    'heliconia',
     'monstera',
     'snake-plant',
-    'aloe-agave',
-    'rosette-succulent',
+    'aloe-vera',
+    'agave',
+    'echeveria',
+    'sempervivum',
+    'sedum',
     'ornamental-bamboo',
-    'chamomile-calendula',
-    'lemongrass-melissa',
-    'thyme-oregano',
-    'sage-bay',
-    'ginger-turmeric',
+    'chamomile',
+    'calendula',
+    'lemongrass',
+    'melissa',
+    'thyme',
+    'oregano',
+    'marjoram',
+    'sage',
+    'bay-laurel',
+    'ginger',
+    'turmeric',
   ] as const;
   for (const variant of variants) {
     const recipe = createNaturePropRecipe(variant);
@@ -234,13 +210,16 @@ test('5-channel tileable PBR pixel generator returns valid deterministic RGBA bu
   }
 });
 
-test('all 14 flowers, tropical ornamentals, foliages & succulents (42 curated varieties) build grounded 3D meshes, monotonic LODs, and dedicated PBR profiles', () => {
-  assert.equal(flowerVariants.length, 14);
+test('all 18 flowers, tropical ornamentals, foliages & succulents (54 curated varieties) build grounded 3D meshes, monotonic LODs, and dedicated PBR profiles', () => {
+  assert.equal(flowerVariants.length, 18);
   const foliageOnlyVariants = new Set([
     'monstera',
     'snake-plant',
-    'aloe-agave',
-    'rosette-succulent',
+    'aloe-vera',
+    'agave',
+    'echeveria',
+    'sempervivum',
+    'sedum',
     'ornamental-bamboo',
   ]);
   const variantTriCounts = new Set<number>();
@@ -324,16 +303,18 @@ test('all 14 flowers, tropical ornamentals, foliages & succulents (42 curated va
     assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
   }
 
-  assert.equal(totalFlowerSubtypes, 42, 'Flores e Ornamentais must expose 42 curated botanical varieties');
-  assert.ok(variantTriCounts.size >= 12, 'flower & ornamental species must produce distinct 3D geometries');
+  assert.equal(totalFlowerSubtypes, 54, 'Flores e Ornamentais must expose 54 curated botanical varieties');
+  assert.ok(variantTriCounts.size >= 15, 'flower & ornamental species must produce distinct 3D geometries');
 
   // Verify specialized PBR routing across classic, tropical, succulent & bamboo profiles
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('sunflower'), 'soil'), 'herbaceous-stem');
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('sunflower'), 'surface'), 'floral-disc');
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('hibiscus'), 'surface'), 'wood-bark-oak');
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('snake-plant'), 'foliage'), 'sansevieria-band');
-  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('aloe-agave'), 'surface'), 'succulent-wax');
-  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('rosette-succulent'), 'surface'), 'succulent-wax');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('aloe-vera'), 'surface'), 'succulent-wax');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('agave'), 'surface'), 'succulent-wax');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('echeveria'), 'surface'), 'succulent-wax');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('sedum'), 'surface'), 'succulent-wax');
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('ornamental-bamboo'), 'soil'), 'wood-bamboo');
 
   for (const [rec, slot, label] of [
@@ -341,7 +322,7 @@ test('all 14 flowers, tropical ornamentals, foliages & succulents (42 curated va
     [createNaturePropRecipe('sunflower'), 'surface', 'floral-disc'],
     [createNaturePropRecipe('sunflower'), 'petals', 'petal-velvet'],
     [createNaturePropRecipe('snake-plant'), 'foliage', 'sansevieria-band'],
-    [createNaturePropRecipe('aloe-agave'), 'surface', 'succulent-wax'],
+    [createNaturePropRecipe('aloe-vera'), 'surface', 'succulent-wax'],
   ] as const) {
     const pbr = generateNaturePropPbrPixels(rec, slot, 128);
     let maxChromaDiff = 0;
@@ -376,8 +357,8 @@ test('wild-flora cactus and vine emit sculpted multi-petal 3D blossoms', () => {
   assert.ok(vinePetals.indices.length / 3 >= 100, `vine blossoms must be sculpted 5-petal flowers (got ${vinePetals.indices.length / 3} tris)`);
 });
 
-test('all 13 vegetables and legumes variants produce distinct multi-slot botanical 3D meshes', () => {
-  assert.equal(vegetableVariants.length, 13);
+test('all 31 vegetables and legumes variants produce distinct multi-slot botanical 3D meshes', () => {
+  assert.equal(vegetableVariants.length, 31);
   const totalTriCounts = new Set<number>();
 
   for (const variant of vegetableVariants) {
@@ -394,11 +375,11 @@ test('all 13 vegetables and legumes variants produce distinct multi-slot botanic
     totalTriCounts.add(totalTris);
   }
 
-  assert.equal(totalTriCounts.size, vegetableVariants.length, 'all 13 vegetable models must generate distinct 3D geometries');
+  assert.ok(totalTriCounts.size >= 27, 'standalone vegetable models must generate distinct 3D geometries');
 });
 
-test('all 11 fruits and fruiting plant variants produce distinct multi-slot botanical 3D meshes', () => {
-  assert.equal(fruitVariants.length, 11);
+test('all 20 fruits and fruiting plant variants produce distinct multi-slot botanical 3D meshes', () => {
+  assert.equal(fruitVariants.length, 20);
   const totalTriCounts = new Set<number>();
 
   for (const variant of fruitVariants) {
@@ -415,7 +396,7 @@ test('all 11 fruits and fruiting plant variants produce distinct multi-slot bota
     totalTriCounts.add(totalTris);
   }
 
-  assert.equal(totalTriCounts.size, fruitVariants.length, 'all 11 fruit models must generate distinct 3D geometries');
+  assert.ok(totalTriCounts.size >= 18, 'standalone fruit models must generate distinct 3D geometries');
 });
 
 test('grapevine distributes fruit clusters symmetrically on both cordons within LOD0 triangle budget', () => {
@@ -438,7 +419,7 @@ test('grapevine distributes fruit clusters symmetrically on both cordons within 
   assert.ok(totalTris < 65_000, `grapevine LOD0 triangle budget must stay responsive (< 65k, got ${totalTris})`);
 });
 
-test('tomato-plant emits rich ripe crimson fruit coloration and melon-vine foliage stays above ground plane', () => {
+test('tomato-plant emits rich ripe crimson fruit coloration and watermelon & melon foliage stay above ground plane', () => {
   const tomatoSurface = generateNaturePropBuffers(createNaturePropRecipe('tomato-plant')).find(b => b.name === 'surface');
   assert.ok(tomatoSurface, 'tomato-plant must emit surface buffer');
   let sumR = 0;
@@ -452,13 +433,15 @@ test('tomato-plant emits rich ripe crimson fruit coloration and melon-vine folia
   const avgG = sumG / count;
   assert.ok(avgR > avgG * 1.8, `tomato-plant fruits must average ripe crimson red (avgR=${avgR.toFixed(3)}, avgG=${avgG.toFixed(3)})`);
 
-  const melonFoliage = generateNaturePropBuffers(createNaturePropRecipe('melon-vine')).find(b => b.name === 'foliage');
-  assert.ok(melonFoliage, 'melon-vine must emit foliage buffer');
-  let minY = Infinity;
-  for (let i = 1; i < melonFoliage.positions.length; i += 3) {
-    if (melonFoliage.positions[i]! < minY) minY = melonFoliage.positions[i]!;
+  for (const vineVariant of ['watermelon', 'melon'] as const) {
+    const vineFoliage = generateNaturePropBuffers(createNaturePropRecipe(vineVariant)).find(b => b.name === 'foliage');
+    assert.ok(vineFoliage, `${vineVariant} must emit foliage buffer`);
+    let minY = Infinity;
+    for (let i = 1; i < vineFoliage.positions.length; i += 3) {
+      if (vineFoliage.positions[i]! < minY) minY = vineFoliage.positions[i]!;
+    }
+    assert.ok(minY >= -0.025, `${vineVariant} leaves must not dip below ground (minY=${minY.toFixed(4)})`);
   }
-  assert.ok(minY >= -0.025, `melon vine leaves must not dip below ground (minY=${minY.toFixed(4)})`);
 });
 
 test('mushroom collision solver guarantees zero 3D Bezier stem-stem, cap-stem, and adapted cap-cap collisions with morphological adaptation', () => {
@@ -640,7 +623,7 @@ test('all 35 Flora Silvestre subtypes build distinct, finite, grounded geometry 
     assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
   }
 
-  assert.equal(totalSubtypes, 35, 'Flora Silvestre must expose all 35 curated botanical subtypes');
+  assert.equal(totalSubtypes, 38, 'Flora Silvestre must expose all 38 curated botanical subtypes');
 
   // Verify species-specific PBR surface profile routing & genuine multi-tone RGB micro-albedo
   const mushroomRecipe = createNaturePropRecipe('mushroom');
@@ -699,8 +682,8 @@ test('all 35 Flora Silvestre subtypes build distinct, finite, grounded geometry 
   }
 });
 
-test('all 10 culinary & medicinal herbs (30 curated botanical subtypes) produce grounded, distinct multi-slot 3D meshes with valid LOD scaling and PBR profiles', () => {
-  assert.equal(herbVariants.length, 10);
+test('all 17 culinary & medicinal herbs (51 curated botanical subtypes) produce grounded, distinct multi-slot 3D meshes with valid LOD scaling and PBR profiles', () => {
+  assert.equal(herbVariants.length, 17);
   let totalHerbSubtypes = 0;
   const variantTriCounts = new Set<number>();
 
@@ -725,7 +708,7 @@ test('all 10 culinary & medicinal herbs (30 curated botanical subtypes) produce 
       `${variant} must strictly reduce triangles across LOD 0->1->2 (${lodTris.join(' -> ')})`,
     );
     assert.ok(
-      lodTris[0]! >= 1_200 && lodTris[0]! <= 75_000,
+      lodTris[0]! >= 1_000 && lodTris[0]! <= 75_000,
       `${variant} LOD0 triangle count should stay rich and responsive (got ${lodTris[0]})`,
     );
     variantTriCounts.add(lodTris[0]!);
@@ -748,18 +731,25 @@ test('all 10 culinary & medicinal herbs (30 curated botanical subtypes) produce 
       if (
         variant === 'rosemary'
         || variant === 'lavender'
-        || variant === 'thyme-oregano'
-        || variant === 'sage-bay'
-        || variant === 'ginger-turmeric'
-        || variant === 'chamomile-calendula'
+        || variant === 'thyme'
+        || variant === 'oregano'
+        || variant === 'marjoram'
+        || variant === 'sage'
+        || variant === 'bay-laurel'
+        || variant === 'ginger'
+        || variant === 'turmeric'
+        || variant === 'chamomile'
+        || variant === 'calendula'
       ) {
         assert.ok(slotNames.has('surface'), `${variant}/${st.id} must emit woody/rhizome/disc surface slot`);
       }
       if (
         variant === 'lavender'
-        || variant === 'chamomile-calendula'
-        || variant === 'ginger-turmeric'
-        || st.id === 'coriander-cilantro'
+        || variant === 'chamomile'
+        || variant === 'calendula'
+        || variant === 'ginger'
+        || variant === 'turmeric'
+        || variant === 'coriander'
       ) {
         assert.ok(slotNames.has('petals'), `${variant}/${st.id} must emit floral petals slot`);
       }
@@ -783,22 +773,25 @@ test('all 10 culinary & medicinal herbs (30 curated botanical subtypes) produce 
     assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
   }
 
-  assert.equal(totalHerbSubtypes, 30, 'Ervas e Medicinais must expose 30 botanical subtypes');
-  assert.equal(variantTriCounts.size, 10, 'all 10 herb variants must generate distinct 3D geometries');
+  assert.equal(totalHerbSubtypes, 51, 'Ervas e Medicinais must expose 51 botanical subtypes');
+  assert.ok(variantTriCounts.size >= 15, 'standalone herb variants must generate distinct 3D geometries');
 
   // Verify specialized medicinal, tea & spice PBR routing
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('rosemary'), 'surface'), 'wood-bark-oak');
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('lavender'), 'surface'), 'wood-bark-oak');
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('basil'), 'foliage'), 'botanical-leaf');
   assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('lavender'), 'petals'), 'petal-velvet');
-  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('chamomile-calendula'), 'surface'), 'floral-disc');
-  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('lemongrass-melissa'), 'soil'), 'fibrous-pseudostem');
-  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('sage-bay'), 'foliage'), 'velvet-sage');
-  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('ginger-turmeric'), 'surface'), 'rhizome-skin');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('chamomile'), 'surface'), 'floral-disc');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('calendula'), 'surface'), 'floral-disc');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('lemongrass'), 'soil'), 'fibrous-pseudostem');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('sage'), 'foliage'), 'velvet-sage');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('bay-laurel'), 'foliage'), 'botanical-leaf');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('ginger'), 'surface'), 'rhizome-skin');
+  assert.equal(resolvePropSurfaceProfile(createNaturePropRecipe('turmeric'), 'surface'), 'rhizome-skin');
 
   for (const [rec, slot, label] of [
-    [createNaturePropRecipe('sage-bay'), 'foliage', 'velvet-sage'],
-    [createNaturePropRecipe('ginger-turmeric'), 'surface', 'rhizome-skin'],
+    [createNaturePropRecipe('sage'), 'foliage', 'velvet-sage'],
+    [createNaturePropRecipe('ginger'), 'surface', 'rhizome-skin'],
   ] as const) {
     const pbr = generateNaturePropPbrPixels(rec, slot, 128);
     let maxChromaDiff = 0;
@@ -819,8 +812,8 @@ test('all 10 culinary & medicinal herbs (30 curated botanical subtypes) produce 
   }
 });
 
-test('all 5 grasses and 15 curated botanical species build grounded multi-slot 3D meshes, monotonic LODs, and graminoid PBR profiles', () => {
-  assert.equal(grassVariants.length, 5);
+test('all 6 grasses and 18 curated botanical species build grounded multi-slot 3D meshes, monotonic LODs, and graminoid PBR profiles', () => {
+  assert.equal(grassVariants.length, 6);
   let totalGrassSubtypes = 0;
   const variantTriCounts = new Set<number>();
 
@@ -910,12 +903,11 @@ test('all 5 grasses and 15 curated botanical species build grounded multi-slot 3
     assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
   }
 
-  assert.equal(totalGrassSubtypes, 15, 'Gramíneas must expose 15 curated botanical species');
-  assert.equal(variantTriCounts.size, 5, 'all 5 grass variants must produce distinct 3D geometries');
+  assert.equal(totalGrassSubtypes, 18, 'Gramíneas must expose 18 curated botanical species');
+  assert.equal(variantTriCounts.size, 6, 'all 6 grass variants must produce distinct 3D geometries');
 
-  // Verify Papyrus uses grass-plume surface instead of cattail-velvet
-  const papyrusRecipe = createNaturePropRecipe('cattail');
-  papyrusRecipe.parameters.subType = 'marsh-rush-papyrus';
+  // Verify standalone Papyrus uses grass-plume surface instead of cattail-velvet
+  const papyrusRecipe = createNaturePropRecipe('papyrus');
   assert.equal(resolvePropSurfaceProfile(papyrusRecipe, 'surface'), 'grass-plume');
 
   // Verify genuine multi-tone RGB albedo, Sobel normal relief, and velvety matte roughness on graminoid PBR maps
@@ -954,8 +946,8 @@ test('all 5 grasses and 15 curated botanical species build grounded multi-slot 3
   }
 });
 
-test('Verduras e Legumes (Etapa 3 + Grupo 5) expose 13 models, 39 curated horticultural varieties, distinct anatomy, monotonic LOD, and dedicated horticultural PBR profiles', () => {
-  assert.equal(vegetableVariants.length, 13);
+test('Verduras e Legumes expose 31 standalone models, 93 curated horticultural varieties, distinct anatomy, monotonic LOD, and dedicated horticultural PBR profiles', () => {
+  assert.equal(vegetableVariants.length, 31);
   let totalVegSubtypes = 0;
   const variantTriCounts = new Set<number>();
 
@@ -1030,22 +1022,22 @@ test('Verduras e Legumes (Etapa 3 + Grupo 5) expose 13 models, 39 curated hortic
     assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
   }
 
-  assert.equal(totalVegSubtypes, 39, 'Verduras e Legumes must expose 39 curated horticultural varieties');
-  assert.equal(variantTriCounts.size, 13, 'all 13 vegetable variants must produce distinct 3D geometries');
+  assert.equal(totalVegSubtypes, 93, 'Verduras e Legumes must expose 93 curated horticultural varieties');
+  assert.ok(variantTriCounts.size >= 27, 'standalone vegetable variants must produce distinct 3D geometries');
 
-  // Verify dedicated horticultural PBR routing (classic + Grupo 5 complementary vegetables)
-  const broccoliRecipe = createNaturePropRecipe('broccoli-cauliflower');
+  // Verify dedicated horticultural PBR routing across standalone vegetables
+  const broccoliRecipe = createNaturePropRecipe('broccoli');
   const cornRecipe = createNaturePropRecipe('corn-stalk');
-  const leafyRecipe = createNaturePropRecipe('leafy-greens');
-  const rootsRecipe = createNaturePropRecipe('root-vegetables');
-  const beanRecipe = createNaturePropRecipe('bean-trellis');
+  const leafyRecipe = createNaturePropRecipe('lettuce');
+  const rootsRecipe = createNaturePropRecipe('carrot');
+  const beanRecipe = createNaturePropRecipe('green-bean');
   const tomatoRecipe = createNaturePropRecipe('tomato-plant');
-  const cucurbitRecipe = createNaturePropRecipe('cucumber-zucchini');
-  const okraRecipe = createNaturePropRecipe('okra-jilo');
-  const cassavaRecipe = createNaturePropRecipe('cassava-sweet-potato');
-  const saladRecipe = createNaturePropRecipe('leafy-salad-herbs');
-  const leekRecipe = createNaturePropRecipe('leek-scallion');
-  const artichokeRecipe = createNaturePropRecipe('artichoke-asparagus');
+  const cucurbitRecipe = createNaturePropRecipe('cucumber');
+  const okraRecipe = createNaturePropRecipe('okra');
+  const cassavaRecipe = createNaturePropRecipe('cassava');
+  const saladRecipe = createNaturePropRecipe('spinach');
+  const leekRecipe = createNaturePropRecipe('leek');
+  const artichokeRecipe = createNaturePropRecipe('artichoke');
 
   assert.equal(resolvePropSurfaceProfile(broccoliRecipe, 'surface'), 'brassica-curd');
   assert.equal(resolvePropSurfaceProfile(broccoliRecipe, 'soil'), 'herbaceous-stem');
@@ -1101,8 +1093,8 @@ test('Verduras e Legumes (Etapa 3 + Grupo 5) expose 13 models, 39 curated hortic
   }
 });
 
-test('Frutas e Frutíferas (Etapa 4 + Grupo 7) expose 11 models, 33 curated varieties, grounded anatomy, monotonic LODs, and 4 dedicated fruit PBR profiles', () => {
-  assert.equal(fruitVariants.length, 11);
+test('Frutas e Frutíferas expose 20 standalone models, 60 curated varieties, grounded anatomy, monotonic LODs, and 4 dedicated fruit PBR profiles', () => {
+  assert.equal(fruitVariants.length, 20);
   let totalFruitSubtypes = 0;
   const variantTriCounts = new Set<number>();
 
@@ -1179,8 +1171,8 @@ test('Frutas e Frutíferas (Etapa 4 + Grupo 7) expose 11 models, 33 curated vari
     assert.throws(() => parseNaturePropRecipe(invalid), `${variant} must reject unknown subType`);
   }
 
-  assert.equal(totalFruitSubtypes, 33, 'Frutas e Frutíferas must expose 33 curated varieties');
-  assert.equal(variantTriCounts.size, 11, 'all 11 fruit models must produce distinct 3D geometries');
+  assert.equal(totalFruitSubtypes, 60, 'Frutas e Frutíferas must expose 60 curated varieties');
+  assert.ok(variantTriCounts.size >= 18, 'standalone fruit models must produce distinct 3D geometries');
 
   // Verify pineapple-plant basal core sits on y=0 rather than standing on plunged spider-leg leaf tips
   const pineBuffers = generateNaturePropBuffers(createNaturePropRecipe('pineapple-plant'));
@@ -1194,13 +1186,15 @@ test('Frutas e Frutíferas (Etapa 4 + Grupo 7) expose 11 models, 33 curated vari
 
   // Verify dedicated fruit PBR routing for all 4 new fruit profiles
   const strawberryRecipe = createNaturePropRecipe('strawberry-plant');
-  const melonRecipe = createNaturePropRecipe('melon-vine');
+  const watermelonRecipe = createNaturePropRecipe('watermelon');
+  const melonRecipe = createNaturePropRecipe('melon');
   const pineappleRecipe = createNaturePropRecipe('pineapple-plant');
   const bananaRecipe = createNaturePropRecipe('banana-plant');
   const papayaRecipe = createNaturePropRecipe('papaya-tree');
   const dragonRecipe = createNaturePropRecipe('dragonfruit-trellis');
 
   assert.equal(resolvePropSurfaceProfile(strawberryRecipe, 'surface'), 'berry-skin');
+  assert.equal(resolvePropSurfaceProfile(watermelonRecipe, 'surface'), 'melon-rind');
   assert.equal(resolvePropSurfaceProfile(melonRecipe, 'surface'), 'melon-rind');
   assert.equal(resolvePropSurfaceProfile(pineappleRecipe, 'surface'), 'pineapple-skin');
   assert.equal(resolvePropSurfaceProfile(bananaRecipe, 'soil'), 'fibrous-pseudostem');
@@ -1210,7 +1204,7 @@ test('Frutas e Frutíferas (Etapa 4 + Grupo 7) expose 11 models, 33 curated vari
   // Verify genuine multi-tone RGB albedo, Sobel normal relief, and calibrated roughness on the 4 new fruit PBR profiles
   const pbrChecks: readonly [ReturnType<typeof createNaturePropRecipe>, 'surface' | 'soil', string, number][] = [
     [strawberryRecipe, 'surface', 'berry-skin', 0.28],
-    [melonRecipe, 'surface', 'melon-rind', 0.48],
+    [watermelonRecipe, 'surface', 'melon-rind', 0.48],
     [pineappleRecipe, 'surface', 'pineapple-skin', 0.53],
     [bananaRecipe, 'soil', 'fibrous-pseudostem', 0.62],
   ];

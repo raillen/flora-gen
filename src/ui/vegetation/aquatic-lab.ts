@@ -144,7 +144,7 @@ function createMarkup(): string {
             </button>
             <div id="nature-export-options" class="export-dropdown" hidden>
               <button id="aquatic-glb" type="button"><i class="ph-bold ph-cube" aria-hidden="true"></i>Exportar GLB 2.0 (.glb)</button>
-              <button id="aquatic-obj" type="button"><i class="ph-bold ph-export" aria-hidden="true"></i>Exportar OBJ (.obj)</button>
+              <button id="aquatic-obj" type="button"><i class="ph-bold ph-export" aria-hidden="true"></i>Exportar OBJ + MTL (.zip)</button>
               <button id="aquatic-json" type="button"><i class="ph-bold ph-code" aria-hidden="true"></i>Salvar Receita (.json)</button>
               <button id="aquatic-html" type="button"><i class="ph-bold ph-globe" aria-hidden="true"></i>Viewer 3D (.html)</button>
               <div class="dropdown-divider"></div>

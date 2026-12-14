@@ -28,11 +28,15 @@ import { getNaturePropSubtypes } from '../../model/assets/nature-prop';
 import type { FruitVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
 import {
-  buildBerryBush,
+  buildAvocadoTree,
+  buildBlackberryBush,
+  buildBlueberryBush,
   buildDragonfruitTrellis,
   buildPapayaTree,
   buildPassionfruitVine,
-  buildPomegranateAvocadoPersimmon,
+  buildPersimmonTree,
+  buildPomegranateTree,
+  buildRaspberryBush,
 } from './fruit-exotics';
 import { appendFruitTreeCanopy, appendHelicalTendril, appendRoundedFruitLeaf } from './fruit-helpers';
 import type { FruitBuildContext } from './fruit-helpers';
@@ -43,7 +47,7 @@ function buildGrapevine(ctx: FruitBuildContext): void {
   const { width, height, depth, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
 
   const isGreen = subType === 'niagara-green';
-  const isRubyAutumn = subType === 'crimson-ruby-grape';
+  const isRubyAutumn = subType === 'ruby-table';
 
   const postDark = srgbHexToLinear('#573c26');
   const postLight = srgbHexToLinear('#876342');
@@ -279,8 +283,9 @@ function buildGrapevine(ctx: FruitBuildContext): void {
   }
 
   // Dense conical branching grape clusters hanging cleanly beneath BOTH lower fruiting cordons
-  const clusterCount = clamp(Math.round(detailCount * clamp(accentFactor + 0.22, 0.45, 1.15)), 4, 10);
-  const berryCount = lod === 0 ? 30 : lod === 1 ? 20 : 12;
+  const clusterBonus = isRubyAutumn ? 1 : isGreen ? -1 : 0;
+  const clusterCount = clamp(Math.round(detailCount * clamp(accentFactor + 0.22, 0.45, 1.15)) + clusterBonus, 4, 11);
+  const berryCount = lod === 0 ? (isGreen ? 32 : 28) : lod === 1 ? 20 : 12;
   const berryRings = lod === 0 ? 5 : 4;
   const berrySides = lod === 0 ? 7 : 5;
   const lowerCordons = [cordonCurves[0]!, cordonCurves[2]!];
@@ -324,8 +329,8 @@ function buildBananaPlant(ctx: FruitBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
 
-  const isPlantain = subType === 'green-plantain';
-  const isRedDacca = subType === 'red-dacca-banana';
+  const isPlantain = subType === 'plantain-green';
+  const isRedDacca = subType === 'red-dacca';
 
   const sheathDark = srgbHexToLinear(isRedDacca ? '#54322e' : '#58492e');
   const sheathGreen = mixVectors(secondaryColor, srgbHexToLinear(isRedDacca ? '#7a4a36' : '#7ba642'), 0.34);
@@ -592,7 +597,7 @@ function buildStrawberryPlant(ctx: FruitBuildContext): void {
   const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
 
   const isPineberry = subType === 'white-pineberry';
-  const isAlpine = subType === 'alpine-woodland';
+  const isAlpine = subType === 'wild-alpine';
 
   const crownWood = srgbHexToLinear('#62442c');
   const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#6cb838'), 0.32);
@@ -834,187 +839,21 @@ function buildStrawberryPlant(ctx: FruitBuildContext): void {
   }
 }
 
-/** 4. Watermelon & Melon Vine — plump grounded matte-satin watermelons, deeply ribbed netted cantaloupes & golden melons with curved pedicels, broad 5-lobed cucurbit foliage, helical tendrils & yellow flowers. */
-function buildMelonVine(ctx: FruitBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, depth, formFactor, accentFactor } = recipe.parameters;
+/** Shared ground vine runner + 5-lobed cucurbit foliage + tendrils + blossoms helper for Watermelon & Melon. */
+function appendCucurbitGroundVines(
+  ctx: FruitBuildContext,
+  vineCount: number,
+  extraFlowerChance: number,
+): void {
+  const { recipe, rand, lod, foliage, petals, soil, secondaryColor } = ctx;
+  const { width, height, formFactor, accentFactor } = recipe.parameters;
 
-  const isGoldenHarvest = subType === 'golden-melon-harvest';
-  const isCantaloupePatch = subType === 'cantaloupe-patch';
-
-  const rindLight = mixVectors(primaryColor, srgbHexToLinear('#8cc642'), 0.56);
-  const netCream = mixVectors(accentColor, srgbHexToLinear('#efe4c6'), 0.52);
-  const honeydew = srgbHexToLinear('#c6dc84');
-  const canaryGold = srgbHexToLinear('#eeba22');
   const flowerYellow = srgbHexToLinear('#f5be18');
   const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#76b83e'), 0.30);
   const leafVein = srgbHexToLinear('#9ed254');
 
-  const melonRings = lod === 0 ? 16 : lod === 1 ? 11 : 7;
-  const melonSides = lod === 0 ? 22 : lod === 1 ? 14 : 10;
-  const wmR = clamp(height * 0.50, 0.19, 0.28);
-  const cantaloupeGrooveGreen = srgbHexToLinear('#5f783c');
-
-  const attachPedicel = (pos: Vector3Tuple, dirX: number, dirZ: number): void => {
-    appendCappedBezierTube(soil, {
-      curve: {
-        p0: pos,
-        p1: [pos[0] + dirX * 0.04, pos[1] + 0.055, pos[2] + dirZ * 0.04],
-        p2: [pos[0] + dirX * 0.09, pos[1] + 0.032, pos[2] + dirZ * 0.09],
-        p3: [pos[0] + dirX * 0.12, 0.024, pos[2] + dirZ * 0.12],
-      },
-      segments: 6,
-      sides: 5,
-      radiusStart: 0.0085,
-      radiusEnd: 0.0065,
-      colorStart: scaleVector(secondaryColor, 0.72),
-      colorEnd: secondaryColor,
-    });
-  };
-
-  if (isGoldenHarvest) {
-    // Round deep-emerald Sugar Baby watermelon + 2 vivid golden Canary melons
-    const sbR = wmR * 0.96;
-    const sbCenter: Vector3Tuple = [-width * 0.16, sbR * 0.96, depth * 0.08];
-    appendSeamlessLatheSolid(surface, {
-      center: sbCenter,
-      axis: normalizeVector([0.22, 0.96, 0.14]),
-      height: sbR * 2.02,
-      rings: melonRings,
-      sides: melonSides,
-      topCavityDepth: sbR * 0.08,
-      radiusFn: rt => sbR * Math.pow(Math.sin(rt * Math.PI), 0.68),
-      colorFn: (rt, angle) => {
-        const faintStripe = Math.sin(angle * 10) > 0.45 ? 0.18 : 0;
-        const base = mixVectors(primaryColor, rindLight, faintStripe);
-        return scaleVector(base, 0.85 + 0.15 * Math.sin(rt * Math.PI));
-      },
-    });
-    attachPedicel([sbCenter[0] + sbR * 0.2, sbCenter[1] + sbR * 0.92, sbCenter[2]], 0.8, -0.4);
-
-    for (let gm = 0; gm < 2; gm++) {
-      const gR = wmR * (gm === 0 ? 0.74 : 0.62);
-      const gx = gm === 0 ? width * 0.18 : width * 0.06;
-      const gz = gm === 0 ? -depth * 0.08 : depth * 0.28;
-      appendSeamlessLatheSolid(surface, {
-        center: [gx, gR * 0.96, gz],
-        axis: normalizeVector([gm === 0 ? 0.88 : -0.78, 0.12, gm === 0 ? -0.44 : 0.62]),
-        height: gR * 2.38,
-        rings: melonRings - 2,
-        sides: melonSides - 2,
-        radiusFn: (rt, angle) => gR * Math.pow(Math.sin(rt * Math.PI), 0.66) * (1 + 0.025 * Math.cos(angle * 12)),
-        colorFn: rt => mixVectors(scaleVector(canaryGold, 0.86), scaleVector(canaryGold, 1.12), Math.sin(rt * Math.PI)),
-      });
-      attachPedicel([gx, gR * 1.4, gz], -0.6, 0.4);
-    }
-  } else if (isCantaloupePatch) {
-    // Patch of 3 deeply 10-ribbed netted cantaloupes + 2 striped mini-watermelons
-    const cantSpecs: [number, number, number][] = [
-      [-width * 0.20, depth * 0.06, wmR * 0.88],
-      [width * 0.16, -depth * 0.10, wmR * 0.78],
-      [width * 0.04, depth * 0.26, wmR * 0.68],
-    ];
-    for (const [cx, cz, cR] of cantSpecs) {
-      appendSeamlessLatheSolid(surface, {
-        center: [cx, cR * 0.96, cz],
-        axis: normalizeVector([(cx > 0 ? -0.14 : 0.16), 0.97, 0.12]),
-        height: cR * 1.94,
-        rings: melonRings - 1,
-        sides: melonSides,
-        topCavityDepth: cR * 0.10,
-        radiusFn: (rt, angle) => {
-          const rib = 1 + 0.055 * Math.cos(angle * 10) * Math.sin(rt * Math.PI);
-          return cR * Math.pow(Math.sin(rt * Math.PI), 0.70) * rib;
-        },
-        colorFn: (rt, angle) => {
-          const net = Math.sin(angle * 14 + rt * 22) * Math.sin(angle * 10 - rt * 18);
-          const groove = Math.cos(angle * 10) < -0.62 ? 0.80 : 1.0;
-          const base = net > 0.28 ? mixVectors(accentColor, netCream, 0.68) : accentColor;
-          return scaleVector(base, groove * (0.90 + 0.10 * rt));
-        },
-      });
-      attachPedicel([cx, cR * 1.84, cz], -cx, -cz);
-    }
-    const miniR = wmR * 0.56;
-    appendSeamlessLatheSolid(surface, {
-      center: [-width * 0.02, miniR * 0.96, -depth * 0.24],
-      axis: normalizeVector([0.92, 0.05, 0.34]),
-      height: miniR * 2.25,
-      rings: 12,
-      sides: 14,
-      radiusFn: rt => miniR * Math.pow(Math.sin(rt * Math.PI), 0.66),
-      colorFn: (rt, angle) => {
-        const stripe = Math.sin(angle * 10 + Math.sin(rt * 16) * 0.5) > 0.22 ? 1 : 0;
-        return mixVectors(primaryColor, rindLight, stripe * 0.85);
-      },
-    });
-  } else {
-    // Classic Melon Trio: hero oblong jagged-striped watermelon + ribbed netted cantaloupe + pale jade honeydew
-    const wmLen = wmR * 2.55;
-    const wmCenter: Vector3Tuple = [-width * 0.16, wmR * 0.96, depth * 0.08];
-    const wmAxis = normalizeVector([0.92, 0.04, 0.36]);
-    appendSeamlessLatheSolid(surface, {
-      center: wmCenter,
-      axis: wmAxis,
-      height: wmLen,
-      rings: melonRings,
-      sides: melonSides,
-      topCavityDepth: wmR * 0.08,
-      bottomCavityDepth: wmR * 0.05,
-      radiusFn: rt => wmR * Math.pow(Math.sin(rt * Math.PI), 0.64),
-      colorFn: (rt, angle) => {
-        const wave = Math.sin(angle * 10 + Math.sin(rt * 20) * 0.65);
-        const stripeMask = wave > 0.18 ? 1 : 0;
-        const base = mixVectors(primaryColor, rindLight, stripeMask * 0.88);
-        return scaleVector(base, 0.86 + 0.14 * Math.sin(rt * Math.PI));
-      },
-    });
-    attachPedicel([wmCenter[0] + wmAxis[0] * wmLen * 0.46, wmCenter[1] + 0.02, wmCenter[2] + wmAxis[2] * wmLen * 0.46], 0.8, -0.3);
-
-    const cantR = wmR * 0.78;
-    const cantCenter: Vector3Tuple = [width * 0.20, cantR * 0.96, -depth * 0.06];
-    appendSeamlessLatheSolid(surface, {
-      center: cantCenter,
-      axis: normalizeVector([-0.15, 0.98, 0.12]),
-      height: cantR * 1.94,
-      rings: melonRings - 2,
-      sides: melonSides - 2,
-      topCavityDepth: cantR * 0.10,
-      radiusFn: (rt, angle) => {
-        const rib = 1 + 0.052 * Math.cos(angle * 10) * Math.sin(rt * Math.PI);
-        return cantR * Math.pow(Math.sin(rt * Math.PI), 0.70) * rib;
-      },
-      colorFn: (rt, angle) => {
-        const net = Math.sin(angle * 14 + rt * 22) * Math.sin(angle * 10 - rt * 18);
-        const inGroove = Math.cos(angle * 10) < -0.58;
-        const base = inGroove
-          ? mixVectors(cantaloupeGrooveGreen, accentColor, 0.32)
-          : net > 0.24
-            ? mixVectors(accentColor, netCream, 0.72)
-            : accentColor;
-        return scaleVector(base, 0.88 + 0.12 * rt);
-      },
-    });
-    attachPedicel([cantCenter[0], cantCenter[1] + cantR * 0.9, cantCenter[2]], -0.7, 0.3);
-
-    if (accentFactor > 0.25) {
-      const hdR = wmR * 0.66;
-      appendSeamlessLatheSolid(surface, {
-        center: [width * 0.06, hdR * 0.96, depth * 0.28],
-        axis: normalizeVector([0.24, 0.95, -0.18]),
-        height: hdR * 2.15,
-        rings: 12,
-        sides: 14,
-        radiusFn: rt => hdR * Math.pow(Math.sin(rt * Math.PI), 0.68),
-        colorFn: rt => mixVectors(scaleVector(honeydew, 0.88), honeydew, Math.sin(rt * Math.PI * 0.8)),
-      });
-    }
-  }
-
-  // Lush sprawling ground vines + abundant broad 5-lobed cucurbit leaves + curly helical tendrils + yellow flowers!
-  const vineCount = lod === 2 ? 4 : 5;
   const palmRings = lod === 0 ? 5 : 3;
-  const palmSteps = lod === 0 ? 24 : 14;
+  const palmSteps = lod === 0 ? 22 : 14;
 
   for (let v = 0; v < vineCount; v++) {
     const ang = (v / vineCount) * TAU + 0.32;
@@ -1056,7 +895,7 @@ function buildMelonVine(ctx: FruitBuildContext): void {
       appendPalmateBotanicalLeaf(foliage, {
         origin: petEnd,
         direction: normalizeVector([Math.cos(ang + side * 0.72), 0.14, Math.sin(ang + side * 0.72)]),
-        radius: width * (0.098 + 0.032 * formFactor) * (0.9 + 0.2 * rand()),
+        radius: width * (0.105 + 0.032 * formFactor) * (0.9 + 0.2 * rand()),
         lobes: 5,
         rings: palmRings,
         angularSteps: palmSteps,
@@ -1086,12 +925,12 @@ function buildMelonVine(ctx: FruitBuildContext): void {
       }
     }
 
-    if (accentFactor > 0.22) {
+    if (accentFactor > 0.20 && (v % 2 === 0 || extraFlowerChance > 0.5)) {
       const flNode = sampleBezierPoint(vineCurve, 0.62).position;
       appendSculptedStarFlower(petals, foliage, {
         center: [flNode[0], flNode[1] + 0.068, flNode[2]],
         normal: normalizeVector([Math.cos(ang) * 0.25, 0.96, Math.sin(ang) * 0.25]),
-        radius: width * 0.046,
+        radius: width * 0.048,
         petalCount: 5,
         petalColorBase: flowerYellow,
         petalColorTip: mixVectors(flowerYellow, srgbHexToLinear('#fff29c'), 0.32),
@@ -1104,13 +943,239 @@ function buildMelonVine(ctx: FruitBuildContext): void {
   }
 }
 
+/** 4a. Watermelon Vine (Melancia) — standalone centered ground vine with oblong Crimson Sweet, spherical Sugar Baby, or compact mini-watermelons. */
+function buildWatermelon(ctx: FruitBuildContext): void {
+  const { recipe, subType, lod, surface, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, depth } = recipe.parameters;
+
+  const isSugarBaby = subType === 'sugar-baby-dark';
+  const isMiniPatch = subType === 'mini-watermelon-patch';
+
+  const rindLight = mixVectors(primaryColor, accentColor, 0.65);
+  const melonRings = lod === 0 ? 16 : lod === 1 ? 11 : 7;
+  const melonSides = lod === 0 ? 22 : lod === 1 ? 14 : 10;
+  const wmR = clamp(height * 0.48, 0.18, 0.26);
+
+  const attachPedicel = (pos: Vector3Tuple, dirX: number, dirZ: number): void => {
+    appendCappedBezierTube(soil, {
+      curve: {
+        p0: pos,
+        p1: [pos[0] + dirX * 0.04, pos[1] + 0.055, pos[2] + dirZ * 0.04],
+        p2: [pos[0] + dirX * 0.09, pos[1] + 0.032, pos[2] + dirZ * 0.09],
+        p3: [pos[0] + dirX * 0.12, 0.024, pos[2] + dirZ * 0.12],
+      },
+      segments: 6,
+      sides: 5,
+      radiusStart: 0.0085,
+      radiusEnd: 0.0065,
+      colorStart: scaleVector(secondaryColor, 0.72),
+      colorEnd: secondaryColor,
+    });
+  };
+
+  if (isSugarBaby) {
+    // Two round deep-emerald Sugar Baby watermelons centered around origin
+    const specs: [number, number, number][] = [
+      [-width * 0.12, depth * 0.06, wmR * 0.98],
+      [width * 0.16, -depth * 0.10, wmR * 0.76],
+    ];
+    for (const [cx, cz, r] of specs) {
+      appendSeamlessLatheSolid(surface, {
+        center: [cx, r * 0.96, cz],
+        axis: normalizeVector([cx < 0 ? 0.18 : -0.16, 0.97, 0.12]),
+        height: r * 2.04,
+        rings: melonRings,
+        sides: melonSides,
+        topCavityDepth: r * 0.08,
+        radiusFn: rt => r * Math.pow(Math.sin(rt * Math.PI), 0.68),
+        colorFn: (rt, angle) => {
+          const faintStripe = Math.sin(angle * 10) > 0.45 ? 0.16 : 0;
+          const base = mixVectors(primaryColor, rindLight, faintStripe);
+          return scaleVector(base, 0.86 + 0.14 * Math.sin(rt * Math.PI));
+        },
+      });
+      attachPedicel([cx, r * 1.88, cz], -cx, -cz);
+    }
+    appendCucurbitGroundVines(ctx, lod === 2 ? 4 : 6, 0.85);
+  } else if (isMiniPatch) {
+    // Three compact striped mini-watermelons clustered organically around the vine crown
+    const specs: [number, number, number, Vector3Tuple][] = [
+      [-width * 0.14, depth * 0.08, wmR * 0.68, normalizeVector([0.88, 0.10, 0.44])],
+      [width * 0.16, -depth * 0.06, wmR * 0.62, normalizeVector([-0.82, 0.14, 0.54])],
+      [0.02, -depth * 0.18, wmR * 0.56, normalizeVector([0.36, 0.92, -0.18])],
+    ];
+    for (const [cx, cz, r, axis] of specs) {
+      appendSeamlessLatheSolid(surface, {
+        center: [cx, r * 0.96, cz],
+        axis,
+        height: r * 2.28,
+        rings: melonRings - 2,
+        sides: melonSides - 2,
+        topCavityDepth: r * 0.06,
+        radiusFn: rt => r * Math.pow(Math.sin(rt * Math.PI), 0.66),
+        colorFn: (rt, angle) => {
+          const stripe = Math.sin(angle * 10 + Math.sin(rt * 18) * 0.55) > 0.20 ? 1 : 0;
+          const base = mixVectors(primaryColor, rindLight, stripe * 0.88);
+          return scaleVector(base, 0.88 + 0.12 * Math.sin(rt * Math.PI));
+        },
+      });
+      attachPedicel([cx, r * 1.52, cz], -cx, -cz);
+    }
+    appendCucurbitGroundVines(ctx, lod === 2 ? 4 : 5, 0.65);
+  } else {
+    // Classic Crimson Sweet: hero oblong jagged-striped watermelon + companion growing melon
+    const wmLen = wmR * 2.58;
+    const wmCenter: Vector3Tuple = [-width * 0.05, wmR * 0.96, depth * 0.05];
+    const wmAxis = normalizeVector([0.92, 0.04, 0.36]);
+    appendSeamlessLatheSolid(surface, {
+      center: wmCenter,
+      axis: wmAxis,
+      height: wmLen,
+      rings: melonRings,
+      sides: melonSides,
+      topCavityDepth: wmR * 0.08,
+      bottomCavityDepth: wmR * 0.05,
+      radiusFn: rt => wmR * Math.pow(Math.sin(rt * Math.PI), 0.64),
+      colorFn: (rt, angle) => {
+        const wave = Math.sin(angle * 10 + Math.sin(rt * 20) * 0.65);
+        const stripeMask = wave > 0.18 ? 1 : 0;
+        const base = mixVectors(primaryColor, rindLight, stripeMask * 0.88);
+        return scaleVector(base, 0.86 + 0.14 * Math.sin(rt * Math.PI));
+      },
+    });
+    attachPedicel([wmCenter[0] + wmAxis[0] * wmLen * 0.46, wmCenter[1] + 0.02, wmCenter[2] + wmAxis[2] * wmLen * 0.46], 0.8, -0.3);
+
+    const youngR = wmR * 0.62;
+    appendSeamlessLatheSolid(surface, {
+      center: [width * 0.18, youngR * 0.96, -depth * 0.14],
+      axis: normalizeVector([-0.74, 0.12, 0.66]),
+      height: youngR * 2.38,
+      rings: melonRings - 3,
+      sides: melonSides - 4,
+      radiusFn: rt => youngR * Math.pow(Math.sin(rt * Math.PI), 0.65),
+      colorFn: (rt, angle) => {
+        const wave = Math.sin(angle * 10 + Math.sin(rt * 18) * 0.55);
+        return mixVectors(primaryColor, rindLight, wave > 0.22 ? 0.82 : 0);
+      },
+    });
+    appendCucurbitGroundVines(ctx, lod === 2 ? 4 : 5, 0.40);
+  }
+}
+
+/** 4b. Melon Vine (Melão) — standalone centered melon patch: ribbed netted Cantaloupe, elongated golden Canary Melon, or smooth creamy-jade Honeydew. */
+function buildMelon(ctx: FruitBuildContext): void {
+  const { recipe, subType, lod, surface, soil, primaryColor, secondaryColor } = ctx;
+  const { width, height, depth } = recipe.parameters;
+
+  const isCanary = subType === 'yellow-canary-melon';
+  const isHoneydew = subType === 'green-honeydew-melon';
+
+  const netCream = mixVectors(primaryColor, srgbHexToLinear('#f2e6c8'), 0.58);
+  const grooveGreen = srgbHexToLinear('#5f783c');
+  const melonRings = lod === 0 ? 15 : lod === 1 ? 10 : 7;
+  const melonSides = lod === 0 ? 20 : lod === 1 ? 14 : 10;
+  const baseR = clamp(height * 0.44, 0.15, 0.22);
+
+  const attachPedicel = (pos: Vector3Tuple, dirX: number, dirZ: number): void => {
+    appendCappedBezierTube(soil, {
+      curve: {
+        p0: pos,
+        p1: [pos[0] + dirX * 0.04, pos[1] + 0.05, pos[2] + dirZ * 0.04],
+        p2: [pos[0] + dirX * 0.08, pos[1] + 0.03, pos[2] + dirZ * 0.08],
+        p3: [pos[0] + dirX * 0.11, 0.022, pos[2] + dirZ * 0.11],
+      },
+      segments: 6,
+      sides: 5,
+      radiusStart: 0.008,
+      radiusEnd: 0.006,
+      colorStart: scaleVector(secondaryColor, 0.72),
+      colorEnd: secondaryColor,
+    });
+  };
+
+  if (isCanary) {
+    // Two plump elongated golden Canary melons resting in the centered vine patch
+    const specs: [number, number, number, Vector3Tuple][] = [
+      [-width * 0.10, depth * 0.06, baseR * 0.94, normalizeVector([0.88, 0.08, -0.44])],
+      [width * 0.16, -depth * 0.10, baseR * 0.78, normalizeVector([-0.76, 0.12, 0.62])],
+    ];
+    for (const [cx, cz, r, axis] of specs) {
+      appendSeamlessLatheSolid(surface, {
+        center: [cx, r * 0.96, cz],
+        axis,
+        height: r * 2.48,
+        rings: melonRings,
+        sides: melonSides,
+        topCavityDepth: r * 0.06,
+        radiusFn: (rt, angle) => r * Math.pow(Math.sin(rt * Math.PI), 0.66) * (1 + 0.028 * Math.cos(angle * 12)),
+        colorFn: rt => mixVectors(scaleVector(primaryColor, 0.86), scaleVector(primaryColor, 1.12), Math.sin(rt * Math.PI)),
+      });
+      attachPedicel([cx, r * 1.45, cz], -cx, -cz);
+    }
+    appendCucurbitGroundVines(ctx, lod === 2 ? 4 : 6, 0.85);
+  } else if (isHoneydew) {
+    // Three smooth creamy-jade Honeydew melons nestled among vines
+    const specs: [number, number, number][] = [
+      [-width * 0.12, depth * 0.06, baseR * 0.92],
+      [width * 0.16, -depth * 0.06, baseR * 0.80],
+      [0.02, depth * 0.22, baseR * 0.68],
+    ];
+    for (const [cx, cz, r] of specs) {
+      appendSeamlessLatheSolid(surface, {
+        center: [cx, r * 0.96, cz],
+        axis: normalizeVector([cx < 0 ? 0.18 : -0.16, 0.96, -0.14]),
+        height: r * 2.12,
+        rings: melonRings - 1,
+        sides: melonSides - 2,
+        topCavityDepth: r * 0.07,
+        radiusFn: rt => r * Math.pow(Math.sin(rt * Math.PI), 0.68),
+        colorFn: rt => mixVectors(scaleVector(primaryColor, 0.88), primaryColor, Math.sin(rt * Math.PI * 0.82)),
+      });
+      attachPedicel([cx, r * 1.84, cz], -cx, -cz);
+    }
+    appendCucurbitGroundVines(ctx, lod === 2 ? 4 : 5, 0.55);
+  } else {
+    // Netted Cantaloupe: 2 deeply 10-ribbed netted cantaloupes centered in the vine
+    const specs: [number, number, number][] = [
+      [-width * 0.10, depth * 0.05, baseR * 1.02],
+      [width * 0.16, -depth * 0.10, baseR * 0.82],
+    ];
+    for (const [cx, cz, r] of specs) {
+      appendSeamlessLatheSolid(surface, {
+        center: [cx, r * 0.96, cz],
+        axis: normalizeVector([cx > 0 ? -0.15 : 0.16, 0.97, 0.12]),
+        height: r * 1.94,
+        rings: melonRings,
+        sides: melonSides,
+        topCavityDepth: r * 0.10,
+        radiusFn: (rt, angle) => {
+          const rib = 1 + 0.056 * Math.cos(angle * 10) * Math.sin(rt * Math.PI);
+          return r * Math.pow(Math.sin(rt * Math.PI), 0.70) * rib;
+        },
+        colorFn: (rt, angle) => {
+          const net = Math.sin(angle * 14 + rt * 22) * Math.sin(angle * 10 - rt * 18);
+          const inGroove = Math.cos(angle * 10) < -0.58;
+          const base = inGroove
+            ? mixVectors(grooveGreen, primaryColor, 0.32)
+            : net > 0.24
+              ? mixVectors(primaryColor, netCream, 0.72)
+              : primaryColor;
+          return scaleVector(base, 0.88 + 0.12 * rt);
+        },
+      });
+      attachPedicel([cx, r * 1.86, cz], -cx, -cz);
+    }
+    appendCucurbitGroundVines(ctx, lod === 2 ? 4 : 5, 0.40);
+  }
+}
+
 /** 5. Pineapple Plant — grounded glaucous bromeliad rosette (ZERO plunging spider-leg tips!), sculpted Fibonacci diamond-eye syncarp with snug bract scales & dense multi-whorl spiky crown. */
 function buildPineapplePlant(ctx: FruitBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, formFactor, detailCount } = recipe.parameters;
 
-  const isPinkGlow = subType === 'pink-glow-pineapple';
-  const isRedWild = subType === 'red-ananas-wild';
+  const isPinkGlow = subType === 'pinkglow-rose';
+  const isRedWild = subType === 'red-ornamental-pineapple';
 
   const bronzeTip = srgbHexToLinear(isRedWild ? '#a83c24' : '#8f5236');
   const eyeCrevice = srgbHexToLinear(isPinkGlow ? '#82283c' : isRedWild ? '#6e1c14' : '#784c12');
@@ -1238,246 +1303,53 @@ function buildPineapplePlant(ctx: FruitBuildContext): void {
   }
 }
 
-/** 6. Tropical Orchard — upgraded full-canopy branching orchard trees & Dwarf Coconut Palm with cashew apples + curved castanhas, guavas, 8-ribbed pitangas & 3-lobed acerolas. */
-function buildTropicalOrchard(ctx: FruitBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, formFactor } = recipe.parameters;
+/** 6a. Dwarf Coconut Palm (Coqueiro-Anão) — centered ringed curved palm stipe, pinnate frond crown & abundant coconut cluster. */
+function buildDwarfCoconut(ctx: FruitBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, detailCount } = recipe.parameters;
 
-  const isCashewGuava = subType === 'cashew-guava-grove';
-  const isPitangaAcerola = subType === 'pitanga-acerola-bush';
+  const isGolden = subType === 'golden-malayan-coconut';
+  const isKing = subType === 'king-orange-coconut';
 
   const barkDark = srgbHexToLinear('#5c4430');
-  const barkPale = srgbHexToLinear('#8d745c');
-  const nutGrey = srgbHexToLinear('#6f6454');
-  const coconutGreen = srgbHexToLinear('#4a862a');
-  const guavaYellow = isCashewGuava ? accentColor : srgbHexToLinear('#b8ce38');
-  const pitangaRuby = isPitangaAcerola ? primaryColor : srgbHexToLinear('#d41824');
-  const acerolaCrimson = isPitangaAcerola ? accentColor : srgbHexToLinear('#ec561c');
-  const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#74b838'), 0.30);
+  const barkPale = mixVectors(accentColor, srgbHexToLinear('#9c8468'), 0.45);
+  const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#74b838'), 0.32);
 
-  const attachCashews = (anchors: { position: Vector3Tuple }[], scale: number): void => {
-    const appleH = scale * 0.115;
-    const appleR = appleH * 0.37;
-    for (let i = 0; i < anchors.length; i++) {
-      const fNode = anchors[i]!.position;
-      const appleCol = i % 2 === 0 ? primaryColor : srgbHexToLinear('#ebb61e');
-      const center: Vector3Tuple = [fNode[0], fNode[1] - appleH * 0.56, fNode[2]];
-      appendSeamlessLatheSolid(surface, {
-        center,
-        height: appleH,
-        rings: lod === 0 ? 10 : 7,
-        sides: lod === 0 ? 12 : 8,
-        radiusFn: rt => appleR * Math.pow(Math.sin(rt * Math.PI), 0.68) * lerp(1.18, 0.56, rt),
-        colorFn: rt => mixVectors(appleCol, srgbHexToLinear('#f2c828'), (1 - rt) * 0.32),
-        wind: 0.24,
-      });
-      // Iconic curved kidney-shaped cashew nut (castanha) dangling beneath the cashew apple
-      appendCappedBezierTube(soil, {
-        curve: {
-          p0: [center[0], center[1] - appleH * 0.46, center[2]],
-          p1: [center[0] + appleR * 0.56, center[1] - appleH * 0.66, center[2]],
-          p2: [center[0] + appleR * 0.42, center[1] - appleH * 0.90, center[2]],
-          p3: [center[0] - appleR * 0.14, center[1] - appleH * 0.85, center[2]],
-        },
-        segments: 6,
-        sides: 6,
-        radiusStart: appleR * 0.34,
-        radiusEnd: appleR * 0.22,
-        colorStart: nutGrey,
-        colorEnd: scaleVector(nutGrey, 0.82),
-      });
-    }
-  };
-
-  const attachGuavas = (anchors: { position: Vector3Tuple }[], scale: number): void => {
-    const gR = scale * 0.056;
-    for (let i = 0; i < anchors.length; i++) {
-      const fNode = anchors[i]!.position;
-      const center: Vector3Tuple = [fNode[0], fNode[1] - gR * 1.18, fNode[2]];
-      appendSeamlessLatheSolid(surface, {
-        center,
-        height: gR * 2.12,
-        rings: lod === 0 ? 10 : 7,
-        sides: lod === 0 ? 12 : 8,
-        radiusFn: rt => gR * Math.pow(Math.sin(rt * Math.PI), 0.68) * lerp(1.04, 0.86, rt),
-        colorFn: rt => mixVectors(guavaYellow, srgbHexToLinear('#84b42c'), rt * 0.42),
-        wind: 0.24,
-      });
-      // Tiny persistent blossom calyx tip at bottom of each guava
-      appendClosedPole(soil, {
-        start: [center[0], center[1] - gR * 0.98, center[2]],
-        end: [center[0], center[1] - gR * 1.18, center[2]],
-        radiusStart: gR * 0.18,
-        radiusEnd: gR * 0.12,
-        sides: 5,
-        segments: 1,
-        colorStart: barkDark,
-        colorEnd: barkDark,
-      });
-    }
-  };
-
-  const attachPitangas = (anchors: { position: Vector3Tuple }[], scale: number): void => {
-    const pR = scale * 0.048;
-    for (let i = 0; i < anchors.length; i++) {
-      const fNode = anchors[i]!.position;
-      const col = i % 3 === 0 ? mixVectors(pitangaRuby, srgbHexToLinear('#ec5a18'), 0.45) : pitangaRuby;
-      appendSeamlessLatheSolid(surface, {
-        center: [fNode[0], fNode[1] - pR * 1.1, fNode[2]],
-        height: pR * 1.72,
-        rings: lod === 0 ? 10 : 7,
-        sides: lod === 0 ? 16 : 10,
-        topCavityDepth: pR * 0.14,
-        radiusFn: (rt, angle) => pR * Math.pow(Math.sin(rt * Math.PI), 0.72) * (1 + 0.17 * Math.cos(angle * 8) * Math.sin(rt * Math.PI)),
-        colorFn: rt => mixVectors(scaleVector(col, 0.84), scaleVector(col, 1.16), rt),
-        wind: 0.26,
-      });
-    }
-  };
-
-  const attachAcerolas = (anchors: { position: Vector3Tuple }[], scale: number): void => {
-    const aR = scale * 0.042;
-    for (let i = 0; i < anchors.length; i++) {
-      const fNode = anchors[i]!.position;
-      const col = i % 2 === 0 ? pitangaRuby : acerolaCrimson;
-      appendSeamlessLatheSolid(surface, {
-        center: [fNode[0], fNode[1] - aR * 1.05, fNode[2]],
-        height: aR * 1.80,
-        rings: lod === 0 ? 9 : 6,
-        sides: lod === 0 ? 12 : 8,
-        topCavityDepth: aR * 0.14,
-        radiusFn: (rt, angle) => aR * Math.pow(Math.sin(rt * Math.PI), 0.70) * (1 + 0.09 * Math.cos(angle * 3) * Math.sin(rt * Math.PI)),
-        colorFn: rt => mixVectors(scaleVector(col, 0.84), scaleVector(col, 1.15), rt),
-        wind: 0.28,
-      });
-    }
-  };
-
-  if (isCashewGuava) {
-    const cashewAnchors = appendFruitTreeCanopy(soil, foliage, {
-      baseX: -width * 0.24,
-      baseZ: 0.02,
-      height: height * 0.92,
-      canopyRadius: width * 0.26 * (0.88 + 0.22 * formFactor),
-      trunkRadius: width * 0.028,
-      branchCount: 8,
-      lod,
-      rand,
-      barkDark,
-      barkLight: barkPale,
-      leafBase: secondaryColor,
-      leafTip,
-      leafLength: width * 0.088,
-      leafWidth: width * 0.056,
-      leafRoundness: 0.78,
-      crownStartRatio: 0.30,
-      phaseOffset: 0.3,
-    });
-    attachCashews(cashewAnchors, height * 0.88);
-
-    const guavaAnchors = appendFruitTreeCanopy(soil, foliage, {
-      baseX: width * 0.24,
-      baseZ: -0.02,
-      height: height * 0.84,
-      canopyRadius: width * 0.24 * (0.88 + 0.22 * formFactor),
-      trunkRadius: width * 0.025,
-      branchCount: 8,
-      lod,
-      rand,
-      barkDark,
-      barkLight: barkPale,
-      leafBase: secondaryColor,
-      leafTip,
-      leafLength: width * 0.082,
-      leafWidth: width * 0.048,
-      leafRoundness: 0.62,
-      crownStartRatio: 0.32,
-      phaseOffset: 1.8,
-    });
-    attachGuavas(guavaAnchors, height * 0.84);
-    return;
-  }
-
-  if (isPitangaAcerola) {
-    const pitangaAnchors = appendFruitTreeCanopy(soil, foliage, {
-      baseX: -width * 0.22,
-      baseZ: 0.04,
-      height: height * 0.80,
-      canopyRadius: width * 0.24 * (0.88 + 0.22 * formFactor),
-      trunkRadius: width * 0.024,
-      branchCount: 8,
-      lod,
-      rand,
-      barkDark,
-      barkLight: barkPale,
-      leafBase: secondaryColor,
-      leafTip,
-      leafLength: width * 0.064,
-      leafWidth: width * 0.036,
-      leafRoundness: 0.48,
-      crownStartRatio: 0.24,
-      phaseOffset: 0.5,
-    });
-    attachPitangas(pitangaAnchors, height * 0.82);
-
-    const acerolaAnchors = appendFruitTreeCanopy(soil, foliage, {
-      baseX: width * 0.22,
-      baseZ: -0.04,
-      height: height * 0.76,
-      canopyRadius: width * 0.23 * (0.88 + 0.22 * formFactor),
-      trunkRadius: width * 0.023,
-      branchCount: 8,
-      lod,
-      rand,
-      barkDark,
-      barkLight: barkPale,
-      leafBase: secondaryColor,
-      leafTip,
-      leafLength: width * 0.058,
-      leafWidth: width * 0.034,
-      leafRoundness: 0.55,
-      crownStartRatio: 0.24,
-      phaseOffset: 2.1,
-    });
-    attachAcerolas(acerolaAnchors, height * 0.80);
-    return;
-  }
-
-  // Default: Tropical Quartet — Dwarf Coconut Palm + lush Cashew + lush Guava + Pitanga shrub!
-  const palmX = -width * 0.26;
-  const palmZ = -width * 0.14;
-  const palmH = height * 0.90;
+  const palmH = height * (isKing ? 0.88 : isGolden ? 0.84 : 0.82);
   const palmCurve: BezierPoints = {
-    p0: [palmX, 0, palmZ],
-    p1: [palmX - 0.06, palmH * 0.36, palmZ + 0.04],
-    p2: [palmX + 0.05, palmH * 0.72, palmZ - 0.03],
-    p3: [palmX + 0.02, palmH, palmZ],
+    p0: [0, 0, 0],
+    p1: [-width * 0.04, palmH * 0.36, width * 0.025],
+    p2: [width * 0.035, palmH * 0.72, -width * 0.02],
+    p3: [0.015, palmH, 0],
   };
   appendCappedBezierTube(soil, {
     curve: palmCurve,
-    segments: lod === 0 ? 16 : 10,
-    sides: lod === 0 ? 11 : 7,
-    radiusStart: width * 0.046,
-    radiusEnd: width * 0.024,
+    segments: lod === 0 ? 18 : lod === 1 ? 12 : 8,
+    sides: lod === 0 ? 12 : 8,
+    radiusStart: width * 0.056,
+    radiusEnd: width * 0.028,
     colorStart: barkDark,
     colorEnd: barkPale,
-    radiusProfile: t => 1 + 0.26 * Math.exp(-t * 8) + 0.05 * Math.sin(t * Math.PI * 18),
+    radiusProfile: t => 1 + 0.28 * Math.exp(-t * 8) + 0.055 * Math.sin(t * Math.PI * 20),
+    uvVScale: 2.5,
   });
+
   const palmCrown = sampleBezierPoint(palmCurve, 0.98).position;
-  const frondCount = lod === 0 ? 10 : lod === 1 ? 7 : 5;
+  const baseFronds = isGolden ? 13 : isKing ? 11 : 12;
+  const frondCount = lod === 0 ? baseFronds : lod === 1 ? Math.round(baseFronds * 0.7) : 6;
   for (let f = 0; f < frondCount; f++) {
     const fa = (f / frondCount) * TAU + 0.2;
     const tier = f % 2;
     appendCompoundPinnateLeaf(foliage, foliage, {
       origin: palmCrown,
-      direction: normalizeVector([Math.cos(fa), tier === 0 ? 0.42 : 0.76, Math.sin(fa)]),
-      length: width * (0.44 + 0.08 * formFactor),
-      leafletPairs: lod === 0 ? 8 : 5,
-      leafletLength: width * 0.145,
-      leafletWidth: width * 0.028,
+      direction: normalizeVector([Math.cos(fa), tier === 0 ? 0.38 : 0.78, Math.sin(fa)]),
+      length: width * (0.50 + 0.10 * formFactor),
+      leafletPairs: lod === 0 ? 9 : lod === 1 ? 6 : 4,
+      leafletLength: width * 0.165,
+      leafletWidth: width * 0.030,
       leafletShape: 'lanceolate',
-      rachisRadius: 0.009,
-      rachisDroop: tier === 0 ? 0.44 : 0.28,
+      rachisRadius: 0.010,
+      rachisDroop: tier === 0 ? 0.46 : 0.28,
       rowsPerLeaflet: 5,
       colsPerLeaflet: 2,
       colorBase: secondaryColor,
@@ -1488,85 +1360,295 @@ function buildTropicalOrchard(ctx: FruitBuildContext): void {
       seed: f * 3.1,
     });
   }
-  for (let c = 0; c < 6; c++) {
-    const ca = (c / 6) * TAU;
-    const cocoR = width * 0.044;
+
+  const cocoCount = clamp(Math.round(detailCount * (isKing ? 0.92 : isGolden ? 0.82 : 0.75)), 6, 12);
+  const cocoR = width * (isKing ? 0.050 : 0.046);
+  for (let c = 0; c < cocoCount; c++) {
+    const ca = (c / cocoCount) * TAU + (c % 2) * 0.18;
+    const rowDrop = (c % 2) * cocoR * 0.95;
     appendSeamlessLatheSolid(surface, {
-      center: [palmCrown[0] + Math.cos(ca) * cocoR * 1.45, palmCrown[1] - cocoR * 1.38, palmCrown[2] + Math.sin(ca) * cocoR * 1.45],
-      height: cocoR * 2.28,
-      rings: 9,
-      sides: 11,
+      center: [
+        palmCrown[0] + Math.cos(ca) * cocoR * 1.55,
+        palmCrown[1] - cocoR * 1.38 - rowDrop,
+        palmCrown[2] + Math.sin(ca) * cocoR * 1.55,
+      ],
+      height: cocoR * 2.34,
+      rings: lod === 0 ? 10 : 7,
+      sides: lod === 0 ? 12 : 8,
       radiusFn: rt => cocoR * Math.pow(Math.sin(rt * Math.PI), 0.68),
-      colorFn: rt => mixVectors(coconutGreen, accentColor, rt * 0.35),
+      colorFn: rt => mixVectors(scaleVector(primaryColor, 0.85), primaryColor, rt),
       wind: 0.22,
     });
   }
+}
 
-  // 2) Lush Cashew Tree (rear-right)
-  const cashewAnchors = appendFruitTreeCanopy(soil, foliage, {
-    baseX: width * 0.24,
-    baseZ: -width * 0.12,
-    height: height * 0.80,
-    canopyRadius: width * 0.21,
-    trunkRadius: width * 0.024,
-    branchCount: 6,
+/** 6b. Cashew Tree (Cajueiro) — single centered orchard tree with broad coriaceous foliage, plump cashew apples & curved kidney castanhas. */
+function buildCashewTree(ctx: FruitBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor } = recipe.parameters;
+
+  const isGolden = subType === 'golden-yellow-cashew';
+  const isDwarf = subType === 'early-dwarf-cashew';
+
+  const barkDark = srgbHexToLinear('#5c4430');
+  const barkPale = srgbHexToLinear('#8d745c');
+  const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#74b838'), 0.30);
+
+  const anchors = appendFruitTreeCanopy(soil, foliage, {
+    baseX: 0,
+    baseZ: 0,
+    height: height * (isDwarf ? 0.84 : 0.95),
+    canopyRadius: width * (isDwarf ? 0.44 : 0.40) * (0.88 + 0.20 * formFactor),
+    trunkRadius: width * 0.036,
+    branchCount: isGolden ? 10 : isDwarf ? 8 : 9,
     lod,
     rand,
     barkDark,
     barkLight: barkPale,
     leafBase: secondaryColor,
     leafTip,
-    leafLength: width * 0.076,
-    leafWidth: width * 0.048,
+    leafLength: width * 0.105,
+    leafWidth: width * 0.068,
     leafRoundness: 0.78,
-    crownStartRatio: 0.32,
-    phaseOffset: 0.4,
+    crownStartRatio: isDwarf ? 0.24 : 0.30,
+    phaseOffset: 0.35,
   });
-  attachCashews(cashewAnchors, height * 0.76);
 
-  // 3) Lush Guava Tree (front-left)
-  const guavaAnchors = appendFruitTreeCanopy(soil, foliage, {
-    baseX: -width * 0.20,
-    baseZ: width * 0.22,
-    height: height * 0.68,
-    canopyRadius: width * 0.19,
-    trunkRadius: width * 0.021,
-    branchCount: 6,
+  const appleH = height * (isDwarf ? 0.095 : 0.088);
+  const appleR = appleH * 0.38;
+  for (let i = 0; i < anchors.length; i++) {
+    const fNode = anchors[i]!.position;
+    const appleCol = isDwarf && i % 2 === 1
+      ? mixVectors(primaryColor, srgbHexToLinear('#df2c1e'), 0.65)
+      : primaryColor;
+    const center: Vector3Tuple = [fNode[0], fNode[1] - appleH * 0.56, fNode[2]];
+    appendSeamlessLatheSolid(surface, {
+      center,
+      height: appleH,
+      rings: lod === 0 ? 10 : 7,
+      sides: lod === 0 ? 12 : 8,
+      radiusFn: rt => appleR * Math.pow(Math.sin(rt * Math.PI), 0.68) * lerp(1.18, 0.56, rt),
+      colorFn: rt => mixVectors(appleCol, srgbHexToLinear('#f2c828'), (1 - rt) * 0.30),
+      wind: 0.24,
+    });
+    appendCappedBezierTube(soil, {
+      curve: {
+        p0: [center[0], center[1] - appleH * 0.46, center[2]],
+        p1: [center[0] + appleR * 0.56, center[1] - appleH * 0.66, center[2]],
+        p2: [center[0] + appleR * 0.42, center[1] - appleH * 0.90, center[2]],
+        p3: [center[0] - appleR * 0.14, center[1] - appleH * 0.85, center[2]],
+      },
+      segments: 6,
+      sides: 6,
+      radiusStart: appleR * 0.34,
+      radiusEnd: appleR * 0.22,
+      colorStart: accentColor,
+      colorEnd: scaleVector(accentColor, 0.82),
+    });
+  }
+}
+
+/** 6c. Guava Tree (Goiabeira) — single centered orchard tree with smooth cinnamon bark, veined leaves, plump guavas & persistent blossom crowns. */
+function buildGuavaTree(ctx: FruitBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, accentFactor } = recipe.parameters;
+
+  const isWhite = subType === 'white-cream-guava';
+  const isAraza = subType === 'strawberry-cattley-guava';
+
+  const barkDark = srgbHexToLinear('#6d4f38');
+  const barkPale = srgbHexToLinear('#a28162');
+  const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#76ba3a'), 0.28);
+
+  const anchors = appendFruitTreeCanopy(soil, foliage, {
+    baseX: 0,
+    baseZ: 0,
+    height: height * (isAraza ? 0.86 : 0.95),
+    canopyRadius: width * (isAraza ? 0.38 : 0.41) * (0.88 + 0.20 * formFactor),
+    trunkRadius: width * 0.034,
+    branchCount: isWhite ? 10 : isAraza ? 8 : 9,
     lod,
     rand,
     barkDark,
     barkLight: barkPale,
     leafBase: secondaryColor,
     leafTip,
-    leafLength: width * 0.068,
-    leafWidth: width * 0.042,
+    leafLength: width * (isAraza ? 0.082 : 0.098),
+    leafWidth: width * (isAraza ? 0.048 : 0.056),
     leafRoundness: 0.62,
-    crownStartRatio: 0.32,
-    phaseOffset: 1.5,
+    crownStartRatio: 0.30,
+    phaseOffset: 1.6,
   });
-  attachGuavas(guavaAnchors, height * 0.72);
 
-  // 4) Lush Pitanga Shrub (front-right)
-  const pitangaAnchors = appendFruitTreeCanopy(soil, foliage, {
-    baseX: width * 0.22,
-    baseZ: width * 0.22,
-    height: height * 0.56,
-    canopyRadius: width * 0.18,
-    trunkRadius: width * 0.019,
-    branchCount: 6,
+  const gR = height * (isAraza ? 0.034 : 0.045);
+  for (let i = 0; i < anchors.length; i++) {
+    const fNode = anchors[i]!.position;
+    const center: Vector3Tuple = [fNode[0], fNode[1] - gR * 1.18, fNode[2]];
+    appendSeamlessLatheSolid(surface, {
+      center,
+      height: gR * 2.12,
+      rings: lod === 0 ? 10 : 7,
+      sides: lod === 0 ? 12 : 8,
+      radiusFn: rt => gR * Math.pow(Math.sin(rt * Math.PI), 0.68) * lerp(1.04, 0.86, rt),
+      colorFn: rt => mixVectors(primaryColor, isAraza ? scaleVector(primaryColor, 0.72) : srgbHexToLinear('#84b42c'), rt * 0.36),
+      wind: 0.24,
+    });
+    appendClosedPole(soil, {
+      start: [center[0], center[1] - gR * 0.98, center[2]],
+      end: [center[0], center[1] - gR * 1.20, center[2]],
+      radiusStart: gR * 0.18,
+      radiusEnd: gR * 0.12,
+      sides: 5,
+      segments: 1,
+      colorStart: barkDark,
+      colorEnd: barkDark,
+    });
+    if ((isWhite || accentFactor > 0.55) && i % 3 === 0 && lod < 2) {
+      appendSculptedStarFlower(petals, foliage, {
+        center: [fNode[0] + anchors[i]!.outward[0] * 0.04, fNode[1] + 0.025, fNode[2] + anchors[i]!.outward[2] * 0.04],
+        normal: normalizeVector([anchors[i]!.outward[0], 0.72, anchors[i]!.outward[2]]),
+        radius: gR * 0.68,
+        petalCount: 5,
+        petalColorBase: srgbHexToLinear('#faf6ea'),
+        petalColorTip: accentColor,
+        centerColor: srgbHexToLinear('#f2d048'),
+        sepalColor: secondaryColor,
+        cup: 0.16,
+        wind: 0.36,
+      });
+    }
+  }
+}
+
+/** 6d. Pitanga Tree (Pitangueira) — single centered orchard shrub/tree loaded with deeply 8-ribbed glossy pitangas. */
+function buildPitangaTree(ctx: FruitBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, accentFactor } = recipe.parameters;
+
+  const isBlack = subType === 'black-surinam-pitanga';
+  const isOrange = subType === 'orange-pitanga';
+
+  const barkDark = srgbHexToLinear('#5c4430');
+  const barkPale = srgbHexToLinear('#8e7358');
+  const leafTip = isOrange
+    ? mixVectors(secondaryColor, srgbHexToLinear('#b85c28'), 0.34)
+    : mixVectors(secondaryColor, srgbHexToLinear('#74b838'), 0.28);
+
+  const anchors = appendFruitTreeCanopy(soil, foliage, {
+    baseX: 0,
+    baseZ: 0,
+    height: height * 0.94,
+    canopyRadius: width * 0.40 * (0.88 + 0.20 * formFactor),
+    trunkRadius: width * 0.032,
+    branchCount: isBlack ? 10 : isOrange ? 8 : 9,
     lod,
     rand,
     barkDark,
     barkLight: barkPale,
     leafBase: secondaryColor,
     leafTip,
-    leafLength: width * 0.054,
-    leafWidth: width * 0.032,
+    leafLength: width * 0.078,
+    leafWidth: width * 0.044,
     leafRoundness: 0.48,
     crownStartRatio: 0.24,
-    phaseOffset: 2.4,
+    phaseOffset: 0.6,
   });
-  attachPitangas(pitangaAnchors, height * 0.66);
+
+  const pR = height * 0.040;
+  for (let i = 0; i < anchors.length; i++) {
+    const fNode = anchors[i]!.position;
+    const col = i % 3 === 0 ? mixVectors(primaryColor, accentColor, 0.22) : primaryColor;
+    appendSeamlessLatheSolid(surface, {
+      center: [fNode[0], fNode[1] - pR * 1.12, fNode[2]],
+      height: pR * 1.72,
+      rings: lod === 0 ? 10 : 7,
+      sides: lod === 0 ? 16 : 10,
+      topCavityDepth: pR * 0.14,
+      radiusFn: (rt, angle) =>
+        pR * Math.pow(Math.sin(rt * Math.PI), 0.72) * (1 + 0.18 * Math.cos(angle * 8) * Math.sin(rt * Math.PI)),
+      colorFn: rt => mixVectors(scaleVector(col, 0.84), scaleVector(col, 1.16), rt),
+      wind: 0.26,
+    });
+    if (accentFactor > 0.45 && i % 4 === 0 && lod < 2) {
+      appendSculptedStarFlower(petals, foliage, {
+        center: [fNode[0] + anchors[i]!.outward[0] * 0.035, fNode[1] + 0.02, fNode[2] + anchors[i]!.outward[2] * 0.035],
+        normal: normalizeVector([anchors[i]!.outward[0], 0.75, anchors[i]!.outward[2]]),
+        radius: pR * 0.56,
+        petalCount: 4,
+        petalColorBase: srgbHexToLinear('#faf6ee'),
+        petalColorTip: srgbHexToLinear('#faf6ee'),
+        centerColor: srgbHexToLinear('#f0d058'),
+        sepalColor: secondaryColor,
+        cup: 0.14,
+        wind: 0.36,
+      });
+    }
+  }
+}
+
+/** 6e. Acerola Bush (Aceroleira) — single centered orchard bush loaded with 3-lobed crimson/orange acerolas and delicate pink blossoms. */
+function buildAcerolaTree(ctx: FruitBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, accentFactor } = recipe.parameters;
+
+  const isOrange = subType === 'orange-acerola';
+  const isFlowering = subType === 'dwarf-acerola';
+
+  const barkDark = srgbHexToLinear('#5c4430');
+  const barkPale = srgbHexToLinear('#8d7258');
+  const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#72b838'), 0.28);
+
+  const anchors = appendFruitTreeCanopy(soil, foliage, {
+    baseX: 0,
+    baseZ: 0,
+    height: height * (isFlowering ? 0.86 : 0.94),
+    canopyRadius: width * 0.40 * (0.88 + 0.20 * formFactor),
+    trunkRadius: width * 0.031,
+    branchCount: isOrange ? 10 : isFlowering ? 8 : 9,
+    lod,
+    rand,
+    barkDark,
+    barkLight: barkPale,
+    leafBase: secondaryColor,
+    leafTip,
+    leafLength: width * 0.072,
+    leafWidth: width * 0.042,
+    leafRoundness: 0.55,
+    crownStartRatio: 0.22,
+    phaseOffset: 2.1,
+  });
+
+  const aR = height * 0.036;
+  for (let i = 0; i < anchors.length; i++) {
+    const fNode = anchors[i]!.position;
+    const col = isOrange && i % 2 === 1 ? srgbHexToLinear('#d81e28') : primaryColor;
+    appendSeamlessLatheSolid(surface, {
+      center: [fNode[0], fNode[1] - aR * 1.06, fNode[2]],
+      height: aR * 1.82,
+      rings: lod === 0 ? 9 : 6,
+      sides: lod === 0 ? 12 : 8,
+      topCavityDepth: aR * 0.14,
+      radiusFn: (rt, angle) =>
+        aR * Math.pow(Math.sin(rt * Math.PI), 0.70) * (1 + 0.10 * Math.cos(angle * 3) * Math.sin(rt * Math.PI)),
+      colorFn: rt => mixVectors(scaleVector(col, 0.84), scaleVector(col, 1.15), rt),
+      wind: 0.28,
+    });
+    const flowerStep = isFlowering ? 1 : 3;
+    if (accentFactor > 0.25 && i % flowerStep === 0 && lod < 2) {
+      appendSculptedStarFlower(petals, foliage, {
+        center: [fNode[0] + anchors[i]!.outward[0] * 0.035, fNode[1] + 0.022, fNode[2] + anchors[i]!.outward[2] * 0.035],
+        normal: normalizeVector([anchors[i]!.outward[0], 0.72, anchors[i]!.outward[2]]),
+        radius: aR * (isFlowering ? 0.74 : 0.60),
+        petalCount: 5,
+        petalColorBase: accentColor,
+        petalColorTip: mixVectors(accentColor, srgbHexToLinear('#fff2f6'), 0.40),
+        centerColor: srgbHexToLinear('#f2c828'),
+        sepalColor: secondaryColor,
+        cup: 0.18,
+        wind: 0.40,
+      });
+    }
+  }
 }
 
 export function generateFruitPropBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
@@ -1603,20 +1685,41 @@ export function generateFruitPropBuffers(recipe: NaturePropRecipe): PlantMeshBuf
     case 'strawberry-plant':
       buildStrawberryPlant(ctx);
       break;
-    case 'melon-vine':
-      buildMelonVine(ctx);
+    case 'watermelon':
+      buildWatermelon(ctx);
+      break;
+    case 'melon':
+      buildMelon(ctx);
       break;
     case 'pineapple-plant':
       buildPineapplePlant(ctx);
       break;
-    case 'tropical-orchard':
-      buildTropicalOrchard(ctx);
+    case 'dwarf-coconut':
+      buildDwarfCoconut(ctx);
+      break;
+    case 'cashew':
+      buildCashewTree(ctx);
+      break;
+    case 'guava':
+      buildGuavaTree(ctx);
+      break;
+    case 'pitanga':
+      buildPitangaTree(ctx);
+      break;
+    case 'acerola':
+      buildAcerolaTree(ctx);
       break;
     case 'passionfruit-vine':
       buildPassionfruitVine(ctx);
       break;
-    case 'berry-bush':
-      buildBerryBush(ctx);
+    case 'blackberry':
+      buildBlackberryBush(ctx);
+      break;
+    case 'raspberry':
+      buildRaspberryBush(ctx);
+      break;
+    case 'blueberry':
+      buildBlueberryBush(ctx);
       break;
     case 'papaya-tree':
       buildPapayaTree(ctx);
@@ -1624,8 +1727,14 @@ export function generateFruitPropBuffers(recipe: NaturePropRecipe): PlantMeshBuf
     case 'dragonfruit-trellis':
       buildDragonfruitTrellis(ctx);
       break;
-    case 'pomegranate-avocado-persimmon':
-      buildPomegranateAvocadoPersimmon(ctx);
+    case 'pomegranate':
+      buildPomegranateTree(ctx);
+      break;
+    case 'avocado':
+      buildAvocadoTree(ctx);
+      break;
+    case 'persimmon':
+      buildPersimmonTree(ctx);
       break;
   }
 

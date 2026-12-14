@@ -1,8 +1,16 @@
 import type { Group } from 'three';
+import { summarizePlantGraph, type PlantGraphSummary } from '../../core/botany/plant-graph';
+import { buildAssetManifest } from '../../export/asset-manifest';
+import { buildObjMtlBundleZip } from '../../export/asset-obj';
 import { downloadFile } from '../../export/download';
-import { serializeAssetObject, serializeAssetRecipe } from '../../export/asset-obj';
+import {
+  adaptNaturePropToPlantGraph,
+  adaptShrubRecipeToPlantGraph,
+  adaptTreeRecipeToPlantGraph,
+} from '../../generators/vegetation/plant-graph-adapters';
 import type { AquaticRecipe } from '../../model/assets/aquatic';
 import type { NaturePropRecipe } from '../../model/assets/nature-prop';
+import { serializeCanonicalRecipe } from '../../model/assets/recipe-schema';
 import type { ShrubRecipe } from '../../model/assets/shrub';
 import type { TreeRecipe } from '../../model/assets/tree';
 import { requireControl } from './lab-shared';
@@ -14,13 +22,61 @@ interface ExportableNatureAsset {
   setWind(time: number, strength: number, direction: number): void;
 }
 
+type ExportableNatureRecipe = TreeRecipe | ShrubRecipe | AquaticRecipe | NaturePropRecipe;
+
 interface NatureExportOptions {
   prefix: 'tree' | 'shrub' | 'aquatic' | 'prop';
   title: string;
   getAsset: () => ExportableNatureAsset | undefined;
-  getRecipe: () => TreeRecipe | ShrubRecipe | AquaticRecipe | NaturePropRecipe;
+  getRecipe: () => ExportableNatureRecipe;
   beforeExport: () => void;
   onStatus: (message: string, isError?: boolean) => void;
+}
+
+function summarizeRecipePlantGraph(recipe: ExportableNatureRecipe): PlantGraphSummary | undefined {
+  if (recipe.generatorId === 'deciduous-tree') {
+    return summarizePlantGraph(adaptTreeRecipeToPlantGraph(recipe));
+  }
+  if (recipe.generatorId === 'shrub') {
+    return summarizePlantGraph(adaptShrubRecipeToPlantGraph(recipe));
+  }
+  if (recipe.generatorId === 'nature-prop') {
+    return summarizePlantGraph(adaptNaturePropToPlantGraph(recipe));
+  }
+  return undefined;
+}
+
+function resolveRecipeIdentity(recipe: ExportableNatureRecipe): {
+  category: string;
+  speciesId: string;
+  style: string;
+} {
+  if (recipe.generatorId === 'deciduous-tree') {
+    return {
+      category: 'trees',
+      speciesId: recipe.parameters.ornamental ?? recipe.parameters.species,
+      style: recipe.style ?? 'faceted',
+    };
+  }
+  if (recipe.generatorId === 'shrub') {
+    return {
+      category: 'shrubs',
+      speciesId: recipe.parameters.type,
+      style: recipe.style ?? 'stylized',
+    };
+  }
+  if (recipe.generatorId === 'aquatic') {
+    return {
+      category: 'aquatic',
+      speciesId: recipe.species,
+      style: 'stylized',
+    };
+  }
+  return {
+    category: recipe.category,
+    speciesId: recipe.parameters.variant,
+    style: recipe.style,
+  };
 }
 
 export function bindNatureExports(options: NatureExportOptions): void {
@@ -30,11 +86,25 @@ export function bindNatureExports(options: NatureExportOptions): void {
     const asset = options.getAsset();
     if (!asset) throw new Error('Gere um modelo antes de exportar.');
     asset.setWind(0, 0, 0);
-    downloadFile(serializeAssetObject(asset.group), 'text/plain;charset=utf-8', `${filename}.obj`);
-  }, 'OBJ');
+    const recipe = options.getRecipe();
+    const identity = resolveRecipeIdentity(recipe);
+    const manifest = buildAssetManifest(asset.group, {
+      assetId: `${identity.category}-${identity.speciesId}`,
+      category: identity.category,
+      speciesId: identity.speciesId,
+      seed: recipe.seed,
+      style: identity.style,
+      lod: recipe.lod,
+      baseFilename: filename,
+      formatExtension: 'obj',
+      plantGraph: summarizeRecipePlantGraph(recipe),
+    });
+    const zipBytes = buildObjMtlBundleZip(asset.group, filename, { manifest });
+    downloadFile(zipBytes, 'application/zip', `${filename}-obj-mtl.zip`);
+  }, 'OBJ + MTL');
 
   bindExport(`${options.prefix}-json`, async () => {
-    downloadFile(serializeAssetRecipe(options.getRecipe()), 'application/json', `${filename}.json`);
+    downloadFile(serializeCanonicalRecipe(options.getRecipe()), 'application/json', `${filename}.json`);
   }, 'JSON');
 
   bindExport(`${options.prefix}-glb`, async () => {

@@ -27,12 +27,19 @@ import { appendRoundedGardenLeaf, appendSpiralTendril } from './vegetable-genera
 import type { VegBuildContext } from './vegetable-generator';
 
 export type ComplementaryVegetableVariant =
-  | 'cucumber-zucchini'
-  | 'okra-jilo'
-  | 'cassava-sweet-potato'
-  | 'leafy-salad-herbs'
-  | 'leek-scallion'
-  | 'artichoke-asparagus';
+  | 'cucumber'
+  | 'zucchini'
+  | 'okra'
+  | 'jilo'
+  | 'cassava'
+  | 'sweet-potato'
+  | 'spinach'
+  | 'arugula'
+  | 'watercress'
+  | 'leek'
+  | 'scallion'
+  | 'artichoke'
+  | 'asparagus';
 
 function makeBezier(p0: Vector3Tuple, p1: Vector3Tuple, p2: Vector3Tuple, p3: Vector3Tuple): BezierPoints {
   return { p0, p1, p2, p3 };
@@ -180,13 +187,13 @@ function appendTrumpetSquashBlossom(
   });
 }
 
-/** 1. Cucumber & Zucchini — cucumber-zucchini-duo | trellis-cucumber | bush-zucchini. */
-function buildCucumberZucchini(ctx: VegBuildContext): void {
+/** 1A. Climbing Cucumber — japanese-trellis-cucumber | caipira-cucumber | lemon-round-cucumber. */
+function buildCucumber(ctx: VegBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
 
-  const isTrellisOnly = subType === 'trellis-cucumber';
-  const isZucchiniOnly = subType === 'bush-zucchini';
+  const isCaipira = subType === 'caipira-cucumber';
+  const isLemon = subType === 'lemon-round-cucumber';
 
   const bambooLight = srgbHexToLinear('#bfa064');
   const bambooDark = srgbHexToLinear('#8d7240');
@@ -197,205 +204,213 @@ function buildCucumberZucchini(ctx: VegBuildContext): void {
   const veinPale = srgbHexToLinear('#96be66');
   const blossomBase = mixVectors(accentColor, srgbHexToLinear('#d97a12'), 0.35);
   const blossomTip = mixVectors(accentColor, srgbHexToLinear('#ffe048'), 0.38);
-  const cucumberDark = mixVectors(primaryColor, srgbHexToLinear('#194c19'), 0.38);
-  const cucumberPale = mixVectors(primaryColor, srgbHexToLinear('#7eb848'), 0.42);
-  const zucchiniDeep = mixVectors(primaryColor, srgbHexToLinear('#123c18'), 0.48);
-  const zucchiniGold = srgbHexToLinear('#eba818');
+  const cucumberDark = isLemon
+    ? mixVectors(primaryColor, srgbHexToLinear('#c89c14'), 0.45)
+    : mixVectors(primaryColor, srgbHexToLinear('#194c19'), 0.38);
+  const cucumberPale = isLemon
+    ? srgbHexToLinear('#f6e45e')
+    : mixVectors(primaryColor, srgbHexToLinear('#7eb848'), 0.42);
 
-  const tubeSides = lod === 0 ? 10 : lod === 1 ? 8 : 6;
   const fruitSides = lod === 0 ? 12 : lod === 1 ? 8 : 6;
+  const trellisSpan = width * (isCaipira ? 0.56 : 0.68);
+  const trellisH = height * (isLemon ? 0.88 : isCaipira ? 0.92 : 0.98);
+  const poleCount = isCaipira ? 2 : 3;
+  const poleTops: Vector3Tuple[] = [];
+  const poleBases: Vector3Tuple[] = [];
 
-  // --- PART A: Bamboo Trellis & Climbing Cucumber Vine ---
-  if (!isZucchiniOnly) {
-    const cx = isTrellisOnly ? 0 : -width * 0.24;
-    const trellisSpan = isTrellisOnly ? width * 0.66 : width * 0.42;
-    const trellisH = height * (isTrellisOnly ? 0.98 : 0.94);
-    const poleCount = isTrellisOnly ? 3 : 2;
-    const poleTops: Vector3Tuple[] = [];
-    const poleBases: Vector3Tuple[] = [];
+  for (let p = 0; p < poleCount; p++) {
+    const u = p / (poleCount - 1) - 0.5;
+    const px = u * trellisSpan;
+    const pz = -0.05 + (p % 2 === 0 ? -0.04 : 0.04);
+    const base: Vector3Tuple = [px, 0, pz];
+    const topX = isLemon ? px * 0.62 : px * 0.96;
+    const top: Vector3Tuple = [topX, trellisH, pz * 0.6 - 0.08];
+    poleBases.push(base);
+    poleTops.push(top);
 
-    for (let p = 0; p < poleCount; p++) {
-      const u = p / (poleCount - 1) - 0.5;
-      const px = cx + u * trellisSpan;
-      const pz = -0.05 + (p % 2 === 0 ? -0.04 : 0.04);
-      const base: Vector3Tuple = [px, 0, pz];
-      const top: Vector3Tuple = [px * 0.96 + cx * 0.04, trellisH, pz * 0.6 - 0.08];
-      poleBases.push(base);
-      poleTops.push(top);
+    appendClosedPole(soil, {
+      start: base,
+      end: top,
+      radiusStart: 0.022,
+      radiusEnd: 0.015,
+      sides: lod === 2 ? 6 : 8,
+      segments: lod === 0 ? 6 : 3,
+      colorStart: bambooDark,
+      colorEnd: bambooLight,
+      capStart: true,
+      capEnd: true,
+      windStart: 0,
+      windEnd: 0.06,
+    });
 
+    if (p === 0 || p === poleCount - 1) {
       appendClosedPole(soil, {
-        start: base,
-        end: top,
-        radiusStart: 0.022,
-        radiusEnd: 0.015,
-        sides: lod === 2 ? 6 : 8,
-        segments: lod === 0 ? 6 : 3,
+        start: [px, 0, pz - width * 0.24],
+        end: [top[0], top[1] * 0.92, top[2]],
+        radiusStart: 0.017,
+        radiusEnd: 0.012,
+        sides: lod === 2 ? 5 : 7,
+        segments: 2,
         colorStart: bambooDark,
         colorEnd: bambooLight,
         capStart: true,
         capEnd: true,
         windStart: 0,
-        windEnd: 0.06,
-      });
-
-      if (p === 0 || p === poleCount - 1) {
-        appendClosedPole(soil, {
-          start: [px, 0, pz - width * 0.24],
-          end: [top[0], top[1] * 0.92, top[2]],
-          radiusStart: 0.017,
-          radiusEnd: 0.012,
-          sides: lod === 2 ? 5 : 7,
-          segments: 2,
-          colorStart: bambooDark,
-          colorEnd: bambooLight,
-          capStart: true,
-          capEnd: true,
-          windStart: 0,
-          windEnd: 0.04,
-        });
-      }
-    }
-
-    const rungLevels = [0.24, 0.50, 0.74, 0.92];
-    const leftBase = poleBases[0]!;
-    const rightBase = poleBases[poleBases.length - 1]!;
-    const leftTop = poleTops[0]!;
-    const rightTop = poleTops[poleTops.length - 1]!;
-    for (const lv of rungLevels) {
-      const pL = mixVectors(leftBase, leftTop, lv);
-      const pR = mixVectors(rightBase, rightTop, lv);
-      const ext = scaleVector(normalizeVector(subtractVectors(pR, pL)), 0.06);
-      appendClosedPole(soil, {
-        start: subtractVectors(pL, ext),
-        end: addVectors(pR, ext),
-        radiusStart: 0.013,
-        radiusEnd: 0.013,
-        sides: lod === 2 ? 5 : 7,
-        segments: 2,
-        colorStart: bambooLight,
-        colorEnd: bambooDark,
-        capStart: true,
-        capEnd: true,
-        windStart: 0.02,
         windEnd: 0.04,
       });
-      for (let p = 0; p < poleCount; p++) {
-        const pt = mixVectors(poleBases[p]!, poleTops[p]!, lv);
-        appendClosedPole(soil, {
-          start: [pt[0], pt[1] - 0.014, pt[2] + 0.008],
-          end: [pt[0], pt[1] + 0.014, pt[2] + 0.008],
-          radiusStart: 0.024,
-          radiusEnd: 0.024,
-          sides: 6,
-          segments: 1,
-          colorStart: twineColor,
-          colorEnd: twineColor,
-          capStart: true,
-          capEnd: true,
-        });
-      }
     }
+  }
 
-    const vineCount = isTrellisOnly ? 3 : 2;
-    const cucumberTarget = Math.max(
-      4,
-      Math.round((isTrellisOnly ? detailCount * 1.2 : detailCount * 0.8) * (lod === 0 ? 1 : lod === 1 ? 0.78 : 0.55)),
-    );
-    let cucumbersBuilt = 0;
-
-    for (let vIdx = 0; vIdx < vineCount; vIdx++) {
-      const frac = vIdx / (vineCount - 1);
-      const baseX = lerp(leftBase[0] + 0.05, rightBase[0] - 0.05, frac);
-      const vineCurve = makeBezier(
-        [baseX, 0, 0.06],
-        [baseX + (vIdx % 2 === 0 ? 0.14 : -0.14) * (0.6 + irregularity * 0.5), trellisH * 0.35, 0.12],
-        [baseX + (vIdx % 2 === 0 ? -0.12 : 0.12), trellisH * 0.72, 0.06],
-        [baseX + (rand() - 0.5) * 0.16, trellisH * (0.88 + rand() * 0.10), 0.02],
-      );
-      appendCappedBezierTube(soil, {
-        curve: vineCurve,
-        radiusStart: 0.013,
-        radiusEnd: 0.005,
-        segments: lod === 0 ? 16 : lod === 1 ? 10 : 6,
-        sides: lod === 2 ? 5 : 6,
-        colorStart: vineGreen,
-        colorEnd: leafLight,
+  const rungLevels = isLemon ? [0.26, 0.56, 0.84] : [0.24, 0.50, 0.74, 0.92];
+  const leftBase = poleBases[0]!;
+  const rightBase = poleBases[poleBases.length - 1]!;
+  const leftTop = poleTops[0]!;
+  const rightTop = poleTops[poleTops.length - 1]!;
+  for (const lv of rungLevels) {
+    const pL = mixVectors(leftBase, leftTop, lv);
+    const pR = mixVectors(rightBase, rightTop, lv);
+    const ext = scaleVector(normalizeVector(subtractVectors(pR, pL)), 0.06);
+    appendClosedPole(soil, {
+      start: subtractVectors(pL, ext),
+      end: addVectors(pR, ext),
+      radiusStart: 0.013,
+      radiusEnd: 0.013,
+      sides: lod === 2 ? 5 : 7,
+      segments: 2,
+      colorStart: bambooLight,
+      colorEnd: bambooDark,
+      capStart: true,
+      capEnd: true,
+      windStart: 0.02,
+      windEnd: 0.04,
+    });
+    for (let p = 0; p < poleCount; p++) {
+      const pt = mixVectors(poleBases[p]!, poleTops[p]!, lv);
+      appendClosedPole(soil, {
+        start: [pt[0], pt[1] - 0.014, pt[2] + 0.008],
+        end: [pt[0], pt[1] + 0.014, pt[2] + 0.008],
+        radiusStart: 0.024,
+        radiusEnd: 0.024,
+        sides: 6,
+        segments: 1,
+        colorStart: twineColor,
+        colorEnd: twineColor,
         capStart: true,
         capEnd: true,
-        windStart: 0,
-        windEnd: 0.35,
+      });
+    }
+  }
+
+  const vineCount = isCaipira ? 2 : 3;
+  const cucumberTarget = Math.max(
+    4,
+    Math.round((isLemon ? detailCount * 1.15 : detailCount * 1.05) * (lod === 0 ? 1 : lod === 1 ? 0.78 : 0.55)),
+  );
+  let cucumbersBuilt = 0;
+
+  for (let vIdx = 0; vIdx < vineCount; vIdx++) {
+    const frac = vineCount > 1 ? vIdx / (vineCount - 1) : 0.5;
+    const baseX = lerp(leftBase[0] + 0.05, rightBase[0] - 0.05, frac);
+    const vineCurve = makeBezier(
+      [baseX, 0, 0.06],
+      [baseX + (vIdx % 2 === 0 ? 0.14 : -0.14) * (0.6 + irregularity * 0.5), trellisH * 0.35, 0.12],
+      [baseX + (vIdx % 2 === 0 ? -0.12 : 0.12), trellisH * 0.72, 0.06],
+      [baseX + (rand() - 0.5) * 0.16, trellisH * (0.88 + rand() * 0.10), 0.02],
+    );
+    appendCappedBezierTube(soil, {
+      curve: vineCurve,
+      radiusStart: 0.013,
+      radiusEnd: 0.005,
+      segments: lod === 0 ? 16 : lod === 1 ? 10 : 6,
+      sides: lod === 2 ? 5 : 6,
+      colorStart: vineGreen,
+      colorEnd: leafLight,
+      capStart: true,
+      capEnd: true,
+      windStart: 0,
+      windEnd: 0.35,
+    });
+
+    const nodeCount = lod === 0 ? 9 : lod === 1 ? 6 : 4;
+    for (let n = 1; n <= nodeCount; n++) {
+      const t = 0.12 + (n / (nodeCount + 0.5)) * 0.84;
+      const node = sampleBezierPoint(vineCurve, t).position;
+      const sideSign = (n + vIdx) % 2 === 0 ? 1 : -1;
+      const leafOut = normalizeVector([sideSign * (0.78 + rand() * 0.22), 0.20 + (rand() - 0.4) * 0.22, 0.46 + rand() * 0.25]);
+      const petioleEnd = addVectors(node, scaleVector(leafOut, 0.09 + rand() * 0.04));
+
+      appendClosedPole(soil, {
+        start: node,
+        end: petioleEnd,
+        radiusStart: 0.0055,
+        radiusEnd: 0.0036,
+        sides: 5,
+        segments: 1,
+        colorStart: vineGreen,
+        colorEnd: leafLight,
+        capStart: false,
+        capEnd: true,
+        windStart: 0.12,
+        windEnd: 0.34,
       });
 
-      const nodeCount = lod === 0 ? 9 : lod === 1 ? 6 : 4;
-      for (let n = 1; n <= nodeCount; n++) {
-        const t = 0.12 + (n / (nodeCount + 0.5)) * 0.84;
-        const node = sampleBezierPoint(vineCurve, t).position;
-        const sideSign = (n + vIdx) % 2 === 0 ? 1 : -1;
-        // Splay leaves slightly sideways so hanging front cucumbers read clearly against the foliage
-        const leafOut = normalizeVector([sideSign * (0.78 + rand() * 0.22), 0.20 + (rand() - 0.4) * 0.22, 0.46 + rand() * 0.25]);
-        const petioleEnd = addVectors(node, scaleVector(leafOut, 0.09 + rand() * 0.04));
+      const leafSize = width * (0.14 + 0.045 * formFactor) * (1 - t * 0.22);
+      appendPalmateFiveLobeLeaf(
+        foliage,
+        petioleEnd,
+        normalizeVector([leafOut[0], leafOut[1] - 0.28, leafOut[2]]),
+        leafSize,
+        leafDark,
+        leafLight,
+        veinPale,
+        lod,
+        vIdx * 37 + n * 13,
+        0.32,
+      );
 
+      if (lod < 2 && n % 2 === 0) {
+        appendSpiralTendril(
+          soil,
+          node,
+          normalizeVector([-sideSign * 0.5, 0.45, -0.35]),
+          0.13,
+          3.2,
+          0.018,
+          leafLight,
+          lod === 0 ? 14 : 9,
+        );
+      }
+
+      if (cucumbersBuilt < cucumberTarget && t > 0.22 && t < 0.88 && (n % 2 === 1 || vIdx === 1)) {
+        cucumbersBuilt++;
+        const stemEnd: Vector3Tuple = [node[0] + sideSign * 0.025, node[1] - 0.04, node[2] + 0.105];
         appendClosedPole(soil, {
           start: node,
-          end: petioleEnd,
-          radiusStart: 0.0055,
-          radiusEnd: 0.0036,
+          end: stemEnd,
+          radiusStart: 0.0045,
+          radiusEnd: 0.006,
           sides: 5,
           segments: 1,
           colorStart: vineGreen,
-          colorEnd: leafLight,
-          capStart: false,
+          colorEnd: cucumberDark,
+          capStart: true,
           capEnd: true,
-          windStart: 0.12,
-          windEnd: 0.34,
         });
 
-        const leafSize = width * (0.13 + 0.045 * formFactor) * (1 - t * 0.22);
-        appendPalmateFiveLobeLeaf(
-          foliage,
-          petioleEnd,
-          normalizeVector([leafOut[0], leafOut[1] - 0.28, leafOut[2]]),
-          leafSize,
-          leafDark,
-          leafLight,
-          veinPale,
-          lod,
-          vIdx * 37 + n * 13,
-          0.32,
-        );
-
-        if (lod < 2 && n % 2 === 0) {
-          appendSpiralTendril(
-            soil,
-            node,
-            normalizeVector([-sideSign * 0.5, 0.45, -0.35]),
-            0.13,
-            3.2,
-            0.018,
-            leafLight,
-            lod === 0 ? 14 : 9,
-          );
-        }
-
-        // Prominent hanging knobby cucumbers pushed forward of the trellis plane so they read immediately
-        if (cucumbersBuilt < cucumberTarget && t > 0.24 && t < 0.88 && (n % 2 === 1 || vIdx === 1)) {
-          cucumbersBuilt++;
-          const isCaipira = isTrellisOnly && cucumbersBuilt % 3 === 0;
-          const cucLen = (isCaipira ? 0.25 : 0.34) * (0.88 + rand() * 0.22) * (0.78 + formFactor * 0.32);
-          const cucRad = (isCaipira ? 0.036 : 0.028) * (0.92 + rand() * 0.18);
-          const stemEnd: Vector3Tuple = [node[0] + sideSign * 0.025, node[1] - 0.04, node[2] + 0.105];
-          appendClosedPole(soil, {
-            start: node,
-            end: stemEnd,
-            radiusStart: 0.0045,
-            radiusEnd: 0.006,
-            sides: 5,
-            segments: 1,
-            colorStart: vineGreen,
-            colorEnd: cucumberDark,
-            capStart: true,
-            capEnd: true,
+        if (isLemon) {
+          const lemonR = 0.056 * (0.90 + rand() * 0.20) * (0.85 + formFactor * 0.25);
+          appendSeamlessLatheSolid(surface, {
+            center: [stemEnd[0], Math.max(lemonR + 0.02, stemEnd[1] - lemonR * 0.95), stemEnd[2] + 0.015],
+            axis: [0, 1, 0],
+            height: lemonR * 2.15,
+            rings: lod === 0 ? 10 : lod === 1 ? 7 : 5,
+            sides: fruitSides,
+            radiusFn: (u, angle) => lemonR * Math.pow(Math.sin(u * Math.PI), 0.58) * (1 + 0.05 * Math.cos(angle * 6)),
+            colorFn: (u) => mixVectors(cucumberPale, cucumberDark, u * 0.48),
           });
+        } else {
+          const cucLen = (isCaipira ? 0.24 : 0.36) * (0.88 + rand() * 0.22) * (0.78 + formFactor * 0.32);
+          const cucRad = (isCaipira ? 0.039 : 0.027) * (0.92 + rand() * 0.18);
           const curveBend = (rand() - 0.5) * 0.06;
           const cucCurve = makeBezier(
             stemEnd,
@@ -410,7 +425,7 @@ function buildCucumberZucchini(ctx: VegBuildContext): void {
             segments: lod === 0 ? 14 : lod === 1 ? 10 : 6,
             sides: fruitSides,
             colorStart: cucumberDark,
-            colorEnd: isCaipira ? cucumberPale : mixVectors(cucumberDark, cucumberPale, 0.36),
+            colorEnd: isCaipira ? cucumberPale : mixVectors(cucumberDark, cucumberPale, 0.32),
             capStart: true,
             capEnd: true,
             radiusProfile: (u, angle) => {
@@ -422,879 +437,892 @@ function buildCucumberZucchini(ctx: VegBuildContext): void {
             windEnd: 0.28,
           });
         }
-
-        if (accentFactor > 0.25 && n % 2 === 0) {
-          const flOrigin: Vector3Tuple = [node[0] + sideSign * 0.03, node[1] + 0.02, node[2] + 0.11];
-          appendTrumpetSquashBlossom(
-            petals,
-            foliage,
-            flOrigin,
-            normalizeVector([sideSign * 0.3, 0.38, 0.88]),
-            0.068 * (0.85 + accentFactor * 0.25),
-            blossomBase,
-            blossomTip,
-            leafDark,
-            lod,
-          );
-        }
-      }
-    }
-  }
-
-  // --- PART B: Bush Zucchini Rosette (grounded cleanly on y = 0) ---
-  if (!isTrellisOnly) {
-    const bushCenters: readonly [x: number, z: number, scale: number, isGolden: boolean][] = isZucchiniOnly
-      ? [
-          [-width * 0.20, 0.04, 1.0, false],
-          [width * 0.26, -0.08, 0.86, true],
-        ]
-      : [[width * 0.30, 0.08, 0.94, false]];
-
-    for (let b = 0; b < bushCenters.length; b++) {
-      const [bx, bz, bScale, isGolden] = bushCenters[b]!;
-      const crownHeight = 0.13 * bScale;
-      appendSeamlessLatheSolid(soil, {
-        center: [bx, crownHeight * 0.5, bz],
-        axis: [0.06 * (b === 0 ? 1 : -1), 1, 0.04],
-        height: crownHeight,
-        rings: lod === 2 ? 4 : 6,
-        sides: tubeSides,
-        radiusFn: (t) => (0.048 - t * 0.022 + Math.sin(t * Math.PI) * 0.014) * bScale,
-        colorFn: (t) => mixVectors(vineGreen, leafLight, t),
-      });
-
-      const zucCount = Math.max(
-        2,
-        Math.round((isZucchiniOnly ? 4 : 3) * (lod === 0 ? 1 : lod === 1 ? 0.75 : 0.55)),
-      );
-      for (let zIdx = 0; zIdx < zucCount; zIdx++) {
-        const ang = (zIdx / zucCount) * TAU + b * 0.85 + 0.35;
-        const zucLen = (0.34 + rand() * 0.10) * bScale * (0.80 + formFactor * 0.30);
-        const zucRad = (0.048 + rand() * 0.009) * bScale;
-        const dirX = Math.cos(ang);
-        const dirZ = Math.sin(ang);
-        const startPt: Vector3Tuple = [bx + dirX * 0.045, zucRad * 1.15, bz + dirZ * 0.045];
-        const endPt: Vector3Tuple = [bx + dirX * (0.05 + zucLen), zucRad * 0.98, bz + dirZ * (0.05 + zucLen)];
-        const midCurve = makeBezier(
-          startPt,
-          [lerp(startPt[0], endPt[0], 0.36), zucRad * 1.12, lerp(startPt[2], endPt[2], 0.36)],
-          [lerp(startPt[0], endPt[0], 0.72), zucRad * 1.02, lerp(startPt[2], endPt[2], 0.72)],
-          endPt,
-        );
-
-        appendClosedPole(soil, {
-          start: [bx, crownHeight * 0.55, bz],
-          end: startPt,
-          radiusStart: 0.012,
-          radiusEnd: 0.016,
-          sides: 5,
-          segments: 1,
-          colorStart: vineGreen,
-          colorEnd: leafDark,
-          capStart: true,
-          capEnd: true,
-        });
-
-        const zColorBase = isGolden ? mixVectors(zucchiniGold, srgbHexToLinear('#c8760e'), 0.25) : zucchiniDeep;
-        const zColorTip = isGolden ? srgbHexToLinear('#f6cc36') : mixVectors(zucchiniDeep, cucumberPale, 0.26);
-
-        appendCappedBezierTube(surface, {
-          curve: midCurve,
-          radiusStart: zucRad * 0.78,
-          radiusEnd: zucRad * 1.06,
-          segments: lod === 0 ? 14 : lod === 1 ? 10 : 6,
-          sides: fruitSides,
-          colorStart: zColorBase,
-          colorEnd: zColorTip,
-          capStart: true,
-          capEnd: true,
-          radiusProfile: (u, angle) => {
-            const taper = lerp(0.76, 1.06, Math.pow(u, 0.55));
-            const dome = Math.pow(Math.sin(clamp(u, 0.03, 0.97) * Math.PI), 0.22);
-            const ribs = 1 + 0.06 * Math.cos(angle * 5);
-            return taper * dome * ribs;
-          },
-          windStart: 0,
-          windEnd: 0.02,
-        });
-
-        if (accentFactor > 0.3 && zIdx < 2) {
-          appendTrumpetSquashBlossom(
-            petals,
-            foliage,
-            endPt,
-            normalizeVector([dirX, 0.38, dirZ]),
-            0.072 * bScale,
-            blossomBase,
-            blossomTip,
-            leafDark,
-            lod,
-          );
-        }
       }
 
-      const leafCount = lod === 0 ? 11 : lod === 1 ? 7 : 5;
-      for (let l = 0; l < leafCount; l++) {
-        const ang = l * GOLDEN_ANGLE + b * 1.4;
-        const tier = l / Math.max(1, leafCount - 1);
-        const elev = lerp(0.32, 0.82, tier);
-        const petioleLen = (0.28 + 0.16 * (1 - tier * 0.35)) * bScale;
-        const dir = normalizeVector([Math.cos(ang) * (1 - elev * 0.45), elev, Math.sin(ang) * (1 - elev * 0.45)]);
-        const pStart: Vector3Tuple = [bx, crownHeight * (0.45 + tier * 0.45), bz];
-        const pMid: Vector3Tuple = addVectors(pStart, scaleVector(dir, petioleLen * 0.56));
-        const pEnd: Vector3Tuple = addVectors(pStart, scaleVector([dir[0], dir[1] * 0.85, dir[2]], petioleLen));
-
-        appendCappedBezierTube(soil, {
-          curve: makeBezier(pStart, pMid, addVectors(pMid, [0, 0.03, 0]), pEnd),
-          radiusStart: 0.011 * bScale,
-          radiusEnd: 0.006 * bScale,
-          segments: lod === 0 ? 6 : 4,
-          sides: 5,
-          colorStart: vineGreen,
-          colorEnd: leafLight,
-          capStart: true,
-          capEnd: true,
-          windStart: 0.04,
-          windEnd: 0.28,
-        });
-
-        appendPalmateFiveLobeLeaf(
+      if (accentFactor > 0.25 && n % 2 === 0) {
+        const flOrigin: Vector3Tuple = [node[0] + sideSign * 0.03, node[1] + 0.02, node[2] + 0.11];
+        appendTrumpetSquashBlossom(
+          petals,
           foliage,
-          pEnd,
-          normalizeVector([Math.cos(ang), 0.12 - (1 - tier) * 0.24, Math.sin(ang)]),
-          0.25 * bScale * (1 - tier * 0.20),
+          flOrigin,
+          normalizeVector([sideSign * 0.3, 0.38, 0.88]),
+          0.068 * (0.85 + accentFactor * 0.25),
+          blossomBase,
+          blossomTip,
           leafDark,
-          leafLight,
-          srgbHexToLinear('#b6cca2'),
           lod,
-          b * 71 + l * 19,
-          0.52,
         );
-      }
-
-      if (accentFactor > 0.2) {
-        const centralFlowers = lod === 2 ? 1 : 2;
-        for (let cf = 0; cf < centralFlowers; cf++) {
-          const fa = cf * 2.4 + 0.7;
-          const fStemTop: Vector3Tuple = [bx + Math.cos(fa) * 0.07, crownHeight + 0.15 * bScale, bz + Math.sin(fa) * 0.07];
-          appendClosedPole(soil, {
-            start: [bx, crownHeight * 0.8, bz],
-            end: fStemTop,
-            radiusStart: 0.005,
-            radiusEnd: 0.004,
-            sides: 5,
-            segments: 1,
-            colorStart: vineGreen,
-            colorEnd: leafLight,
-          });
-          appendTrumpetSquashBlossom(
-            petals,
-            foliage,
-            fStemTop,
-            normalizeVector([Math.cos(fa) * 0.4, 0.92, Math.sin(fa) * 0.4]),
-            0.078 * bScale,
-            blossomBase,
-            blossomTip,
-            leafDark,
-            lod,
-          );
-        }
       }
     }
   }
 }
 
-/** 2. Okra & Jiló — okra-jilo-duo | crimson-spineless-okra | scarlet-jilo-bush. */
-function buildOkraJilo(ctx: VegBuildContext): void {
+/** 1B. Bush Zucchini — italian-green-zucchini | golden-yellow-zucchini | striped-costata-zucchini. */
+function buildZucchini(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { formFactor, accentFactor } = recipe.parameters;
+
+  const isGolden = subType === 'golden-yellow-zucchini';
+  const isCostata = subType === 'striped-costata-zucchini';
+
+  const vineGreen = mixVectors(secondaryColor, srgbHexToLinear('#4b862c'), 0.45);
+  const leafDark = mixVectors(secondaryColor, srgbHexToLinear('#22521e'), 0.35);
+  const leafLight = mixVectors(secondaryColor, srgbHexToLinear('#549434'), 0.38);
+  const blossomBase = mixVectors(accentColor, srgbHexToLinear('#d97a12'), 0.35);
+  const blossomTip = mixVectors(accentColor, srgbHexToLinear('#ffe048'), 0.38);
+  const zucchiniDeep = isGolden
+    ? mixVectors(primaryColor, srgbHexToLinear('#c8760e'), 0.22)
+    : mixVectors(primaryColor, srgbHexToLinear('#123c18'), 0.42);
+  const zucchiniTip = isGolden
+    ? srgbHexToLinear('#f8d23a')
+    : isCostata
+      ? srgbHexToLinear('#90c46c')
+      : mixVectors(primaryColor, srgbHexToLinear('#6cb044'), 0.32);
+
+  const tubeSides = lod === 0 ? 10 : lod === 1 ? 8 : 6;
+  const fruitSides = lod === 0 ? (isCostata ? 16 : 12) : lod === 1 ? 8 : 6;
+  const bScale = isCostata ? 1.08 : isGolden ? 0.96 : 1.02;
+  const crownHeight = 0.14 * bScale;
+
+  appendSeamlessLatheSolid(soil, {
+    center: [0, crownHeight * 0.5, 0],
+    axis: [0.04, 1, 0.03],
+    height: crownHeight,
+    rings: lod === 2 ? 4 : 6,
+    sides: tubeSides,
+    radiusFn: (t) => (0.052 - t * 0.022 + Math.sin(t * Math.PI) * 0.015) * bScale,
+    colorFn: (t) => mixVectors(vineGreen, leafLight, t),
+  });
+
+  const baseFruitCount = isGolden ? 5 : isCostata ? 4 : 4;
+  const zucCount = Math.max(2, Math.round(baseFruitCount * (lod === 0 ? 1 : lod === 1 ? 0.75 : 0.55)));
+  for (let zIdx = 0; zIdx < zucCount; zIdx++) {
+    const ang = (zIdx / zucCount) * TAU + 0.35;
+    const zucLen = (isCostata ? 0.40 : 0.35 + rand() * 0.09) * bScale * (0.82 + formFactor * 0.28);
+    const zucRad = (isCostata ? 0.054 : 0.048 + rand() * 0.008) * bScale;
+    const dirX = Math.cos(ang);
+    const dirZ = Math.sin(ang);
+    const startPt: Vector3Tuple = [dirX * 0.05, zucRad * 1.15, dirZ * 0.05];
+    const endPt: Vector3Tuple = [dirX * (0.055 + zucLen), zucRad * 0.98, dirZ * (0.055 + zucLen)];
+    const midCurve = makeBezier(
+      startPt,
+      [lerp(startPt[0], endPt[0], 0.36), zucRad * 1.12, lerp(startPt[2], endPt[2], 0.36)],
+      [lerp(startPt[0], endPt[0], 0.72), zucRad * 1.02, lerp(startPt[2], endPt[2], 0.72)],
+      endPt,
+    );
+
+    appendClosedPole(soil, {
+      start: [0, crownHeight * 0.55, 0],
+      end: startPt,
+      radiusStart: 0.012,
+      radiusEnd: 0.016,
+      sides: 5,
+      segments: 1,
+      colorStart: vineGreen,
+      colorEnd: leafDark,
+      capStart: true,
+      capEnd: true,
+    });
+
+    appendCappedBezierTube(surface, {
+      curve: midCurve,
+      radiusStart: zucRad * 0.78,
+      radiusEnd: zucRad * 1.06,
+      segments: lod === 0 ? 14 : lod === 1 ? 10 : 6,
+      sides: fruitSides,
+      colorStart: zucchiniDeep,
+      colorEnd: zucchiniTip,
+      capStart: true,
+      capEnd: true,
+      radiusProfile: (u, angle) => {
+        const taper = lerp(0.76, 1.06, Math.pow(u, 0.55));
+        const dome = Math.pow(Math.sin(clamp(u, 0.03, 0.97) * Math.PI), 0.22);
+        const ribFreq = isCostata ? 8 : 5;
+        const ribAmp = isCostata ? 0.13 : 0.06;
+        return taper * dome * (1 + ribAmp * Math.cos(angle * ribFreq));
+      },
+      windStart: 0,
+      windEnd: 0.02,
+    });
+
+    if (accentFactor > 0.3 && zIdx < (isGolden ? 3 : 2)) {
+      appendTrumpetSquashBlossom(
+        petals,
+        foliage,
+        endPt,
+        normalizeVector([dirX, 0.38, dirZ]),
+        0.074 * bScale,
+        blossomBase,
+        blossomTip,
+        leafDark,
+        lod,
+      );
+    }
+  }
+
+  const leafCount = lod === 0 ? (isCostata ? 14 : 12) : lod === 1 ? 8 : 5;
+  for (let l = 0; l < leafCount; l++) {
+    const ang = l * GOLDEN_ANGLE + 0.6;
+    const tier = l / Math.max(1, leafCount - 1);
+    const elev = lerp(isGolden ? 0.38 : 0.30, 0.84, tier);
+    const petioleLen = (0.30 + 0.17 * (1 - tier * 0.35)) * bScale;
+    const dir = normalizeVector([Math.cos(ang) * (1 - elev * 0.45), elev, Math.sin(ang) * (1 - elev * 0.45)]);
+    const pStart: Vector3Tuple = [0, crownHeight * (0.45 + tier * 0.45), 0];
+    const pMid: Vector3Tuple = addVectors(pStart, scaleVector(dir, petioleLen * 0.56));
+    const pEnd: Vector3Tuple = addVectors(pStart, scaleVector([dir[0], dir[1] * 0.85, dir[2]], petioleLen));
+
+    appendCappedBezierTube(soil, {
+      curve: makeBezier(pStart, pMid, addVectors(pMid, [0, 0.03, 0]), pEnd),
+      radiusStart: 0.011 * bScale,
+      radiusEnd: 0.006 * bScale,
+      segments: lod === 0 ? 6 : 4,
+      sides: 5,
+      colorStart: vineGreen,
+      colorEnd: leafLight,
+      capStart: true,
+      capEnd: true,
+      windStart: 0.04,
+      windEnd: 0.28,
+    });
+
+    appendPalmateFiveLobeLeaf(
+      foliage,
+      pEnd,
+      normalizeVector([Math.cos(ang), 0.12 - (1 - tier) * 0.24, Math.sin(ang)]),
+      0.27 * bScale * (1 - tier * 0.20),
+      leafDark,
+      leafLight,
+      srgbHexToLinear('#b6cca2'),
+      lod,
+      l * 19 + 11,
+      isCostata ? 0.58 : 0.48,
+    );
+  }
+
+  if (accentFactor > 0.2) {
+    const centralFlowers = lod === 2 ? 1 : isGolden ? 3 : 2;
+    for (let cf = 0; cf < centralFlowers; cf++) {
+      const fa = cf * 2.1 + 0.7;
+      const fStemTop: Vector3Tuple = [Math.cos(fa) * 0.08, crownHeight + 0.16 * bScale, Math.sin(fa) * 0.08];
+      appendClosedPole(soil, {
+        start: [0, crownHeight * 0.8, 0],
+        end: fStemTop,
+        radiusStart: 0.005,
+        radiusEnd: 0.004,
+        sides: 5,
+        segments: 1,
+        colorStart: vineGreen,
+        colorEnd: leafLight,
+      });
+      appendTrumpetSquashBlossom(
+        petals,
+        foliage,
+        fStemTop,
+        normalizeVector([Math.cos(fa) * 0.4, 0.92, Math.sin(fa) * 0.4]),
+        0.08 * bScale,
+        blossomBase,
+        blossomTip,
+        leafDark,
+        lod,
+      );
+    }
+  }
+}
+
+/** 2A. Okra — santa-cruz-green-okra | crimson-burgundy-okra | flowering-okra. */
+function buildOkra(ctx: VegBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
 
-  const isOkraOnly = subType === 'crimson-spineless-okra';
-  const isJiloOnly = subType === 'scarlet-jilo-bush';
+  const isCrimson = subType === 'crimson-burgundy-okra';
+  const isFlowering = subType === 'flowering-okra';
 
   const stemGreen = mixVectors(secondaryColor, srgbHexToLinear('#4a7228'), 0.45);
   const stemWoody = srgbHexToLinear('#5f5838');
   const leafDark = mixVectors(secondaryColor, srgbHexToLinear('#24561e'), 0.32);
   const leafBright = mixVectors(secondaryColor, srgbHexToLinear('#589436'), 0.36);
   const veinLight = srgbHexToLinear('#8cb65c');
-  const okraPodColor = isOkraOnly
+  const okraPodColor = isCrimson
     ? primaryColor
-    : mixVectors(primaryColor, srgbHexToLinear('#4c8c28'), 0.45);
-  const okraTipColor = isOkraOnly
+    : mixVectors(primaryColor, srgbHexToLinear('#4c8c28'), 0.42);
+  const okraTipColor = isCrimson
     ? mixVectors(primaryColor, srgbHexToLinear('#a8384c'), 0.35)
     : srgbHexToLinear('#84b848');
-  const hibiscusPetal = isJiloOnly ? srgbHexToLinear('#f6f3e4') : accentColor;
+  const hibiscusPetal = accentColor;
   const hibiscusEye = srgbHexToLinear('#5c1026');
 
-  // --- PART A: Upright Okra Stalks (clothed from lower nodes upward so bases never look like bare posts) ---
-  if (!isJiloOnly) {
-    const stalkCount = isOkraOnly ? 3 : 2;
-    for (let s = 0; s < stalkCount; s++) {
-      const baseX = isOkraOnly
-        ? (s - 1) * width * 0.24 + (rand() - 0.5) * 0.05
-        : -width * 0.24 + (s === 0 ? -0.09 : 0.11);
-      const baseZ = (s % 2 === 0 ? 0.07 : -0.08) + (rand() - 0.5) * 0.05;
-      const stalkH = height * (0.82 + (s === 0 ? 0.12 : -0.05) + (rand() - 0.5) * 0.06);
-      const leanX = (rand() - 0.5) * 0.16 * (0.6 + irregularity * 0.5);
-      const leanZ = (rand() - 0.5) * 0.14 * (0.6 + irregularity * 0.5);
-      const stalkCurve = makeBezier(
-        [baseX, 0, baseZ],
-        [baseX + leanX * 0.35, stalkH * 0.36, baseZ + leanZ * 0.35],
-        [baseX + leanX * 0.78, stalkH * 0.72, baseZ + leanZ * 0.78],
-        [baseX + leanX, stalkH, baseZ + leanZ],
-      );
+  const stalkCount = isCrimson ? 4 : 3;
+  for (let s = 0; s < stalkCount; s++) {
+    const angleRing = (s / stalkCount) * TAU + 0.3;
+    const baseDist = width * (isCrimson ? 0.19 : 0.16);
+    const baseX = Math.cos(angleRing) * baseDist + (rand() - 0.5) * 0.04;
+    const baseZ = Math.sin(angleRing) * baseDist + (rand() - 0.5) * 0.04;
+    const stalkH = height * ((isCrimson ? 0.90 : 0.84) + (s === 0 ? 0.12 : -0.05) + (rand() - 0.5) * 0.06);
+    const leanX = Math.cos(angleRing) * 0.10 + (rand() - 0.5) * 0.12 * (0.6 + irregularity * 0.5);
+    const leanZ = Math.sin(angleRing) * 0.10 + (rand() - 0.5) * 0.12 * (0.6 + irregularity * 0.5);
+    const stalkCurve = makeBezier(
+      [baseX, 0, baseZ],
+      [baseX + leanX * 0.35, stalkH * 0.36, baseZ + leanZ * 0.35],
+      [baseX + leanX * 0.78, stalkH * 0.72, baseZ + leanZ * 0.78],
+      [baseX + leanX, stalkH, baseZ + leanZ],
+    );
 
-      appendCappedBezierTube(soil, {
-        curve: stalkCurve,
-        radiusStart: 0.021 * (0.85 + formFactor * 0.25),
-        radiusEnd: 0.007,
-        segments: lod === 0 ? 14 : lod === 1 ? 9 : 6,
-        sides: lod === 2 ? 5 : 7,
-        colorStart: isOkraOnly ? mixVectors(stemWoody, primaryColor, 0.45) : stemWoody,
-        colorEnd: isOkraOnly ? mixVectors(stemGreen, primaryColor, 0.55) : stemGreen,
-        capStart: true,
-        capEnd: true,
-        windStart: 0,
-        windEnd: 0.34,
-      });
-
-      // Lower lateral sucker shoot for fuller garden shrub silhouette
-      if (lod < 2) {
-        const sAng = s * 2.5 + 0.8;
-        const suckerStart = sampleBezierPoint(stalkCurve, 0.16).position;
-        const suckerCurve = makeBezier(
-          suckerStart,
-          [suckerStart[0] + Math.cos(sAng) * 0.09, stalkH * 0.30, suckerStart[2] + Math.sin(sAng) * 0.09],
-          [suckerStart[0] + Math.cos(sAng) * 0.15, stalkH * 0.46, suckerStart[2] + Math.sin(sAng) * 0.15],
-          [suckerStart[0] + Math.cos(sAng) * 0.18, stalkH * 0.56, suckerStart[2] + Math.sin(sAng) * 0.18],
-        );
-        appendCappedBezierTube(soil, {
-          curve: suckerCurve,
-          radiusStart: 0.011,
-          radiusEnd: 0.005,
-          segments: 6,
-          sides: 5,
-          colorStart: stemGreen,
-          colorEnd: leafBright,
-          capStart: true,
-          capEnd: true,
-          windStart: 0.06,
-          windEnd: 0.28,
-        });
-        for (const st of [0.55, 0.92]) {
-          const sPt = sampleBezierPoint(suckerCurve, st).position;
-          appendPalmateFiveLobeLeaf(
-            foliage,
-            sPt,
-            normalizeVector([Math.cos(sAng), 0.16, Math.sin(sAng)]),
-            0.18 * (0.85 + formFactor * 0.2),
-            leafDark,
-            leafBright,
-            veinLight,
-            lod,
-            s * 83 + Math.round(st * 10),
-            0.58,
-          );
-        }
-      }
-
-      const nodes = lod === 0 ? 11 : lod === 1 ? 7 : 5;
-      for (let n = 1; n <= nodes; n++) {
-        const t = 0.12 + (n / (nodes + 0.4)) * 0.84;
-        const pt = sampleBezierPoint(stalkCurve, t).position;
-        const ang = n * GOLDEN_ANGLE + s * 1.9;
-        const outDir = normalizeVector([Math.cos(ang), 0.30 - (1 - t) * 0.20, Math.sin(ang)]);
-        const petLen = (0.14 + (1 - t) * 0.10) * (0.85 + formFactor * 0.25);
-        const petEnd = addVectors(pt, scaleVector(outDir, petLen));
-
-        appendClosedPole(soil, {
-          start: pt,
-          end: petEnd,
-          radiusStart: 0.0055,
-          radiusEnd: 0.0032,
-          sides: 5,
-          segments: 1,
-          colorStart: isOkraOnly ? mixVectors(stemGreen, primaryColor, 0.5) : stemGreen,
-          colorEnd: leafBright,
-          windStart: 0.12,
-          windEnd: 0.36,
-        });
-
-        appendPalmateFiveLobeLeaf(
-          foliage,
-          petEnd,
-          normalizeVector([Math.cos(ang), 0.06, Math.sin(ang)]),
-          (0.19 + (1 - t) * 0.09) * (0.85 + formFactor * 0.2),
-          leafDark,
-          leafBright,
-          veinLight,
-          lod,
-          s * 43 + n * 17,
-          0.62,
-        );
-
-        // Upright sharply 5-angled okra pods tucked cleanly into upper leaf axils
-        if (t >= 0.30 && t <= 0.90 && (n % 2 === 0 || detailCount >= 8)) {
-          const podLen = (0.15 + rand() * 0.05) * (0.85 + formFactor * 0.28);
-          const podRad = 0.017 + rand() * 0.004;
-          const podDir = normalizeVector([Math.cos(ang) * 0.44, 0.90, Math.sin(ang) * 0.44]);
-          const podBase = addVectors(pt, scaleVector([Math.cos(ang), 0.35, Math.sin(ang)], 0.025));
-          const podMid = addVectors(podBase, scaleVector(podDir, podLen * 0.55));
-          const podTip = addVectors(podBase, scaleVector([podDir[0] * 0.65, 1.0, podDir[2] * 0.65], podLen));
-
-          appendClosedPole(soil, {
-            start: pt,
-            end: podBase,
-            radiusStart: 0.004,
-            radiusEnd: 0.007,
-            sides: 5,
-            segments: 1,
-            colorStart: stemGreen,
-            colorEnd: leafDark,
-          });
-          const podStartCol = isOkraOnly && s === 2 ? srgbHexToLinear('#4e8a2c') : okraPodColor;
-          const podEndCol = isOkraOnly && s === 2 ? srgbHexToLinear('#7eb244') : okraTipColor;
-          appendCappedBezierTube(surface, {
-            curve: makeBezier(podBase, podMid, mixVectors(podMid, podTip, 0.5), podTip),
-            radiusStart: podRad,
-            radiusEnd: podRad * 0.14,
-            segments: lod === 0 ? 8 : 5,
-            sides: 5,
-            colorStart: podStartCol,
-            colorEnd: podEndCol,
-            capStart: true,
-            capEnd: true,
-            radiusProfile: (u, angle) => {
-              const baseSwell = u < 0.18 ? lerp(0.68, 1.0, u / 0.18) : 1.0;
-              const taper = Math.pow(1 - u * 0.84, 0.72);
-              const ridges = 1 + 0.13 * Math.cos(angle * 5);
-              return baseSwell * taper * ridges;
-            },
-            windStart: 0.18,
-            windEnd: 0.42,
-          });
-        }
-
-        // Bold cream-yellow hibiscus-like okra blossoms with burgundy eye
-        if (accentFactor > 0.25 && (n === nodes - 1 || n === nodes - 3 || n === nodes - 5)) {
-          const flCenter = addVectors(pt, scaleVector([Math.cos(ang), 0.45, Math.sin(ang)], 0.056));
-          const flAxis = normalizeVector([Math.cos(ang) * 0.78, 0.62, Math.sin(ang) * 0.78]);
-          appendSculptedStarFlower(petals, foliage, {
-            center: flCenter,
-            normal: flAxis,
-            radius: 0.088 * (0.85 + accentFactor * 0.22),
-            petalCount: 5,
-            petalColorBase: hibiscusEye,
-            petalColorTip: hibiscusPetal,
-            centerColor: srgbHexToLinear('#f4d862'),
-            sepalColor: leafDark,
-            wind: 0.36,
-          });
-        }
-      }
-    }
-  }
-
-  // --- PART B: Bushy Jiló Shrub (Solanum aethiopicum) ---
-  if (!isOkraOnly) {
-    const jx = isJiloOnly ? 0 : width * 0.25;
-    const jz = isJiloOnly ? 0 : 0.05;
-    const bushH = height * (isJiloOnly ? 0.86 : 0.76);
-    const branchCount = isJiloOnly ? 7 : 6;
-    const jiloGreen = srgbHexToLinear('#408c24');
-    const jiloLime = srgbHexToLinear('#7eb838');
-    const jiloScarlet = isJiloOnly ? accentColor : srgbHexToLinear('#e0461a');
-    const jiloSun = srgbHexToLinear('#f28a1e');
-
-    const trunkTop: Vector3Tuple = [jx, bushH * 0.18, jz];
-    appendClosedPole(soil, {
-      start: [jx, 0, jz],
-      end: trunkTop,
-      radiusStart: 0.024,
-      radiusEnd: 0.018,
-      sides: lod === 2 ? 6 : 8,
-      segments: 3,
-      colorStart: stemWoody,
-      colorEnd: stemGreen,
+    appendCappedBezierTube(soil, {
+      curve: stalkCurve,
+      radiusStart: 0.021 * (0.85 + formFactor * 0.25),
+      radiusEnd: 0.007,
+      segments: lod === 0 ? 14 : lod === 1 ? 9 : 6,
+      sides: lod === 2 ? 5 : 7,
+      colorStart: isCrimson ? mixVectors(stemWoody, primaryColor, 0.45) : stemWoody,
+      colorEnd: isCrimson ? mixVectors(stemGreen, primaryColor, 0.55) : stemGreen,
       capStart: true,
       capEnd: true,
+      windStart: 0,
+      windEnd: 0.34,
     });
 
-    for (let b = 0; b < branchCount; b++) {
-      const ang = (b / branchCount) * TAU + 0.35 + (rand() - 0.5) * 0.22;
-      const spreadR = width * (isJiloOnly ? 0.36 : 0.27) * (0.84 + rand() * 0.26);
-      const bH = bushH * (0.74 + rand() * 0.28);
-      const branchCurve = makeBezier(
-        trunkTop,
-        [jx + Math.cos(ang) * spreadR * 0.46, bushH * 0.48, jz + Math.sin(ang) * spreadR * 0.46],
-        [jx + Math.cos(ang) * spreadR * 0.86, bH * 0.88, jz + Math.sin(ang) * spreadR * 0.86],
-        [jx + Math.cos(ang) * spreadR, bH, jz + Math.sin(ang) * spreadR],
+    if (lod < 2) {
+      const sAng = angleRing + 0.85;
+      const suckerStart = sampleBezierPoint(stalkCurve, 0.16).position;
+      const suckerCurve = makeBezier(
+        suckerStart,
+        [suckerStart[0] + Math.cos(sAng) * 0.09, stalkH * 0.30, suckerStart[2] + Math.sin(sAng) * 0.09],
+        [suckerStart[0] + Math.cos(sAng) * 0.15, stalkH * 0.46, suckerStart[2] + Math.sin(sAng) * 0.15],
+        [suckerStart[0] + Math.cos(sAng) * 0.18, stalkH * 0.56, suckerStart[2] + Math.sin(sAng) * 0.18],
       );
-
       appendCappedBezierTube(soil, {
-        curve: branchCurve,
-        radiusStart: 0.013,
+        curve: suckerCurve,
+        radiusStart: 0.011,
         radiusEnd: 0.005,
-        segments: lod === 0 ? 10 : 6,
-        sides: 6,
+        segments: 6,
+        sides: 5,
         colorStart: stemGreen,
         colorEnd: leafBright,
         capStart: true,
         capEnd: true,
         windStart: 0.06,
-        windEnd: 0.34,
+        windEnd: 0.28,
+      });
+      for (const st of [0.55, 0.92]) {
+        const sPt = sampleBezierPoint(suckerCurve, st).position;
+        appendPalmateFiveLobeLeaf(
+          foliage,
+          sPt,
+          normalizeVector([Math.cos(sAng), 0.16, Math.sin(sAng)]),
+          0.18 * (0.85 + formFactor * 0.2),
+          leafDark,
+          leafBright,
+          veinLight,
+          lod,
+          s * 83 + Math.round(st * 10),
+          0.58,
+        );
+      }
+    }
+
+    const nodes = lod === 0 ? (isFlowering ? 12 : 11) : lod === 1 ? 7 : 5;
+    for (let n = 1; n <= nodes; n++) {
+      const t = 0.12 + (n / (nodes + 0.4)) * 0.84;
+      const pt = sampleBezierPoint(stalkCurve, t).position;
+      const ang = n * GOLDEN_ANGLE + s * 1.9;
+      const outDir = normalizeVector([Math.cos(ang), 0.30 - (1 - t) * 0.20, Math.sin(ang)]);
+      const petLen = (0.14 + (1 - t) * 0.10) * (0.85 + formFactor * 0.25);
+      const petEnd = addVectors(pt, scaleVector(outDir, petLen));
+
+      appendClosedPole(soil, {
+        start: pt,
+        end: petEnd,
+        radiusStart: 0.0055,
+        radiusEnd: 0.0032,
+        sides: 5,
+        segments: 1,
+        colorStart: isCrimson ? mixVectors(stemGreen, primaryColor, 0.5) : stemGreen,
+        colorEnd: leafBright,
+        windStart: 0.12,
+        windEnd: 0.36,
       });
 
-      const leavesPerBranch = lod === 0 ? 7 : lod === 1 ? 5 : 3;
-      for (let l = 1; l <= leavesPerBranch; l++) {
-        const t = 0.16 + (l / leavesPerBranch) * 0.80;
-        const pt = sampleBezierPoint(branchCurve, t).position;
-        const lAng = ang + (l % 2 === 0 ? 0.88 : -0.88);
-        appendRoundedGardenLeaf(foliage, {
-          origin: pt,
-          direction: normalizeVector([Math.cos(lAng), 0.16 - t * 0.15, Math.sin(lAng)]),
-          length: 0.19 * (1 - t * 0.18),
-          width: 0.13 * (1 - t * 0.16),
-          rows: lod === 0 ? 6 : 4,
-          cols: lod === 0 ? 4 : 2,
-          apexRoundness: 0.58,
-          baseWidthRatio: 0.28,
-          arch: 0.14,
-          droop: 0.26,
-          cup: 0.10,
-          ruffleAmp: 0.09,
-          ruffleFreq: 4.5,
-          colorBase: leafDark,
-          colorTip: leafBright,
-          midribColor: veinLight,
-          windBase: 0.18,
-          windTip: 0.52,
-          seed: b * 29 + l * 11,
-        });
-      }
+      appendPalmateFiveLobeLeaf(
+        foliage,
+        petEnd,
+        normalizeVector([Math.cos(ang), 0.06, Math.sin(ang)]),
+        (0.19 + (1 - t) * 0.09) * (0.85 + formFactor * 0.2),
+        leafDark,
+        leafBright,
+        veinLight,
+        lod,
+        s * 43 + n * 17,
+        0.62,
+      );
 
-      const fruitsOnBranch = lod === 2 ? 2 : isJiloOnly ? 3 : 3;
-      for (let f = 0; f < fruitsOnBranch; f++) {
-        const ft = 0.32 + (f / Math.max(1, fruitsOnBranch)) * 0.52;
-        const attach = sampleBezierPoint(branchCurve, ft).position;
-        const hangBase: Vector3Tuple = [attach[0] + Math.cos(ang + f) * 0.032, attach[1] - 0.045, attach[2] + Math.sin(ang + f) * 0.032];
-        const isRipeScarlet = (b + f) % 3 === 0;
-        const fH = 0.098 * (0.86 + rand() * 0.26);
-        const fR = 0.039 * (0.88 + rand() * 0.24);
+      if (t >= 0.30 && t <= 0.90 && (n % 2 === 0 || detailCount >= 8)) {
+        const podLen = (isCrimson ? 0.17 : 0.15 + rand() * 0.05) * (0.85 + formFactor * 0.28);
+        const podRad = 0.017 + rand() * 0.004;
+        const podDir = normalizeVector([Math.cos(ang) * 0.44, 0.90, Math.sin(ang) * 0.44]);
+        const podBase = addVectors(pt, scaleVector([Math.cos(ang), 0.35, Math.sin(ang)], 0.025));
+        const podMid = addVectors(podBase, scaleVector(podDir, podLen * 0.55));
+        const podTip = addVectors(podBase, scaleVector([podDir[0] * 0.65, 1.0, podDir[2] * 0.65], podLen));
 
         appendClosedPole(soil, {
-          start: attach,
-          end: hangBase,
-          radiusStart: 0.0038,
-          radiusEnd: 0.0052,
+          start: pt,
+          end: podBase,
+          radiusStart: 0.004,
+          radiusEnd: 0.007,
           sides: 5,
           segments: 1,
           colorStart: stemGreen,
           colorEnd: leafDark,
         });
-
-        appendSeamlessLatheSolid(surface, {
-          center: [hangBase[0], hangBase[1] - fH * 0.5, hangBase[2]],
-          axis: [0, 1, 0],
-          height: fH,
-          rings: lod === 0 ? 10 : 6,
-          sides: lod === 0 ? 12 : lod === 1 ? 8 : 6,
-          radiusFn: (t, angle) => {
-            const bell = Math.pow(Math.sin(t * Math.PI), 0.58) * (1.12 - t * 0.34);
-            const grooves = 1 + 0.08 * Math.cos(angle * 5);
-            return fR * bell * grooves;
+        appendCappedBezierTube(surface, {
+          curve: makeBezier(podBase, podMid, mixVectors(podMid, podTip, 0.5), podTip),
+          radiusStart: podRad,
+          radiusEnd: podRad * 0.14,
+          segments: lod === 0 ? 8 : 5,
+          sides: 5,
+          colorStart: okraPodColor,
+          colorEnd: okraTipColor,
+          capStart: true,
+          capEnd: true,
+          radiusProfile: (u, angle) => {
+            const baseSwell = u < 0.18 ? lerp(0.68, 1.0, u / 0.18) : 1.0;
+            const taper = Math.pow(1 - u * 0.84, 0.72);
+            const ridges = 1 + 0.13 * Math.cos(angle * 5);
+            return baseSwell * taper * ridges;
           },
-          colorFn: (t) =>
-            isRipeScarlet
-              ? mixVectors(jiloScarlet, jiloSun, t)
-              : mixVectors(jiloLime, jiloGreen, t),
-          bottomCavityDepth: fH * 0.08,
+          windStart: 0.18,
+          windEnd: 0.42,
         });
-
-        for (let sep = 0; sep < 5; sep++) {
-          const sa = (sep / 5) * TAU + f;
-          appendHighResBotanicalLeaf(foliage, {
-            origin: [hangBase[0], hangBase[1] - 0.004, hangBase[2]],
-            direction: normalizeVector([Math.cos(sa), -0.78, Math.sin(sa)]),
-            length: fR * 1.15,
-            width: fR * 0.42,
-            shape: 'lanceolate',
-            rows: 3,
-            cols: 2,
-            arch: 0.16,
-            droop: 0.22,
-            colorBase: leafDark,
-            colorTip: leafBright,
-            windBase: 0.15,
-            windTip: 0.28,
-          });
-        }
       }
 
-      if (accentFactor > 0.25 && b % 2 === 0) {
-        const tipPt = sampleBezierPoint(branchCurve, 0.92).position;
+      const showBloom = isFlowering
+        ? n >= nodes - 6 && n % 2 === 1
+        : accentFactor > 0.25 && (n === nodes - 1 || n === nodes - 3);
+      if (showBloom) {
+        const flCenter = addVectors(pt, scaleVector([Math.cos(ang), 0.45, Math.sin(ang)], 0.056));
+        const flAxis = normalizeVector([Math.cos(ang) * 0.78, 0.62, Math.sin(ang) * 0.78]);
         appendSculptedStarFlower(petals, foliage, {
-          center: [tipPt[0], tipPt[1] + 0.032, tipPt[2]],
-          normal: normalizeVector([Math.cos(ang) * 0.5, 0.85, Math.sin(ang) * 0.5]),
-          radius: 0.036,
+          center: flCenter,
+          normal: flAxis,
+          radius: (isFlowering ? 0.10 : 0.086) * (0.85 + accentFactor * 0.22),
           petalCount: 5,
-          petalColorBase: srgbHexToLinear('#f2f4ec'),
-          petalColorTip: srgbHexToLinear('#ffffff'),
-          centerColor: srgbHexToLinear('#f2cc26'),
+          petalColorBase: hibiscusEye,
+          petalColorTip: hibiscusPetal,
+          centerColor: srgbHexToLinear('#f4d862'),
           sepalColor: leafDark,
-          wind: 0.42,
+          wind: 0.36,
         });
       }
     }
   }
 }
 
-/** 3. Cassava & Sweet Potato — tuber-harvest-duo | manioc-cassava | purple-sweet-potato. */
-function buildCassavaSweetPotato(ctx: VegBuildContext): void {
+/** 2B. Jiló Shrub (Solanum aethiopicum) — morro-grande-green-jilo | scarlet-ripe-jilo | striped-tupi-jilo. */
+function buildJilo(ctx: VegBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
+  const { width, height, accentFactor } = recipe.parameters;
 
-  const isCassavaOnly = subType === 'manioc-cassava';
-  const isSweetOnly = subType === 'purple-sweet-potato';
+  const isScarlet = subType === 'scarlet-ripe-jilo';
+  const isStriped = subType === 'striped-tupi-jilo';
+
+  const stemGreen = mixVectors(secondaryColor, srgbHexToLinear('#4a7228'), 0.45);
+  const stemWoody = srgbHexToLinear('#5f5838');
+  const leafDark = mixVectors(secondaryColor, srgbHexToLinear('#24561e'), 0.32);
+  const leafBright = mixVectors(secondaryColor, srgbHexToLinear('#589436'), 0.36);
+  const veinLight = srgbHexToLinear('#8cb65c');
+  const jiloBase = isScarlet
+    ? mixVectors(primaryColor, srgbHexToLinear('#d63814'), 0.42)
+    : mixVectors(primaryColor, srgbHexToLinear('#3c8822'), 0.38);
+  const jiloTip = isScarlet
+    ? srgbHexToLinear('#f48a1e')
+    : isStriped
+      ? srgbHexToLinear('#b8dc6c')
+      : srgbHexToLinear('#7eb838');
+
+  const bushH = height * (isScarlet ? 0.90 : 0.84);
+  const branchCount = isScarlet ? 7 : isStriped ? 5 : 6;
+  const trunkTop: Vector3Tuple = [0, bushH * 0.18, 0];
+
+  appendClosedPole(soil, {
+    start: [0, 0, 0],
+    end: trunkTop,
+    radiusStart: 0.025,
+    radiusEnd: 0.018,
+    sides: lod === 2 ? 6 : 8,
+    segments: 3,
+    colorStart: stemWoody,
+    colorEnd: stemGreen,
+    capStart: true,
+    capEnd: true,
+  });
+
+  for (let b = 0; b < branchCount; b++) {
+    const ang = (b / branchCount) * TAU + 0.35 + (rand() - 0.5) * 0.22;
+    const spreadR = width * (isStriped ? 0.42 : 0.36) * (0.84 + rand() * 0.26);
+    const bH = bushH * (0.74 + rand() * 0.28);
+    const branchCurve = makeBezier(
+      trunkTop,
+      [Math.cos(ang) * spreadR * 0.46, bushH * 0.48, Math.sin(ang) * spreadR * 0.46],
+      [Math.cos(ang) * spreadR * 0.86, bH * 0.88, Math.sin(ang) * spreadR * 0.86],
+      [Math.cos(ang) * spreadR, bH, Math.sin(ang) * spreadR],
+    );
+
+    appendCappedBezierTube(soil, {
+      curve: branchCurve,
+      radiusStart: 0.013,
+      radiusEnd: 0.005,
+      segments: lod === 0 ? 10 : 6,
+      sides: 6,
+      colorStart: stemGreen,
+      colorEnd: leafBright,
+      capStart: true,
+      capEnd: true,
+      windStart: 0.06,
+      windEnd: 0.34,
+    });
+
+    const leavesPerBranch = lod === 0 ? 7 : lod === 1 ? 5 : 3;
+    for (let l = 1; l <= leavesPerBranch; l++) {
+      const t = 0.16 + (l / leavesPerBranch) * 0.80;
+      const pt = sampleBezierPoint(branchCurve, t).position;
+      const lAng = ang + (l % 2 === 0 ? 0.88 : -0.88);
+      appendRoundedGardenLeaf(foliage, {
+        origin: pt,
+        direction: normalizeVector([Math.cos(lAng), 0.16 - t * 0.15, Math.sin(lAng)]),
+        length: 0.19 * (1 - t * 0.18),
+        width: 0.13 * (1 - t * 0.16),
+        rows: lod === 0 ? 6 : 4,
+        cols: lod === 0 ? 4 : 2,
+        apexRoundness: 0.58,
+        baseWidthRatio: 0.28,
+        arch: 0.14,
+        droop: 0.26,
+        cup: 0.10,
+        ruffleAmp: 0.09,
+        ruffleFreq: 4.5,
+        colorBase: leafDark,
+        colorTip: leafBright,
+        midribColor: veinLight,
+        windBase: 0.18,
+        windTip: 0.52,
+        seed: b * 29 + l * 11,
+      });
+    }
+
+    const fruitsOnBranch = lod === 2 ? 2 : isStriped ? 4 : 3;
+    for (let f = 0; f < fruitsOnBranch; f++) {
+      const ft = 0.30 + (f / Math.max(1, fruitsOnBranch)) * 0.54;
+      const attach = sampleBezierPoint(branchCurve, ft).position;
+      const hangBase: Vector3Tuple = [attach[0] + Math.cos(ang + f) * 0.032, attach[1] - 0.045, attach[2] + Math.sin(ang + f) * 0.032];
+      const fH = (isStriped ? 0.112 : 0.098) * (0.86 + rand() * 0.24);
+      const fR = (isStriped ? 0.044 : 0.039) * (0.88 + rand() * 0.22);
+
+      appendClosedPole(soil, {
+        start: attach,
+        end: hangBase,
+        radiusStart: 0.0038,
+        radiusEnd: 0.0052,
+        sides: 5,
+        segments: 1,
+        colorStart: stemGreen,
+        colorEnd: leafDark,
+      });
+
+      appendSeamlessLatheSolid(surface, {
+        center: [hangBase[0], hangBase[1] - fH * 0.5, hangBase[2]],
+        axis: [0, 1, 0],
+        height: fH,
+        rings: lod === 0 ? 10 : 6,
+        sides: lod === 0 ? (isStriped ? 14 : 12) : lod === 1 ? 8 : 6,
+        radiusFn: (t, angle) => {
+          const bell = Math.pow(Math.sin(t * Math.PI), 0.58) * (1.12 - t * 0.34);
+          const grooves = 1 + (isStriped ? 0.13 : 0.08) * Math.cos(angle * (isStriped ? 6 : 5));
+          return fR * bell * grooves;
+        },
+        colorFn: (t, angle) =>
+          isStriped
+            ? mixVectors(jiloBase, jiloTip, 0.5 + 0.5 * Math.cos(angle * 6) * Math.sin(t * Math.PI))
+            : mixVectors(jiloTip, jiloBase, t),
+        bottomCavityDepth: fH * 0.08,
+      });
+
+      for (let sep = 0; sep < 5; sep++) {
+        const sa = (sep / 5) * TAU + f;
+        appendHighResBotanicalLeaf(foliage, {
+          origin: [hangBase[0], hangBase[1] - 0.004, hangBase[2]],
+          direction: normalizeVector([Math.cos(sa), -0.78, Math.sin(sa)]),
+          length: fR * 1.15,
+          width: fR * 0.42,
+          shape: 'lanceolate',
+          rows: 3,
+          cols: 2,
+          arch: 0.16,
+          droop: 0.22,
+          colorBase: leafDark,
+          colorTip: leafBright,
+          windBase: 0.15,
+          windTip: 0.28,
+        });
+      }
+    }
+
+    if (accentFactor > 0.25 && (isScarlet || b % 2 === 0)) {
+      const tipPt = sampleBezierPoint(branchCurve, 0.92).position;
+      appendSculptedStarFlower(petals, foliage, {
+        center: [tipPt[0], tipPt[1] + 0.032, tipPt[2]],
+        normal: normalizeVector([Math.cos(ang) * 0.5, 0.85, Math.sin(ang) * 0.5]),
+        radius: 0.038,
+        petalCount: 5,
+        petalColorBase: mixVectors(accentColor, srgbHexToLinear('#f2f4ec'), 0.65),
+        petalColorTip: srgbHexToLinear('#ffffff'),
+        centerColor: srgbHexToLinear('#f2cc26'),
+        sepalColor: leafDark,
+        wind: 0.42,
+      });
+    }
+  }
+}
+
+/** 3A. Cassava / Manioc — manioc-cassava | yellow-macaxeira | red-petiole-cassava. */
+function buildCassava(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { height, irregularity, formFactor } = recipe.parameters;
+
+  const isYellow = subType === 'yellow-macaxeira';
+  const isRedPetiole = subType === 'red-petiole-cassava';
 
   const caneBarkDark = srgbHexToLinear('#6d5840');
   const caneBarkLight = srgbHexToLinear('#9c8462');
-  const cassavaSkin = isSweetOnly ? srgbHexToLinear('#6d472c') : primaryColor;
+  const cassavaSkin = primaryColor;
   const cassavaDark = mixVectors(cassavaSkin, srgbHexToLinear('#3e2616'), 0.42);
-  const cassavaFlesh = srgbHexToLinear('#f6f1de');
-  const petioleRed = isCassavaOnly ? accentColor : srgbHexToLinear('#a83834');
+  const cassavaFlesh = isYellow ? srgbHexToLinear('#f8dc6a') : srgbHexToLinear('#f6f1de');
+  const petioleColor = isRedPetiole ? accentColor : isYellow ? srgbHexToLinear('#7ca844') : srgbHexToLinear('#a83834');
   const cassavaLeafBase = mixVectors(secondaryColor, srgbHexToLinear('#20501c'), 0.32);
   const cassavaLeafTip = mixVectors(secondaryColor, srgbHexToLinear('#549436'), 0.38);
-
-  const sweetPurple = isSweetOnly ? primaryColor : accentColor;
-  const sweetPurpleLight = mixVectors(sweetPurple, srgbHexToLinear('#c65684'), 0.35);
-  const sweetOrange = isSweetOnly ? accentColor : srgbHexToLinear('#cf6828');
-  const sweetOrangeLight = srgbHexToLinear('#e89448');
-  const vinePurpleGreen = mixVectors(secondaryColor, srgbHexToLinear('#6c384e'), 0.42);
-  const heartLeafBronze = mixVectors(secondaryColor, srgbHexToLinear('#705626'), 0.35);
-
   const tuberSides = lod === 0 ? 12 : lod === 1 ? 8 : 6;
 
-  // --- PART A: Cassava / Manioc (plump harvested cylindrical roots + lush 7-finger umbrella canes) ---
-  if (!isSweetOnly) {
-    const cx = isCassavaOnly ? 0 : -width * 0.24;
-    const cz = isCassavaOnly ? 0 : 0.0;
+  appendSeamlessLatheSolid(soil, {
+    center: [0, 0.055, 0],
+    axis: [0, 1, 0],
+    height: 0.11,
+    rings: lod === 2 ? 4 : 6,
+    sides: 8,
+    radiusFn: (t) => 0.074 * (1 - t * 0.42) + Math.sin(t * Math.PI) * 0.018,
+    colorFn: (t) => mixVectors(cassavaDark, caneBarkDark, t),
+  });
 
-    // Woody basal root crown uniting the plump cassava tubers and canes
-    appendSeamlessLatheSolid(soil, {
-      center: [cx, 0.055, cz],
-      axis: [0, 1, 0],
-      height: 0.11,
-      rings: lod === 2 ? 4 : 6,
-      sides: 8,
-      radiusFn: (t) => 0.072 * (1 - t * 0.42) + Math.sin(t * Math.PI) * 0.018,
-      colorFn: (t) => mixVectors(cassavaDark, caneBarkDark, t),
-    });
-
-    const rootCount = Math.max(
-      5,
-      Math.round((isCassavaOnly ? 8 : 6) * (lod === 0 ? 1 : lod === 1 ? 0.78 : 0.6)),
+  const baseRootCount = isYellow ? 9 : isRedPetiole ? 7 : 8;
+  const rootCount = Math.max(5, Math.round(baseRootCount * (lod === 0 ? 1 : lod === 1 ? 0.78 : 0.6)));
+  for (let r = 0; r < rootCount; r++) {
+    const ang = (r / rootCount) * TAU + 0.48 + (rand() - 0.5) * 0.24;
+    const rootLen = (isYellow ? 0.34 : 0.30 + rand() * 0.11) * (0.85 + formFactor * 0.25);
+    const rootRad = (isYellow ? 0.052 : 0.047) + rand() * 0.013;
+    const dirX = Math.cos(ang);
+    const dirZ = Math.sin(ang);
+    const isUpperLayer = r % 2 === 1;
+    const startY = isUpperLayer ? rootRad * 1.65 : rootRad * 1.12;
+    const endY = rootRad * (isUpperLayer ? 0.96 : 0.72);
+    const startPt: Vector3Tuple = [dirX * 0.035, startY, dirZ * 0.035];
+    const endPt: Vector3Tuple = [dirX * (0.045 + rootLen), endY, dirZ * (0.045 + rootLen)];
+    const bend = (rand() - 0.5) * 0.07;
+    const rootCurve = makeBezier(
+      startPt,
+      [lerp(startPt[0], endPt[0], 0.34) - dirZ * bend, lerp(startY, endY, 0.3) + 0.018, lerp(startPt[2], endPt[2], 0.34) + dirX * bend],
+      [lerp(startPt[0], endPt[0], 0.70) + dirZ * bend * 0.5, lerp(startY, endY, 0.72), lerp(startPt[2], endPt[2], 0.70) - dirX * bend * 0.5],
+      endPt,
     );
-    for (let r = 0; r < rootCount; r++) {
-      const ang = (r / rootCount) * TAU + 0.48 + (rand() - 0.5) * 0.26;
-      const rootLen = (0.30 + rand() * 0.12) * (0.85 + formFactor * 0.25);
-      // Plump, unmistakable chunky cassava roots (not thin star needles!)
-      const rootRad = 0.048 + rand() * 0.014;
-      const dirX = Math.cos(ang);
-      const dirZ = Math.sin(ang);
-      const isUpperLayer = r % 2 === 1;
-      const startY = isUpperLayer ? rootRad * 1.65 : rootRad * 1.12;
-      const endY = rootRad * (isUpperLayer ? 0.96 : 0.72);
-      const startPt: Vector3Tuple = [cx + dirX * 0.035, startY, cz + dirZ * 0.035];
-      const endPt: Vector3Tuple = [cx + dirX * (0.045 + rootLen), endY, cz + dirZ * (0.045 + rootLen)];
-      const bend = (rand() - 0.5) * 0.07;
-      const rootCurve = makeBezier(
-        startPt,
-        [lerp(startPt[0], endPt[0], 0.34) - dirZ * bend, lerp(startY, endY, 0.3) + 0.018, lerp(startPt[2], endPt[2], 0.34) + dirX * bend],
-        [lerp(startPt[0], endPt[0], 0.70) + dirZ * bend * 0.5, lerp(startY, endY, 0.72), lerp(startPt[2], endPt[2], 0.70) - dirX * bend * 0.5],
-        endPt,
-      );
 
-      // Show a crisp creamy-white cut cross-section facing forward on the front-most tuber!
-      const isCutRoot = r === 0;
-      appendCappedBezierTube(surface, {
-        curve: rootCurve,
-        radiusStart: rootRad,
-        radiusEnd: rootRad,
-        segments: lod === 0 ? 14 : lod === 1 ? 9 : 6,
+    const isCutRoot = r === 0 || (isYellow && r === 2);
+    appendCappedBezierTube(surface, {
+      curve: rootCurve,
+      radiusStart: rootRad,
+      radiusEnd: rootRad,
+      segments: lod === 0 ? 14 : lod === 1 ? 9 : 6,
+      sides: tuberSides,
+      colorStart: cassavaDark,
+      colorEnd: cassavaSkin,
+      capStart: true,
+      capEnd: true,
+      radiusProfile: (u, angle) => {
+        const profile = isCutRoot
+          ? lerp(0.68, 1.0, Math.min(1, u / 0.25)) * (1 - Math.max(0, u - 0.65) * 0.32)
+          : Math.pow(Math.sin(clamp(u, 0.04, 0.96) * Math.PI), 0.34) * lerp(1.06, 0.78, u);
+        const organic = 1 + 0.07 * Math.sin(u * Math.PI * 5 + r) + 0.04 * Math.cos(angle * 3 + u * 4);
+        return profile * organic;
+      },
+    });
+    if (isCutRoot) {
+      const cutDir = normalizeVector(subtractVectors(endPt, rootCurve.p2));
+      appendClosedPole(surface, {
+        start: endPt,
+        end: addVectors(endPt, scaleVector(cutDir, 0.012)),
+        radiusStart: rootRad * 0.82,
+        radiusEnd: rootRad * 0.74,
         sides: tuberSides,
-        colorStart: cassavaDark,
-        colorEnd: cassavaSkin,
-        capStart: true,
+        segments: 1,
+        colorStart: cassavaFlesh,
+        colorEnd: cassavaFlesh,
+        capStart: false,
         capEnd: true,
-        radiusProfile: (u, angle) => {
-          const profile = isCutRoot
-            ? lerp(0.68, 1.0, Math.min(1, u / 0.25)) * (1 - Math.max(0, u - 0.65) * 0.32)
-            : Math.pow(Math.sin(clamp(u, 0.04, 0.96) * Math.PI), 0.34) * lerp(1.06, 0.78, u);
-          const organic = 1 + 0.07 * Math.sin(u * Math.PI * 5 + r) + 0.04 * Math.cos(angle * 3 + u * 4);
-          return profile * organic;
-        },
       });
-      if (isCutRoot) {
-        const cutDir = normalizeVector(subtractVectors(endPt, rootCurve.p2));
-        appendClosedPole(surface, {
-          start: endPt,
-          end: addVectors(endPt, scaleVector(cutDir, 0.012)),
-          radiusStart: rootRad * 0.82,
-          radiusEnd: rootRad * 0.74,
-          sides: tuberSides,
-          segments: 1,
-          colorStart: cassavaFlesh,
-          colorEnd: cassavaFlesh,
-          capStart: false,
-          capEnd: true,
-        });
-      }
-    }
-
-    // Compact, well-proportioned knobby cassava canes so canopy & plump tubers frame harmoniously
-    const caneCount = isCassavaOnly ? 3 : 2;
-    for (let c = 0; c < caneCount; c++) {
-      const cAng = (c / caneCount) * TAU + 0.5;
-      const cOff = 0.04;
-      const caneH = height * (0.72 + (c === 0 ? 0.14 : -0.06) + (rand() - 0.5) * 0.05);
-      const swayX = Math.cos(cAng) * (0.14 + 0.10 * irregularity);
-      const swayZ = Math.sin(cAng) * (0.14 + 0.10 * irregularity);
-      const caneCurve = makeBezier(
-        [cx + Math.cos(cAng) * cOff, 0.04, cz + Math.sin(cAng) * cOff],
-        [cx + swayX * 0.35, caneH * 0.36, cz + swayZ * 0.35],
-        [cx + swayX * 0.78, caneH * 0.74, cz + swayZ * 0.78],
-        [cx + swayX, caneH, cz + swayZ],
-      );
-
-      appendCappedBezierTube(soil, {
-        curve: caneCurve,
-        radiusStart: 0.023,
-        radiusEnd: 0.011,
-        segments: lod === 0 ? 14 : 8,
-        sides: lod === 2 ? 6 : 8,
-        colorStart: caneBarkDark,
-        colorEnd: caneBarkLight,
-        capStart: true,
-        capEnd: true,
-        radiusProfile: (u) => 1 + 0.14 * Math.pow(Math.abs(Math.sin(u * Math.PI * 10)), 4),
-        windStart: 0,
-        windEnd: 0.28,
-      });
-
-      if (lod < 2) {
-        for (let sc = 1; sc <= 6; sc++) {
-          const st = 0.14 + (sc / 7) * 0.38;
-          const sPt = sampleBezierPoint(caneCurve, st).position;
-          const sa = sc * GOLDEN_ANGLE;
-          appendClosedPole(soil, {
-            start: sPt,
-            end: [sPt[0] + Math.cos(sa) * 0.024, sPt[1] + 0.008, sPt[2] + Math.sin(sa) * 0.024],
-            radiusStart: 0.007,
-            radiusEnd: 0.004,
-            sides: 5,
-            segments: 1,
-            colorStart: caneBarkDark,
-            colorEnd: caneBarkLight,
-          });
-        }
-      }
-
-      // Lush 2-tier umbrella crown of reddish petioles + broad 7-fingered palmate Manihot leaves
-      const umbrellaLeaves = lod === 0 ? 12 : lod === 1 ? 8 : 5;
-      for (let u = 0; u < umbrellaLeaves; u++) {
-        const ut = 0.54 + (u / Math.max(1, umbrellaLeaves - 1)) * 0.45;
-        const origin = sampleBezierPoint(caneCurve, ut).position;
-        const la = u * GOLDEN_ANGLE + c * 2.1;
-        const elev = lerp(0.14, 0.74, (ut - 0.54) / 0.46);
-        const petLen = (0.19 + (1 - (ut - 0.54)) * 0.07) * (0.85 + formFactor * 0.2);
-        const petDir = normalizeVector([Math.cos(la) * (1 - elev * 0.35), elev, Math.sin(la) * (1 - elev * 0.35)]);
-        const petEnd = addVectors(origin, scaleVector(petDir, petLen));
-
-        appendClosedPole(soil, {
-          start: origin,
-          end: petEnd,
-          radiusStart: 0.0048,
-          radiusEnd: 0.0028,
-          sides: 5,
-          segments: 1,
-          colorStart: petioleRed,
-          colorEnd: mixVectors(petioleRed, cassavaLeafBase, 0.35),
-          windStart: 0.22,
-          windEnd: 0.48,
-        });
-
-        const fingerCount = lod === 0 ? 7 : lod === 1 ? 5 : 3;
-        const fwd = normalizeVector([Math.cos(la), -0.12 + elev * 0.20, Math.sin(la)]);
-        const right = normalizeVector(crossProduct([0, 1, 0], fwd));
-        for (let f = 0; f < fingerCount; f++) {
-          const normF = (f / (fingerCount - 1)) * 2 - 1;
-          const fanRad = normF * 1.92;
-          const fLen = (0.185 - Math.abs(normF) * 0.06) * (0.88 + formFactor * 0.22);
-          const fDir = normalizeVector(
-            addVectors(
-              addVectors(scaleVector(fwd, Math.cos(fanRad)), scaleVector(right, Math.sin(fanRad))),
-              [0, -0.16 - Math.abs(normF) * 0.10, 0],
-            ),
-          );
-          appendHighResBotanicalLeaf(foliage, {
-            origin: petEnd,
-            direction: fDir,
-            length: fLen,
-            width: fLen * 0.26,
-            shape: 'lanceolate',
-            rows: lod === 0 ? 5 : 3,
-            cols: 2,
-            arch: 0.14,
-            droop: 0.26,
-            vFold: 0.10,
-            colorBase: cassavaLeafBase,
-            colorTip: cassavaLeafTip,
-            windBase: 0.30,
-            windTip: 0.68,
-          });
-        }
-      }
     }
   }
 
-  // --- PART B: Sweet Potato Tubers & Trailing Cordate Vines (Ipomoea batatas) ---
-  if (!isCassavaOnly) {
-    const sx = isSweetOnly ? 0 : width * 0.28;
-    const sz = isSweetOnly ? 0 : 0.08;
-    const tuberCount = Math.max(
-      4,
-      Math.round((isSweetOnly ? Math.max(6, detailCount * 0.85) : 5) * (lod === 0 ? 1 : lod === 1 ? 0.78 : 0.6)),
+  const caneCount = isRedPetiole ? 4 : isYellow ? 2 : 3;
+  for (let c = 0; c < caneCount; c++) {
+    const cAng = (c / caneCount) * TAU + 0.5;
+    const cOff = 0.042;
+    const caneH = height * ((isRedPetiole ? 0.82 : 0.74) + (c === 0 ? 0.14 : -0.06) + (rand() - 0.5) * 0.05);
+    const swayX = Math.cos(cAng) * (0.14 + 0.10 * irregularity);
+    const swayZ = Math.sin(cAng) * (0.14 + 0.10 * irregularity);
+    const caneCurve = makeBezier(
+      [Math.cos(cAng) * cOff, 0.04, Math.sin(cAng) * cOff],
+      [swayX * 0.35, caneH * 0.36, swayZ * 0.35],
+      [swayX * 0.78, caneH * 0.74, swayZ * 0.78],
+      [swayX, caneH, swayZ],
     );
 
-    for (let tIdx = 0; tIdx < tuberCount; tIdx++) {
-      const ang = (tIdx / tuberCount) * TAU + 0.55 + (rand() - 0.5) * 0.3;
-      const dist = isSweetOnly ? 0.08 + (tIdx % 2) * 0.11 : 0.06 + (tIdx % 2) * 0.08;
-      const tLen = (0.22 + rand() * 0.08) * (0.85 + formFactor * 0.25);
-      const tRad = 0.048 + rand() * 0.012;
-      const isCoppery = tIdx % 3 === 1;
-      const tAxisX = Math.cos(ang + 0.8);
-      const tAxisZ = Math.sin(ang + 0.8);
-      const cxT = sx + Math.cos(ang) * dist;
-      const czT = sz + Math.sin(ang) * dist;
-      const p0: Vector3Tuple = [cxT - tAxisX * tLen * 0.5, tRad * 0.82, czT - tAxisZ * tLen * 0.5];
-      const p3: Vector3Tuple = [cxT + tAxisX * tLen * 0.5, tRad * 0.84, czT + tAxisZ * tLen * 0.5];
-      const arc = (rand() - 0.5) * 0.045;
-      const tuberCurve = makeBezier(
-        p0,
-        [lerp(p0[0], p3[0], 0.35) - tAxisZ * arc, tRad * 1.06, lerp(p0[2], p3[2], 0.35) + tAxisX * arc],
-        [lerp(p0[0], p3[0], 0.68) - tAxisZ * arc, tRad * 1.04, lerp(p0[2], p3[2], 0.68) + tAxisX * arc],
-        p3,
-      );
+    appendCappedBezierTube(soil, {
+      curve: caneCurve,
+      radiusStart: 0.023,
+      radiusEnd: 0.011,
+      segments: lod === 0 ? 14 : 8,
+      sides: lod === 2 ? 6 : 8,
+      colorStart: caneBarkDark,
+      colorEnd: caneBarkLight,
+      capStart: true,
+      capEnd: true,
+      radiusProfile: (u) => 1 + 0.14 * Math.pow(Math.abs(Math.sin(u * Math.PI * 10)), 4),
+      windStart: 0,
+      windEnd: 0.28,
+    });
 
-      appendCappedBezierTube(surface, {
-        curve: tuberCurve,
-        radiusStart: tRad,
-        radiusEnd: tRad,
-        segments: lod === 0 ? 12 : lod === 1 ? 8 : 6,
-        sides: tuberSides,
-        colorStart: isCoppery ? sweetOrange : sweetPurple,
-        colorEnd: isCoppery ? sweetOrangeLight : sweetPurpleLight,
-        capStart: true,
-        capEnd: true,
-        radiusProfile: (u) => Math.pow(Math.sin(clamp(u, 0.03, 0.97) * Math.PI), 0.56) * (1 + 0.06 * Math.sin(u * Math.PI * 3)),
-      });
-
-      if (lod < 2) {
+    if (lod < 2) {
+      for (let sc = 1; sc <= 6; sc++) {
+        const st = 0.14 + (sc / 7) * 0.38;
+        const sPt = sampleBezierPoint(caneCurve, st).position;
+        const sa = sc * GOLDEN_ANGLE;
         appendClosedPole(soil, {
-          start: p3,
-          end: [p3[0] + tAxisX * 0.055, 0.012, p3[2] + tAxisZ * 0.055],
-          radiusStart: 0.004,
-          radiusEnd: 0.0012,
-          sides: 4,
+          start: sPt,
+          end: [sPt[0] + Math.cos(sa) * 0.024, sPt[1] + 0.008, sPt[2] + Math.sin(sa) * 0.024],
+          radiusStart: 0.007,
+          radiusEnd: 0.004,
+          sides: 5,
           segments: 1,
-          colorStart: isCoppery ? sweetOrange : sweetPurple,
+          colorStart: caneBarkDark,
           colorEnd: caneBarkLight,
         });
       }
     }
 
-    const runnerCount = isSweetOnly ? 5 : 3;
-    for (let rn = 0; rn < runnerCount; rn++) {
-      const rAng = (rn / runnerCount) * TAU + 0.2;
-      const rLen = (isSweetOnly ? width * 0.42 : width * 0.28) * (0.85 + rand() * 0.25);
-      const rHeight = isSweetOnly ? 0.34 + rand() * 0.14 : 0.28 + rand() * 0.10;
-      const runnerCurve = makeBezier(
-        [sx, 0.04, sz],
-        [sx + Math.cos(rAng) * rLen * 0.34, rHeight, sz + Math.sin(rAng) * rLen * 0.34],
-        [sx + Math.cos(rAng + 0.22) * rLen * 0.72, rHeight * 0.65, sz + Math.sin(rAng + 0.22) * rLen * 0.72],
-        [sx + Math.cos(rAng + 0.38) * rLen, 0.06, sz + Math.sin(rAng + 0.38) * rLen],
-      );
+    const umbrellaLeaves = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+    for (let u = 0; u < umbrellaLeaves; u++) {
+      const ut = 0.54 + (u / Math.max(1, umbrellaLeaves - 1)) * 0.45;
+      const origin = sampleBezierPoint(caneCurve, ut).position;
+      const la = u * GOLDEN_ANGLE + c * 2.1;
+      const elev = lerp(0.14, 0.74, (ut - 0.54) / 0.46);
+      const petLen = (0.19 + (1 - (ut - 0.54)) * 0.07) * (0.85 + formFactor * 0.2);
+      const petDir = normalizeVector([Math.cos(la) * (1 - elev * 0.35), elev, Math.sin(la) * (1 - elev * 0.35)]);
+      const petEnd = addVectors(origin, scaleVector(petDir, petLen));
 
-      appendCappedBezierTube(soil, {
-        curve: runnerCurve,
-        radiusStart: 0.008,
-        radiusEnd: 0.0035,
-        segments: lod === 0 ? 12 : 7,
+      appendClosedPole(soil, {
+        start: origin,
+        end: petEnd,
+        radiusStart: 0.0048,
+        radiusEnd: 0.0028,
         sides: 5,
-        colorStart: vinePurpleGreen,
-        colorEnd: cassavaLeafTip,
-        capStart: true,
-        capEnd: true,
-        windStart: 0.04,
-        windEnd: 0.35,
+        segments: 1,
+        colorStart: petioleColor,
+        colorEnd: mixVectors(petioleColor, cassavaLeafBase, 0.32),
+        windStart: 0.22,
+        windEnd: 0.48,
       });
 
-      const heartLeaves = lod === 0 ? 7 : lod === 1 ? 5 : 3;
-      for (let hl = 1; hl <= heartLeaves; hl++) {
-        const lt = 0.15 + (hl / (heartLeaves + 0.4)) * 0.82;
-        const pt = sampleBezierPoint(runnerCurve, lt).position;
-        const sideAng = rAng + (hl % 2 === 0 ? 1.15 : -1.15);
-        const petEnd: Vector3Tuple = [pt[0] + Math.cos(sideAng) * 0.045, pt[1] + 0.055, pt[2] + Math.sin(sideAng) * 0.045];
-        appendClosedPole(soil, {
-          start: pt,
-          end: petEnd,
-          radiusStart: 0.0032,
-          radiusEnd: 0.0022,
-          sides: 4,
-          segments: 1,
-          colorStart: vinePurpleGreen,
-          colorEnd: cassavaLeafBase,
-        });
-
-        const isBronzeTip = hl >= heartLeaves - 1;
-        appendRoundedGardenLeaf(foliage, {
+      const fingerCount = lod === 0 ? (isRedPetiole ? 7 : 6) : lod === 1 ? 5 : 3;
+      const fwd = normalizeVector([Math.cos(la), -0.12 + elev * 0.20, Math.sin(la)]);
+      const right = normalizeVector(crossProduct([0, 1, 0], fwd));
+      for (let f = 0; f < fingerCount; f++) {
+        const normF = (f / (fingerCount - 1)) * 2 - 1;
+        const fanRad = normF * 1.92;
+        const fLen = (0.185 - Math.abs(normF) * 0.06) * (0.88 + formFactor * 0.22);
+        const fDir = normalizeVector(
+          addVectors(
+            addVectors(scaleVector(fwd, Math.cos(fanRad)), scaleVector(right, Math.sin(fanRad))),
+            [0, -0.16 - Math.abs(normF) * 0.10, 0],
+          ),
+        );
+        appendHighResBotanicalLeaf(foliage, {
           origin: petEnd,
-          direction: normalizeVector([Math.cos(sideAng), 0.14, Math.sin(sideAng)]),
-          length: 0.135 * (1 - lt * 0.18),
-          width: 0.13 * (1 - lt * 0.18),
+          direction: fDir,
+          length: fLen,
+          width: fLen * 0.26,
+          shape: 'lanceolate',
           rows: lod === 0 ? 5 : 3,
-          cols: lod === 0 ? 4 : 2,
-          apexRoundness: 0.46,
-          baseWidthRatio: 0.48,
-          arch: 0.12,
-          droop: 0.24,
-          cup: 0.08,
-          vFold: 0.12,
-          ruffleAmp: 0.04,
-          colorBase: isBronzeTip ? heartLeafBronze : cassavaLeafBase,
-          colorTip: isBronzeTip ? cassavaLeafTip : mixVectors(cassavaLeafTip, srgbHexToLinear('#6ab43e'), 0.25),
-          marginColor: isBronzeTip ? sweetPurple : undefined,
-          windBase: 0.18,
-          windTip: 0.52,
-          seed: rn * 31 + hl * 9,
+          cols: 2,
+          arch: 0.14,
+          droop: 0.26,
+          vFold: 0.10,
+          colorBase: cassavaLeafBase,
+          colorTip: cassavaLeafTip,
+          windBase: 0.30,
+          windTip: 0.68,
         });
       }
+    }
+  }
+}
 
-      if (accentFactor > 0.35 && rn < 2) {
-        const flPt = sampleBezierPoint(runnerCurve, 0.58).position;
-        appendSculptedStarFlower(petals, foliage, {
-          center: [flPt[0], flPt[1] + 0.065, flPt[2]],
-          normal: normalizeVector([Math.cos(rAng) * 0.35, 0.94, Math.sin(rAng) * 0.35]),
-          radius: 0.045,
-          petalCount: 5,
-          petalColorBase: srgbHexToLinear('#9a428e'),
-          petalColorTip: srgbHexToLinear('#ebd8f4'),
-          centerColor: srgbHexToLinear('#f4e272'),
-          sepalColor: cassavaLeafBase,
-          wind: 0.38,
-        });
-      }
+/** 3B. Sweet Potato (Ipomoea batatas) — purple-sweet-potato | orange-beauregard | cream-white-sweet-potato. */
+function buildSweetPotato(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, formFactor, accentFactor, detailCount } = recipe.parameters;
+
+  const isOrange = subType === 'orange-beauregard';
+  const isCream = subType === 'cream-white-sweet-potato';
+
+  const caneBarkLight = srgbHexToLinear('#9c8462');
+  const tuberBase = primaryColor;
+  const tuberLight = isCream
+    ? srgbHexToLinear('#f2e4c4')
+    : isOrange
+      ? srgbHexToLinear('#ee9c48')
+      : mixVectors(primaryColor, srgbHexToLinear('#c65684'), 0.38);
+  const leafBase = mixVectors(secondaryColor, srgbHexToLinear('#20501c'), 0.32);
+  const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#549436'), 0.38);
+  const vineStemCol = isOrange
+    ? mixVectors(secondaryColor, srgbHexToLinear('#5a6e2c'), 0.45)
+    : mixVectors(secondaryColor, srgbHexToLinear('#6c384e'), 0.42);
+  const heartLeafBronze = mixVectors(secondaryColor, srgbHexToLinear('#705626'), 0.35);
+  const tuberSides = lod === 0 ? 12 : lod === 1 ? 8 : 6;
+
+  const baseCount = isOrange ? Math.max(7, detailCount * 0.92) : isCream ? Math.max(5, detailCount * 0.72) : Math.max(6, detailCount * 0.85);
+  const tuberCount = Math.max(4, Math.round(baseCount * (lod === 0 ? 1 : lod === 1 ? 0.78 : 0.6)));
+
+  for (let tIdx = 0; tIdx < tuberCount; tIdx++) {
+    const ang = (tIdx / tuberCount) * TAU + 0.55 + (rand() - 0.5) * 0.28;
+    const dist = 0.08 + (tIdx % 2) * 0.11;
+    const tLen = (isOrange ? 0.25 : 0.22 + rand() * 0.07) * (0.85 + formFactor * 0.25);
+    const tRad = (isCream ? 0.056 : 0.048) + rand() * 0.011;
+    const tAxisX = Math.cos(ang + 0.8);
+    const tAxisZ = Math.sin(ang + 0.8);
+    const cxT = Math.cos(ang) * dist;
+    const czT = Math.sin(ang) * dist;
+    const p0: Vector3Tuple = [cxT - tAxisX * tLen * 0.5, tRad * 0.82, czT - tAxisZ * tLen * 0.5];
+    const p3: Vector3Tuple = [cxT + tAxisX * tLen * 0.5, tRad * 0.84, czT + tAxisZ * tLen * 0.5];
+    const arc = (rand() - 0.5) * 0.045;
+    const tuberCurve = makeBezier(
+      p0,
+      [lerp(p0[0], p3[0], 0.35) - tAxisZ * arc, tRad * 1.06, lerp(p0[2], p3[2], 0.35) + tAxisX * arc],
+      [lerp(p0[0], p3[0], 0.68) - tAxisZ * arc, tRad * 1.04, lerp(p0[2], p3[2], 0.68) + tAxisX * arc],
+      p3,
+    );
+
+    appendCappedBezierTube(surface, {
+      curve: tuberCurve,
+      radiusStart: tRad,
+      radiusEnd: tRad,
+      segments: lod === 0 ? 12 : lod === 1 ? 8 : 6,
+      sides: tuberSides,
+      colorStart: tuberBase,
+      colorEnd: tuberLight,
+      capStart: true,
+      capEnd: true,
+      radiusProfile: (u) => Math.pow(Math.sin(clamp(u, 0.03, 0.97) * Math.PI), 0.56) * (1 + 0.06 * Math.sin(u * Math.PI * 3)),
+    });
+
+    if (lod < 2) {
+      appendClosedPole(soil, {
+        start: p3,
+        end: [p3[0] + tAxisX * 0.055, 0.012, p3[2] + tAxisZ * 0.055],
+        radiusStart: 0.004,
+        radiusEnd: 0.0012,
+        sides: 4,
+        segments: 1,
+        colorStart: tuberBase,
+        colorEnd: caneBarkLight,
+      });
+    }
+  }
+
+  const runnerCount = isCream ? 6 : isOrange ? 4 : 5;
+  for (let rn = 0; rn < runnerCount; rn++) {
+    const rAng = (rn / runnerCount) * TAU + 0.2;
+    const rLen = width * (isCream ? 0.46 : 0.42) * (0.85 + rand() * 0.25);
+    const rHeight = 0.34 + rand() * 0.14;
+    const runnerCurve = makeBezier(
+      [0, 0.04, 0],
+      [Math.cos(rAng) * rLen * 0.34, rHeight, Math.sin(rAng) * rLen * 0.34],
+      [Math.cos(rAng + 0.22) * rLen * 0.72, rHeight * 0.65, Math.sin(rAng + 0.22) * rLen * 0.72],
+      [Math.cos(rAng + 0.38) * rLen, 0.06, Math.sin(rAng + 0.38) * rLen],
+    );
+
+    appendCappedBezierTube(soil, {
+      curve: runnerCurve,
+      radiusStart: 0.008,
+      radiusEnd: 0.0035,
+      segments: lod === 0 ? 12 : 7,
+      sides: 5,
+      colorStart: vineStemCol,
+      colorEnd: leafTip,
+      capStart: true,
+      capEnd: true,
+      windStart: 0.04,
+      windEnd: 0.35,
+    });
+
+    const heartLeaves = lod === 0 ? 7 : lod === 1 ? 5 : 3;
+    for (let hl = 1; hl <= heartLeaves; hl++) {
+      const lt = 0.15 + (hl / (heartLeaves + 0.4)) * 0.82;
+      const pt = sampleBezierPoint(runnerCurve, lt).position;
+      const sideAng = rAng + (hl % 2 === 0 ? 1.15 : -1.15);
+      const petEnd: Vector3Tuple = [pt[0] + Math.cos(sideAng) * 0.045, pt[1] + 0.055, pt[2] + Math.sin(sideAng) * 0.045];
+      appendClosedPole(soil, {
+        start: pt,
+        end: petEnd,
+        radiusStart: 0.0032,
+        radiusEnd: 0.0022,
+        sides: 4,
+        segments: 1,
+        colorStart: vineStemCol,
+        colorEnd: leafBase,
+      });
+
+      const isBronzeTip = hl >= heartLeaves - 1;
+      appendRoundedGardenLeaf(foliage, {
+        origin: petEnd,
+        direction: normalizeVector([Math.cos(sideAng), 0.14, Math.sin(sideAng)]),
+        length: 0.135 * (1 - lt * 0.18),
+        width: 0.13 * (1 - lt * 0.18),
+        rows: lod === 0 ? 5 : 3,
+        cols: lod === 0 ? 4 : 2,
+        apexRoundness: 0.46,
+        baseWidthRatio: 0.48,
+        arch: 0.12,
+        droop: 0.24,
+        cup: 0.08,
+        vFold: 0.12,
+        ruffleAmp: 0.04,
+        colorBase: isBronzeTip ? heartLeafBronze : leafBase,
+        colorTip: isBronzeTip ? leafTip : mixVectors(leafTip, srgbHexToLinear('#6ab43e'), 0.25),
+        marginColor: isBronzeTip ? tuberBase : undefined,
+        windBase: 0.18,
+        windTip: 0.52,
+        seed: rn * 31 + hl * 9,
+      });
+    }
+
+    if (accentFactor > 0.35 && rn < 2) {
+      const flPt = sampleBezierPoint(runnerCurve, 0.58).position;
+      appendSculptedStarFlower(petals, foliage, {
+        center: [flPt[0], flPt[1] + 0.065, flPt[2]],
+        normal: normalizeVector([Math.cos(rAng) * 0.35, 0.94, Math.sin(rAng) * 0.35]),
+        radius: 0.045,
+        petalCount: 5,
+        petalColorBase: accentColor,
+        petalColorTip: srgbHexToLinear('#ebd8f4'),
+        centerColor: srgbHexToLinear('#f4e272'),
+        sepalColor: leafBase,
+        wind: 0.38,
+      });
     }
   }
 }
@@ -1390,105 +1418,122 @@ function appendArugulaPinnatifidLeaf(
   });
 }
 
-/** 4. Leafy Salad Herbs — salad-greens-trio | savoy-spinach | wild-arugula-watercress. */
-function buildLeafySaladHerbs(ctx: VegBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
+/** 4A. Spinach — savoy-spinach | flat-leaf-spinach | red-vein-spinach. */
+function buildSpinach(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, formFactor, detailCount } = recipe.parameters;
 
-  const isSpinachOnly = subType === 'savoy-spinach';
-  const isArugulaCress = subType === 'wild-arugula-watercress';
+  const isFlat = subType === 'flat-leaf-spinach';
+  const isRedVein = subType === 'red-vein-spinach';
 
   const spinachDark = mixVectors(primaryColor, srgbHexToLinear('#14481a'), 0.34);
   const spinachMid = mixVectors(primaryColor, srgbHexToLinear('#2d7c30'), 0.42);
-  const spinachStalk = srgbHexToLinear('#8ec064');
-  const arugulaBase = mixVectors(secondaryColor, srgbHexToLinear('#286624'), 0.32);
-  const arugulaTip = mixVectors(secondaryColor, srgbHexToLinear('#4a9436'), 0.35);
-  const cressDark = srgbHexToLinear('#1c6424');
-  const cressBright = srgbHexToLinear('#3c943c');
-  const cressStem = srgbHexToLinear('#6ea858');
-  const flowerCream = isSpinachOnly ? srgbHexToLinear('#f6f2dc') : accentColor;
+  const stalkColor = isRedVein ? accentColor : mixVectors(secondaryColor, srgbHexToLinear('#8ec064'), 0.55);
+  const midribColor = isRedVein ? accentColor : srgbHexToLinear('#8ec064');
 
-  // --- A. Savoy Spinach Rosette ---
-  if (!isArugulaCress) {
-    const rosettes: readonly [x: number, z: number, scale: number][] = isSpinachOnly
+  const rosettes: readonly [x: number, z: number, scale: number][] = isFlat
+    ? [
+        [0, 0, 1.06],
+        [width * 0.20, -0.07, 0.78],
+        [-width * 0.19, 0.08, 0.72],
+      ]
+    : isRedVein
       ? [
-          [-width * 0.12, 0.04, 1.08],
-          [width * 0.22, -0.08, 0.78],
+          [-width * 0.06, 0.02, 1.04],
+          [width * 0.18, -0.06, 0.76],
         ]
-      : [[-width * 0.25, 0.12, 0.96]];
+      : [[0, 0, 1.12]];
 
-    for (let r = 0; r < rosettes.length; r++) {
-      const [rx, rz, rScale] = rosettes[r]!;
-      const crownH = 0.065 * rScale;
-      appendSeamlessLatheSolid(surface, {
-        center: [rx, crownH * 0.5, rz],
-        axis: [0, 1, 0],
-        height: crownH,
-        rings: lod === 2 ? 4 : 6,
-        sides: lod === 2 ? 6 : 10,
-        radiusFn: (t) => (0.046 + Math.sin(t * Math.PI) * 0.016 - t * 0.022) * rScale,
-        colorFn: (t) => mixVectors(srgbHexToLinear('#c8d8a8'), spinachStalk, t),
+  for (let r = 0; r < rosettes.length; r++) {
+    const [rx, rz, rScale] = rosettes[r]!;
+    const crownH = 0.065 * rScale;
+    appendSeamlessLatheSolid(surface, {
+      center: [rx, crownH * 0.5, rz],
+      axis: [0, 1, 0],
+      height: crownH,
+      rings: lod === 2 ? 4 : 6,
+      sides: lod === 2 ? 6 : 10,
+      radiusFn: (t) => (0.046 + Math.sin(t * Math.PI) * 0.016 - t * 0.022) * rScale,
+      colorFn: (t) => mixVectors(srgbHexToLinear('#c8d8a8'), stalkColor, t),
+    });
+
+    const baseLeaves = isFlat ? Math.max(16, detailCount * 1.45) : isRedVein ? Math.max(18, detailCount * 1.55) : Math.max(22, detailCount * 1.85);
+    const leafCount = Math.max(
+      9,
+      Math.round(baseLeaves * (lod === 0 ? 1 : lod === 1 ? 0.72 : 0.48)),
+    );
+    for (let i = 0; i < leafCount; i++) {
+      const tier = i / Math.max(1, leafCount - 1);
+      const ang = i * GOLDEN_ANGLE + r * 1.7 + (rand() - 0.5) * 0.18;
+      const elev = lerp(isFlat ? 0.24 : 0.16, isFlat ? 0.94 : 0.86, Math.pow(tier, 0.82));
+      const petLen = lerp(isRedVein ? 0.12 : 0.10, 0.036, tier) * rScale;
+      const dir = normalizeVector([Math.cos(ang) * (1 - elev * 0.45), elev, Math.sin(ang) * (1 - elev * 0.45)]);
+      const petStart: Vector3Tuple = [rx, 0.022 * rScale, rz];
+      const petEnd = addVectors(petStart, scaleVector(dir, petLen));
+
+      appendClosedPole(soil, {
+        start: petStart,
+        end: petEnd,
+        radiusStart: 0.0072 * rScale,
+        radiusEnd: 0.0046 * rScale,
+        sides: 5,
+        segments: 1,
+        colorStart: isRedVein ? mixVectors(accentColor, srgbHexToLinear('#5c121e'), 0.25) : srgbHexToLinear('#b8d68a'),
+        colorEnd: stalkColor,
+        capStart: true,
+        capEnd: true,
       });
 
-      const leafCount = Math.max(
-        11,
-        Math.round((isSpinachOnly ? Math.max(20, detailCount * 1.7) : 17) * (lod === 0 ? 1 : lod === 1 ? 0.72 : 0.5)),
-      );
-      for (let i = 0; i < leafCount; i++) {
-        const tier = i / Math.max(1, leafCount - 1);
-        const ang = i * GOLDEN_ANGLE + r * 1.7 + (rand() - 0.5) * 0.18;
-        const elev = lerp(0.16, 0.88, Math.pow(tier, 0.82));
-        const petLen = lerp(0.10, 0.035, tier) * rScale;
-        const dir = normalizeVector([Math.cos(ang) * (1 - elev * 0.45), elev, Math.sin(ang) * (1 - elev * 0.45)]);
-        const petStart: Vector3Tuple = [rx, 0.022 * rScale, rz];
-        const petEnd = addVectors(petStart, scaleVector(dir, petLen));
-
-        appendClosedPole(soil, {
-          start: petStart,
-          end: petEnd,
-          radiusStart: 0.0072 * rScale,
-          radiusEnd: 0.0048 * rScale,
-          sides: 5,
-          segments: 1,
-          colorStart: srgbHexToLinear('#b8d68a'),
-          colorEnd: spinachStalk,
-          capStart: true,
-          capEnd: true,
-        });
-
-        const leafLen = lerp(0.22, 0.095, tier) * rScale * (0.85 + formFactor * 0.25);
-        appendRoundedGardenLeaf(foliage, {
-          origin: petEnd,
-          direction: normalizeVector([Math.cos(ang), elev * 0.58 - 0.10, Math.sin(ang)]),
-          length: leafLen,
-          width: leafLen * 0.78,
-          rows: lod === 0 ? 7 : lod === 1 ? 5 : 3,
-          cols: lod === 0 ? 6 : lod === 1 ? 4 : 2,
-          apexRoundness: 0.90,
-          baseWidthRatio: 0.36,
-          arch: 0.14,
-          droop: lerp(0.22, 0.06, tier),
-          cup: 0.24,
-          vFold: 0.12,
-          ruffleAmp: 0.17,
-          ruffleFreq: 6.5,
-          colorBase: spinachDark,
-          colorTip: spinachMid,
-          midribColor: spinachStalk,
-          windBase: 0.08,
-          windTip: 0.42,
-          seed: r * 53 + i * 13,
-        });
-      }
+      const leafLen = lerp(isFlat ? 0.24 : 0.22, 0.095, tier) * rScale * (0.85 + formFactor * 0.25);
+      appendRoundedGardenLeaf(foliage, {
+        origin: petEnd,
+        direction: normalizeVector([Math.cos(ang), elev * 0.58 - 0.08, Math.sin(ang)]),
+        length: leafLen,
+        width: leafLen * (isFlat ? 0.66 : isRedVein ? 0.72 : 0.82),
+        rows: lod === 0 ? 7 : lod === 1 ? 5 : 3,
+        cols: lod === 0 ? 6 : lod === 1 ? 4 : 2,
+        apexRoundness: isFlat ? 0.62 : 0.90,
+        baseWidthRatio: 0.36,
+        arch: isFlat ? 0.18 : 0.14,
+        droop: lerp(isFlat ? 0.16 : 0.22, 0.06, tier),
+        cup: isFlat ? 0.08 : isRedVein ? 0.14 : 0.26,
+        vFold: isRedVein ? 0.18 : 0.12,
+        ruffleAmp: isFlat ? 0.04 : isRedVein ? 0.09 : 0.18,
+        ruffleFreq: isFlat ? 3.5 : 6.5,
+        colorBase: spinachDark,
+        colorTip: spinachMid,
+        midribColor,
+        windBase: 0.08,
+        windTip: 0.42,
+        seed: r * 53 + i * 13,
+      });
     }
   }
+}
 
-  // --- B. Wild Arugula Rosette + 4-Petal Crucifer Flower Stalks ---
-  if (!isSpinachOnly) {
-    const ax = isArugulaCress ? -width * 0.22 : 0.04;
-    const az = isArugulaCress ? 0.02 : -width * 0.20;
-    const aScale = isArugulaCress ? 1.05 : 0.92;
-    const aCrownH = 0.055 * aScale;
+/** 4B. Arugula — wild-rocket-arugula | cultivated-broad-arugula | flowering-arugula. */
+function buildArugula(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
+
+  const isBroad = subType === 'cultivated-broad-arugula';
+  const isFlowering = subType === 'flowering-arugula';
+
+  const arugulaBase = mixVectors(primaryColor, srgbHexToLinear('#286624'), 0.32);
+  const arugulaTip = mixVectors(primaryColor, srgbHexToLinear('#4a9436'), 0.35);
+  const midribCol = mixVectors(secondaryColor, srgbHexToLinear('#98c468'), 0.45);
+  const flowerCream = accentColor;
+
+  const rosettes: readonly [x: number, z: number, scale: number][] = isBroad
+    ? [
+        [0, 0, 1.08],
+        [width * 0.16, -0.05, 0.80],
+      ]
+    : [[0, 0, 1.12]];
+
+  for (let r = 0; r < rosettes.length; r++) {
+    const [ax, az, aScale] = rosettes[r]!;
+    const aCrownH = 0.058 * aScale;
 
     appendSeamlessLatheSolid(surface, {
       center: [ax, aCrownH * 0.5, az],
@@ -1496,171 +1541,208 @@ function buildLeafySaladHerbs(ctx: VegBuildContext): void {
       height: aCrownH,
       rings: lod === 2 ? 4 : 6,
       sides: lod === 2 ? 6 : 8,
-      radiusFn: (t) => (0.036 + Math.sin(t * Math.PI) * 0.012 - t * 0.016) * aScale,
+      radiusFn: (t) => (0.038 + Math.sin(t * Math.PI) * 0.012 - t * 0.016) * aScale,
       colorFn: (t) => mixVectors(srgbHexToLinear('#b8cc92'), arugulaBase, t),
     });
 
-    const aLeaves = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+    const baseCount = isBroad ? Math.max(12, detailCount * 1.1) : Math.max(15, detailCount * 1.35);
+    const aLeaves = Math.max(6, Math.round(baseCount * (lod === 0 ? 1 : lod === 1 ? 0.68 : 0.46)));
     for (let i = 0; i < aLeaves; i++) {
       const tier = i / Math.max(1, aLeaves - 1);
-      const ang = i * GOLDEN_ANGLE + 0.5;
-      const elev = lerp(0.20, 0.78, tier);
+      const ang = i * GOLDEN_ANGLE + r * 1.9 + 0.5;
+      const elev = lerp(0.18, isBroad ? 0.72 : 0.82, tier);
       const leafDir = normalizeVector([Math.cos(ang), elev, Math.sin(ang)]);
-      appendArugulaPinnatifidLeaf(
-        foliage,
-        soil,
-        [ax, 0.025, az],
-        leafDir,
-        lerp(0.28, 0.16, tier) * aScale * (0.85 + formFactor * 0.22),
-        arugulaBase,
-        arugulaTip,
-        srgbHexToLinear('#98c468'),
-        lod,
-        i * 19 + 7,
-      );
-    }
+      const len = lerp(isBroad ? 0.29 : 0.32, 0.16, tier) * aScale * (0.85 + formFactor * 0.22);
 
-    if (accentFactor > 0.25) {
-      const stalkCount = lod === 2 ? 1 : 3;
-      for (let st = 0; st < stalkCount; st++) {
-        const sa = st * 2.1 + 0.4;
-        const stH = height * (0.68 + st * 0.09) * aScale;
-        const stalkCurve = makeBezier(
-          [ax, 0.03, az],
-          [ax + Math.cos(sa) * 0.05, stH * 0.42, az + Math.sin(sa) * 0.05],
-          [ax + Math.cos(sa) * 0.09, stH * 0.76, az + Math.sin(sa) * 0.09],
-          [ax + Math.cos(sa) * 0.12, stH, az + Math.sin(sa) * 0.12],
-        );
-        appendCappedBezierTube(soil, {
-          curve: stalkCurve,
-          radiusStart: 0.0046,
-          radiusEnd: 0.0020,
-          segments: lod === 0 ? 8 : 5,
-          sides: 5,
-          colorStart: arugulaBase,
-          colorEnd: arugulaTip,
-          capStart: true,
-          capEnd: true,
-          windStart: 0.06,
-          windEnd: 0.65,
+      if (isBroad && i % 2 === 0) {
+        appendRoundedGardenLeaf(foliage, {
+          origin: [ax, 0.025, az],
+          direction: leafDir,
+          length: len * 0.92,
+          width: len * 0.48,
+          rows: lod === 0 ? 6 : lod === 1 ? 4 : 3,
+          cols: lod === 0 ? 4 : 2,
+          apexRoundness: 0.76,
+          baseWidthRatio: 0.24,
+          arch: 0.14,
+          droop: lerp(0.24, 0.08, tier),
+          cup: 0.14,
+          ruffleAmp: 0.10,
+          ruffleFreq: 5.0,
+          colorBase: arugulaBase,
+          colorTip: arugulaTip,
+          midribColor: midribCol,
+          windBase: 0.10,
+          windTip: 0.48,
+          seed: r * 41 + i * 19,
         });
-
-        const flCount = lod === 2 ? 2 : 4;
-        for (let fl = 0; fl < flCount; fl++) {
-          const ft = 0.70 + (fl / Math.max(1, flCount - 1)) * 0.28;
-          const pt = sampleBezierPoint(stalkCurve, ft).position;
-          const fa = sa + fl * 1.7;
-          appendSculptedStarFlower(petals, foliage, {
-            center: [pt[0] + Math.cos(fa) * 0.020, pt[1] + 0.014, pt[2] + Math.sin(fa) * 0.020],
-            normal: normalizeVector([Math.cos(fa) * 0.45, 0.88, Math.sin(fa) * 0.45]),
-            radius: 0.027,
-            petalCount: 4,
-            petalColorBase: srgbHexToLinear('#6d4c32'),
-            petalColorTip: flowerCream,
-            centerColor: srgbHexToLinear('#e8d248'),
-            sepalColor: arugulaBase,
-            wind: 0.62,
-          });
-        }
+      } else {
+        appendArugulaPinnatifidLeaf(
+          foliage,
+          soil,
+          [ax, 0.025, az],
+          leafDir,
+          len,
+          arugulaBase,
+          arugulaTip,
+          midribCol,
+          lod,
+          r * 41 + i * 19 + 7,
+        );
       }
     }
   }
 
-  // --- C. Watercress Mound (broad creeping grounded stolon mat, eliminating narrow bouquet V-cone) ---
-  if (!isSpinachOnly) {
-    const wx = width * 0.24;
-    const wz = isArugulaCress ? 0.04 : 0.12;
-    const wScale = isArugulaCress ? 1.05 : 0.94;
-    const stemCount = lod === 0 ? 13 : lod === 1 ? 8 : 5;
-
-    for (let s = 0; s < stemCount; s++) {
-      const ang = s * GOLDEN_ANGLE + 0.8;
-      // Distribute stem origins across a grounded creeping mat instead of a single pinpoint!
-      const baseR = (0.045 + Math.sqrt((s + 0.3) / stemCount) * 0.13) * wScale;
-      const startX = wx + Math.cos(ang) * baseR;
-      const startZ = wz + Math.sin(ang) * baseR;
-      const reach = (0.12 + rand() * 0.10) * wScale;
-      const stemH = (0.14 + rand() * 0.12) * wScale;
-      const stemCurve = makeBezier(
-        [startX, 0.008, startZ],
-        [startX + Math.cos(ang) * reach * 0.44, stemH * 0.36, startZ + Math.sin(ang) * reach * 0.44],
-        [startX + Math.cos(ang) * reach * 0.82, stemH * 0.86, startZ + Math.sin(ang) * reach * 0.82],
-        [startX + Math.cos(ang) * reach, stemH, startZ + Math.sin(ang) * reach],
+  if (isFlowering || accentFactor > 0.22) {
+    const stalkCount = isFlowering
+      ? (lod === 0 ? 6 : lod === 1 ? 4 : 2)
+      : (lod === 2 ? 1 : 3);
+    for (let st = 0; st < stalkCount; st++) {
+      const sa = st * GOLDEN_ANGLE + 0.4;
+      const stH = height * (isFlowering ? 0.82 + (st % 3) * 0.10 : 0.68 + st * 0.08);
+      const reach = width * (isFlowering ? 0.26 : 0.18);
+      const stalkCurve = makeBezier(
+        [0, 0.03, 0],
+        [Math.cos(sa) * reach * 0.36, stH * 0.42, Math.sin(sa) * reach * 0.36],
+        [Math.cos(sa) * reach * 0.72, stH * 0.76, Math.sin(sa) * reach * 0.72],
+        [Math.cos(sa) * reach, stH, Math.sin(sa) * reach],
       );
-
-      appendCappedBezierTube(s % 2 === 0 ? surface : soil, {
-        curve: stemCurve,
-        radiusStart: 0.0052,
-        radiusEnd: 0.0028,
-        segments: lod === 0 ? 7 : 4,
+      appendCappedBezierTube(soil, {
+        curve: stalkCurve,
+        radiusStart: 0.0048,
+        radiusEnd: 0.0020,
+        segments: lod === 0 ? 8 : 5,
         sides: 5,
-        colorStart: cressDark,
-        colorEnd: cressStem,
+        colorStart: arugulaBase,
+        colorEnd: arugulaTip,
         capStart: true,
         capEnd: true,
-        windStart: 0.04,
-        windEnd: 0.42,
+        windStart: 0.06,
+        windEnd: 0.65,
       });
 
-      const nodePairs = lod === 0 ? 4 : lod === 1 ? 3 : 2;
-      for (let np = 1; np <= nodePairs; np++) {
-        const nt = 0.14 + (np / (nodePairs + 0.3)) * 0.80;
-        const pt = sampleBezierPoint(stemCurve, nt).position;
-        for (const side of [-1, 1] as const) {
-          const la = ang + side * 1.15;
-          appendRoundedGardenLeaf(foliage, {
-            origin: pt,
-            direction: normalizeVector([Math.cos(la), 0.22, Math.sin(la)]),
-            length: 0.058 * wScale,
-            width: 0.056 * wScale,
-            rows: lod === 0 ? 4 : 3,
-            cols: 2,
-            apexRoundness: 0.96,
-            baseWidthRatio: 0.42,
-            arch: 0.08,
-            droop: 0.14,
-            cup: 0.12,
-            ruffleAmp: 0.03,
-            colorBase: cressDark,
-            colorTip: cressBright,
-            windBase: 0.16,
-            windTip: 0.48,
-            seed: s * 31 + np * 7 + side,
-          });
-        }
-      }
-
-      const tipPt = sampleBezierPoint(stemCurve, 0.98).position;
-      appendRoundedGardenLeaf(foliage, {
-        origin: tipPt,
-        direction: normalizeVector([Math.cos(ang), 0.32, Math.sin(ang)]),
-        length: 0.066 * wScale,
-        width: 0.064 * wScale,
-        rows: 3,
-        cols: 2,
-        apexRoundness: 0.96,
-        baseWidthRatio: 0.44,
-        cup: 0.14,
-        colorBase: cressDark,
-        colorTip: cressBright,
-        windBase: 0.35,
-        windTip: 0.56,
-        seed: s * 17,
-      });
-
-      if (accentFactor > 0.35 && s < 4) {
+      const flCount = isFlowering ? (lod === 0 ? 5 : lod === 1 ? 4 : 2) : (lod === 2 ? 2 : 3);
+      for (let fl = 0; fl < flCount; fl++) {
+        const ft = 0.64 + (fl / Math.max(1, flCount - 1)) * 0.34;
+        const pt = sampleBezierPoint(stalkCurve, ft).position;
+        const fa = sa + fl * 1.7;
         appendSculptedStarFlower(petals, foliage, {
-          center: [tipPt[0], tipPt[1] + 0.022, tipPt[2]],
-          normal: [0, 1, 0],
-          radius: 0.018,
+          center: [pt[0] + Math.cos(fa) * 0.022, pt[1] + 0.015, pt[2] + Math.sin(fa) * 0.022],
+          normal: normalizeVector([Math.cos(fa) * 0.45, 0.88, Math.sin(fa) * 0.45]),
+          radius: isFlowering ? 0.030 : 0.026,
           petalCount: 4,
-          petalColorBase: srgbHexToLinear('#f4f6ee'),
-          petalColorTip: srgbHexToLinear('#ffffff'),
-          centerColor: srgbHexToLinear('#e8d842'),
-          sepalColor: cressDark,
-          wind: 0.45,
+          petalColorBase: srgbHexToLinear('#6d4c32'),
+          petalColorTip: flowerCream,
+          centerColor: srgbHexToLinear('#e8d248'),
+          sepalColor: arugulaBase,
+          wind: 0.62,
         });
       }
+    }
+  }
+}
+
+/** 4C. Watercress — stream-watercress | upland-cress | flowering-watercress. */
+function buildWatercress(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
+
+  const isUpland = subType === 'upland-cress';
+  const isFlowering = subType === 'flowering-watercress';
+
+  const cressDark = mixVectors(primaryColor, srgbHexToLinear('#1c6424'), 0.36);
+  const cressBright = mixVectors(primaryColor, srgbHexToLinear('#3c943c'), 0.38);
+  const cressStem = mixVectors(secondaryColor, srgbHexToLinear('#6ea858'), 0.44);
+
+  const baseStems = isUpland ? Math.max(12, detailCount * 1.1) : Math.max(16, detailCount * 1.45);
+  const stemCount = Math.max(6, Math.round(baseStems * (lod === 0 ? 1 : lod === 1 ? 0.68 : 0.46)));
+
+  for (let s = 0; s < stemCount; s++) {
+    const ang = s * GOLDEN_ANGLE + 0.8;
+    const baseR = (0.04 + Math.sqrt((s + 0.3) / stemCount) * (isUpland ? width * 0.22 : width * 0.34));
+    const startX = Math.cos(ang) * baseR;
+    const startZ = Math.sin(ang) * baseR;
+    const reach = (isUpland ? 0.09 + rand() * 0.07 : 0.14 + rand() * 0.12) * (0.85 + formFactor * 0.25);
+    const stemH = height * (isUpland ? 0.68 + rand() * 0.28 : isFlowering ? 0.72 + rand() * 0.34 : 0.48 + rand() * 0.30);
+    const stemCurve = makeBezier(
+      [startX, 0.008, startZ],
+      [startX + Math.cos(ang) * reach * 0.44, stemH * 0.36, startZ + Math.sin(ang) * reach * 0.44],
+      [startX + Math.cos(ang) * reach * 0.82, stemH * 0.84, startZ + Math.sin(ang) * reach * 0.82],
+      [startX + Math.cos(ang) * reach, stemH, startZ + Math.sin(ang) * reach],
+    );
+
+    appendCappedBezierTube(s % 2 === 0 ? surface : soil, {
+      curve: stemCurve,
+      radiusStart: 0.0054,
+      radiusEnd: 0.0028,
+      segments: lod === 0 ? 7 : 4,
+      sides: 5,
+      colorStart: cressDark,
+      colorEnd: cressStem,
+      capStart: true,
+      capEnd: true,
+      windStart: 0.04,
+      windEnd: 0.42,
+    });
+
+    const nodePairs = isUpland ? (lod === 0 ? 5 : lod === 1 ? 3 : 2) : (lod === 0 ? 4 : lod === 1 ? 3 : 2);
+    for (let np = 1; np <= nodePairs; np++) {
+      const nt = 0.14 + (np / (nodePairs + 0.3)) * 0.80;
+      const pt = sampleBezierPoint(stemCurve, nt).position;
+      for (const side of [-1, 1] as const) {
+        const la = ang + side * 1.15;
+        appendRoundedGardenLeaf(foliage, {
+          origin: pt,
+          direction: normalizeVector([Math.cos(la), 0.22, Math.sin(la)]),
+          length: isUpland ? 0.068 : 0.060,
+          width: isUpland ? 0.056 : 0.058,
+          rows: lod === 0 ? 4 : 3,
+          cols: 2,
+          apexRoundness: isUpland ? 0.78 : 0.96,
+          baseWidthRatio: 0.42,
+          arch: 0.08,
+          droop: 0.14,
+          cup: 0.12,
+          ruffleAmp: isUpland ? 0.07 : 0.03,
+          colorBase: cressDark,
+          colorTip: cressBright,
+          windBase: 0.16,
+          windTip: 0.48,
+          seed: s * 31 + np * 7 + side,
+        });
+      }
+    }
+
+    const tipPt = sampleBezierPoint(stemCurve, 0.98).position;
+    appendRoundedGardenLeaf(foliage, {
+      origin: tipPt,
+      direction: normalizeVector([Math.cos(ang), 0.32, Math.sin(ang)]),
+      length: isUpland ? 0.074 : 0.068,
+      width: isUpland ? 0.062 : 0.066,
+      rows: 3,
+      cols: 2,
+      apexRoundness: 0.96,
+      baseWidthRatio: 0.44,
+      cup: 0.14,
+      colorBase: cressDark,
+      colorTip: cressBright,
+      windBase: 0.35,
+      windTip: 0.56,
+      seed: s * 17,
+    });
+
+    if ((isFlowering && s < Math.max(5, Math.round(stemCount * 0.65))) || (accentFactor > 0.32 && s < 4)) {
+      appendSculptedStarFlower(petals, foliage, {
+        center: [tipPt[0], tipPt[1] + 0.022, tipPt[2]],
+        normal: [0, 1, 0],
+        radius: isFlowering ? 0.022 : 0.018,
+        petalCount: 4,
+        petalColorBase: srgbHexToLinear('#f4f6ee'),
+        petalColorTip: accentColor,
+        centerColor: srgbHexToLinear('#e8d842'),
+        sepalColor: cressDark,
+        wind: 0.45,
+      });
     }
   }
 }
@@ -1754,216 +1836,227 @@ function appendAlliumFlowerGlobe(
   }
 }
 
-/** 5. Leek & Scallion — allium-greens-duo | giant-garden-leek | bunching-scallions. */
-function buildLeekScallion(ctx: VegBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
+/** 5A. Leek — giant-garden-leek | blue-solaise-leek | king-richard-leek. */
+function buildLeek(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor } = ctx;
+  const { width, height, formFactor } = recipe.parameters;
 
-  const isLeekOnly = subType === 'giant-garden-leek';
-  const isScallionOnly = subType === 'bunching-scallions';
+  const isBlueSolaise = subType === 'blue-solaise-leek';
+  const isKingRichard = subType === 'king-richard-leek';
 
   const pearlWhite = primaryColor;
   const paleCeladon = mixVectors(pearlWhite, secondaryColor, 0.36);
-  const leekBlueGreen = mixVectors(secondaryColor, srgbHexToLinear('#27644e'), 0.52);
-  const leekTipGlaucous = mixVectors(leekBlueGreen, srgbHexToLinear('#4c8a6c'), 0.38);
-  // Keep hollow scallion tubes deep crisp emerald right from the sheath neck!
-  const scallionBaseGreen = mixVectors(secondaryColor, srgbHexToLinear('#267624'), 0.55);
+  const leekBlueGreen = isBlueSolaise
+    ? mixVectors(secondaryColor, srgbHexToLinear('#2c4e5c'), 0.56)
+    : mixVectors(secondaryColor, srgbHexToLinear('#27644e'), 0.48);
+  const leekTipGlaucous = isBlueSolaise
+    ? mixVectors(leekBlueGreen, srgbHexToLinear('#5c4a72'), 0.34)
+    : mixVectors(leekBlueGreen, srgbHexToLinear('#4c8a6c'), 0.38);
+  const rootCream = srgbHexToLinear('#d9ceb2');
+
+  const leekSpecs: readonly [x: number, z: number, scale: number, yaw: number, tilt: number][] = isKingRichard
+    ? [
+        [-width * 0.16, 0.03, 1.12, 0.18, -0.05],
+        [0.02, -0.05, 1.24, -0.32, 0.04],
+        [width * 0.18, 0.05, 1.02, 0.60, 0.07],
+      ]
+    : isBlueSolaise
+      ? [
+          [-width * 0.14, 0.04, 0.96, 0.28, -0.06],
+          [width * 0.14, -0.04, 0.92, -0.45, 0.06],
+        ]
+      : [
+          [-width * 0.18, 0.04, 1.05, 0.22, -0.06],
+          [0.02, -0.06, 1.14, -0.35, 0.04],
+          [width * 0.20, 0.06, 0.94, 0.65, 0.08],
+        ];
+
+  for (let l = 0; l < leekSpecs.length; l++) {
+    const [lx, lz, lScale, yaw, tilt] = leekSpecs[l]!;
+    const shankH = height * (isKingRichard ? 0.52 : isBlueSolaise ? 0.36 : 0.42) * lScale;
+    const shankR = (isBlueSolaise ? 0.052 : isKingRichard ? 0.038 : 0.045) * lScale * (0.85 + formFactor * 0.25);
+
+    const rootTufts = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+    for (let rt = 0; rt < rootTufts; rt++) {
+      const ra = (rt / rootTufts) * TAU + l;
+      const rStart: Vector3Tuple = [lx + Math.cos(ra) * shankR * 0.65, 0.028, lz + Math.sin(ra) * shankR * 0.65];
+      const rEnd: Vector3Tuple = [lx + Math.cos(ra) * shankR * 1.45, 0.0, lz + Math.sin(ra) * shankR * 1.45];
+      appendClosedPole(soil, {
+        start: rStart,
+        end: rEnd,
+        radiusStart: 0.0028,
+        radiusEnd: 0.0012,
+        sides: 4,
+        segments: 1,
+        colorStart: rootCream,
+        colorEnd: srgbHexToLinear('#b8aa8c'),
+      });
+    }
+
+    const topX = lx + Math.sin(yaw) * tilt * shankH;
+    const topZ = lz + Math.cos(yaw) * tilt * shankH;
+    const shankCurve = makeBezier(
+      [lx, 0.015, lz],
+      [lerp(lx, topX, 0.35), shankH * 0.36, lerp(lz, topZ, 0.35)],
+      [lerp(lx, topX, 0.72), shankH * 0.72, lerp(lz, topZ, 0.72)],
+      [topX, shankH, topZ],
+    );
+    appendCappedBezierTube(surface, {
+      curve: shankCurve,
+      radiusStart: shankR * 1.12,
+      radiusEnd: shankR * 0.92,
+      segments: lod === 0 ? 10 : 6,
+      sides: lod === 0 ? 12 : 8,
+      colorStart: pearlWhite,
+      colorEnd: paleCeladon,
+      capStart: true,
+      capEnd: true,
+      radiusProfile: (u) => (u < 0.16 ? lerp(1.14, 1.0, u / 0.16) : 1.0),
+    });
+
+    const fanRight: Vector3Tuple = [Math.cos(yaw), 0, Math.sin(yaw)];
+    const pairs = isBlueSolaise ? (lod === 0 ? 6 : lod === 1 ? 4 : 3) : (lod === 0 ? 5 : lod === 1 ? 4 : 3);
+    for (let p = 0; p < pairs; p++) {
+      const tier = p / Math.max(1, pairs - 1);
+      const attachT = lerp(0.58, 0.98, tier);
+      const origin = sampleBezierPoint(shankCurve, attachT).position;
+      const strapLen = height * lerp(isKingRichard ? 0.52 : 0.58, 0.44, tier) * lScale * (0.88 + formFactor * 0.22);
+      const strapW = shankR * lerp(isBlueSolaise ? 2.15 : 1.92, 1.32, tier);
+      const spread = lerp(isBlueSolaise ? 0.96 : 0.84, 0.28, tier);
+      for (const side of [-1, 1] as const) {
+        appendVFoldedLeekStrap(
+          foliage,
+          [origin[0] + fanRight[0] * side * shankR * 0.24, origin[1], origin[2] + fanRight[2] * side * shankR * 0.24],
+          fanRight,
+          side,
+          strapLen,
+          strapW,
+          spread,
+          paleCeladon,
+          leekBlueGreen,
+          leekTipGlaucous,
+          lod,
+        );
+      }
+    }
+  }
+}
+
+/** 5B. Scallion & Chives — bunching-scallions | flowering-chives | red-bearded-scallion. */
+function buildScallion(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, irregularity, accentFactor, detailCount } = recipe.parameters;
+
+  const isFloweringChives = subType === 'flowering-chives';
+  const isRedBearded = subType === 'red-bearded-scallion';
+
+  const pearlWhite = isRedBearded ? mixVectors(primaryColor, accentColor, 0.52) : primaryColor;
+  const paleCeladon = mixVectors(pearlWhite, secondaryColor, 0.36);
+  const scallionBaseGreen = mixVectors(secondaryColor, srgbHexToLinear('#267624'), 0.52);
   const scallionTip = mixVectors(scallionBaseGreen, srgbHexToLinear('#489c36'), 0.36);
   const rootCream = srgbHexToLinear('#d9ceb2');
   const chiveDeep = mixVectors(accentColor, srgbHexToLinear('#6d3288'), 0.42);
   const chiveLight = mixVectors(accentColor, srgbHexToLinear('#e8c4f6'), 0.38);
 
-  // --- PART A: Giant Garden Leeks ---
-  if (!isScallionOnly) {
-    const leekSpecs: readonly [x: number, z: number, scale: number, yaw: number, tilt: number][] = isLeekOnly
-      ? [
-          [-width * 0.18, 0.04, 1.05, 0.22, -0.06],
-          [0.02, -0.06, 1.14, -0.35, 0.04],
-          [width * 0.20, 0.06, 0.94, 0.65, 0.08],
-        ]
-      : [
-          [-width * 0.24, 0.04, 1.06, 0.18, -0.05],
-          [-width * 0.10, -0.09, 0.90, -0.52, 0.06],
-        ];
+  const clumpSpread = width * (isFloweringChives ? 0.28 : 0.25);
+  const baseStalks = isFloweringChives ? Math.max(26, detailCount * 2.2) : isRedBearded ? Math.max(16, detailCount * 1.45) : Math.max(22, detailCount * 1.9);
+  const stalkCount = Math.max(10, Math.round(baseStalks * (lod === 0 ? 1 : lod === 1 ? 0.72 : 0.48)));
+  const tubeSides = lod === 0 ? 8 : 6;
 
-    for (let l = 0; l < leekSpecs.length; l++) {
-      const [lx, lz, lScale, yaw, tilt] = leekSpecs[l]!;
-      const shankH = height * 0.42 * lScale;
-      const shankR = 0.045 * lScale * (0.85 + formFactor * 0.25);
+  for (let i = 0; i < stalkCount; i++) {
+    const a = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.25;
+    const r = Math.sqrt((i + 0.5) / stalkCount) * clumpSpread;
+    const bx = Math.cos(a) * r;
+    const bz = Math.sin(a) * r;
+    const bulbH = (isRedBearded ? 0.145 : isFloweringChives ? 0.085 : 0.115) + rand() * 0.04;
+    const bulbR = (isRedBearded ? 0.0155 : isFloweringChives ? 0.0085 : 0.012) + rand() * 0.004;
 
-      const rootTufts = lod === 0 ? 12 : lod === 1 ? 8 : 5;
-      for (let rt = 0; rt < rootTufts; rt++) {
-        const ra = (rt / rootTufts) * TAU + l;
-        const rStart: Vector3Tuple = [lx + Math.cos(ra) * shankR * 0.65, 0.028, lz + Math.sin(ra) * shankR * 0.65];
-        const rEnd: Vector3Tuple = [lx + Math.cos(ra) * shankR * 1.45, 0.0, lz + Math.sin(ra) * shankR * 1.45];
-        appendClosedPole(soil, {
-          start: rStart,
-          end: rEnd,
-          radiusStart: 0.0028,
-          radiusEnd: 0.0012,
-          sides: 4,
-          segments: 1,
-          colorStart: rootCream,
-          colorEnd: srgbHexToLinear('#b8aa8c'),
-        });
-      }
+    appendClosedPole(soil, {
+      start: [bx, 0, bz],
+      end: [bx, 0.022, bz],
+      radiusStart: bulbR * 0.75,
+      radiusEnd: bulbR * 0.5,
+      sides: 5,
+      segments: 1,
+      colorStart: rootCream,
+      colorEnd: pearlWhite,
+    });
 
-      const topX = lx + Math.sin(yaw) * tilt * shankH;
-      const topZ = lz + Math.cos(yaw) * tilt * shankH;
-      const shankCurve = makeBezier(
-        [lx, 0.015, lz],
-        [lerp(lx, topX, 0.35), shankH * 0.36, lerp(lz, topZ, 0.35)],
-        [lerp(lx, topX, 0.72), shankH * 0.72, lerp(lz, topZ, 0.72)],
-        [topX, shankH, topZ],
+    const sheathTop: Vector3Tuple = [bx + Math.cos(a) * 0.018, bulbH, bz + Math.sin(a) * 0.018];
+    appendSeamlessLatheSolid(surface, {
+      center: [bx + Math.cos(a) * 0.008, 0.012 + bulbH * 0.5, bz + Math.sin(a) * 0.008],
+      axis: normalizeVector([Math.cos(a) * 0.12, 1, Math.sin(a) * 0.12]),
+      height: bulbH,
+      rings: lod === 2 ? 4 : 6,
+      sides: tubeSides,
+      radiusFn: (t) => bulbR * (0.72 + Math.exp(-Math.pow((t - 0.26) / 0.22, 2)) * 0.52),
+      colorFn: (t) =>
+        t < 0.72 ? mixVectors(pearlWhite, paleCeladon, t / 0.72) : mixVectors(paleCeladon, scallionBaseGreen, (t - 0.72) / 0.28),
+    });
+
+    const leavesPerBulb = lod === 2 ? 1 : 2;
+    for (let lf = 0; lf < leavesPerBulb; lf++) {
+      const la = a + (lf === 0 ? 0.12 : -0.45) + (rand() - 0.5) * 0.3;
+      const leafH = height * (0.58 + rand() * 0.32) * (lf === 0 ? 1.0 : 0.82);
+      const lean = (0.06 + (r / Math.max(0.05, clumpSpread)) * 0.18 + irregularity * 0.08) * (lf === 0 ? 1 : 1.35);
+      const tubeCurve = makeBezier(
+        [sheathTop[0], sheathTop[1] * 0.92, sheathTop[2]],
+        [bx + Math.cos(la) * lean * 0.35, bulbH + leafH * 0.38, bz + Math.sin(la) * lean * 0.35],
+        [bx + Math.cos(la) * lean * 0.85, bulbH + leafH * 0.74, bz + Math.sin(la) * lean * 0.85],
+        [bx + Math.cos(la) * lean * 1.32, bulbH + leafH * (0.94 - lean * 0.25), bz + Math.sin(la) * lean * 1.32],
       );
-      appendCappedBezierTube(surface, {
-        curve: shankCurve,
-        radiusStart: shankR * 1.12,
-        radiusEnd: shankR * 0.92,
+      appendCappedBezierTube(foliage, {
+        curve: tubeCurve,
+        radiusStart: bulbR * 0.65,
+        radiusEnd: 0.0020,
         segments: lod === 0 ? 10 : 6,
-        sides: lod === 0 ? 12 : 8,
-        colorStart: pearlWhite,
-        colorEnd: paleCeladon,
-        capStart: true,
+        sides: tubeSides,
+        colorStart: scallionBaseGreen,
+        colorEnd: scallionTip,
+        capStart: false,
         capEnd: true,
-        radiusProfile: (u) => (u < 0.16 ? lerp(1.14, 1.0, u / 0.16) : 1.0),
+        windStart: 0.06,
+        windEnd: 0.72,
       });
-
-      const fanRight: Vector3Tuple = [Math.cos(yaw), 0, Math.sin(yaw)];
-      const pairs = lod === 0 ? 5 : lod === 1 ? 4 : 3;
-      for (let p = 0; p < pairs; p++) {
-        const tier = p / Math.max(1, pairs - 1);
-        const attachT = lerp(0.58, 0.98, tier);
-        const origin = sampleBezierPoint(shankCurve, attachT).position;
-        const strapLen = height * lerp(0.58, 0.45, tier) * lScale * (0.88 + formFactor * 0.22);
-        const strapW = shankR * lerp(1.92, 1.32, tier);
-        const spread = lerp(0.86, 0.28, tier);
-        for (const side of [-1, 1] as const) {
-          appendVFoldedLeekStrap(
-            foliage,
-            [origin[0] + fanRight[0] * side * shankR * 0.24, origin[1], origin[2] + fanRight[2] * side * shankR * 0.24],
-            fanRight,
-            side,
-            strapLen,
-            strapW,
-            spread,
-            paleCeladon,
-            leekBlueGreen,
-            leekTipGlaucous,
-            lod,
-          );
-        }
-      }
     }
   }
 
-  // --- PART B: Bunching Scallions & Flowering Chives ---
-  if (!isLeekOnly) {
-    const scX = isScallionOnly ? 0 : width * 0.24;
-    const scZ = isScallionOnly ? 0 : 0.05;
-    const clumpSpread = isScallionOnly ? width * 0.26 : width * 0.17;
-    const stalkCount = Math.max(
-      10,
-      Math.round((isScallionOnly ? Math.max(22, detailCount * 2.0) : Math.max(15, detailCount * 1.3)) * (lod === 0 ? 1 : lod === 1 ? 0.72 : 0.5)),
-    );
-    const tubeSides = lod === 0 ? 8 : 6;
-
-    for (let i = 0; i < stalkCount; i++) {
-      const a = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.25;
-      const r = Math.sqrt((i + 0.5) / stalkCount) * clumpSpread;
-      const bx = scX + Math.cos(a) * r;
-      const bz = scZ + Math.sin(a) * r;
-      const bulbH = 0.115 + rand() * 0.04;
-      const bulbR = 0.012 + rand() * 0.005;
-
-      appendClosedPole(soil, {
-        start: [bx, 0, bz],
-        end: [bx, 0.022, bz],
-        radiusStart: bulbR * 0.75,
-        radiusEnd: bulbR * 0.5,
-        sides: 5,
-        segments: 1,
-        colorStart: rootCream,
-        colorEnd: pearlWhite,
-      });
-
-      const sheathTop: Vector3Tuple = [bx + Math.cos(a) * 0.018, bulbH, bz + Math.sin(a) * 0.018];
-      appendSeamlessLatheSolid(surface, {
-        center: [bx + Math.cos(a) * 0.008, 0.012 + bulbH * 0.5, bz + Math.sin(a) * 0.008],
-        axis: normalizeVector([Math.cos(a) * 0.12, 1, Math.sin(a) * 0.12]),
-        height: bulbH,
-        rings: lod === 2 ? 4 : 6,
-        sides: tubeSides,
-        radiusFn: (t) => bulbR * (0.72 + Math.exp(-Math.pow((t - 0.26) / 0.22, 2)) * 0.52),
-        colorFn: (t) =>
-          t < 0.72 ? mixVectors(pearlWhite, paleCeladon, t / 0.72) : mixVectors(paleCeladon, scallionBaseGreen, (t - 0.72) / 0.28),
-      });
-
-      const leavesPerBulb = lod === 2 ? 1 : 2;
-      for (let lf = 0; lf < leavesPerBulb; lf++) {
-        const la = a + (lf === 0 ? 0.12 : -0.45) + (rand() - 0.5) * 0.3;
-        const leafH = height * (0.58 + rand() * 0.32) * (lf === 0 ? 1.0 : 0.82);
-        const lean = (0.06 + (r / Math.max(0.05, clumpSpread)) * 0.18 + irregularity * 0.08) * (lf === 0 ? 1 : 1.35);
-        const tubeCurve = makeBezier(
-          [sheathTop[0], sheathTop[1] * 0.92, sheathTop[2]],
-          [bx + Math.cos(la) * lean * 0.35, bulbH + leafH * 0.38, bz + Math.sin(la) * lean * 0.35],
-          [bx + Math.cos(la) * lean * 0.85, bulbH + leafH * 0.74, bz + Math.sin(la) * lean * 0.85],
-          [bx + Math.cos(la) * lean * 1.32, bulbH + leafH * (0.94 - lean * 0.25), bz + Math.sin(la) * lean * 1.32],
-        );
-        appendCappedBezierTube(foliage, {
-          curve: tubeCurve,
-          radiusStart: bulbR * 0.65,
-          radiusEnd: 0.0020,
-          segments: lod === 0 ? 10 : 6,
-          sides: tubeSides,
-          colorStart: scallionBaseGreen,
-          colorEnd: scallionTip,
-          capStart: false,
-          capEnd: true,
-          windStart: 0.06,
-          windEnd: 0.72,
-        });
-      }
-    }
-
-    if (accentFactor > 0.30) {
-      const bloomCount = Math.max(
-        2,
-        Math.round((isScallionOnly ? 6 : 4) * accentFactor * (lod === 2 ? 0.5 : 1)),
-      );
-      for (let bl = 0; bl < bloomCount; bl++) {
-        const ba = bl * GOLDEN_ANGLE + 0.35;
-        const br = clumpSpread * (0.25 + (bl / Math.max(1, bloomCount)) * 0.45);
-        const scapeH = height * (0.78 + (bl % 3) * 0.08);
-        const basePt: Vector3Tuple = [scX + Math.cos(ba) * br, 0.04, scZ + Math.sin(ba) * br];
-        const topPt: Vector3Tuple = [scX + Math.cos(ba) * (br + 0.08), scapeH, scZ + Math.sin(ba) * (br + 0.08)];
-        appendCappedBezierTube(foliage, {
-          curve: makeBezier(
-            basePt,
-            [lerp(basePt[0], topPt[0], 0.35), scapeH * 0.40, lerp(basePt[2], topPt[2], 0.35)],
-            [lerp(basePt[0], topPt[0], 0.72), scapeH * 0.76, lerp(basePt[2], topPt[2], 0.72)],
-            topPt,
-          ),
-          radiusStart: 0.006,
-          radiusEnd: 0.0038,
-          segments: lod === 0 ? 8 : 5,
-          sides: 6,
-          colorStart: scallionBaseGreen,
-          colorEnd: scallionTip,
-          capStart: true,
-          capEnd: true,
-          windStart: 0.04,
-          windEnd: 0.65,
-        });
-        appendAlliumFlowerGlobe(
-          petals,
+  if (isFloweringChives || (!isRedBearded && accentFactor > 0.35)) {
+    const bloomCount = isFloweringChives
+      ? (lod === 0 ? 9 : lod === 1 ? 6 : 4)
+      : Math.max(2, Math.round(4 * accentFactor * (lod === 2 ? 0.5 : 1)));
+    for (let bl = 0; bl < bloomCount; bl++) {
+      const ba = bl * GOLDEN_ANGLE + 0.35;
+      const br = clumpSpread * (0.22 + (bl / Math.max(1, bloomCount)) * 0.48);
+      const scapeH = height * (0.78 + (bl % 3) * 0.08);
+      const basePt: Vector3Tuple = [Math.cos(ba) * br, 0.04, Math.sin(ba) * br];
+      const topPt: Vector3Tuple = [Math.cos(ba) * (br + 0.08), scapeH, Math.sin(ba) * (br + 0.08)];
+      appendCappedBezierTube(foliage, {
+        curve: makeBezier(
+          basePt,
+          [lerp(basePt[0], topPt[0], 0.35), scapeH * 0.40, lerp(basePt[2], topPt[2], 0.35)],
+          [lerp(basePt[0], topPt[0], 0.72), scapeH * 0.76, lerp(basePt[2], topPt[2], 0.72)],
           topPt,
-          0.045 * (0.85 + rand() * 0.25),
-          chiveDeep,
-          chiveLight,
-          lod,
-        );
-      }
+        ),
+        radiusStart: 0.006,
+        radiusEnd: 0.0038,
+        segments: lod === 0 ? 8 : 5,
+        sides: 6,
+        colorStart: scallionBaseGreen,
+        colorEnd: scallionTip,
+        capStart: true,
+        capEnd: true,
+        windStart: 0.04,
+        windEnd: 0.65,
+      });
+      appendAlliumFlowerGlobe(
+        petals,
+        topPt,
+        (isFloweringChives ? 0.050 : 0.042) * (0.85 + rand() * 0.25),
+        chiveDeep,
+        chiveLight,
+        lod,
+      );
     }
   }
 }
@@ -2239,208 +2332,220 @@ function appendAsparagusSpear(
   }
 }
 
-/** 6. Artichoke & Asparagus — gourmet-shoots-duo | globe-artichoke | spring-asparagus. */
-function buildArtichokeAsparagus(ctx: VegBuildContext): void {
+/** 12. Artichoke — green-globe-artichoke | violetto-purple-artichoke | blooming-thistle-artichoke. */
+function buildArtichoke(ctx: VegBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
+  const { width, height, formFactor, accentFactor } = recipe.parameters;
 
-  const isArtichokeOnly = subType === 'globe-artichoke';
-  const isAsparagusOnly = subType === 'spring-asparagus';
+  const isVioletto = subType === 'violetto-purple-artichoke';
+  const isBlooming = subType === 'blooming-thistle-artichoke';
 
-  const silverBase = mixVectors(secondaryColor, srgbHexToLinear('#547056'), 0.42);
-  const silverTip = mixVectors(secondaryColor, srgbHexToLinear('#98b098'), 0.45);
+  const silverBase = mixVectors(secondaryColor, srgbHexToLinear('#547056'), 0.40);
+  const silverTip = mixVectors(secondaryColor, srgbHexToLinear('#9ab29a'), 0.44);
   const midribSilver = srgbHexToLinear('#bcc8b6');
-  const bractGreen = mixVectors(primaryColor, srgbHexToLinear('#5c7e4e'), 0.45);
-  const bractSage = mixVectors(primaryColor, srgbHexToLinear('#7c986c'), 0.40);
-  const bractPurple = mixVectors(accentColor, srgbHexToLinear('#5c2c5c'), 0.42);
-  const violetCrest = mixVectors(accentColor, srgbHexToLinear('#8e3ec4'), 0.48);
+  const bractGreen = isVioletto
+    ? mixVectors(primaryColor, srgbHexToLinear('#4f2e58'), 0.46)
+    : mixVectors(primaryColor, srgbHexToLinear('#5c7e4e'), 0.42);
+  const bractSage = isVioletto
+    ? mixVectors(primaryColor, srgbHexToLinear('#744c7a'), 0.40)
+    : mixVectors(primaryColor, srgbHexToLinear('#7c986c'), 0.38);
+  const bractPurple = mixVectors(accentColor, srgbHexToLinear('#5c2c5c'), 0.40);
+  const violetCrest = mixVectors(accentColor, srgbHexToLinear('#9a42d0'), 0.45);
 
-  const aspCream = srgbHexToLinear('#d6dcc0');
-  const aspGreen = isAsparagusOnly ? primaryColor : srgbHexToLinear('#3e8428');
-  const aspPurple = isAsparagusOnly ? accentColor : srgbHexToLinear('#5e2254');
-  const fernGreen = srgbHexToLinear('#367e2c');
-  const fernBright = srgbHexToLinear('#62a846');
-
-  // --- PART A: Globe Artichoke ---
-  if (!isAsparagusOnly) {
-    const ax = isArtichokeOnly ? 0 : -width * 0.24;
-    const az = isArtichokeOnly ? 0 : 0.02;
-    const aScale = isArtichokeOnly ? 1.08 : 0.96;
-
-    const leafCount = lod === 0 ? (isArtichokeOnly ? 12 : 9) : lod === 1 ? 7 : 5;
-    for (let l = 0; l < leafCount; l++) {
-      const ang = (l / leafCount) * TAU + (rand() - 0.5) * 0.22;
-      const tier = l % 2;
-      appendSilverArtichokeLeaf(
-        foliage,
-        soil,
-        [ax, 0.03, az],
-        ang,
-        width * (isArtichokeOnly ? 0.46 : 0.36) * (tier === 0 ? 1.0 : 0.84) * aScale,
-        tier === 0 ? 0.56 : 0.88,
-        silverBase,
-        silverTip,
-        midribSilver,
-        lod,
-      );
-    }
-
-    const headCount = isArtichokeOnly ? (lod === 2 ? 3 : 4) : lod === 2 ? 2 : 3;
-    for (let h = 0; h < headCount; h++) {
-      const isMain = h === 0;
-      const hAng = h * 2.25 + 0.5;
-      const reach = isMain ? 0.04 : (0.17 + rand() * 0.07) * aScale;
-      const stalkH = height * (isMain ? 0.78 : 0.56 + (h % 2) * 0.12) * aScale;
-      const headRad = (isMain ? 0.118 : 0.086) * aScale * (0.86 + formFactor * 0.24);
-
-      const stalkCurve = makeBezier(
-        [ax, 0.0, az],
-        [ax + Math.cos(hAng) * reach * 0.35, stalkH * 0.38, az + Math.sin(hAng) * reach * 0.35],
-        [ax + Math.cos(hAng) * reach * 0.78, stalkH * 0.74, az + Math.sin(hAng) * reach * 0.78],
-        [ax + Math.cos(hAng) * reach, stalkH, az + Math.sin(hAng) * reach],
-      );
-
-      appendCappedBezierTube(soil, {
-        curve: stalkCurve,
-        radiusStart: (isMain ? 0.028 : 0.020) * aScale,
-        radiusEnd: (isMain ? 0.021 : 0.015) * aScale,
-        segments: lod === 0 ? 10 : 6,
-        sides: lod === 2 ? 6 : 8,
-        colorStart: silverBase,
-        colorEnd: midribSilver,
-        capStart: true,
-        capEnd: true,
-        windStart: 0,
-        windEnd: 0.24,
-      });
-
-      const headBase = stalkCurve.p3;
-      const headAxis = normalizeVector([Math.cos(hAng) * (isMain ? 0.08 : 0.22), 1.0, Math.sin(hAng) * (isMain ? 0.08 : 0.22)]);
-      appendArtichokeGlobeHead(
-        surface,
-        petals,
-        headBase,
-        headAxis,
-        headRad,
-        bractGreen,
-        bractSage,
-        bractPurple,
-        violetCrest,
-        isMain && accentFactor > 0.35,
-        lod,
-      );
-    }
+  const aScale = isBlooming ? 1.06 : isVioletto ? 0.98 : 1.08;
+  const leafCount = lod === 0 ? (isVioletto ? 10 : isBlooming ? 11 : 13) : lod === 1 ? (isVioletto ? 7 : 8) : 5;
+  for (let l = 0; l < leafCount; l++) {
+    const ang = (l / leafCount) * TAU + (rand() - 0.5) * 0.22;
+    const tier = l % 2;
+    appendSilverArtichokeLeaf(
+      foliage,
+      soil,
+      [0, 0.03, 0],
+      ang,
+      width * (isVioletto ? 0.42 : 0.48) * (tier === 0 ? 1.0 : 0.84) * aScale,
+      tier === 0 ? 0.54 : 0.88,
+      silverBase,
+      silverTip,
+      midribSilver,
+      lod,
+    );
   }
 
-  // --- PART B: Spring Asparagus Spears + Airy Feathery Asparagus Fern Clouds ---
-  if (!isArtichokeOnly) {
-    const sx = isAsparagusOnly ? 0 : width * 0.30;
-    const sz = isAsparagusOnly ? 0 : 0.06;
-    const clumpR = isAsparagusOnly ? width * 0.24 : width * 0.16;
-    const spearCount = Math.max(
-      6,
-      Math.round((isAsparagusOnly ? Math.max(15, detailCount * 1.6) : Math.max(10, detailCount)) * (lod === 0 ? 1 : lod === 1 ? 0.75 : 0.55)),
+  const headCount = isVioletto
+    ? (lod === 0 ? 5 : lod === 1 ? 4 : 3)
+    : isBlooming
+      ? (lod === 2 ? 2 : 3)
+      : (lod === 0 ? 4 : lod === 1 ? 3 : 2);
+
+  for (let h = 0; h < headCount; h++) {
+    const isMain = h === 0;
+    const hAng = h * 2.18 + 0.45;
+    const reach = isMain ? 0.035 : (isVioletto ? 0.14 : 0.18 + rand() * 0.07) * aScale;
+    const stalkH = height * (isMain ? (isBlooming ? 0.84 : 0.78) : 0.54 + (h % 2) * 0.12) * aScale;
+    const headRad = (isMain ? (isBlooming ? 0.124 : isVioletto ? 0.104 : 0.118) : (isVioletto ? 0.078 : 0.086))
+      * aScale
+      * (0.86 + formFactor * 0.24);
+
+    const stalkCurve = makeBezier(
+      [0, 0.0, 0],
+      [Math.cos(hAng) * reach * 0.35, stalkH * 0.38, Math.sin(hAng) * reach * 0.35],
+      [Math.cos(hAng) * reach * 0.78, stalkH * 0.74, Math.sin(hAng) * reach * 0.78],
+      [Math.cos(hAng) * reach, stalkH, Math.sin(hAng) * reach],
     );
 
-    for (let sp = 0; sp < spearCount; sp++) {
-      const a = sp * GOLDEN_ANGLE + 0.4;
-      const r = Math.sqrt((sp + 0.3) / spearCount) * clumpR;
-      const bx = sx + Math.cos(a) * r;
-      const bz = sz + Math.sin(a) * r;
-      const spearH = height * (0.30 + (((sp * 37) % 100) / 100) * 0.34) * (0.85 + formFactor * 0.25);
-      // Thicker, crisp gourmet spears so scaled tips read unmistakably!
-      const spearRad = 0.0145 + rand() * 0.0055;
-      const isPurpleVariety = isAsparagusOnly && sp % 4 === 0;
+    appendCappedBezierTube(soil, {
+      curve: stalkCurve,
+      radiusStart: (isMain ? 0.028 : 0.020) * aScale,
+      radiusEnd: (isMain ? 0.021 : 0.015) * aScale,
+      segments: lod === 0 ? 10 : 6,
+      sides: lod === 2 ? 6 : 8,
+      colorStart: silverBase,
+      colorEnd: midribSilver,
+      capStart: true,
+      capEnd: true,
+      windStart: 0,
+      windEnd: 0.24,
+    });
 
-      appendAsparagusSpear(
-        surface,
-        [bx, 0, bz],
-        spearH,
-        spearRad,
-        Math.cos(a) * (0.03 + irregularity * 0.04),
-        Math.sin(a) * (0.03 + irregularity * 0.04),
-        aspCream,
-        isPurpleVariety ? mixVectors(aspGreen, aspPurple, 0.65) : aspGreen,
-        aspPurple,
-        lod,
-      );
-    }
+    const headBase = stalkCurve.p3;
+    const headAxis = normalizeVector([Math.cos(hAng) * (isMain ? 0.08 : 0.22), 1.0, Math.sin(hAng) * (isMain ? 0.08 : 0.22)]);
+    appendArtichokeGlobeHead(
+      surface,
+      petals,
+      headBase,
+      headAxis,
+      headRad,
+      bractGreen,
+      bractSage,
+      bractPurple,
+      violetCrest,
+      isBlooming || (isMain && accentFactor > 0.35),
+      lod,
+    );
+  }
+}
 
-    // Airy feathery asparagus fern stalks with fine needle cladode tufts (instead of wide flat bamboo blades!)
-    const fernCount = isAsparagusOnly ? (lod === 2 ? 2 : 4) : lod === 2 ? 1 : 2;
-    for (let f = 0; f < fernCount; f++) {
-      const fa = (f / Math.max(1, fernCount)) * TAU - 0.5;
-      const fx = sx + Math.cos(fa) * clumpR * 0.62;
-      const fz = sz + Math.sin(fa) * clumpR * 0.62;
-      const fernH = height * (0.76 + (f % 2) * 0.14);
-      const reach = width * (isAsparagusOnly ? 0.26 : 0.19);
-      const fernCurve = makeBezier(
-        [fx, 0, fz],
-        [fx + Math.cos(fa) * reach * 0.25, fernH * 0.45, fz + Math.sin(fa) * reach * 0.25],
-        [fx + Math.cos(fa) * reach * 0.72, fernH * 0.88, fz + Math.sin(fa) * reach * 0.72],
-        [fx + Math.cos(fa) * reach, fernH * 0.84, fz + Math.sin(fa) * reach],
-      );
+/** 13. Asparagus — spring-green-asparagus | purple-passion-asparagus | feathery-fern-asparagus. */
+function buildAsparagus(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, irregularity, formFactor, detailCount } = recipe.parameters;
 
-      appendCappedBezierTube(soil, {
-        curve: fernCurve,
-        radiusStart: 0.0072,
-        radiusEnd: 0.0020,
-        segments: lod === 0 ? 10 : 6,
-        sides: 5,
-        colorStart: aspGreen,
-        colorEnd: fernBright,
-        capStart: true,
-        capEnd: true,
-        windStart: 0,
-        windEnd: 0.55,
-      });
+  const isPurple = subType === 'purple-passion-asparagus';
+  const isFern = subType === 'feathery-fern-asparagus';
 
-      const whorls = lod === 0 ? 7 : lod === 1 ? 5 : 3;
-      for (let w = 0; w < whorls; w++) {
-        const wt = 0.34 + (w / Math.max(1, whorls - 1)) * 0.62;
-        const wPt = sampleBezierPoint(fernCurve, wt).position;
-        const branchLen = (1 - (wt - 0.34) * 0.62) * 0.16;
-        const spokes = lod === 0 ? 4 : 3;
-        for (let sp = 0; sp < spokes; sp++) {
-          const sa = fa + (sp / spokes) * TAU + w * 0.9;
-          const bDir = normalizeVector([Math.cos(sa) * 0.88, 0.28 - wt * 0.18, Math.sin(sa) * 0.88]);
-          const twigEnd = addVectors(wPt, scaleVector(bDir, branchLen));
-          appendClosedPole(soil, {
-            start: wPt,
-            end: twigEnd,
-            radiusStart: 0.0022,
-            radiusEnd: 0.0009,
-            sides: 4,
-            segments: 1,
-            colorStart: fernGreen,
-            colorEnd: fernBright,
-            windStart: 0.28,
-            windEnd: 0.62,
-          });
-          // Fine feathery cladode needle tufts radiating along each lateral twig!
-          const tufts = lod === 0 ? 5 : lod === 1 ? 3 : 2;
-          for (let tf = 1; tf <= tufts; tf++) {
-            const ft = tf / tufts;
-            const tPos = mixVectors(wPt, twigEnd, ft);
-            const needleLen = lerp(0.058, 0.032, ft);
-            for (const side of [-1, 1] as const) {
-              const nAng = sa + side * 0.72 + (tf % 2 === 0 ? 0.15 : -0.15);
-              appendHighResBotanicalLeaf(foliage, {
-                origin: tPos,
-                direction: normalizeVector([Math.cos(nAng) * 0.88, 0.36, Math.sin(nAng) * 0.88]),
-                length: needleLen,
-                width: 0.009,
-                shape: 'sword',
-                rows: 2,
-                cols: 2,
-                arch: 0.08,
-                droop: 0.16,
-                colorBase: fernGreen,
-                colorTip: fernBright,
-                windBase: 0.32,
-                windTip: 0.76,
-              });
-            }
+  const aspCream = srgbHexToLinear('#d6dcc0');
+  const aspGreen = isPurple ? mixVectors(primaryColor, accentColor, 0.35) : primaryColor;
+  const aspPurple = accentColor;
+  const fernGreen = mixVectors(secondaryColor, srgbHexToLinear('#367e2c'), 0.40);
+  const fernBright = mixVectors(secondaryColor, srgbHexToLinear('#62a846'), 0.45);
+
+  const clumpR = width * (isFern ? 0.28 : 0.24);
+  const baseSpears = isFern
+    ? Math.max(9, Math.round(detailCount * 0.95))
+    : isPurple
+      ? Math.max(13, Math.round(detailCount * 1.35))
+      : Math.max(16, Math.round(detailCount * 1.65));
+  const spearCount = Math.max(6, Math.round(baseSpears * (lod === 0 ? 1 : lod === 1 ? 0.75 : 0.52)));
+
+  for (let sp = 0; sp < spearCount; sp++) {
+    const a = sp * GOLDEN_ANGLE + 0.4;
+    const r = Math.sqrt((sp + 0.3) / spearCount) * clumpR;
+    const bx = Math.cos(a) * r;
+    const bz = Math.sin(a) * r;
+    const spearH = height * (0.30 + (((sp * 37) % 100) / 100) * (isFern ? 0.28 : 0.36)) * (0.85 + formFactor * 0.25);
+    const spearRad = (isPurple ? 0.0175 : isFern ? 0.0125 : 0.0148) + rand() * 0.005;
+
+    appendAsparagusSpear(
+      surface,
+      [bx, 0, bz],
+      spearH,
+      spearRad,
+      Math.cos(a) * (0.03 + irregularity * 0.04),
+      Math.sin(a) * (0.03 + irregularity * 0.04),
+      aspCream,
+      isPurple ? mixVectors(aspGreen, aspPurple, 0.58) : aspGreen,
+      aspPurple,
+      lod,
+    );
+  }
+
+  // Airy feathery asparagus fern stalks with fine needle cladode tufts
+  const fernCount = isFern
+    ? (lod === 0 ? 5 : lod === 1 ? 4 : 2)
+    : isPurple
+      ? (lod === 2 ? 1 : 2)
+      : (lod === 0 ? 4 : lod === 1 ? 3 : 2);
+  for (let f = 0; f < fernCount; f++) {
+    const fa = (f / Math.max(1, fernCount)) * TAU - 0.5;
+    const fx = Math.cos(fa) * clumpR * 0.58;
+    const fz = Math.sin(fa) * clumpR * 0.58;
+    const fernH = height * ((isFern ? 0.86 : 0.76) + (f % 2) * 0.14);
+    const reach = width * (isFern ? 0.30 : 0.24);
+    const fernCurve = makeBezier(
+      [fx, 0, fz],
+      [fx + Math.cos(fa) * reach * 0.25, fernH * 0.45, fz + Math.sin(fa) * reach * 0.25],
+      [fx + Math.cos(fa) * reach * 0.72, fernH * 0.88, fz + Math.sin(fa) * reach * 0.72],
+      [fx + Math.cos(fa) * reach, fernH * 0.84, fz + Math.sin(fa) * reach],
+    );
+
+    appendCappedBezierTube(soil, {
+      curve: fernCurve,
+      radiusStart: 0.0072,
+      radiusEnd: 0.0020,
+      segments: lod === 0 ? 10 : 6,
+      sides: 5,
+      colorStart: aspGreen,
+      colorEnd: fernBright,
+      capStart: true,
+      capEnd: true,
+      windStart: 0,
+      windEnd: 0.55,
+    });
+
+    const whorls = isFern ? (lod === 0 ? 9 : lod === 1 ? 6 : 3) : lod === 0 ? 7 : lod === 1 ? 5 : 3;
+    for (let w = 0; w < whorls; w++) {
+      const wt = 0.30 + (w / Math.max(1, whorls - 1)) * 0.66;
+      const wPt = sampleBezierPoint(fernCurve, wt).position;
+      const branchLen = (1 - (wt - 0.30) * 0.58) * (isFern ? 0.185 : 0.16);
+      const spokes = lod === 0 ? 4 : 3;
+      for (let sp = 0; sp < spokes; sp++) {
+        const sa = fa + (sp / spokes) * TAU + w * 0.9;
+        const bDir = normalizeVector([Math.cos(sa) * 0.88, 0.28 - wt * 0.18, Math.sin(sa) * 0.88]);
+        const twigEnd = addVectors(wPt, scaleVector(bDir, branchLen));
+        appendClosedPole(soil, {
+          start: wPt,
+          end: twigEnd,
+          radiusStart: 0.0022,
+          radiusEnd: 0.0009,
+          sides: 4,
+          segments: 1,
+          colorStart: fernGreen,
+          colorEnd: fernBright,
+          windStart: 0.28,
+          windEnd: 0.62,
+        });
+        const tufts = lod === 0 ? 5 : lod === 1 ? 3 : 2;
+        for (let tf = 1; tf <= tufts; tf++) {
+          const ft = tf / tufts;
+          const tPos = mixVectors(wPt, twigEnd, ft);
+          const needleLen = lerp(0.058, 0.032, ft);
+          for (const side of [-1, 1] as const) {
+            const nAng = sa + side * 0.72 + (tf % 2 === 0 ? 0.15 : -0.15);
+            appendHighResBotanicalLeaf(foliage, {
+              origin: tPos,
+              direction: normalizeVector([Math.cos(nAng) * 0.88, 0.36, Math.sin(nAng) * 0.88]),
+              length: needleLen,
+              width: 0.009,
+              shape: 'sword',
+              rows: 2,
+              cols: 2,
+              arch: 0.08,
+              droop: 0.16,
+              colorBase: fernGreen,
+              colorTip: fernBright,
+              windBase: 0.32,
+              windTip: 0.76,
+            });
           }
         }
       }
@@ -2453,23 +2558,44 @@ export function buildComplementaryVegetable(
   ctx: VegBuildContext,
 ): void {
   switch (variant) {
-    case 'cucumber-zucchini':
-      buildCucumberZucchini(ctx);
+    case 'cucumber':
+      buildCucumber(ctx);
       break;
-    case 'okra-jilo':
-      buildOkraJilo(ctx);
+    case 'zucchini':
+      buildZucchini(ctx);
       break;
-    case 'cassava-sweet-potato':
-      buildCassavaSweetPotato(ctx);
+    case 'okra':
+      buildOkra(ctx);
       break;
-    case 'leafy-salad-herbs':
-      buildLeafySaladHerbs(ctx);
+    case 'jilo':
+      buildJilo(ctx);
       break;
-    case 'leek-scallion':
-      buildLeekScallion(ctx);
+    case 'cassava':
+      buildCassava(ctx);
       break;
-    case 'artichoke-asparagus':
-      buildArtichokeAsparagus(ctx);
+    case 'sweet-potato':
+      buildSweetPotato(ctx);
+      break;
+    case 'spinach':
+      buildSpinach(ctx);
+      break;
+    case 'arugula':
+      buildArugula(ctx);
+      break;
+    case 'watercress':
+      buildWatercress(ctx);
+      break;
+    case 'leek':
+      buildLeek(ctx);
+      break;
+    case 'scallion':
+      buildScallion(ctx);
+      break;
+    case 'artichoke':
+      buildArtichoke(ctx);
+      break;
+    case 'asparagus':
+      buildAsparagus(ctx);
       break;
   }
 }

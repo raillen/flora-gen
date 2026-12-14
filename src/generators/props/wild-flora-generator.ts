@@ -180,6 +180,8 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
     case 'stump':
       return generateStumpBuffers(recipe, appendFernFrond);
     case 'water-lily':
+    case 'victoria-regia':
+    case 'lotus':
       return generateWaterLilyBuffers(recipe);
     case 'vine':
       return generateVineBuffers(recipe);

@@ -1,5 +1,6 @@
 import { downloadFile } from '../../export/download';
-import { serializeAssetObject } from '../../export/asset-obj';
+import { buildAssetManifest } from '../../export/asset-manifest';
+import { buildObjMtlBundleZip } from '../../export/asset-obj';
 import {
   BIOME_PRESET_META,
   MAP_PALETTE_CATEGORIES,
@@ -47,6 +48,7 @@ import {
   syncShaderPopoverSelection,
 } from './lab-shared';
 import type { ShaderOptionItem } from './lab-shared';
+import { enhanceFloraStudioChrome } from './studio-chrome';
 import { bindNumericSliders } from './vegetation-style-controls';
 
 const MAP_SHADER_ITEMS: readonly ShaderOptionItem[] = [
@@ -226,7 +228,7 @@ function createMapLabMarkup(initialRecipe: MapCompositionRecipe): string {
             </button>
             <div id="nature-export-options" class="export-dropdown" hidden>
               <button id="map-glb" type="button"><i class="ph-bold ph-cube" aria-hidden="true"></i> Exportar Mapa GLB 2.0</button>
-              <button id="map-obj" type="button"><i class="ph-bold ph-polygon" aria-hidden="true"></i> Exportar Mapa OBJ</button>
+              <button id="map-obj" type="button"><i class="ph-bold ph-polygon" aria-hidden="true"></i> Exportar Mapa OBJ + MTL (.zip)</button>
               <button id="map-html" type="button"><i class="ph-bold ph-browser" aria-hidden="true"></i> Exportar Viewer HTML</button>
               <div class="dropdown-divider"></div>
               <button id="map-json" type="button"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Salvar mapa JSON</button>
@@ -768,6 +770,14 @@ export function startMapLab(): void {
   requireControl<HTMLButtonElement>('nature-camera-reset').addEventListener('click', () => viewport.resetView());
   requireControl<HTMLButtonElement>('map-view-top').addEventListener('click', () => viewport.viewTop());
 
+  enhanceFloraStudioChrome({
+    activeStudio: 'composer',
+    onCompassSnap: direction => {
+      if (direction === 'quarter') viewport.resetView();
+      else viewport.viewTop();
+    },
+  });
+
   function bindToggle(id: string, onToggle: (enabled: boolean) => void): void {
     const btn = requireControl<HTMLButtonElement>(id);
     btn.addEventListener('click', () => {
@@ -1006,9 +1016,21 @@ export function startMapLab(): void {
   });
 
   requireControl<HTMLButtonElement>('map-obj').addEventListener('click', () => {
-    void runExport('map-obj', 'OBJ', async () => {
-      const obj = serializeAssetObject(viewport.getExportGroup());
-      downloadFile(obj, 'text/plain;charset=utf-8', `flora-gen-mapa-${currentRecipe.preset}.obj`);
+    void runExport('map-obj', 'OBJ + MTL', async () => {
+      const group = viewport.getExportGroup();
+      const baseName = `flora-gen-mapa-${currentRecipe.preset}`;
+      const manifest = buildAssetManifest(group, {
+        assetId: `biome-${currentRecipe.preset}`,
+        category: 'composer',
+        speciesId: currentRecipe.preset,
+        seed: currentRecipe.seed,
+        style: currentRecipe.style,
+        lod: currentRecipe.lod,
+        baseFilename: baseName,
+        formatExtension: 'obj',
+      });
+      const zipBytes = buildObjMtlBundleZip(group, baseName, { manifest });
+      downloadFile(zipBytes, 'application/zip', `${baseName}-obj-mtl.zip`);
     });
   });
 

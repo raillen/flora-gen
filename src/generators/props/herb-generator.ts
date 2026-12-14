@@ -959,31 +959,24 @@ function buildMint(ctx: HerbBuildContext): void {
 }
 
 /**
- * 4. Parsley & Coriander (Petroselinum crispum / Coriandrum sativum)
- * Dense radial basal rosette of graceful arching celery-green petioles emerging from a
- * clean grounded crown at y = 0.
- * Subtypes:
- *  - 'flat-leaf-parsley': delicate deeply-divided Italian compound sprigs (triads + 2 lateral pairs).
- *  - 'curly-parsley': dense lush domes of tightly curled fine parsley clusters.
- *  - 'coriander-cilantro': scalloped fan-like basal leaflets + prominent airy white compound umbels.
+ * 4A. Parsley (Petroselinum crispum)
+ * Subtypes: flat-leaf-parsley | curly-parsley | giant-italian-parsley.
  */
-function buildParsleyCoriander(ctx: HerbBuildContext): void {
-  const { recipe, rand, lod, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+function buildParsley(ctx: HerbBuildContext): void {
+  const { recipe, rand, lod, foliage, soil, primaryColor, secondaryColor } = ctx;
   const subType = recipe.parameters.subType ?? 'flat-leaf-parsley';
   const isCurly = subType === 'curly-parsley';
-  const isCoriander = subType === 'coriander-cilantro';
+  const isGiant = subType === 'giant-italian-parsley';
 
-  const spreadX = recipe.parameters.width * 0.50;
-  const spreadZ = recipe.parameters.depth * 0.50;
-  const totalHeight = recipe.parameters.height;
+  const spreadX = recipe.parameters.width * (isGiant ? 0.54 : 0.50);
+  const spreadZ = recipe.parameters.depth * (isGiant ? 0.54 : 0.50);
+  const totalHeight = recipe.parameters.height * (isGiant ? 1.12 : 1.0);
   const irreg = recipe.parameters.irregularity;
   const archFactor = recipe.parameters.formFactor;
-  const accentLevel = recipe.parameters.accentFactor;
 
-  const basePetioleCount = clamp(Math.round(recipe.parameters.detailCount * (isCurly ? 1.1 : 1.05)), 9, 28);
+  const basePetioleCount = clamp(Math.round(recipe.parameters.detailCount * (isCurly ? 1.15 : isGiant ? 1.25 : 1.05)), 9, 30);
   const petioleCount = lod === 0 ? basePetioleCount : lod === 1 ? Math.max(8, Math.round(basePetioleCount * 0.72)) : Math.max(5, Math.round(basePetioleCount * 0.48));
 
-  // Rich saturated Italian parsley / coriander linear greens
   const leafBaseColor = tintColor(primaryColor, 0.74);
   const leafTipColor = isCurly
     ? mixVectors(primaryColor, LINEAR_YOUNG_SHOOT, 0.30)
@@ -992,8 +985,7 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
   const petioleStartColor = mixVectors(secondaryColor, LINEAR_CREAM_STALK, 0.24);
   const petioleEndColor = mixVectors(secondaryColor, primaryColor, 0.44);
 
-  // Smaller, finer compound leaflets so flat-leaf parsley reads like delicate culinary sprigs instead of ivy
-  const leafletRadius = clamp(Math.min(spreadX, totalHeight) * (isCurly ? 0.145 : 0.165), 0.022, 0.048);
+  const leafletRadius = clamp(Math.min(spreadX, totalHeight) * (isCurly ? 0.145 : isGiant ? 0.195 : 0.165), 0.022, 0.056);
   const palmateRings = lod === 0 ? 4 : 3;
   const palmateSteps = lod === 0 ? 18 : lod === 1 ? 14 : 10;
 
@@ -1020,7 +1012,7 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
     const bz = Math.sin(az) * baseR;
     const tipX = Math.cos(az) * spreadX * reachScale * (0.85 + 0.28 * archFactor);
     const tipZ = Math.sin(az) * spreadZ * reachScale * (0.85 + 0.28 * archFactor);
-    const tipY = totalHeight * heightScale * (isCoriander ? 0.82 : 1.0);
+    const tipY = totalHeight * heightScale;
 
     const curve: BezierPoints = {
       p0: [bx, 0.004, bz],
@@ -1029,7 +1021,7 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
       p3: [tipX, tipY * (1 - 0.14 * archFactor), tipZ],
     };
 
-    const petioleR = clamp(totalHeight * 0.0076, 0.0022, 0.0052);
+    const petioleR = clamp(totalHeight * (isGiant ? 0.0088 : 0.0076), 0.0022, 0.0060);
     appendCappedBezierTube(soil, {
       curve,
       segments: lod === 0 ? 7 : 5,
@@ -1049,7 +1041,6 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
     const localRight = normalizeVector(crossProduct(worldUp, tipForward));
 
     if (isCurly) {
-      // Lush, finely-divided curly-parsley dome puffs: compact curled florets clustered tightly
       const appendCurlyCluster = (centerPt: Vector3Tuple, clusterScale: number, frondCount: number, windW: number, seedBase: number) => {
         for (let f = 0; f < frondCount; f++) {
           const fAng = (f / frondCount) * TAU + seedBase;
@@ -1091,8 +1082,6 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
         }
       }
     } else {
-      // Flat-leaf Italian parsley & Coriander: multi-divided pinnate compound leaf sprigs
-      const leafletTones = isCoriander ? mixVectors(leafBaseColor, LINEAR_EMERALD_TIP, 0.18) : leafBaseColor;
       const appendTriadSprig = (originPt: Vector3Tuple, fwdDir: Vector3Tuple, scale: number, windW: number, seedBase: number) => {
         const rightDir = normalizeVector(crossProduct(worldUp, fwdDir));
         const triad: readonly { dir: Vector3Tuple; s: number; roll: number }[] = [
@@ -1126,10 +1115,10 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
             lobes: 3,
             rings: palmateRings,
             angularSteps: palmateSteps,
-            droop: isCoriander ? 0.14 : 0.22,
-            cup: isCoriander ? 0.12 : 0.08,
+            droop: 0.22,
+            cup: 0.08,
             veinDepth: 0.075,
-            colorCenter: leafletTones,
+            colorCenter: leafBaseColor,
             colorMargin: leafTipColor,
             veinColor,
             windBase: windW * 0.88,
@@ -1140,17 +1129,17 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
         }
       };
 
-      // Terminal compound triad
-      appendTriadSprig(tipSample.position, tipForward, 1.0, 0.60, i * 2.9);
+      appendTriadSprig(tipSample.position, tipForward, isGiant ? 1.12 : 1.0, 0.60, i * 2.9);
 
-      // Two pairs of lateral compound sub-leaflets along the upper half of each petiole
-      const lateralTList = lod === 0 ? [0.76, 0.54] : lod === 1 ? [0.68] : [];
+      const lateralTList = isGiant
+        ? (lod === 0 ? [0.80, 0.60, 0.42] : lod === 1 ? [0.74, 0.52] : [])
+        : (lod === 0 ? [0.76, 0.54] : lod === 1 ? [0.68] : []);
       for (let li = 0; li < lateralTList.length; li++) {
         const lt = lateralTList[li]!;
         const midSample = sampleBezierPoint(curve, lt);
         const midTan = normalizeVector(midSample.tangent);
         const midRight = normalizeVector(crossProduct(worldUp, midTan));
-        const pairScale = lerp(0.78, 0.66, li);
+        const pairScale = lerp(0.80, 0.62, li / Math.max(1, lateralTList.length - 1));
         for (const side of [-1, 1] as const) {
           const subDir = normalizeVector(addVectors(scaleVector(midRight, side * 0.88), addVectors(scaleVector(midTan, 0.36), [0, 0.12, 0])));
           const subOrigin = addVectors(midSample.position, scaleVector(subDir, leafletRadius * 0.58));
@@ -1173,16 +1162,148 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
       }
     }
   }
+}
 
-  // Coriander / Cilantro airy compound white flower umbels with prominent clustered blossoms
-  if (isCoriander && accentLevel > 0.15) {
-    const umbelStalks = lod === 0 ? clamp(Math.round(4 + accentLevel * 4), 4, 8) : lod === 1 ? 4 : 2;
+/**
+ * 4B. Coriander / Cilantro (Coriandrum sativum)
+ * Subtypes: fresh-leaf-coriander | blooming-umbel-coriander | slow-bolt-coriander.
+ */
+function buildCoriander(ctx: HerbBuildContext): void {
+  const { recipe, rand, lod, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const subType = recipe.parameters.subType ?? 'fresh-leaf-coriander';
+  const isBlooming = subType === 'blooming-umbel-coriander';
+  const isSlowBolt = subType === 'slow-bolt-coriander';
+
+  const spreadX = recipe.parameters.width * 0.50;
+  const spreadZ = recipe.parameters.depth * 0.50;
+  const totalHeight = recipe.parameters.height;
+  const irreg = recipe.parameters.irregularity;
+  const archFactor = recipe.parameters.formFactor;
+  const accentLevel = recipe.parameters.accentFactor;
+
+  const basePetioleCount = clamp(Math.round(recipe.parameters.detailCount * (isSlowBolt ? 1.32 : isBlooming ? 0.92 : 1.08)), 9, 30);
+  const petioleCount = lod === 0 ? basePetioleCount : lod === 1 ? Math.max(8, Math.round(basePetioleCount * 0.72)) : Math.max(5, Math.round(basePetioleCount * 0.48));
+
+  const leafBaseColor = mixVectors(tintColor(primaryColor, 0.76), LINEAR_EMERALD_TIP, 0.16);
+  const leafTipColor = mixVectors(primaryColor, LINEAR_EMERALD_TIP, 0.30);
+  const veinColor = mixVectors(secondaryColor, LINEAR_VEIN_LIME, 0.32);
+  const petioleStartColor = mixVectors(secondaryColor, LINEAR_CREAM_STALK, 0.24);
+  const petioleEndColor = mixVectors(secondaryColor, primaryColor, 0.44);
+
+  const leafletRadius = clamp(Math.min(spreadX, totalHeight) * (isSlowBolt ? 0.18 : 0.16), 0.022, 0.050);
+  const palmateRings = lod === 0 ? 4 : 3;
+  const palmateSteps = lod === 0 ? 18 : lod === 1 ? 14 : 10;
+
+  appendSeamlessLatheSolid(soil, {
+    center: [0, 0.014, 0],
+    axis: [0, 1, 0],
+    height: 0.028,
+    rings: 4,
+    sides: 8,
+    radiusFn: t => lerp(0.024, 0.016, t),
+    colorFn: t => mixVectors(tintColor(petioleStartColor, 0.78), petioleStartColor, t),
+    wind: 0,
+  });
+
+  for (let i = 0; i < petioleCount; i++) {
+    const frac = i / Math.max(1, petioleCount - 1);
+    const ringLayer = i < Math.round(petioleCount * 0.34) ? 0 : i < Math.round(petioleCount * 0.70) ? 1 : 2;
+    const az = i * GOLDEN_ANGLE + (rand() - 0.5) * 0.30 * irreg;
+    const baseR = lerp(0.005, 0.024, frac);
+    const reachScale = ringLayer === 0 ? lerp(0.22, 0.48, rand()) : ringLayer === 1 ? lerp(0.52, 0.80, rand()) : lerp(0.76, 1.02, rand());
+    const heightScale = ringLayer === 0 ? lerp(0.70, 0.92, rand()) : ringLayer === 1 ? lerp(0.50, 0.74, rand()) : lerp(0.32, 0.56, rand());
+
+    const bx = Math.cos(az) * baseR;
+    const bz = Math.sin(az) * baseR;
+    const tipX = Math.cos(az) * spreadX * reachScale * (0.85 + 0.28 * archFactor);
+    const tipZ = Math.sin(az) * spreadZ * reachScale * (0.85 + 0.28 * archFactor);
+    const tipY = totalHeight * heightScale * (isSlowBolt ? 0.92 : 0.82);
+
+    const curve: BezierPoints = {
+      p0: [bx, 0.004, bz],
+      p1: [lerp(bx, tipX, 0.22), tipY * 0.58, lerp(bz, tipZ, 0.22)],
+      p2: [lerp(bx, tipX, 0.66), tipY * 1.06, lerp(bz, tipZ, 0.66)],
+      p3: [tipX, tipY * (1 - 0.14 * archFactor), tipZ],
+    };
+
+    const petioleR = clamp(totalHeight * 0.0072, 0.0022, 0.0050);
+    appendCappedBezierTube(soil, {
+      curve,
+      segments: lod === 0 ? 7 : 5,
+      sides: lod === 0 ? 5 : 4,
+      radiusStart: petioleR,
+      radiusEnd: petioleR * 0.42,
+      colorStart: petioleStartColor,
+      colorEnd: petioleEndColor,
+      windStart: 0.02,
+      windEnd: 0.66,
+    });
+
+    const tipSample = sampleBezierPoint(curve, 1);
+    const tipForward = normalizeVector(addVectors(tipSample.tangent, [Math.cos(az) * 0.45, -0.08, Math.sin(az) * 0.45]));
+    const worldUp: Vector3Tuple = [0, 1, 0];
+
+    const appendCorianderTriad = (originPt: Vector3Tuple, fwdDir: Vector3Tuple, scale: number, windW: number, seedBase: number) => {
+      const rightDir = normalizeVector(crossProduct(worldUp, fwdDir));
+      const triad: readonly { dir: Vector3Tuple; s: number; roll: number }[] = [
+        { dir: fwdDir, s: 1.05, roll: 0 },
+        { dir: normalizeVector(addVectors(scaleVector(fwdDir, 0.44), scaleVector(rightDir, 0.88))), s: 0.84, roll: 0.18 },
+        { dir: normalizeVector(addVectors(scaleVector(fwdDir, 0.44), scaleVector(rightDir, -0.88))), s: 0.84, roll: -0.18 },
+      ];
+      for (let c = 0; c < triad.length; c++) {
+        const entry = triad[c]!;
+        const petioluleEnd = addVectors(originPt, scaleVector(entry.dir, leafletRadius * scale * 0.34));
+        appendPalmateBotanicalLeaf(foliage, {
+          origin: petioluleEnd,
+          direction: entry.dir,
+          radius: leafletRadius * scale * entry.s,
+          lobes: 3,
+          rings: palmateRings,
+          angularSteps: palmateSteps,
+          droop: 0.14,
+          cup: 0.12,
+          veinDepth: 0.075,
+          colorCenter: leafBaseColor,
+          colorMargin: leafTipColor,
+          veinColor,
+          windBase: windW * 0.88,
+          windTip: Math.min(1, windW + 0.18),
+          roll: entry.roll + (rand() - 0.5) * 0.16,
+          seedPhase: seedBase + c * 1.9,
+        });
+      }
+    };
+
+    appendCorianderTriad(tipSample.position, tipForward, 1.0, 0.60, i * 2.9);
+
+    const lateralTList = lod === 0 ? [0.74, 0.52] : lod === 1 ? [0.66] : [];
+    for (let li = 0; li < lateralTList.length; li++) {
+      const lt = lateralTList[li]!;
+      const midSample = sampleBezierPoint(curve, lt);
+      const midTan = normalizeVector(midSample.tangent);
+      const midRight = normalizeVector(crossProduct(worldUp, midTan));
+      const pairScale = lerp(0.78, 0.66, li);
+      for (const side of [-1, 1] as const) {
+        const subDir = normalizeVector(addVectors(scaleVector(midRight, side * 0.88), addVectors(scaleVector(midTan, 0.36), [0, 0.12, 0])));
+        const subOrigin = addVectors(midSample.position, scaleVector(subDir, leafletRadius * 0.56));
+        appendCorianderTriad(subOrigin, subDir, pairScale, lerp(0.42, 0.56, lt), i * 3.7 + li * 5.1 + side);
+      }
+    }
+  }
+
+  // Compound white flower umbels (abundant on blooming-umbel, delicate on fresh-leaf, minimal nascent buds on slow-bolt)
+  if (isBlooming || accentLevel > 0.15) {
+    const umbelStalks = isBlooming
+      ? (lod === 0 ? clamp(Math.round(6 + accentLevel * 4), 6, 10) : lod === 1 ? 5 : 3)
+      : isSlowBolt
+        ? (lod === 0 ? 2 : 1)
+        : (lod === 0 ? clamp(Math.round(3 + accentLevel * 3), 3, 6) : lod === 1 ? 3 : 2);
     const petalBase = mixVectors(accentColor, LINEAR_CREAM_STALK, 0.10);
     const petalTip = tintColor(accentColor, 1.04);
 
     for (let u = 0; u < umbelStalks; u++) {
       const az = (u / umbelStalks) * TAU + 0.42 + (rand() - 0.5) * 0.34;
-      const stalkH = totalHeight * lerp(0.94, 1.18, rand());
+      const stalkH = totalHeight * (isBlooming ? lerp(1.02, 1.24, rand()) : isSlowBolt ? lerp(0.84, 0.96, rand()) : lerp(0.92, 1.12, rand()));
       const outR = spreadX * lerp(0.20, 0.54, rand());
       const ux = Math.cos(az) * outR;
       const uz = Math.sin(az) * outR * (spreadZ / Math.max(0.01, spreadX));
@@ -1230,7 +1351,6 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
         }
       }
 
-      // Compound umbel rays crowned with lush visible white umbellet domes
       const rayCount = lod === 0 ? 7 : lod === 1 ? 5 : 4;
       const umbelSpan = clamp(totalHeight * 0.14, 0.040, 0.074);
       const floretRadius = clamp(totalHeight * 0.052, 0.017, 0.028);
@@ -1291,8 +1411,8 @@ function buildParsleyCoriander(ctx: HerbBuildContext): void {
 function buildLavender(ctx: HerbBuildContext): void {
   const { recipe, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const subType = recipe.parameters.subType ?? 'english-lavender';
-  const isFrench = subType === 'french-topped';
-  const isWhite = subType === 'white-lavender';
+  const isFrench = subType === 'french-butterfly';
+  const isWhite = subType === 'white-alba-lavender';
 
   const spreadX = recipe.parameters.width * 0.50;
   const spreadZ = recipe.parameters.depth * 0.50;
@@ -1500,7 +1620,9 @@ function buildLavender(ctx: HerbBuildContext): void {
     // 7 closely overlapping tiers on English lavender so spikes read lush and continuous
     const whorlTiers = isFrench
       ? (lod === 0 ? 6 : lod === 1 ? 4 : 3)
-      : (lod === 0 ? 7 : lod === 1 ? 5 : 3);
+      : isWhite
+        ? (lod === 0 ? 8 : lod === 1 ? 6 : 4)
+        : (lod === 0 ? 7 : lod === 1 ? 5 : 3);
     const floretsPerTier = lod === 0 ? 5 : lod === 1 ? 4 : 3;
     const baseFloretSize = clamp(totalHeight * (isFrench ? 0.027 : 0.026), 0.011, 0.021);
 
@@ -1596,17 +1718,26 @@ export function generateHerbPropBuffers(recipe: NaturePropRecipe): PlantMeshBuff
     case 'mint':
       buildMint(ctx);
       break;
-    case 'parsley-coriander':
-      buildParsleyCoriander(ctx);
+    case 'parsley':
+      buildParsley(ctx);
+      break;
+    case 'coriander':
+      buildCoriander(ctx);
       break;
     case 'lavender':
       buildLavender(ctx);
       break;
-    case 'chamomile-calendula':
-    case 'lemongrass-melissa':
-    case 'thyme-oregano':
-    case 'sage-bay':
-    case 'ginger-turmeric':
+    case 'chamomile':
+    case 'calendula':
+    case 'lemongrass':
+    case 'melissa':
+    case 'thyme':
+    case 'oregano':
+    case 'marjoram':
+    case 'sage':
+    case 'bay-laurel':
+    case 'ginger':
+    case 'turmeric':
       buildMedicinalHerbProp(variant, ctx);
       break;
   }

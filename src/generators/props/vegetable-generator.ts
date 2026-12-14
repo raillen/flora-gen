@@ -265,13 +265,13 @@ export function appendSpiralTendril(
   }
 }
 
-/** 1. Tomato Plant — heirloom-red | cherry-vine-clusters | golden-beefsteak. */
+/** 1. Tomato Plant — heirloom-red | cherry-vine | golden-heirloom. */
 function buildTomatoPlant(ctx: VegBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
 
-  const isCherry = subType === 'cherry-vine-clusters';
-  const isBeefsteak = subType === 'golden-beefsteak';
+  const isCherry = subType === 'cherry-vine' || subType === 'cherry-vine-clusters';
+  const isBeefsteak = subType === 'golden-heirloom' || subType === 'golden-beefsteak';
 
   const woodDark = srgbHexToLinear('#573d24');
   const woodLight = srgbHexToLinear('#8c6a46');
@@ -639,13 +639,13 @@ function buildTomatoPlant(ctx: VegBuildContext): void {
   }
 }
 
-/** 2. Corn Stalk — sweet-golden-corn | purple-heirloom-corn | baby-sweet-corn. */
+/** 2. Corn Stalk — sweet-golden-corn | purple-heirloom-corn | young-green-corn. */
 function buildCornStalk(ctx: VegBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, depth, irregularity, formFactor, accentFactor, detailCount } = recipe.parameters;
 
   const isPurple = subType === 'purple-heirloom-corn';
-  const isBaby = subType === 'baby-sweet-corn';
+  const isBaby = subType === 'young-green-corn' || subType === 'baby-sweet-corn';
 
   const stalkCount = clamp(Math.round(detailCount) + (isBaby ? 1 : 0), 2, 7);
   const culmBaseColor = isPurple
@@ -880,436 +880,531 @@ function buildCornStalk(ctx: VegBuildContext): void {
   }
 }
 
-/** 3. Broccoli & Cauliflower — broccoli-cauliflower-duo | romanesco-fractal | purple-cauliflower-duo. */
-function buildBroccoliCauliflower(ctx: VegBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
-
-  const isRomanesco = subType === 'romanesco-fractal';
-  const isPurpleCauli = subType === 'purple-cauliflower-duo';
+/** Shared centered brassica head builder used by standalone Broccoli and Cauliflower. */
+function appendStandaloneBrassicaHead(
+  ctx: VegBuildContext,
+  mode: 'broccoli' | 'cauliflower' | 'romanesco' | 'sprouting-broccoli',
+  headColor: Vector3Tuple,
+  headHighlight: Vector3Tuple,
+  scale: number,
+  leafCountBonus = 0,
+): void {
+  const { recipe, rand, lod, surface, foliage, soil, secondaryColor } = ctx;
+  const { width, height, formFactor, detailCount } = recipe.parameters;
 
   const midribPale = srgbHexToLinear('#d4e8bc');
   const stalkLight = mixVectors(secondaryColor, srgbHexToLinear('#a8cc74'), 0.46);
-  const leafCount = lod === 0 ? 10 : lod === 1 ? 8 : 6;
+  const leafCount = (lod === 0 ? 11 : lod === 1 ? 8 : 6) + leafCountBonus;
   const leafRows = lod === 0 ? 10 : 7;
   const leafCols = lod === 0 ? 6 : 4;
 
-  const buildRoundedJacketLeaves = (
-    centerX: number,
-    centerZ: number,
-    headRadius: number,
-    stemHeight: number,
-    uprightCupping: boolean,
-    seedOffset: number,
-  ): void => {
-    // Broad rounded obovate blue-green brassica leaves framing cleanly OUTSIDE the floret dome (never slicing through!)
-    for (let l = 0; l < leafCount; l++) {
-      const ang = (l / leafCount) * TAU + seedOffset * 0.25;
-      const layer = l % 2;
-      const startR = headRadius * (layer === 0 ? 0.46 : 0.56);
-      const leafOrigin: Vector3Tuple = [
-        centerX + Math.cos(ang) * startR,
-        stemHeight * (0.28 + layer * 0.24),
-        centerZ + Math.sin(ang) * startR,
-      ];
-      // Outward-and-upward pitch that cups neatly around the perimeter without ever crossing over the front of the curd!
-      const pitch = uprightCupping ? lerp(0.42, 0.62, layer) : lerp(0.24, 0.46, layer);
-      const dir = normalizeVector([Math.cos(ang), pitch, Math.sin(ang)]);
-      appendRoundedGardenLeaf(foliage, {
-        origin: leafOrigin,
-        direction: dir,
-        length: headRadius * (1.54 + 0.28 * formFactor) * (layer === 0 ? 1.06 : 0.88),
-        width: headRadius * (1.06 + 0.18 * formFactor),
-        rows: leafRows,
-        cols: lod === 0 ? 8 : leafCols,
-        apexRoundness: 0.96,
-        baseWidthRatio: 0.28,
-        arch: 0.18,
-        droop: uprightCupping ? 0.24 : 0.36,
-        cup: uprightCupping ? 0.16 : 0.14,
-        tipCurl: -0.06,
-        vFold: 0.08,
-        ruffleAmp: 0.075,
-        ruffleFreq: 3.8,
-        colorBase: scaleVector(secondaryColor, 0.84),
-        colorTip: mixVectors(secondaryColor, srgbHexToLinear('#529264'), 0.25),
-        midribColor: midribPale,
-        windBase: 0.10,
-        windTip: 0.42,
-        seed: l * 2.1 + seedOffset,
+  const headRadius = width * 0.30 * scale;
+  const stemHeight = height * (mode === 'cauliflower' ? 0.28 : mode === 'sprouting-broccoli' ? 0.50 : 0.42) * scale;
+  const uprightCupping = mode === 'cauliflower';
+
+  appendClosedPole(soil, {
+    start: [0, 0, 0],
+    end: [0, stemHeight, 0],
+    radiusStart: headRadius * 0.34,
+    radiusEnd: headRadius * 0.44,
+    sides: lod === 0 ? 12 : 8,
+    segments: 5,
+    colorStart: scaleVector(stalkLight, 0.84),
+    colorEnd: stalkLight,
+    chamferRatio: 0.14,
+    barkFlutes: 6,
+    barkAmplitude: 0.045,
+  });
+
+  for (let l = 0; l < leafCount; l++) {
+    const ang = (l / leafCount) * TAU + 0.25;
+    const layer = l % 2;
+    const startR = headRadius * (layer === 0 ? 0.44 : 0.54);
+    const leafOrigin: Vector3Tuple = [
+      Math.cos(ang) * startR,
+      stemHeight * (0.28 + layer * 0.24),
+      Math.sin(ang) * startR,
+    ];
+    const pitch = uprightCupping ? lerp(0.44, 0.64, layer) : lerp(0.24, 0.46, layer);
+    appendRoundedGardenLeaf(foliage, {
+      origin: leafOrigin,
+      direction: normalizeVector([Math.cos(ang), pitch, Math.sin(ang)]),
+      length: headRadius * (1.52 + 0.26 * formFactor) * (layer === 0 ? 1.06 : 0.88),
+      width: headRadius * (1.04 + 0.16 * formFactor),
+      rows: leafRows,
+      cols: lod === 0 ? 8 : leafCols,
+      apexRoundness: 0.96,
+      baseWidthRatio: 0.28,
+      arch: 0.18,
+      droop: uprightCupping ? 0.22 : 0.36,
+      cup: uprightCupping ? 0.18 : 0.14,
+      tipCurl: -0.06,
+      vFold: 0.08,
+      ruffleAmp: 0.075,
+      ruffleFreq: 3.8,
+      colorBase: scaleVector(secondaryColor, 0.84),
+      colorTip: mixVectors(secondaryColor, srgbHexToLinear('#529264'), 0.25),
+      midribColor: midribPale,
+      windBase: 0.10,
+      windTip: 0.42,
+      seed: l * 2.1,
+    });
+  }
+
+  const domeOriginY = stemHeight * 0.90;
+  const rings = lod === 0 ? 8 : lod === 1 ? 6 : 5;
+  const sides = lod === 0 ? 10 : lod === 1 ? 8 : 6;
+
+  if (mode === 'romanesco') {
+    const turretCount = clamp(Math.round(detailCount * (lod === 0 ? 4.2 : lod === 1 ? 2.6 : 1.5)), 16, 46);
+    for (let f = 0; f < turretCount; f++) {
+      const frac = (f + 0.35) / turretCount;
+      const rNorm = Math.sqrt(frac);
+      const phi = f * GOLDEN_ANGLE + 0.4;
+      const domeArc = Math.cos(rNorm * Math.PI * 0.48);
+      const fx = Math.cos(phi) * headRadius * rNorm * 0.92;
+      const fz = Math.sin(phi) * headRadius * rNorm * 0.92;
+      const fy = domeOriginY + headRadius * (0.20 + 0.65 * domeArc);
+      const coneH = headRadius * lerp(0.62, 0.36, rNorm);
+      const coneR = coneH * 0.46;
+      const axis = normalizeVector([Math.cos(phi) * rNorm * 0.68, 1, Math.sin(phi) * rNorm * 0.68]);
+      const col = mixVectors(headColor, headHighlight, 0.25 + 0.65 * domeArc);
+
+      appendSeamlessLatheSolid(surface, {
+        center: [fx + axis[0] * coneH * 0.38, fy + axis[1] * coneH * 0.38, fz + axis[2] * coneH * 0.38],
+        axis,
+        height: coneH,
+        rings: lod === 0 ? 11 : 7,
+        sides: lod === 0 ? 10 : 7,
+        radiusFn: (rt, angle) => {
+          const pyramid = Math.pow(Math.max(0.02, 1 - rt), 0.78) * Math.pow(Math.sin(clamp(rt * 3.5, 0, 1) * Math.PI * 0.5), 0.35);
+          return coneR * pyramid * (1 + 0.16 * Math.sin(angle * 5 + rt * 18) * (1 - rt * 0.4));
+        },
+        colorFn: rt => mixVectors(scaleVector(col, 0.76), scaleVector(col, 1.18), Math.pow(rt, 0.72)),
+        wind: 0.12,
       });
     }
-  };
+    return;
+  }
 
-  const buildBrassicaHead = (
-    centerX: number,
-    centerZ: number,
-    scale: number,
-    headColor: Vector3Tuple,
-    headHighlight: Vector3Tuple,
-    mode: 'broccoli' | 'cauliflower' | 'romanesco',
-    seedOffset: number,
-  ): void => {
-    const headRadius = width * 0.225 * scale;
-    const stemHeight = height * (mode === 'cauliflower' ? 0.30 : 0.44) * scale;
-
-    // Thick fibrous brassica stem grounded squarely at y = 0
-    appendClosedPole(soil, {
-      start: [centerX, 0, centerZ],
-      end: [centerX, stemHeight, centerZ],
-      radiusStart: headRadius * 0.36,
-      radiusEnd: headRadius * 0.46,
-      sides: lod === 0 ? 12 : 8,
-      segments: 5,
-      colorStart: scaleVector(stalkLight, 0.84),
-      colorEnd: stalkLight,
-      chamferRatio: 0.14,
-      barkFlutes: 6,
-      barkAmplitude: 0.045,
-    });
-
-    buildRoundedJacketLeaves(centerX, centerZ, headRadius, stemHeight, mode === 'cauliflower', seedOffset);
-
-    const domeOriginY = stemHeight * 0.90;
-    const rings = lod === 0 ? 8 : lod === 1 ? 6 : 5;
-    const sides = lod === 0 ? 10 : lod === 1 ? 8 : 6;
-
-    if (mode === 'romanesco') {
-      // Unmistakable Fibonacci golden-spiral conical fractal turrets!
-      const turretCount = clamp(Math.round(detailCount * (lod === 0 ? 3.8 : lod === 1 ? 2.4 : 1.4)), 14, 42);
-      for (let f = 0; f < turretCount; f++) {
-        const frac = (f + 0.35) / turretCount;
-        const rNorm = Math.sqrt(frac);
-        const phi = f * GOLDEN_ANGLE + seedOffset;
-        const domeArc = Math.cos(rNorm * Math.PI * 0.48);
-        const fx = centerX + Math.cos(phi) * headRadius * rNorm * 0.92;
-        const fz = centerZ + Math.sin(phi) * headRadius * rNorm * 0.92;
-        const fy = domeOriginY + headRadius * (0.20 + 0.65 * domeArc);
-        const coneH = headRadius * lerp(0.62, 0.36, rNorm);
-        const coneR = coneH * 0.46;
-        const axis = normalizeVector([Math.cos(phi) * rNorm * 0.68, 1, Math.sin(phi) * rNorm * 0.68]);
-        const col = mixVectors(headColor, headHighlight, 0.25 + 0.65 * domeArc);
-
-        appendSeamlessLatheSolid(surface, {
-          center: [fx + axis[0] * coneH * 0.38, fy + axis[1] * coneH * 0.38, fz + axis[2] * coneH * 0.38],
-          axis,
-          height: coneH,
-          rings: lod === 0 ? 11 : 7,
-          sides: lod === 0 ? 10 : 7,
-          radiusFn: (rt, angle) => {
-            const pyramid = Math.pow(Math.max(0.02, 1 - rt), 0.78) * Math.pow(Math.sin(clamp(rt * 3.5, 0, 1) * Math.PI * 0.5), 0.35);
-            const spiralSubCones = 1 + 0.16 * Math.sin(angle * 5 + rt * 18) * (1 - rt * 0.4);
-            return coneR * pyramid * spiralSubCones;
-          },
-          colorFn: rt => mixVectors(scaleVector(col, 0.76), scaleVector(col, 1.18), Math.pow(rt, 0.72)),
-          wind: 0.12,
-        });
-      }
-      return;
-    }
-
-    // Tightly packed fractal floret cluster dome (matte brassica-curd PBR, micro-beaded sub-florets!)
-    const mainFlorets = clamp(Math.round(detailCount * (lod === 0 ? 3.2 : lod === 1 ? 2.2 : 1.4)), 12, 34);
-    for (let f = 0; f < mainFlorets; f++) {
-      const frac = (f + 0.45) / mainFlorets;
-      const rNorm = Math.sqrt(frac);
-      const phi = f * GOLDEN_ANGLE + (mode === 'cauliflower' ? 2.1 : 0) + seedOffset;
-      const domeArc = Math.cos(rNorm * Math.PI * 0.46);
-      const fx = centerX + Math.cos(phi) * headRadius * rNorm * 0.90;
-      const fz = centerZ + Math.sin(phi) * headRadius * rNorm * 0.90;
-      const fy = domeOriginY + headRadius * (0.24 + 0.66 * domeArc);
-      const floretR = headRadius * lerp(0.30, 0.22, rNorm) * (0.90 + 0.18 * rand());
-
-      if (mode === 'broccoli') {
-        // Branching green broccoli peduncle stems visible under the crown
-        appendClosedPole(foliage, {
-          start: [centerX, stemHeight * 0.74, centerZ],
-          end: [fx, fy - floretR * 0.25, fz],
-          radiusStart: floretR * 0.26,
-          radiusEnd: floretR * 0.20,
-          sides: 5,
-          segments: 2,
-          colorStart: stalkLight,
-          colorEnd: scaleVector(headColor, 0.85),
-          capStart: false,
-          capEnd: false,
-        });
-      }
-
-      const axis = normalizeVector([Math.cos(phi) * rNorm * 0.52, 1, Math.sin(phi) * rNorm * 0.52]);
-      const floretColor = mixVectors(headColor, headHighlight, 0.24 + 0.56 * domeArc + 0.16 * rand());
-
-      // Core bumpy curd cluster
+  if (mode === 'sprouting-broccoli') {
+    const shootCount = lod === 0 ? 11 : lod === 1 ? 8 : 5;
+    for (let s = 0; s < shootCount; s++) {
+      const isCenter = s === 0;
+      const az = s * GOLDEN_ANGLE + 0.3;
+      const spread = isCenter ? 0.02 : headRadius * lerp(0.42, 0.98, s / shootCount);
+      const topY = stemHeight + headRadius * (isCenter ? 1.24 : lerp(0.68, 1.10, rand()));
+      const tip: Vector3Tuple = [Math.cos(az) * spread, topY, Math.sin(az) * spread];
+      appendCappedBezierTube(foliage, {
+        curve: {
+          p0: [0, stemHeight * 0.72, 0],
+          p1: [tip[0] * 0.42, lerp(stemHeight * 0.72, topY, 0.42), tip[2] * 0.42],
+          p2: [tip[0] * 0.80, lerp(stemHeight * 0.72, topY, 0.78), tip[2] * 0.80],
+          p3: tip,
+        },
+        segments: lod === 0 ? 7 : 5,
+        sides: 6,
+        radiusStart: headRadius * (isCenter ? 0.16 : 0.11),
+        radiusEnd: headRadius * (isCenter ? 0.12 : 0.08),
+        colorStart: stalkLight,
+        colorEnd: mixVectors(stalkLight, headColor, 0.48),
+      });
+      const floretR = headRadius * (isCenter ? 0.34 : lerp(0.20, 0.28, rand()));
+      const col = mixVectors(headColor, headHighlight, 0.25 + 0.45 * rand());
       appendSeamlessLatheSolid(surface, {
-        center: [fx, fy, fz],
-        axis,
-        height: floretR * (mode === 'cauliflower' ? 1.24 : 1.32),
+        center: [tip[0], tip[1] + floretR * 0.35, tip[2]],
+        axis: normalizeVector([Math.cos(az) * 0.28, 1, Math.sin(az) * 0.28]),
+        height: floretR * 1.32,
         rings,
         sides,
-        radiusFn: (rt, angle) => {
-          const cap = Math.pow(Math.sin(rt * Math.PI), 0.58) * (0.78 + 0.30 * Math.sin(rt * Math.PI * 0.78));
-          const microBuds = 1 + 0.12 * Math.sin(angle * 7 + f * 1.7) * Math.sin(rt * Math.PI * 6);
-          return floretR * cap * microBuds;
-        },
-        colorFn: (rt, angle) => {
-          const crevice = 0.92 + 0.10 * Math.sin(angle * 7 + f) * Math.sin(rt * Math.PI * 6);
-          return scaleVector(mixVectors(scaleVector(floretColor, 0.72), scaleVector(floretColor, 1.08), Math.pow(rt, 0.68)), crevice);
-        },
-        wind: 0.14,
+        radiusFn: (rt, angle) =>
+          floretR * Math.pow(Math.sin(rt * Math.PI), 0.56) * (1 + 0.13 * Math.sin(angle * 7 + s) * Math.sin(rt * Math.PI * 5)),
+        colorFn: rt => mixVectors(scaleVector(col, 0.76), scaleVector(col, 1.12), Math.pow(rt, 0.65)),
+        wind: 0.18,
       });
+    }
+    return;
+  }
 
-      // Micro-bead sub-florets crowning each main floret at LOD0/LOD1 for genuine organic cauliflower/broccoli texture (not soap bubbles!)
-      if (lod < 2) {
-        const subCount = lod === 0 ? 4 : 2;
-        for (let sb = 0; sb < subCount; sb++) {
-          const sAng = (sb / subCount) * TAU + f * 1.3;
-          const sOff = floretR * 0.54;
-          const sx = fx + Math.cos(sAng) * sOff;
-          const sz = fz + Math.sin(sAng) * sOff;
-          const sy = fy + floretR * (0.36 + 0.14 * (sb % 2));
-          const subR = floretR * 0.44;
-          appendSeamlessLatheSolid(surface, {
-            center: [sx, sy, sz],
-            axis,
-            height: subR * 1.25,
-            rings: 5,
-            sides: 7,
-            radiusFn: (rt, angle) =>
-              subR * Math.pow(Math.sin(rt * Math.PI), 0.62) * (1 + 0.10 * Math.sin(angle * 5 + sb)),
-            colorFn: rt => mixVectors(scaleVector(floretColor, 0.78), scaleVector(floretColor, 1.12), Math.pow(rt, 0.65)),
-            wind: 0.14,
-          });
-        }
+  const mainFlorets = clamp(Math.round(detailCount * (lod === 0 ? 3.4 : lod === 1 ? 2.3 : 1.4)), 14, 38);
+  for (let f = 0; f < mainFlorets; f++) {
+    const frac = (f + 0.45) / mainFlorets;
+    const rNorm = Math.sqrt(frac);
+    const phi = f * GOLDEN_ANGLE + (mode === 'cauliflower' ? 2.1 : 0);
+    const domeArc = Math.cos(rNorm * Math.PI * 0.46);
+    const fx = Math.cos(phi) * headRadius * rNorm * 0.90;
+    const fz = Math.sin(phi) * headRadius * rNorm * 0.90;
+    const fy = domeOriginY + headRadius * (0.24 + 0.66 * domeArc);
+    const floretR = headRadius * lerp(0.30, 0.22, rNorm) * (0.90 + 0.18 * rand());
+
+    if (mode === 'broccoli') {
+      appendClosedPole(foliage, {
+        start: [0, stemHeight * 0.74, 0],
+        end: [fx, fy - floretR * 0.25, fz],
+        radiusStart: floretR * 0.26,
+        radiusEnd: floretR * 0.20,
+        sides: 5,
+        segments: 2,
+        colorStart: stalkLight,
+        colorEnd: scaleVector(headColor, 0.85),
+        capStart: false,
+        capEnd: false,
+      });
+    }
+
+    const axis = normalizeVector([Math.cos(phi) * rNorm * 0.52, 1, Math.sin(phi) * rNorm * 0.52]);
+    const floretColor = mixVectors(headColor, headHighlight, 0.24 + 0.56 * domeArc + 0.16 * rand());
+
+    appendSeamlessLatheSolid(surface, {
+      center: [fx, fy, fz],
+      axis,
+      height: floretR * (mode === 'cauliflower' ? 1.24 : 1.32),
+      rings,
+      sides,
+      radiusFn: (rt, angle) => {
+        const cap = Math.pow(Math.sin(rt * Math.PI), 0.58) * (0.78 + 0.30 * Math.sin(rt * Math.PI * 0.78));
+        return floretR * cap * (1 + 0.12 * Math.sin(angle * 7 + f * 1.7) * Math.sin(rt * Math.PI * 6));
+      },
+      colorFn: (rt, angle) => {
+        const crevice = 0.92 + 0.10 * Math.sin(angle * 7 + f) * Math.sin(rt * Math.PI * 6);
+        return scaleVector(mixVectors(scaleVector(floretColor, 0.72), scaleVector(floretColor, 1.08), Math.pow(rt, 0.68)), crevice);
+      },
+      wind: 0.14,
+    });
+
+    if (lod < 2) {
+      const subCount = lod === 0 ? 4 : 2;
+      for (let sb = 0; sb < subCount; sb++) {
+        const sAng = (sb / subCount) * TAU + f * 1.3;
+        const sOff = floretR * 0.54;
+        const subR = floretR * 0.44;
+        appendSeamlessLatheSolid(surface, {
+          center: [fx + Math.cos(sAng) * sOff, fy + floretR * (0.36 + 0.14 * (sb % 2)), fz + Math.sin(sAng) * sOff],
+          axis,
+          height: subR * 1.25,
+          rings: 5,
+          sides: 7,
+          radiusFn: (rt, angle) => subR * Math.pow(Math.sin(rt * Math.PI), 0.62) * (1 + 0.10 * Math.sin(angle * 5 + sb)),
+          colorFn: rt => mixVectors(scaleVector(floretColor, 0.78), scaleVector(floretColor, 1.12), Math.pow(rt, 0.65)),
+          wind: 0.14,
+        });
       }
-    }
-  };
-
-  if (isRomanesco) {
-    buildBrassicaHead(-width * 0.24, 0, 1.05, primaryColor, accentColor, 'romanesco', 0.4);
-    if (accentFactor > 0.12) {
-      buildBrassicaHead(width * 0.24, width * 0.05, lerp(0.76, 0.94, accentFactor), scaleVector(primaryColor, 0.92), accentColor, 'romanesco', 3.7);
-    }
-  } else {
-    buildBrassicaHead(
-      -width * 0.25,
-      0,
-      1.04,
-      primaryColor,
-      mixVectors(primaryColor, srgbHexToLinear('#5ab43e'), 0.34),
-      'broccoli',
-      0.1,
-    );
-    if (accentFactor > 0.12) {
-      const cauliBase = isPurpleCauli ? scaleVector(accentColor, 0.86) : scaleVector(accentColor, 0.92);
-      const cauliHi = isPurpleCauli ? mixVectors(accentColor, srgbHexToLinear('#b582c8'), 0.32) : accentColor;
-      buildBrassicaHead(width * 0.25, width * 0.05, lerp(0.78, 1.0, accentFactor), cauliBase, cauliHi, 'cauliflower', 4.2);
     }
   }
 }
 
-/** 4. Eggplant & Bell Pepper — eggplant-bell-duo | tricolor-bell-peppers | japanese-striped-eggplant. */
-function buildEggplantPepper(ctx: VegBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, formFactor, accentFactor, detailCount } = recipe.parameters;
+/** 3a. Standalone Broccoli — calabrese-broccoli | romanesco-fractal | purple-sprouting-broccoli. */
+function buildBroccoli(ctx: VegBuildContext): void {
+  const { subType, primaryColor, accentColor } = ctx;
+  if (subType === 'romanesco-fractal') {
+    appendStandaloneBrassicaHead(ctx, 'romanesco', primaryColor, accentColor, 1.04, 1);
+  } else if (subType === 'purple-sprouting-broccoli') {
+    appendStandaloneBrassicaHead(ctx, 'sprouting-broccoli', primaryColor, accentColor, 0.96, 2);
+  } else {
+    appendStandaloneBrassicaHead(ctx, 'broccoli', primaryColor, mixVectors(primaryColor, srgbHexToLinear('#5ab43e'), 0.34), 1.06, 0);
+  }
+}
 
-  const isTricolor = subType === 'tricolor-bell-peppers';
-  const isJapanese = subType === 'japanese-striped-eggplant';
+/** 3b. Standalone Cauliflower — snowball-cauliflower | purple-cauliflower | cheddar-gold-cauliflower. */
+function buildCauliflower(ctx: VegBuildContext): void {
+  const { subType, primaryColor, accentColor } = ctx;
+  const isPurple = subType === 'purple-cauliflower';
+  const isGold = subType === 'cheddar-gold-cauliflower';
+  const baseCol = scaleVector(primaryColor, isPurple ? 0.86 : isGold ? 0.90 : 0.94);
+  const hiCol = isPurple
+    ? mixVectors(primaryColor, srgbHexToLinear('#c89ce0'), 0.32)
+    : isGold
+      ? mixVectors(primaryColor, accentColor, 0.38)
+      : mixVectors(primaryColor, srgbHexToLinear('#fffdf2'), 0.40);
+  appendStandaloneBrassicaHead(ctx, 'cauliflower', baseCol, hiCol, isGold ? 1.02 : isPurple ? 0.98 : 1.08, isPurple ? 2 : isGold ? 1 : 0);
+}
+
+/** Shared centered solanaceous bush skeleton grounded at (0, 0, 0) for Eggplant and Bell Pepper. */
+function buildNightshadeShrubSkeleton(
+  ctx: VegBuildContext,
+  bushH: number,
+  isEggplantBush: boolean,
+  branchBonus: number,
+): Vector3Tuple[] {
+  const { recipe, rand, lod, foliage, petals, soil, secondaryColor } = ctx;
+  const { width, formFactor, accentFactor } = recipe.parameters;
 
   const woodStem = srgbHexToLinear('#5c4f34');
   const leafTip = mixVectors(secondaryColor, srgbHexToLinear('#6cb038'), 0.30);
   const violetFlower = srgbHexToLinear('#9c60c8');
   const whiteFlower = srgbHexToLinear('#f6f4ec');
+  const leafRows = lod === 0 ? 8 : 5;
+  const leafCols = lod === 0 ? 4 : 2;
+
+  const fruitNodes: Vector3Tuple[] = [];
+  const stemR = clamp(bushH * 0.032, 0.017, 0.032);
+
+  appendClosedPole(soil, {
+    start: [0, 0, 0],
+    end: [0, bushH * 0.28, 0],
+    radiusStart: stemR * 1.48,
+    radiusEnd: stemR * 0.88,
+    sides: 9,
+    segments: 5,
+    colorStart: woodStem,
+    colorEnd: scaleVector(secondaryColor, 0.72),
+    barkFlutes: 5,
+    barkAmplitude: 0.06,
+  });
+
+  const rootlets = lod === 2 ? 3 : 4;
+  for (let r = 0; r < rootlets; r++) {
+    const ra = (r / rootlets) * TAU + (isEggplantBush ? 0.3 : 1.0);
+    appendClosedPole(soil, {
+      start: [Math.cos(ra) * stemR * 0.45, bushH * 0.042, Math.sin(ra) * stemR * 0.45],
+      end: [Math.cos(ra) * stemR * 1.95, 0, Math.sin(ra) * stemR * 1.95],
+      radiusStart: stemR * 0.56,
+      radiusEnd: stemR * 0.24,
+      sides: 5,
+      segments: 2,
+      colorStart: woodStem,
+      colorEnd: scaleVector(woodStem, 0.84),
+    });
+  }
+
+  const branchCount = Math.max(4, (lod === 2 ? 5 : 7) + branchBonus);
+  for (let b = 0; b < branchCount; b++) {
+    const az = (b / branchCount) * TAU + (isEggplantBush ? 0.25 : 0.75);
+    const spread = width * (isEggplantBush ? 0.34 : 0.30) * (0.78 + 0.30 * formFactor);
+    const bH = bushH * (0.68 + 0.28 * rand());
+    const curve: BezierPoints = {
+      p0: [0, bushH * 0.24, 0],
+      p1: [Math.cos(az) * spread * 0.44, bushH * 0.54, Math.sin(az) * spread * 0.44],
+      p2: [Math.cos(az) * spread * 0.86, bH * 0.88, Math.sin(az) * spread * 0.86],
+      p3: [Math.cos(az) * spread, bH, Math.sin(az) * spread],
+    };
+    appendCappedBezierTube(foliage, {
+      curve,
+      segments: 8,
+      sides: 6,
+      radiusStart: stemR * 0.60,
+      radiusEnd: stemR * 0.22,
+      colorStart: scaleVector(secondaryColor, 0.74),
+      colorEnd: secondaryColor,
+      windStart: 0.08,
+      windEnd: 0.48,
+    });
+
+    fruitNodes.push(sampleBezierPoint(curve, 0.58).position);
+
+    if (lod < 2 && b % 2 === 0) {
+      const forkStart = sampleBezierPoint(curve, 0.48).position;
+      const forkAng = az + 0.65;
+      const forkLen = spread * 0.55;
+      const forkCurve: BezierPoints = {
+        p0: forkStart,
+        p1: addVectors(forkStart, [Math.cos(forkAng) * forkLen * 0.5, bushH * 0.14, Math.sin(forkAng) * forkLen * 0.5]),
+        p2: addVectors(forkStart, [Math.cos(forkAng) * forkLen * 0.9, bushH * 0.24, Math.sin(forkAng) * forkLen * 0.9]),
+        p3: addVectors(forkStart, [Math.cos(forkAng) * forkLen, bushH * 0.28, Math.sin(forkAng) * forkLen]),
+      };
+      appendCappedBezierTube(foliage, {
+        curve: forkCurve,
+        segments: 5,
+        sides: 5,
+        radiusStart: stemR * 0.34,
+        radiusEnd: stemR * 0.16,
+        colorStart: secondaryColor,
+        colorEnd: leafTip,
+        windStart: 0.18,
+        windEnd: 0.55,
+      });
+      for (const ft of [0.55, 0.95]) {
+        const fpos = sampleBezierPoint(forkCurve, ft).position;
+        appendHighResBotanicalLeaf(foliage, {
+          origin: fpos,
+          direction: normalizeVector([Math.cos(forkAng + (ft > 0.7 ? 0.5 : -0.5)), 0.22, Math.sin(forkAng + (ft > 0.7 ? 0.5 : -0.5))]),
+          length: bushH * (isEggplantBush ? 0.24 : 0.20),
+          width: bushH * (isEggplantBush ? 0.16 : 0.12),
+          shape: isEggplantBush ? 'cordate' : 'ovate',
+          rows: leafRows,
+          cols: leafCols,
+          arch: 0.18,
+          droop: 0.34,
+          cup: 0.10,
+          vFold: 0.08,
+          colorBase: secondaryColor,
+          colorTip: leafTip,
+          windBase: 0.28,
+          windTip: 0.68,
+        });
+      }
+    }
+
+    const leavesPerBranch = lod === 0 ? 5 : 3;
+    for (let l = 0; l < leavesPerBranch; l++) {
+      const lt = lerp(0.24, 0.98, l / Math.max(1, leavesPerBranch - 1));
+      const pos = sampleBezierPoint(curve, lt).position;
+      const lAng = az + (l % 2 === 0 ? 0.74 : -0.74) + (rand() - 0.5) * 0.32;
+      if (isEggplantBush) {
+        appendRoundedGardenLeaf(foliage, {
+          origin: pos,
+          direction: normalizeVector([Math.cos(lAng), 0.22 + (rand() - 0.5) * 0.14, Math.sin(lAng)]),
+          length: bushH * 0.26 * (0.85 + 0.22 * rand()),
+          width: bushH * 0.19,
+          rows: leafRows,
+          cols: leafCols,
+          apexRoundness: 0.52,
+          baseWidthRatio: 0.30,
+          arch: 0.18,
+          droop: 0.34,
+          cup: 0.08,
+          vFold: 0.10,
+          ruffleAmp: 0.05,
+          ruffleFreq: 3.5,
+          colorBase: scaleVector(secondaryColor, 0.92),
+          colorTip: leafTip,
+          midribColor: mixVectors(secondaryColor, srgbHexToLinear('#a8cf74'), 0.45),
+          windBase: lt * 0.25,
+          windTip: lt * 0.68,
+          seed: b * 5 + l,
+        });
+      } else {
+        appendHighResBotanicalLeaf(foliage, {
+          origin: pos,
+          direction: normalizeVector([Math.cos(lAng), 0.24 + (rand() - 0.5) * 0.14, Math.sin(lAng)]),
+          length: bushH * 0.21 * (0.86 + 0.22 * rand()),
+          width: bushH * 0.125,
+          shape: 'ovate',
+          rows: leafRows,
+          cols: leafCols,
+          arch: 0.18,
+          droop: 0.32,
+          cup: 0.10,
+          vFold: 0.09,
+          colorBase: secondaryColor,
+          colorTip: leafTip,
+          windBase: lt * 0.25,
+          windTip: lt * 0.68,
+        });
+      }
+    }
+
+    if (b % 2 === 0 && accentFactor > 0.2) {
+      const tip = sampleBezierPoint(curve, 0.95).position;
+      appendSculptedStarFlower(petals, foliage, {
+        center: addVectors(tip, [0, 0.024, 0]),
+        normal: normalizeVector([Math.cos(az) * 0.4, 0.9, Math.sin(az) * 0.4]),
+        radius: bushH * 0.045,
+        petalCount: 5,
+        petalColorBase: isEggplantBush ? violetFlower : whiteFlower,
+        petalColorTip: isEggplantBush ? mixVectors(violetFlower, whiteFlower, 0.32) : whiteFlower,
+        centerColor: srgbHexToLinear('#f2c018'),
+        sepalColor: scaleVector(secondaryColor, 0.8),
+        wind: 0.45,
+      });
+    }
+  }
+  return fruitNodes;
+}
+
+/** 5. Eggplant — black-beauty-eggplant | japanese-striped-eggplant | white-casper-eggplant. */
+function buildEggplant(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, primaryColor, secondaryColor } = ctx;
+  const { height, detailCount } = recipe.parameters;
+
+  const isJapanese = subType === 'japanese-striped-eggplant';
+  const isWhite = subType === 'white-casper-eggplant';
+  const fruitRings = lod === 0 ? 15 : lod === 1 ? 10 : 7;
+  const fruitSides = lod === 0 ? 20 : lod === 1 ? 14 : 8;
+  const stripeCream = srgbHexToLinear('#dfc8e4');
+
+  const nodes = buildNightshadeShrubSkeleton(ctx, height * (isJapanese ? 1.04 : isWhite ? 0.94 : 1.0), true, isJapanese ? 1 : isWhite ? -1 : 0);
+  const fruitCount = Math.min(nodes.length, Math.max(4, Math.round(detailCount * (isJapanese ? 0.85 : 0.72))));
+  const calyxBase = mixVectors(scaleVector(secondaryColor, 0.78), primaryColor, isWhite ? 0.06 : 0.22);
+
+  for (let i = 0; i < fruitCount; i++) {
+    const node = nodes[i]!;
+    const eggLen = height * (isJapanese ? 0.33 : isWhite ? 0.22 : 0.27) * (0.92 + 0.16 * rand());
+    const eggR = eggLen * (isJapanese ? 0.18 : isWhite ? 0.34 : 0.32);
+    const pedEnd: Vector3Tuple = [node[0], node[1] - eggLen * 0.14, node[2]];
+
+    appendClosedPole(foliage, {
+      start: node,
+      end: pedEnd,
+      radiusStart: 0.0065,
+      radiusEnd: 0.010,
+      sides: 6,
+      segments: 2,
+      colorStart: secondaryColor,
+      colorEnd: scaleVector(secondaryColor, 0.82),
+    });
+
+    const center: Vector3Tuple = [pedEnd[0], pedEnd[1] - eggLen * 0.46, pedEnd[2]];
+    appendSeamlessLatheSolid(surface, {
+      center,
+      axis: normalizeVector([(rand() - 0.5) * 0.18, 1, (rand() - 0.5) * 0.18]),
+      height: eggLen,
+      rings: fruitRings,
+      sides: fruitSides,
+      radiusFn: rt => {
+        const body = isJapanese
+          ? Math.pow(Math.sin(rt * Math.PI), 0.54) * lerp(1.06, 0.66, Math.pow(rt, 1.2))
+          : isWhite
+            ? Math.pow(Math.sin(rt * Math.PI), 0.68) * lerp(1.10, 0.68, Math.pow(rt, 1.1))
+            : Math.pow(Math.sin(rt * Math.PI), 0.64) * lerp(1.22, 0.50, Math.pow(rt, 1.05));
+        return eggR * body;
+      },
+      colorFn: (rt, angle) => {
+        let base = mixVectors(scaleVector(primaryColor, isWhite ? 0.88 : 0.78), scaleVector(primaryColor, isWhite ? 1.05 : 1.16), Math.sin(rt * Math.PI * 0.85));
+        if (isJapanese) {
+          const stripe = Math.pow(0.5 + 0.5 * Math.sin(angle * 7 + rt * 2.5), 4) * (1 - rt * 0.35);
+          base = mixVectors(base, stripeCream, stripe * 0.34);
+        }
+        return base;
+      },
+      wind: 0.28,
+    });
+
+    for (let c = 0; c < 5; c++) {
+      const ca = (c / 5) * TAU;
+      appendHighResBotanicalLeaf(foliage, {
+        origin: [pedEnd[0], pedEnd[1] - eggLen * 0.02, pedEnd[2]],
+        direction: normalizeVector([Math.cos(ca) * 0.52, -0.85, Math.sin(ca) * 0.52]),
+        length: eggLen * 0.30,
+        width: eggR * 0.68,
+        shape: 'lanceolate',
+        rows: 5,
+        cols: 2,
+        cup: 0.14,
+        droop: 0.08,
+        colorBase: calyxBase,
+        colorTip: secondaryColor,
+      });
+    }
+  }
+}
+
+/** 6. Bell Pepper — red-bell-pepper | tricolor-bell-peppers | emerald-green-pepper. */
+function buildBellPepper(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, primaryColor, secondaryColor, accentColor } = ctx;
+  const { height, detailCount } = recipe.parameters;
+
+  const isTricolor = subType === 'tricolor-bell-peppers';
+  const isEmerald = subType === 'emerald-green-pepper';
   const goldenPepper = srgbHexToLinear('#f2b416');
   const orangePepper = srgbHexToLinear('#eb6e18');
   const fruitRings = lod === 0 ? 15 : lod === 1 ? 10 : 7;
   const fruitSides = lod === 0 ? 20 : lod === 1 ? 14 : 8;
-  const leafRows = lod === 0 ? 8 : 5;
-  const leafCols = lod === 0 ? 4 : 2;
 
-  const buildShrubSkeleton = (
-    originX: number,
-    originZ: number,
-    bushH: number,
-    isEggplantBush: boolean,
-  ): Vector3Tuple[] => {
-    const fruitNodes: Vector3Tuple[] = [];
-    const stemR = clamp(bushH * 0.030, 0.016, 0.030);
+  const nodes = buildNightshadeShrubSkeleton(ctx, height * (isTricolor ? 0.98 : isEmerald ? 0.92 : 0.95), false, isTricolor ? 1 : isEmerald ? -1 : 0);
+  const fruitCount = Math.min(nodes.length, Math.max(4, Math.round(detailCount * (isTricolor ? 0.88 : 0.74))));
 
-    // Root-flared woody basal trunk grounded flush at y = 0 (compact organic buttress flare, not spider twigs)
-    appendClosedPole(soil, {
-      start: [originX, 0, originZ],
-      end: [originX, bushH * 0.28, originZ],
-      radiusStart: stemR * 1.48,
-      radiusEnd: stemR * 0.88,
-      sides: 9,
-      segments: 5,
-      colorStart: woodStem,
-      colorEnd: scaleVector(secondaryColor, 0.72),
-      barkFlutes: 5,
-      barkAmplitude: 0.06,
-    });
-    const rootlets = lod === 2 ? 3 : 4;
-    for (let r = 0; r < rootlets; r++) {
-      const ra = (r / rootlets) * TAU + (isEggplantBush ? 0.3 : 1.0);
-      appendClosedPole(soil, {
-        start: [originX + Math.cos(ra) * stemR * 0.45, bushH * 0.042, originZ + Math.sin(ra) * stemR * 0.45],
-        end: [originX + Math.cos(ra) * stemR * 1.95, 0, originZ + Math.sin(ra) * stemR * 1.95],
-        radiusStart: stemR * 0.56,
-        radiusEnd: stemR * 0.24,
-        sides: 5,
-        segments: 2,
-        colorStart: woodStem,
-        colorEnd: scaleVector(woodStem, 0.84),
-      });
-    }
-
-    const branchCount = lod === 2 ? 5 : 7;
-    for (let b = 0; b < branchCount; b++) {
-      const az = (b / branchCount) * TAU + (isEggplantBush ? 0.25 : 0.75);
-      const spread = width * (isEggplantBush ? 0.25 : 0.22) * (0.76 + 0.34 * formFactor);
-      const bH = bushH * (0.68 + 0.28 * rand());
-      const curve: BezierPoints = {
-        p0: [originX, bushH * 0.24, originZ],
-        p1: [originX + Math.cos(az) * spread * 0.44, bushH * 0.54, originZ + Math.sin(az) * spread * 0.44],
-        p2: [originX + Math.cos(az) * spread * 0.86, bH * 0.88, originZ + Math.sin(az) * spread * 0.86],
-        p3: [originX + Math.cos(az) * spread, bH, originZ + Math.sin(az) * spread],
-      };
-      appendCappedBezierTube(foliage, {
-        curve,
-        segments: 8,
-        sides: 6,
-        radiusStart: stemR * 0.60,
-        radiusEnd: stemR * 0.22,
-        colorStart: scaleVector(secondaryColor, 0.74),
-        colorEnd: secondaryColor,
-        windStart: 0.08,
-        windEnd: 0.48,
-      });
-
-      const fruitNode = sampleBezierPoint(curve, 0.58).position;
-      fruitNodes.push(fruitNode);
-
-      // Forked secondary twig for organic multi-tier garden bush density
-      if (lod < 2 && b % 2 === 0) {
-        const forkStart = sampleBezierPoint(curve, 0.48).position;
-        const forkAng = az + 0.65;
-        const forkLen = spread * 0.55;
-        const forkCurve: BezierPoints = {
-          p0: forkStart,
-          p1: addVectors(forkStart, [Math.cos(forkAng) * forkLen * 0.5, bushH * 0.14, Math.sin(forkAng) * forkLen * 0.5]),
-          p2: addVectors(forkStart, [Math.cos(forkAng) * forkLen * 0.9, bushH * 0.24, Math.sin(forkAng) * forkLen * 0.9]),
-          p3: addVectors(forkStart, [Math.cos(forkAng) * forkLen, bushH * 0.28, Math.sin(forkAng) * forkLen]),
-        };
-        appendCappedBezierTube(foliage, {
-          curve: forkCurve,
-          segments: 5,
-          sides: 5,
-          radiusStart: stemR * 0.34,
-          radiusEnd: stemR * 0.16,
-          colorStart: secondaryColor,
-          colorEnd: leafTip,
-          windStart: 0.18,
-          windEnd: 0.55,
-        });
-        for (const ft of [0.55, 0.95]) {
-          const fpos = sampleBezierPoint(forkCurve, ft).position;
-          appendHighResBotanicalLeaf(foliage, {
-            origin: fpos,
-            direction: normalizeVector([Math.cos(forkAng + (ft > 0.7 ? 0.5 : -0.5)), 0.22, Math.sin(forkAng + (ft > 0.7 ? 0.5 : -0.5))]),
-            length: bushH * (isEggplantBush ? 0.24 : 0.20),
-            width: bushH * (isEggplantBush ? 0.16 : 0.12),
-            shape: isEggplantBush ? 'cordate' : 'ovate',
-            rows: leafRows,
-            cols: leafCols,
-            arch: 0.18,
-            droop: 0.34,
-            cup: 0.10,
-            vFold: 0.08,
-            colorBase: secondaryColor,
-            colorTip: leafTip,
-            windBase: 0.28,
-            windTip: 0.68,
-          });
-        }
-      }
-
-      // Rich overlapping foliage along each primary branch
-      const leavesPerBranch = lod === 0 ? 5 : 3;
-      for (let l = 0; l < leavesPerBranch; l++) {
-        const lt = lerp(0.24, 0.98, l / Math.max(1, leavesPerBranch - 1));
-        const pos = sampleBezierPoint(curve, lt).position;
-        const lAng = az + (l % 2 === 0 ? 0.74 : -0.74) + (rand() - 0.5) * 0.32;
-        if (isEggplantBush) {
-          // Broad velvety slightly scalloped eggplant leaves
-          appendRoundedGardenLeaf(foliage, {
-            origin: pos,
-            direction: normalizeVector([Math.cos(lAng), 0.22 + (rand() - 0.5) * 0.14, Math.sin(lAng)]),
-            length: bushH * 0.26 * (0.85 + 0.22 * rand()),
-            width: bushH * 0.19,
-            rows: leafRows,
-            cols: leafCols,
-            apexRoundness: 0.52,
-            baseWidthRatio: 0.30,
-            arch: 0.18,
-            droop: 0.34,
-            cup: 0.08,
-            vFold: 0.10,
-            ruffleAmp: 0.05,
-            ruffleFreq: 3.5,
-            colorBase: scaleVector(secondaryColor, 0.92),
-            colorTip: leafTip,
-            midribColor: mixVectors(secondaryColor, srgbHexToLinear('#a8cf74'), 0.45),
-            windBase: lt * 0.25,
-            windTip: lt * 0.68,
-            seed: b * 5 + l,
-          });
-        } else {
-          appendHighResBotanicalLeaf(foliage, {
-            origin: pos,
-            direction: normalizeVector([Math.cos(lAng), 0.24 + (rand() - 0.5) * 0.14, Math.sin(lAng)]),
-            length: bushH * 0.21 * (0.86 + 0.22 * rand()),
-            width: bushH * 0.125,
-            shape: 'ovate',
-            rows: leafRows,
-            cols: leafCols,
-            arch: 0.18,
-            droop: 0.32,
-            cup: 0.10,
-            vFold: 0.09,
-            colorBase: secondaryColor,
-            colorTip: leafTip,
-            windBase: lt * 0.25,
-            windTip: lt * 0.68,
-          });
-        }
-      }
-
-      // Delicate star blossoms on upper branch tips
-      if (b % 2 === 0 && accentFactor > 0.2) {
-        const tip = sampleBezierPoint(curve, 0.95).position;
-        appendSculptedStarFlower(petals, foliage, {
-          center: addVectors(tip, [0, 0.024, 0]),
-          normal: normalizeVector([Math.cos(az) * 0.4, 0.9, Math.sin(az) * 0.4]),
-          radius: bushH * 0.045,
-          petalCount: 5,
-          petalColorBase: isEggplantBush ? violetFlower : whiteFlower,
-          petalColorTip: isEggplantBush ? mixVectors(violetFlower, whiteFlower, 0.32) : whiteFlower,
-          centerColor: srgbHexToLinear('#f2c018'),
-          sepalColor: scaleVector(secondaryColor, 0.8),
-          wind: 0.45,
-        });
-      }
-    }
-    return fruitNodes;
-  };
-
-  /** Unmistakably blocky 4-lobed glossy bell pepper with flat square shoulders, deep 4-lobe channels & thick curved green cap. */
-  const appendBlockyBellPepper = (node: Vector3Tuple, pepColor: Vector3Tuple): void => {
-    const pepH = height * (0.185 + 0.025 * rand());
-    const pepR = pepH * 0.46;
+  for (let i = 0; i < fruitCount; i++) {
+    const node = nodes[i]!;
+    const pepColor = isTricolor
+      ? i % 3 === 0 ? primaryColor : i % 3 === 1 ? goldenPepper : orangePepper
+      : isEmerald
+        ? primaryColor
+        : i % 4 === 3 ? mixVectors(primaryColor, accentColor, 0.35) : primaryColor;
+    const pepH = height * (isEmerald ? 0.175 : 0.19) * (0.92 + 0.16 * rand());
+    const pepR = pepH * (isEmerald ? 0.49 : 0.46);
     const pedEnd: Vector3Tuple = [node[0], node[1] - pepH * 0.16, node[2]];
 
-    // Thick curved green bell pepper pedicel + broad scalloped calyx cap
     appendCappedBezierTube(foliage, {
       curve: {
         p0: node,
@@ -1325,7 +1420,6 @@ function buildEggplantPepper(ctx: VegBuildContext): void {
       colorEnd: scaleVector(secondaryColor, 0.85),
     });
 
-    // Broad green calyx disc hugging the sunken pepper top
     appendSeamlessLatheSolid(foliage, {
       center: [pedEnd[0], pedEnd[1] - pepH * 0.03, pedEnd[2]],
       height: pepH * 0.08,
@@ -1345,10 +1439,8 @@ function buildEggplantPepper(ctx: VegBuildContext): void {
       topCavityDepth: pepH * 0.18,
       bottomCavityDepth: pepH * 0.16,
       radiusFn: (rt, angle) => {
-        // Blocky square-shouldered barrel profile (flat shoulders & 4 distinct bottom bumps — NOT a round tomato!)
         const sinT = Math.sin(rt * Math.PI);
         const blockyEnvelope = Math.pow(sinT, 0.34) * lerp(0.86, 1.05, Math.pow(rt, 0.7));
-        // Deep 4-lobe longitudinal ridges + slightly square cross-section
         const fourLobes = 1 + 0.175 * Math.cos(angle * 4 + lobePhase) * Math.pow(sinT, 0.6);
         const bottomFeet = rt < 0.25 ? 1 + 0.08 * Math.cos(angle * 4 + lobePhase) * (1 - rt / 0.25) : 1;
         return pepR * blockyEnvelope * fourLobes * bottomFeet;
@@ -1362,328 +1454,217 @@ function buildEggplantPepper(ctx: VegBuildContext): void {
       },
       wind: 0.26,
     });
-  };
-
-  /** Classic plump glossy teardrop eggplant OR slender curved Japanese striped eggplant. */
-  const appendEggplantFruit = (node: Vector3Tuple, elongatedJapanese: boolean): void => {
-    const eggLen = height * (elongatedJapanese ? 0.32 : 0.26) * (0.92 + 0.16 * rand());
-    const eggR = eggLen * (elongatedJapanese ? 0.19 : 0.32);
-    const pedEnd: Vector3Tuple = [node[0], node[1] - eggLen * 0.14, node[2]];
-
-    appendClosedPole(foliage, {
-      start: node,
-      end: pedEnd,
-      radiusStart: 0.0065,
-      radiusEnd: 0.010,
-      sides: 6,
-      segments: 2,
-      colorStart: secondaryColor,
-      colorEnd: scaleVector(secondaryColor, 0.82),
-    });
-
-    const center: Vector3Tuple = [pedEnd[0], pedEnd[1] - eggLen * 0.46, pedEnd[2]];
-    const stripeCream = srgbHexToLinear('#dfc8e4');
-    appendSeamlessLatheSolid(surface, {
-      center,
-      axis: normalizeVector([(rand() - 0.5) * 0.18, 1, (rand() - 0.5) * 0.18]),
-      height: eggLen,
-      rings: fruitRings,
-      sides: fruitSides,
-      radiusFn: rt => {
-        const body = elongatedJapanese
-          ? Math.pow(Math.sin(rt * Math.PI), 0.54) * lerp(1.06, 0.66, Math.pow(rt, 1.2))
-          : Math.pow(Math.sin(rt * Math.PI), 0.64) * lerp(1.22, 0.50, Math.pow(rt, 1.05));
-        return eggR * body;
-      },
-      colorFn: (rt, angle) => {
-        let base = mixVectors(scaleVector(primaryColor, 0.78), scaleVector(primaryColor, 1.16), Math.sin(rt * Math.PI * 0.85));
-        if (elongatedJapanese) {
-          const stripe = Math.pow(0.5 + 0.5 * Math.sin(angle * 7 + rt * 2.5), 4) * (1 - rt * 0.35);
-          base = mixVectors(base, stripeCream, stripe * 0.34);
-        }
-        return base;
-      },
-      wind: 0.28,
-    });
-
-    // Thick fleshy 5-lobed purple-green calyx helmet clasping the eggplant neck
-    const calyxBase = mixVectors(scaleVector(secondaryColor, 0.78), primaryColor, 0.22);
-    for (let c = 0; c < 5; c++) {
-      const ca = (c / 5) * TAU;
-      appendHighResBotanicalLeaf(foliage, {
-        origin: [pedEnd[0], pedEnd[1] - eggLen * 0.02, pedEnd[2]],
-        direction: normalizeVector([Math.cos(ca) * 0.52, -0.85, Math.sin(ca) * 0.52]),
-        length: eggLen * 0.30,
-        width: eggR * 0.68,
-        shape: 'lanceolate',
-        rows: 5,
-        cols: 2,
-        cup: 0.14,
-        droop: 0.08,
-        colorBase: calyxBase,
-        colorTip: secondaryColor,
-      });
-    }
-  };
-
-  // Left Bush
-  const leftNodes = buildShrubSkeleton(-width * 0.25, 0, height * (isTricolor ? 0.94 : 1.02), !isTricolor);
-  const leftCount = Math.min(leftNodes.length, Math.max(3, Math.round(detailCount * 0.62)));
-  for (let i = 0; i < leftCount; i++) {
-    const node = leftNodes[i]!;
-    if (isTricolor) {
-      const col = i % 2 === 0 ? orangePepper : goldenPepper;
-      appendBlockyBellPepper(node, col);
-    } else {
-      appendEggplantFruit(node, isJapanese);
-    }
-  }
-
-  // Right Bush
-  const rightNodes = buildShrubSkeleton(width * 0.25, width * 0.04, height * 0.92, false);
-  const rightCount = Math.min(rightNodes.length, Math.max(3, Math.round(detailCount * 0.62)));
-  for (let i = 0; i < rightCount; i++) {
-    const node = rightNodes[i]!;
-    const pepColor = isTricolor
-      ? i % 3 === 0 ? accentColor : i % 3 === 1 ? goldenPepper : orangePepper
-      : i % 3 === 1 && accentFactor > 0.45 ? goldenPepper : accentColor;
-    appendBlockyBellPepper(node, pepColor);
   }
 }
 
-/** 5. Leafy Greens — garden-salad-trio | lollo-rosso-lettuce | tuscan-kale-chard. */
-function buildLeafyGreens(ctx: VegBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+/** 7. Lettuce — crispy-green-lettuce | lollo-rosso-lettuce | butterhead-lettuce. */
+function buildLettuce(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, formFactor, detailCount } = recipe.parameters;
 
   const isLollo = subType === 'lollo-rosso-lettuce';
-  const isTuscanChard = subType === 'tuscan-kale-chard';
+  const isButterhead = subType === 'butterhead-lettuce';
 
-  const lettuceHeart = isLollo
-    ? srgbHexToLinear('#c8e478')
-    : mixVectors(secondaryColor, srgbHexToLinear('#e0f29c'), 0.56);
-  const lettuceOuter = isLollo
-    ? srgbHexToLinear('#7eb844')
-    : mixVectors(secondaryColor, srgbHexToLinear('#8ad048'), 0.22);
-  const lettuceMargin = isLollo ? secondaryColor : undefined;
-
-  const cabbageHeadColor = isTuscanChard ? srgbHexToLinear('#6ea248') : primaryColor;
-  const cabbageVein = isLollo || isTuscanChard
-    ? srgbHexToLinear('#e6f2c8')
-    : mixVectors(primaryColor, srgbHexToLinear('#efe0f4'), 0.64);
-  const kaleBladeColor = isTuscanChard ? primaryColor : accentColor;
-  const kaleMidrib = isTuscanChard ? srgbHexToLinear('#c6e0c2') : srgbHexToLinear('#dceac8');
-  const chardGoldStalk = srgbHexToLinear('#e6a822');
-
+  const lettuceHeart = mixVectors(secondaryColor, srgbHexToLinear('#e4f4a8'), 0.46);
+  const lettuceOuter = primaryColor;
+  const lettuceMargin = isLollo ? accentColor : undefined;
   const leafRows = lod === 0 ? 12 : lod === 1 ? 8 : 5;
   const leafCols = lod === 0 ? 8 : lod === 1 ? 6 : 4;
+  const letR = width * 0.34;
 
-  // 1) Billowing Curly Lettuce Rosette (front-left) — lush semicircular ruffled butter/curly leaves (zero spikes!)
-  const letX = -width * 0.27;
-  const letZ = width * 0.14;
-  const letR = width * 0.23;
+  // Grounded basal stem core (`soil`) + tender crisp pale inner rosette heart (`surface`)
   appendClosedPole(soil, {
-    start: [letX, 0, letZ],
-    end: [letX, height * 0.08, letZ],
-    radiusStart: letR * 0.16,
-    radiusEnd: letR * 0.22,
+    start: [0, 0, 0],
+    end: [0, height * 0.10, 0],
+    radiusStart: letR * 0.18,
+    radiusEnd: letR * 0.24,
     sides: 8,
     segments: 2,
     colorStart: lettuceHeart,
     colorEnd: lettuceHeart,
   });
 
-  const letLeaves = clamp(Math.round(detailCount * (lod === 0 ? 2.5 : lod === 1 ? 1.8 : 1.1)), 14, 34);
+  appendSeamlessLatheSolid(surface, {
+    center: [0, height * 0.20, 0],
+    height: height * 0.30,
+    rings: lod === 0 ? 9 : 6,
+    sides: lod === 0 ? 12 : 8,
+    radiusFn: (rt, angle) => letR * (isButterhead ? 0.36 : 0.28) * Math.pow(Math.sin(rt * Math.PI), 0.72) * (1 + 0.08 * Math.sin(angle * 4 + rt * 5)),
+    colorFn: rt => mixVectors(lettuceHeart, lettuceOuter, rt * 0.45),
+    wind: 0.06,
+  });
+
+  const baseCount = detailCount * (lod === 0 ? 2.6 : lod === 1 ? 1.85 : 1.15);
+  const letLeaves = clamp(Math.round(baseCount + (isLollo ? 5 : isButterhead ? -4 : 0)), 14, 42);
   for (let i = 0; i < letLeaves; i++) {
     const frac = i / Math.max(1, letLeaves - 1);
     const phi = i * GOLDEN_ANGLE;
-    const pitch = lerp(1.22, 0.22, Math.pow(frac, 0.82));
-    const len = letR * lerp(0.54, 1.32, frac) * (0.88 + 0.22 * formFactor);
-    const w = len * lerp(0.92, 1.14, frac);
+    const pitch = lerp(isButterhead ? 1.14 : 1.26, 0.20, Math.pow(frac, 0.80));
+    const len = letR * lerp(0.56, isButterhead ? 1.24 : 1.38, frac) * (0.88 + 0.22 * formFactor);
+    const w = len * lerp(isButterhead ? 1.06 : 0.92, isButterhead ? 1.22 : 1.14, frac);
     const dir = normalizeVector([Math.cos(phi) * Math.cos(pitch), Math.sin(pitch), Math.sin(phi) * Math.cos(pitch)]);
     appendRoundedGardenLeaf(foliage, {
-      origin: [letX + Math.cos(phi) * letR * 0.10 * frac, height * 0.055, letZ + Math.sin(phi) * letR * 0.10 * frac],
+      origin: [Math.cos(phi) * letR * 0.10 * frac, height * 0.065, Math.sin(phi) * letR * 0.10 * frac],
       direction: dir,
       length: len,
       width: w,
       rows: leafRows,
       cols: leafCols,
       apexRoundness: 1.0,
-      baseWidthRatio: 0.32,
-      arch: 0.18,
-      droop: lerp(-0.14, 0.30, frac),
-      cup: lerp(0.28, 0.14, frac),
+      baseWidthRatio: 0.34,
+      arch: isButterhead ? 0.22 : 0.18,
+      droop: lerp(-0.14, isButterhead ? 0.22 : 0.30, frac),
+      cup: lerp(isButterhead ? 0.36 : 0.28, isButterhead ? 0.22 : 0.14, frac),
       tipCurl: lerp(0.08, -0.06, frac),
       vFold: 0.05,
-      ruffleAmp: isLollo ? lerp(0.08, 0.13, frac) : lerp(0.06, 0.105, frac),
-      ruffleFreq: isLollo ? 4.8 : 4.2,
+      ruffleAmp: isLollo ? lerp(0.09, 0.15, frac) : isButterhead ? lerp(0.02, 0.04, frac) : lerp(0.06, 0.11, frac),
+      ruffleFreq: isLollo ? 5.2 : isButterhead ? 2.6 : 4.2,
       colorBase: lettuceHeart,
       colorTip: mixVectors(lettuceHeart, lettuceOuter, Math.pow(frac, 0.62)),
-      marginColor: frac > 0.22 ? lettuceMargin : undefined,
+      marginColor: frac > 0.20 ? lettuceMargin : undefined,
       midribColor: lettuceHeart,
       windBase: 0.08,
       windTip: 0.40,
       seed: i * 1.9,
     });
   }
+}
 
-  // 2) Front-Right: Sculpted Cabbage Head with DoubleSide Rounded Wrapper Leaves on `foliage` (zero backface culling!)
-  const cabX = width * 0.25;
-  const cabZ = width * 0.12;
-  if (isTuscanChard) {
-    // Vibrant Rainbow Swiss Chard clump with ruby & gold fleshy stalks + broad glossy rounded crinkly leaves
-    appendClosedPole(soil, {
-      start: [cabX, 0, cabZ],
-      end: [cabX, height * 0.10, cabZ],
-      radiusStart: width * 0.036,
-      radiusEnd: width * 0.032,
-      sides: 8,
-      segments: 2,
-      colorStart: accentColor,
-      colorEnd: accentColor,
-    });
-    const chardLeaves = lod === 0 ? 11 : lod === 1 ? 8 : 6;
-    for (let ch = 0; ch < chardLeaves; ch++) {
-      const frac = ch / Math.max(1, chardLeaves - 1);
-      const phi = ch * GOLDEN_ANGLE + 0.5;
-      const stalkCol = ch % 3 === 1 ? chardGoldStalk : accentColor;
-      const petLen = height * lerp(0.28, 0.42, frac);
-      const petEnd: Vector3Tuple = [
-        cabX + Math.cos(phi) * petLen * 0.56,
-        height * 0.08 + petLen * 0.86,
-        cabZ + Math.sin(phi) * petLen * 0.56,
-      ];
-      appendClosedPole(surface, {
-        start: [cabX + Math.cos(phi) * 0.018, height * 0.04, cabZ + Math.sin(phi) * 0.018],
-        end: petEnd,
-        radiusStart: 0.011,
-        radiusEnd: 0.0075,
-        sides: 6,
-        segments: 3,
-        colorStart: stalkCol,
-        colorEnd: stalkCol,
-      });
-      appendRoundedGardenLeaf(foliage, {
-        origin: petEnd,
-        direction: normalizeVector([Math.cos(phi) * 0.68, 0.72, Math.sin(phi) * 0.68]),
-        length: height * (0.44 + 0.12 * rand()),
-        width: width * 0.21,
-        rows: leafRows,
-        cols: leafCols,
-        apexRoundness: 0.94,
-        baseWidthRatio: 0.28,
-        arch: 0.20,
-        droop: 0.34,
-        cup: 0.10,
-        vFold: 0.08,
-        ruffleAmp: 0.085,
-        ruffleFreq: 4.2,
-        colorBase: scaleVector(secondaryColor, 0.78),
-        colorTip: scaleVector(secondaryColor, 0.96),
-        midribColor: stalkCol,
-        windBase: 0.18,
-        windTip: 0.64,
-        seed: ch * 3.1,
-      });
-    }
-  } else {
-    const cabR = width * 0.165;
-    appendClosedPole(soil, {
-      start: [cabX, 0, cabZ],
-      end: [cabX, cabR * 0.25, cabZ],
-      radiusStart: cabR * 0.28,
-      radiusEnd: cabR * 0.32,
-      sides: 8,
-      segments: 2,
-      colorStart: cabbageVein,
-      colorEnd: cabbageVein,
-    });
-    appendSeamlessLatheSolid(surface, {
-      center: [cabX, cabR * 0.96, cabZ],
-      height: cabR * 1.76,
-      rings: lod === 0 ? 14 : 9,
-      sides: lod === 0 ? 18 : 12,
-      radiusFn: (rt, angle) => {
-        const head = Math.pow(Math.sin(rt * Math.PI), 0.72) * (1.04 - 0.06 * Math.cos(rt * Math.PI));
-        const overlap = 1 + 0.048 * Math.sin(angle * 3 + rt * 5.2) + 0.022 * Math.cos(angle * 6 - rt * 3.8);
-        return cabR * head * overlap;
-      },
-      colorFn: (rt, angle) => {
-        const vein = Math.pow(Math.max(0, Math.sin(angle * 6 + rt * 4.2)), 6) * 0.38;
-        const base = mixVectors(scaleVector(cabbageHeadColor, 0.78), scaleVector(cabbageHeadColor, 1.06), Math.pow(rt, 0.75));
-        return mixVectors(base, cabbageVein, vein);
-      },
-      wind: 0.06,
-    });
+/** 8. Cabbage — purple-cabbage | green-savoy-cabbage | napa-emerald-cabbage. */
+function buildCabbage(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor } = ctx;
+  const { width, formFactor } = recipe.parameters;
 
-    // Broad semicircular cupped wrapper leaves in `foliage` (DoubleSide!) strictly hugging OUTSIDE the cabbage head!
-    const wrapCount = lod === 2 ? 6 : 10;
-    for (let w = 0; w < wrapCount; w++) {
-      const wa = (w / wrapCount) * TAU + 0.35;
-      const isOuter = w % 2 === 0;
-      const startDist = cabR * (isOuter ? 0.78 : 0.72);
-      const startY = cabR * (isOuter ? 0.16 : 0.28);
-      const dir = normalizeVector([
-        Math.cos(wa) * (isOuter ? 0.92 : 0.76),
-        isOuter ? 0.38 : 0.65,
-        Math.sin(wa) * (isOuter ? 0.92 : 0.76),
-      ]);
-      appendRoundedGardenLeaf(foliage, {
-        origin: [cabX + Math.cos(wa) * startDist, startY, cabZ + Math.sin(wa) * startDist],
-        direction: dir,
-        length: cabR * (isOuter ? 1.56 : 1.26),
-        width: cabR * (isOuter ? 1.58 : 1.38),
-        rows: leafRows,
-        cols: leafCols,
-        apexRoundness: 1.0,
-        baseWidthRatio: 0.42,
-        arch: isOuter ? 0.22 : 0.26,
-        droop: isOuter ? 0.38 : 0.16,
-        cup: isOuter ? 0.18 : 0.24,
-        tipCurl: isOuter ? -0.08 : 0.06,
-        vFold: 0.04,
-        ruffleAmp: 0.065,
-        ruffleFreq: 3.6,
-        colorBase: cabbageVein,
-        colorTip: cabbageHeadColor,
-        midribColor: cabbageVein,
-        windBase: 0.06,
-        windTip: 0.28,
-        seed: w * 3.1 + 20,
-      });
-    }
-  }
+  const isSavoy = subType === 'green-savoy-cabbage';
+  const isNapa = subType === 'napa-emerald-cabbage';
 
-  // 3) Rear Center: Upright Collard / Tuscan Dinosaur Kale — broad rounded soft-ruffled paddles (zero spikes!)
-  const kaleX = 0;
-  const kaleZ = -width * 0.24;
-  const kaleStemH = height * (isTuscanChard ? 0.28 : 0.22);
+  const cabbageHeadColor = primaryColor;
+  const cabbageVein = mixVectors(secondaryColor, srgbHexToLinear('#f0eed8'), 0.42);
+  const leafRows = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+  const leafCols = lod === 0 ? 8 : lod === 1 ? 6 : 4;
+  const cabR = width * (isNapa ? 0.22 : 0.27) * (0.90 + 0.18 * formFactor);
+  const headHeight = cabR * (isNapa ? 2.48 : 1.78);
+
   appendClosedPole(soil, {
-    start: [kaleX, 0, kaleZ],
-    end: [kaleX, kaleStemH, kaleZ],
-    radiusStart: width * 0.034,
-    radiusEnd: width * 0.028,
+    start: [0, 0, 0],
+    end: [0, cabR * 0.28, 0],
+    radiusStart: cabR * 0.28,
+    radiusEnd: cabR * 0.32,
+    sides: 8,
+    segments: 2,
+    colorStart: cabbageVein,
+    colorEnd: cabbageVein,
+  });
+
+  appendSeamlessLatheSolid(surface, {
+    center: [0, headHeight * 0.54, 0],
+    height: headHeight,
+    rings: lod === 0 ? 16 : 10,
+    sides: lod === 0 ? 20 : 12,
+    radiusFn: (rt, angle) => {
+      const head = isNapa
+        ? Math.pow(Math.sin(rt * Math.PI), 0.52) * (0.90 + 0.16 * Math.sin(rt * Math.PI * 0.85))
+        : Math.pow(Math.sin(rt * Math.PI), 0.72) * (1.04 - 0.06 * Math.cos(rt * Math.PI));
+      const savoyBump = isSavoy ? 0.045 * Math.sin(angle * 10 + rt * 14) : 0;
+      const overlap = 1 + 0.048 * Math.sin(angle * 3 + rt * 5.2) + 0.022 * Math.cos(angle * 6 - rt * 3.8) + savoyBump;
+      return cabR * head * overlap;
+    },
+    colorFn: (rt, angle) => {
+      const vein = Math.pow(Math.max(0, Math.sin(angle * 6 + rt * 4.2)), 6) * 0.38;
+      const base = mixVectors(scaleVector(cabbageHeadColor, 0.78), scaleVector(cabbageHeadColor, 1.08), Math.pow(rt, 0.75));
+      return mixVectors(base, cabbageVein, vein);
+    },
+    wind: 0.06,
+  });
+
+  const wrapCount = lod === 2 ? 6 : isSavoy ? 12 : isNapa ? 9 : 10;
+  for (let w = 0; w < wrapCount; w++) {
+    const wa = (w / wrapCount) * TAU + 0.35;
+    const isOuter = w % 2 === 0;
+    const startDist = cabR * (isOuter ? 0.76 : 0.70);
+    const startY = cabR * (isOuter ? 0.16 : 0.28);
+    const dir = normalizeVector([
+      Math.cos(wa) * (isNapa ? 0.56 : isOuter ? 0.92 : 0.76),
+      isNapa ? 0.82 : isOuter ? 0.38 : 0.65,
+      Math.sin(wa) * (isNapa ? 0.56 : isOuter ? 0.92 : 0.76),
+    ]);
+    appendRoundedGardenLeaf(foliage, {
+      origin: [Math.cos(wa) * startDist, startY, Math.sin(wa) * startDist],
+      direction: dir,
+      length: cabR * (isNapa ? 2.10 : isOuter ? 1.56 : 1.26),
+      width: cabR * (isNapa ? 1.22 : isOuter ? 1.58 : 1.38),
+      rows: leafRows,
+      cols: leafCols,
+      apexRoundness: 1.0,
+      baseWidthRatio: 0.42,
+      arch: isOuter ? 0.22 : 0.26,
+      droop: isNapa ? 0.14 : isOuter ? 0.38 : 0.16,
+      cup: isOuter ? 0.18 : 0.26,
+      tipCurl: isOuter ? -0.08 : 0.06,
+      vFold: 0.04,
+      ruffleAmp: isSavoy ? 0.11 : 0.065,
+      ruffleFreq: isSavoy ? 5.2 : 3.6,
+      colorBase: cabbageVein,
+      colorTip: cabbageHeadColor,
+      midribColor: cabbageVein,
+      windBase: 0.06,
+      windTip: 0.28,
+      seed: w * 3.1 + 20,
+    });
+  }
+}
+
+/** 9. Kale — collard-butter-kale | tuscan-lacinato-kale | curly-red-kale. */
+function buildKale(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height, formFactor, detailCount } = recipe.parameters;
+
+  const isTuscan = subType === 'tuscan-lacinato-kale';
+  const isCurlyRed = subType === 'curly-red-kale';
+
+  const kaleMidrib = isCurlyRed ? accentColor : mixVectors(secondaryColor, srgbHexToLinear('#e0ecc8'), 0.45);
+  const leafRows = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+  const leafCols = lod === 0 ? 8 : lod === 1 ? 6 : 4;
+  const kaleStemH = height * (isTuscan ? 0.30 : 0.22);
+
+  appendClosedPole(soil, {
+    start: [0, 0, 0],
+    end: [0, kaleStemH, 0],
+    radiusStart: width * 0.044,
+    radiusEnd: width * 0.036,
     sides: 8,
     segments: 3,
-    colorStart: scaleVector(kaleBladeColor, 0.72),
+    colorStart: scaleVector(primaryColor, 0.72),
     colorEnd: kaleMidrib,
   });
 
-  const kaleLeaves = lod === 0 ? 12 : lod === 1 ? 8 : 6;
+  // Compact apical kale rosette crown bud (`surface`) at top of central stalk
+  appendSeamlessLatheSolid(surface, {
+    center: [0, kaleStemH + height * 0.055, 0],
+    height: height * 0.12,
+    rings: 6,
+    sides: 10,
+    radiusFn: (rt, angle) => width * 0.065 * Math.sin(rt * Math.PI) * (1 + 0.10 * Math.sin(angle * 5)),
+    colorFn: rt => mixVectors(kaleMidrib, primaryColor, rt),
+    wind: 0.10,
+  });
+
+  const baseLeaves = Math.round(detailCount * (lod === 0 ? 1.35 : lod === 1 ? 0.95 : 0.65));
+  const kaleLeaves = clamp(baseLeaves + (isTuscan ? 2 : isCurlyRed ? 3 : 0), 8, 20);
   for (let k = 0; k < kaleLeaves; k++) {
     const frac = k / Math.max(1, kaleLeaves - 1);
     const phi = k * GOLDEN_ANGLE + 0.4;
     const petLen = height * lerp(0.24, 0.36, frac);
     const petEnd: Vector3Tuple = [
-      kaleX + Math.cos(phi) * petLen * 0.56,
-      kaleStemH * lerp(0.50, 1.0, frac) + petLen * 0.80,
-      kaleZ + Math.sin(phi) * petLen * 0.56,
+      Math.cos(phi) * petLen * 0.56,
+      kaleStemH * lerp(0.45, 1.0, frac) + petLen * 0.80,
+      Math.sin(phi) * petLen * 0.56,
     ];
     appendClosedPole(foliage, {
-      start: [kaleX, kaleStemH * lerp(0.42, 0.95, frac), kaleZ],
+      start: [0, kaleStemH * lerp(0.40, 0.95, frac), 0],
       end: petEnd,
-      radiusStart: 0.0085,
-      radiusEnd: 0.0058,
+      radiusStart: 0.010,
+      radiusEnd: 0.0068,
       sides: 5,
       segments: 2,
       colorStart: kaleMidrib,
@@ -1693,20 +1674,21 @@ function buildLeafyGreens(ctx: VegBuildContext): void {
     appendRoundedGardenLeaf(foliage, {
       origin: petEnd,
       direction: bladeDir,
-      length: height * (isTuscanChard ? 0.56 : 0.48) * (0.90 + 0.18 * rand()),
-      width: width * (isTuscanChard ? 0.18 : 0.23),
+      length: height * (isTuscan ? 0.60 : isCurlyRed ? 0.44 : 0.52) * (0.88 + 0.20 * formFactor) * (0.90 + 0.18 * rand()),
+      width: width * (isTuscan ? 0.22 : isCurlyRed ? 0.32 : 0.30),
       rows: leafRows,
       cols: leafCols,
       apexRoundness: 0.96,
       baseWidthRatio: 0.28,
       arch: 0.18,
-      droop: 0.36,
-      cup: 0.10,
+      droop: isTuscan ? 0.30 : 0.36,
+      cup: isCurlyRed ? 0.14 : 0.10,
       vFold: 0.08,
-      ruffleAmp: isTuscanChard ? 0.07 : 0.085,
-      ruffleFreq: 4.2,
-      colorBase: scaleVector(kaleBladeColor, 0.84),
-      colorTip: kaleBladeColor,
+      ruffleAmp: isCurlyRed ? 0.15 : isTuscan ? 0.065 : 0.085,
+      ruffleFreq: isCurlyRed ? 6.4 : 4.2,
+      colorBase: scaleVector(primaryColor, 0.84),
+      colorTip: primaryColor,
+      marginColor: isCurlyRed ? accentColor : undefined,
       midribColor: kaleMidrib,
       windBase: 0.22,
       windTip: 0.66,
@@ -1715,119 +1697,252 @@ function buildLeafyGreens(ctx: VegBuildContext): void {
   }
 }
 
-/** 6. Root Vegetables & Bulbs — harvest-root-mix | rainbow-carrots-beets | allium-onion-garlic. */
-function buildRootVegetables(ctx: VegBuildContext): void {
+/** 10. Swiss Chard — rainbow-swiss-chard | ruby-red-chard | golden-stalk-chard. */
+function buildChard(ctx: VegBuildContext): void {
   const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
-  const { width, height, accentFactor } = recipe.parameters;
+  const { width, height, formFactor, detailCount } = recipe.parameters;
 
-  const isRainbow = subType === 'rainbow-carrots-beets';
-  const isAllium = subType === 'allium-onion-garlic';
+  const isRuby = subType === 'ruby-red-chard';
+  const isGolden = subType === 'golden-stalk-chard';
+  const goldStalk = srgbHexToLinear('#e8ac22');
+  const pinkStalk = srgbHexToLinear('#d63864');
+  const leafRows = lod === 0 ? 12 : lod === 1 ? 8 : 5;
+  const leafCols = lod === 0 ? 8 : lod === 1 ? 6 : 4;
 
-  const potatoColor = srgbHexToLinear('#c49c5e');
-  const onionCopper = srgbHexToLinear('#c87c2e');
-  const redOnionCol = srgbHexToLinear('#7c1e4a');
-  const garlicCream = srgbHexToLinear('#f0e9db');
-  const garlicBlush = srgbHexToLinear('#d6bcc8');
-  const radishWhite = srgbHexToLinear('#f4efe8');
-  const purpleCarrot = srgbHexToLinear('#5c1f52');
-  const yellowCarrot = srgbHexToLinear('#e8bc2c');
-  const creamCarrot = srgbHexToLinear('#e8dfb8');
+  appendClosedPole(soil, {
+    start: [0, 0, 0],
+    end: [0, height * 0.12, 0],
+    radiusStart: width * 0.054,
+    radiusEnd: width * 0.046,
+    sides: 8,
+    segments: 2,
+    colorStart: secondaryColor,
+    colorEnd: secondaryColor,
+  });
+
+  const baseLeaves = Math.round(detailCount * (lod === 0 ? 1.25 : lod === 1 ? 0.90 : 0.62));
+  const chardLeaves = clamp(baseLeaves + (isGolden ? 2 : isRuby ? -1 : 0), 7, 18);
+  for (let ch = 0; ch < chardLeaves; ch++) {
+    const frac = ch / Math.max(1, chardLeaves - 1);
+    const phi = ch * GOLDEN_ANGLE + 0.5;
+    const stalkCol = isRuby
+      ? secondaryColor
+      : isGolden
+        ? secondaryColor
+        : ch % 3 === 0 ? secondaryColor : ch % 3 === 1 ? goldStalk : pinkStalk;
+    const petLen = height * lerp(0.30, isRuby ? 0.48 : 0.44, frac);
+    const petEnd: Vector3Tuple = [
+      Math.cos(phi) * petLen * 0.56,
+      height * 0.08 + petLen * 0.86,
+      Math.sin(phi) * petLen * 0.56,
+    ];
+    appendClosedPole(surface, {
+      start: [Math.cos(phi) * 0.022, height * 0.04, Math.sin(phi) * 0.022],
+      end: petEnd,
+      radiusStart: isGolden ? 0.015 : 0.013,
+      radiusEnd: isGolden ? 0.010 : 0.0085,
+      sides: 6,
+      segments: 3,
+      colorStart: stalkCol,
+      colorEnd: stalkCol,
+    });
+    appendRoundedGardenLeaf(foliage, {
+      origin: petEnd,
+      direction: normalizeVector([Math.cos(phi) * 0.68, 0.72, Math.sin(phi) * 0.68]),
+      length: height * (0.46 + 0.12 * rand()) * (0.88 + 0.20 * formFactor),
+      width: width * (isGolden ? 0.30 : 0.27),
+      rows: leafRows,
+      cols: leafCols,
+      apexRoundness: 0.94,
+      baseWidthRatio: 0.28,
+      arch: 0.20,
+      droop: 0.34,
+      cup: 0.10,
+      vFold: 0.08,
+      ruffleAmp: 0.085,
+      ruffleFreq: 4.2,
+      colorBase: scaleVector(primaryColor, 0.80),
+      colorTip: mixVectors(primaryColor, accentColor, 0.12),
+      midribColor: stalkCol,
+      windBase: 0.18,
+      windTip: 0.64,
+      seed: ch * 3.1,
+    });
+  }
+}
+
+/** Helper: appends one sculpted tapered carrot with taproot tail and airy pinnate fronds. */
+function appendStandaloneCarrot(
+  ctx: VegBuildContext,
+  cx: number,
+  cz: number,
+  yaw: number,
+  scale: number,
+  carrotCol: Vector3Tuple,
+  seedIdx: number,
+): void {
+  const { recipe, rand, lod, surface, foliage, soil, secondaryColor } = ctx;
+  const { width, height } = recipe.parameters;
+  const rings = lod === 0 ? 12 : lod === 1 ? 8 : 6;
+  const sides = lod === 0 ? 16 : lod === 1 ? 10 : 8;
   const rootTailColor = srgbHexToLinear('#9e8662');
+
+  const len = width * 0.42 * scale;
+  const maxR = len * 0.16;
+  const axis = normalizeVector([Math.cos(yaw), 0.14, Math.sin(yaw)]);
+  const center: Vector3Tuple = [cx, maxR * 0.94, cz];
+
+  appendSeamlessLatheSolid(surface, {
+    center,
+    axis,
+    height: len,
+    rings,
+    sides,
+    radiusFn: rt => {
+      const taper = Math.pow(clamp(rt, 0.03, 1), 0.56) * Math.pow(Math.sin(Math.min(1, rt * 1.04) * Math.PI * 0.95), 0.32);
+      const growthRings = 1 + 0.032 * Math.sin(rt * Math.PI * 18);
+      return maxR * taper * growthRings;
+    },
+    colorFn: rt => {
+      const ringBand = 0.93 + 0.07 * Math.sin(rt * Math.PI * 18);
+      const base = mixVectors(scaleVector(carrotCol, 0.84), carrotCol, Math.pow(rt, 0.45));
+      return rt > 0.90 ? mixVectors(base, secondaryColor, (rt - 0.90) * 4.5) : scaleVector(base, ringBand);
+    },
+  });
+
+  const tipStart = addVectors(center, scaleVector(axis, -len * 0.49));
+  appendCappedBezierTube(soil, {
+    curve: {
+      p0: tipStart,
+      p1: addVectors(tipStart, scaleVector(axis, -len * 0.08)),
+      p2: addVectors(tipStart, [-axis[0] * len * 0.15 + 0.014, -0.008, -axis[2] * len * 0.15 - 0.012]),
+      p3: addVectors(tipStart, [-axis[0] * len * 0.22 + 0.020, -0.012, -axis[2] * len * 0.22 - 0.018]),
+    },
+    segments: 5,
+    sides: 4,
+    radiusStart: maxR * 0.14,
+    radiusEnd: 0.0018,
+    colorStart: carrotCol,
+    colorEnd: rootTailColor,
+  });
+
+  const crown = addVectors(center, scaleVector(axis, len * 0.48));
+  const frondCount = lod === 2 ? 3 : 5;
+  for (let f = 0; f < frondCount; f++) {
+    const fa = yaw + (f - (frondCount - 1) * 0.5) * 0.34;
+    appendCompoundPinnateLeaf(foliage, foliage, {
+      origin: crown,
+      direction: normalizeVector([Math.cos(fa) * 0.82, 0.68 + 0.18 * rand(), Math.sin(fa) * 0.82]),
+      length: height * 0.72 * scale,
+      leafletPairs: lod === 0 ? 5 : 3,
+      leafletLength: height * 0.092,
+      leafletWidth: height * 0.038,
+      leafletShape: 'serrated',
+      rachisRadius: 0.0032,
+      rachisDroop: 0.24,
+      rowsPerLeaflet: 4,
+      colsPerLeaflet: 2,
+      colorBase: secondaryColor,
+      colorTip: mixVectors(secondaryColor, srgbHexToLinear('#7ec43c'), 0.34),
+      rachisColor: scaleVector(secondaryColor, 0.85),
+      windBase: 0.15,
+      windTip: 0.72,
+      seed: seedIdx * 7 + f,
+    });
+  }
+}
+
+/** 11. Carrot — nantes-orange-carrot | rainbow-heirloom-carrots | purple-haze-carrot. */
+function buildCarrot(ctx: VegBuildContext): void {
+  const { recipe, subType, primaryColor, accentColor } = ctx;
+  const { width } = recipe.parameters;
+  const isRainbow = subType === 'rainbow-heirloom-carrots';
+  const isPurple = subType === 'purple-haze-carrot';
+  const purpleCol = srgbHexToLinear('#5c1f52');
+  const yellowCol = srgbHexToLinear('#e8bc2c');
+  const creamCol = srgbHexToLinear('#e8dfb8');
+
+  if (isRainbow) {
+    const specs: [number, number, number, number, Vector3Tuple][] = [
+      [-width * 0.14, width * 0.06, 2.52, 1.08, primaryColor],
+      [-width * 0.02, width * 0.18, 2.24, 0.98, purpleCol],
+      [width * 0.12, -width * 0.04, 2.82, 0.96, yellowCol],
+      [width * 0.16, width * 0.16, 1.98, 0.90, creamCol],
+    ];
+    for (let c = 0; c < specs.length; c++) {
+      const [cx, cz, yaw, sc, col] = specs[c]!;
+      appendStandaloneCarrot(ctx, cx, cz, yaw, sc, col, c);
+    }
+    return;
+  }
+
+  const specs: [number, number, number, number][] = isPurple
+    ? [
+        [-width * 0.12, width * 0.06, 2.46, 1.12],
+        [width * 0.04, width * 0.16, 2.16, 0.98],
+        [width * 0.14, -width * 0.08, 2.74, 0.94],
+        [-width * 0.18, -width * 0.12, 2.92, 0.88],
+      ]
+    : [
+        [-width * 0.10, width * 0.08, 2.48, 1.12],
+        [width * 0.05, width * 0.18, 2.18, 0.98],
+        [width * 0.14, -width * 0.06, 2.78, 0.92],
+      ];
+  for (let c = 0; c < specs.length; c++) {
+    const [cx, cz, yaw, sc] = specs[c]!;
+    const col = isPurple && c === 2 ? mixVectors(primaryColor, accentColor, 0.25) : primaryColor;
+    appendStandaloneCarrot(ctx, cx, cz, yaw, sc, col, c);
+  }
+}
+
+/** 12. Beetroot — detroit-crimson-beet | golden-burpee-beet | chioggia-striped-beet. */
+function buildBeetroot(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height } = recipe.parameters;
+  const isGolden = subType === 'golden-burpee-beet';
+  const isChioggia = subType === 'chioggia-striped-beet';
 
   const rings = lod === 0 ? 12 : lod === 1 ? 8 : 6;
   const sides = lod === 0 ? 16 : lod === 1 ? 10 : 8;
+  const rootTailColor = srgbHexToLinear('#9e8662');
+  const stripeWhite = srgbHexToLinear('#f6e8ec');
 
-  const appendCarrot = (
-    cx: number,
-    cz: number,
-    yaw: number,
-    scale: number,
-    carrotCol: Vector3Tuple,
-    seedIdx: number,
-  ): void => {
-    const len = width * 0.34 * scale;
-    const maxR = len * 0.155;
-    const axis = normalizeVector([Math.cos(yaw), 0.12, Math.sin(yaw)]);
-    const center: Vector3Tuple = [cx, maxR * 0.92, cz];
+  const specs: [number, number, number][] = isChioggia
+    ? [
+        [0, 0.04, width * 0.165],
+        [-width * 0.22, -width * 0.08, width * 0.132],
+        [width * 0.22, -width * 0.06, width * 0.125],
+        [0.04, -width * 0.22, width * 0.112],
+      ]
+    : isGolden
+      ? [
+          [-width * 0.06, 0.06, width * 0.175],
+          [width * 0.18, -0.06, width * 0.138],
+        ]
+      : [
+          [-width * 0.06, 0.06, width * 0.165],
+          [width * 0.18, -0.04, width * 0.135],
+          [-width * 0.18, -width * 0.14, width * 0.122],
+        ];
 
-    appendSeamlessLatheSolid(surface, {
-      center,
-      axis,
-      height: len,
-      rings,
-      sides,
-      radiusFn: rt => {
-        const taper = Math.pow(clamp(rt, 0.03, 1), 0.56) * Math.pow(Math.sin(Math.min(1, rt * 1.04) * Math.PI * 0.95), 0.32);
-        const growthRings = 1 + 0.032 * Math.sin(rt * Math.PI * 18);
-        return maxR * taper * growthRings;
-      },
-      colorFn: rt => {
-        const ringBand = 0.93 + 0.07 * Math.sin(rt * Math.PI * 18);
-        const base = mixVectors(scaleVector(carrotCol, 0.84), carrotCol, Math.pow(rt, 0.45));
-        return rt > 0.90 ? mixVectors(base, secondaryColor, (rt - 0.90) * 4.5) : scaleVector(base, ringBand);
-      },
-    });
-
-    // Fine slender carrot taproot tail extending from the pointed tip
-    const tipStart = addVectors(center, scaleVector(axis, -len * 0.49));
-    const tailCurve: BezierPoints = {
-      p0: tipStart,
-      p1: addVectors(tipStart, scaleVector(axis, -len * 0.08)),
-      p2: addVectors(tipStart, [-axis[0] * len * 0.15 + 0.015, -0.008, -axis[2] * len * 0.15 - 0.012]),
-      p3: addVectors(tipStart, [-axis[0] * len * 0.22 + 0.022, -0.012, -axis[2] * len * 0.22 - 0.02]),
-    };
-    appendCappedBezierTube(soil, {
-      curve: tailCurve,
-      segments: 5,
-      sides: 4,
-      radiusStart: maxR * 0.14,
-      radiusEnd: 0.0018,
-      colorStart: carrotCol,
-      colorEnd: rootTailColor,
-    });
-
-    // Airy feathery compound carrot tops sweeping gracefully AWAY from the front camera so the orange roots shine!
-    const crown = addVectors(center, scaleVector(axis, len * 0.48));
-    const frondCount = lod === 2 ? 3 : 5;
-    for (let f = 0; f < frondCount; f++) {
-      const fa = yaw + (f - (frondCount - 1) * 0.5) * 0.34;
-      appendCompoundPinnateLeaf(foliage, foliage, {
-        origin: crown,
-        direction: normalizeVector([Math.cos(fa), 0.36 + 0.18 * rand(), Math.sin(fa)]),
-        length: height * 0.52 * scale,
-        leafletPairs: lod === 0 ? 5 : 3,
-        leafletLength: height * 0.085,
-        leafletWidth: height * 0.036,
-        leafletShape: 'serrated',
-        rachisRadius: 0.0030,
-        rachisDroop: 0.38,
-        rowsPerLeaflet: 4,
-        colsPerLeaflet: 2,
-        colorBase: secondaryColor,
-        colorTip: mixVectors(secondaryColor, srgbHexToLinear('#7ec43c'), 0.34),
-        rachisColor: scaleVector(secondaryColor, 0.85),
-        windBase: 0.15,
-        windTip: 0.72,
-        seed: seedIdx * 7 + f,
-      });
-    }
-  };
-
-  const appendBeet = (bx: number, bz: number, beetR: number, beetCol: Vector3Tuple, stemCol: Vector3Tuple): void => {
+  for (let idx = 0; idx < specs.length; idx++) {
+    const [bx, bz, beetR] = specs[idx]!;
+    const stemCol = isGolden ? accentColor : primaryColor;
     appendSeamlessLatheSolid(surface, {
       center: [bx, beetR * 0.96, bz],
-      height: beetR * 1.74,
+      height: beetR * (isGolden ? 1.88 : 1.72),
       rings,
       sides,
       topCavityDepth: beetR * 0.08,
-      radiusFn: rt => {
-        // Authentic slightly flattened oblate-turnip beetroot silhouette
-        const globe = Math.pow(Math.sin(rt * Math.PI), 0.68) * (0.76 + 0.32 * Math.sin(rt * Math.PI * 0.85));
-        return beetR * globe;
+      radiusFn: rt => beetR * Math.pow(Math.sin(rt * Math.PI), 0.68) * (0.76 + 0.32 * Math.sin(rt * Math.PI * 0.85)),
+      colorFn: rt => {
+        if (isChioggia) {
+          const band = 0.5 + 0.5 * Math.sin(rt * Math.PI * 10);
+          return mixVectors(primaryColor, stripeWhite, band * 0.35);
+        }
+        return mixVectors(scaleVector(primaryColor, 0.68), primaryColor, Math.pow(rt, 0.7));
       },
-      colorFn: rt => mixVectors(scaleVector(beetCol, 0.68), beetCol, Math.pow(rt, 0.7)),
     });
-    // Twisting fine taproot tail resting alongside base
     appendCappedBezierTube(soil, {
       curve: {
         p0: [bx, beetR * 0.12, bz],
@@ -1839,20 +1954,18 @@ function buildRootVegetables(ctx: VegBuildContext): void {
       sides: 4,
       radiusStart: beetR * 0.12,
       radiusEnd: 0.002,
-      colorStart: beetCol,
+      colorStart: primaryColor,
       colorEnd: rootTailColor,
     });
-
-    // Rounded broad cordate beet greens on crimson/gold petioles (ZERO sharp triangles!)
     const beetLeaves = lod === 2 ? 4 : 6;
     for (let b = 0; b < beetLeaves; b++) {
-      const ba = (b / beetLeaves) * TAU + 0.35;
-      const petEnd: Vector3Tuple = [bx + Math.cos(ba) * beetR * 0.65, beetR * 1.65 + height * 0.15, bz + Math.sin(ba) * beetR * 0.65];
+      const ba = (b / beetLeaves) * TAU + idx * 0.9 + 0.35;
+      const petEnd: Vector3Tuple = [bx + Math.cos(ba) * beetR * 0.65, beetR * 1.65 + height * 0.16, bz + Math.sin(ba) * beetR * 0.65];
       appendClosedPole(foliage, {
         start: [bx, beetR * 1.58, bz],
         end: petEnd,
-        radiusStart: 0.006,
-        radiusEnd: 0.0042,
+        radiusStart: 0.0065,
+        radiusEnd: 0.0044,
         sides: 5,
         segments: 2,
         colorStart: stemCol,
@@ -1861,8 +1974,8 @@ function buildRootVegetables(ctx: VegBuildContext): void {
       appendRoundedGardenLeaf(foliage, {
         origin: petEnd,
         direction: normalizeVector([Math.cos(ba) * 0.76, 0.64, Math.sin(ba) * 0.76]),
-        length: height * 0.32,
-        width: height * 0.24,
+        length: height * 0.34,
+        width: height * 0.25,
         rows: 7,
         cols: 4,
         apexRoundness: 0.84,
@@ -1875,28 +1988,217 @@ function buildRootVegetables(ctx: VegBuildContext): void {
         colorBase: secondaryColor,
         colorTip: mixVectors(secondaryColor, stemCol, 0.22),
         midribColor: stemCol,
-        seed: b * 2.3,
+        seed: idx * 7 + b * 2.3,
       });
     }
-  };
+  }
+}
 
-  const appendOnion = (ox: number, oz: number, onR: number, onionCol: Vector3Tuple, shootCount: number): void => {
+/** 13. Radish — french-breakfast-radish | cherry-belle-radish | watermelon-daikon-radish. */
+function buildRadish(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height } = recipe.parameters;
+  const isCherry = subType === 'cherry-belle-radish';
+  const isWatermelon = subType === 'watermelon-daikon-radish';
+  const isFrench = !isCherry && !isWatermelon;
+
+  const radishWhite = srgbHexToLinear('#f4efe8');
+  const rings = lod === 0 ? 11 : lod === 1 ? 8 : 6;
+  const sides = lod === 0 ? 14 : lod === 1 ? 10 : 7;
+
+  const count = isWatermelon ? 3 : isCherry ? 5 : 4;
+  for (let r = 0; r < count; r++) {
+    const ang = (r / count) * TAU + 0.45;
+    const ringDist = r === 0 ? 0.02 : width * (isWatermelon ? 0.20 : 0.17);
+    const rx = Math.cos(ang) * ringDist;
+    const rz = Math.sin(ang) * ringDist;
+    const radR = width * (isWatermelon ? 0.135 : isCherry ? 0.095 : 0.082) * (r === 0 ? 1.12 : 0.94);
+    const radH = radR * (isFrench ? 3.15 : isWatermelon ? 2.15 : 1.94);
+
     appendSeamlessLatheSolid(surface, {
-      center: [ox, onR * 0.96, oz],
-      height: onR * 1.98,
+      center: [rx, radH * 0.52, rz],
+      axis: normalizeVector([Math.cos(ang) * 0.16, 1, Math.sin(ang) * 0.16]),
+      height: radH,
       rings,
       sides,
-      radiusFn: rt => {
-        // Classic papery teardrop onion bulb tapering into a crisp neck
-        const bulb = Math.pow(Math.sin(rt * Math.PI), 0.68) * (1.10 - 0.42 * Math.pow(rt, 2.0));
-        return onR * bulb;
-      },
-      colorFn: (rt, angle) => {
-        const stripe = 0.90 + 0.11 * Math.sin(angle * 18);
-        return scaleVector(mixVectors(scaleVector(onionCol, 0.76), onionCol, Math.sin(rt * Math.PI * 0.9)), stripe);
+      radiusFn: rt =>
+        isFrench
+          ? radR * Math.pow(Math.sin(rt * Math.PI), 0.42) * lerp(0.84, 1.05, rt)
+          : radR * Math.pow(Math.sin(rt * Math.PI), 0.74),
+      colorFn: rt => {
+        if (isWatermelon) {
+          return rt > 0.62 ? mixVectors(radishWhite, accentColor, (rt - 0.62) / 0.38) : mixVectors(primaryColor, radishWhite, clamp(rt * 1.4, 0, 1));
+        }
+        return rt < (isFrench ? 0.36 : 0.24)
+          ? mixVectors(radishWhite, primaryColor, rt / (isFrench ? 0.36 : 0.24))
+          : mixVectors(primaryColor, accentColor, 0.22);
       },
     });
-    // Basal tuft of pale fibrous onion root whiskers
+
+    appendClosedPole(soil, {
+      start: [rx, 0.012, rz],
+      end: [rx + Math.cos(ang) * radR * 0.9, 0.002, rz + Math.sin(ang) * radR * 0.9],
+      radiusStart: 0.0032,
+      radiusEnd: 0.001,
+      sides: 4,
+      segments: 2,
+      colorStart: radishWhite,
+      colorEnd: radishWhite,
+    });
+
+    const leaves = lod === 2 ? 3 : 5;
+    for (let rl = 0; rl < leaves; rl++) {
+      const ra = (rl / leaves) * TAU + r * 1.1;
+      appendRoundedGardenLeaf(foliage, {
+        origin: [rx, radH * 0.96, rz],
+        direction: normalizeVector([Math.cos(ra) * 0.72, 0.68, Math.sin(ra) * 0.72]),
+        length: height * (isWatermelon ? 0.34 : 0.28),
+        width: height * (isWatermelon ? 0.20 : 0.15),
+        rows: 5,
+        cols: 3,
+        apexRoundness: 0.85,
+        droop: 0.32,
+        colorBase: secondaryColor,
+        colorTip: mixVectors(secondaryColor, srgbHexToLinear('#6fb838'), 0.26),
+        seed: r * 5 + rl,
+      });
+    }
+  }
+}
+
+/** 14. Potato — golden-yukon-potato | red-pontiac-potato | purple-peruvian-potato. */
+function buildPotato(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height } = recipe.parameters;
+  const isRed = subType === 'red-pontiac-potato';
+  const isPurple = subType === 'purple-peruvian-potato';
+
+  const rings = lod === 0 ? 11 : lod === 1 ? 8 : 6;
+  const sides = lod === 0 ? 14 : lod === 1 ? 10 : 7;
+  const count = isPurple ? 6 : isRed ? 5 : 4;
+
+  // Fresh leafy potato haulm stems (`soil`) + compound foliage (`foliage`) emerging behind the harvested tubers
+  const haulmCount = lod === 2 ? 2 : 3;
+  for (let h = 0; h < haulmCount; h++) {
+    const ha = (h - (haulmCount - 1) * 0.5) * 0.65 - Math.PI * 0.5;
+    const hLen = height * (0.68 + (h % 2) * 0.14);
+    const curve: BezierPoints = {
+      p0: [Math.cos(ha) * 0.04, 0, Math.sin(ha) * 0.04],
+      p1: [Math.cos(ha) * width * 0.12, hLen * 0.42, Math.sin(ha) * width * 0.12],
+      p2: [Math.cos(ha) * width * 0.22, hLen * 0.78, Math.sin(ha) * width * 0.22],
+      p3: [Math.cos(ha) * width * 0.26, hLen, Math.sin(ha) * width * 0.26],
+    };
+    appendCappedBezierTube(soil, {
+      curve,
+      segments: 6,
+      sides: 5,
+      radiusStart: 0.008,
+      radiusEnd: 0.0038,
+      colorStart: scaleVector(secondaryColor, 0.78),
+      colorEnd: secondaryColor,
+      windStart: 0,
+      windEnd: 0.42,
+    });
+    const leafNodes = lod === 2 ? 2 : 3;
+    for (let ln = 0; ln < leafNodes; ln++) {
+      const lt = lerp(0.42, 0.96, ln / Math.max(1, leafNodes - 1));
+      const pt = sampleBezierPoint(curve, lt).position;
+      const la = ha + (ln % 2 === 0 ? 0.85 : -0.85);
+      appendCompoundPinnateLeaf(foliage, foliage, {
+        origin: pt,
+        direction: normalizeVector([Math.cos(la) * 0.86, 0.34, Math.sin(la) * 0.86]),
+        length: height * 0.36,
+        leafletPairs: lod === 0 ? 3 : 2,
+        leafletLength: height * 0.095,
+        leafletWidth: height * 0.062,
+        leafletShape: 'ovate',
+        rachisRadius: 0.0028,
+        rachisDroop: 0.28,
+        rowsPerLeaflet: 4,
+        colsPerLeaflet: 2,
+        colorBase: secondaryColor,
+        colorTip: mixVectors(secondaryColor, srgbHexToLinear('#72b838'), 0.28),
+        rachisColor: scaleVector(secondaryColor, 0.85),
+        windBase: 0.16,
+        windTip: 0.56,
+        seed: h * 7 + ln,
+      });
+    }
+  }
+
+  // Sculpted lumpy potato tubers with lenticel eyes (`surface`) grounded cleanly at (0, 0, 0)
+  for (let p = 0; p < count; p++) {
+    const ang = (p / count) * TAU + 0.35;
+    const dist = p === 0 ? 0.02 : width * (isPurple ? 0.18 : 0.16);
+    const px = Math.cos(ang) * dist;
+    const pz = Math.sin(ang) * dist + 0.04;
+    const pr = width * (isPurple ? 0.072 : isRed ? 0.105 : 0.115) * (p === 0 ? 1.12 : 0.92);
+    const pLen = pr * (isPurple ? 3.45 : isRed ? 2.15 : 2.55);
+
+    appendSeamlessLatheSolid(surface, {
+      center: [px, pr * 0.82, pz],
+      axis: normalizeVector([Math.cos(ang + 1.1), 0.16, Math.sin(ang + 1.1)]),
+      height: pLen,
+      rings,
+      sides,
+      radiusFn: (rt, angle) =>
+        pr * Math.pow(Math.sin(rt * Math.PI), 0.68) * (1 + 0.08 * Math.sin(angle * 2 + rt * 5 + p) + 0.05 * Math.cos(angle * 3 - rt * 4)),
+      colorFn: (rt, angle) => {
+        const eye = Math.sin(angle * 4 + rt * 9) > 0.90 ? 0.78 : 1.0;
+        const base = mixVectors(scaleVector(primaryColor, 0.84), mixVectors(primaryColor, accentColor, 0.15), rt);
+        return scaleVector(base, eye);
+      },
+    });
+  }
+}
+
+/** 15. Onion — copper-yellow-onion | red-purple-onion | pearl-white-onion. */
+function buildOnion(ctx: VegBuildContext): void {
+  const { recipe, subType, rand, lod, surface, foliage, soil, primaryColor, secondaryColor } = ctx;
+  const { width, height } = recipe.parameters;
+  const isRed = subType === 'red-purple-onion';
+  const isPearl = subType === 'pearl-white-onion';
+
+  const rings = lod === 0 ? 12 : lod === 1 ? 8 : 6;
+  const sides = lod === 0 ? 16 : lod === 1 ? 10 : 8;
+  const rootTailColor = srgbHexToLinear('#9e8662');
+  const whiskerTip = srgbHexToLinear('#f0e9db');
+
+  const specs: [number, number, number, number][] = isPearl
+    ? [
+        [0, 0.04, width * 0.095, 4],
+        [-width * 0.16, -0.02, width * 0.086, 4],
+        [width * 0.16, 0.0, width * 0.088, 4],
+        [-width * 0.08, -width * 0.16, width * 0.080, 3],
+        [width * 0.10, -width * 0.15, width * 0.078, 3],
+      ]
+    : isRed
+      ? [
+          [-width * 0.06, 0.05, width * 0.165, 6],
+          [width * 0.18, -0.06, width * 0.132, 5],
+          [-width * 0.18, -0.14, width * 0.120, 4],
+        ]
+      : [
+          [0, 0.04, width * 0.165, 6],
+          [-width * 0.20, -0.08, width * 0.132, 5],
+          [width * 0.20, -0.06, width * 0.128, 5],
+        ];
+
+  for (let idx = 0; idx < specs.length; idx++) {
+    const [ox, oz, onR, shootCount] = specs[idx]!;
+    const bulbHeight = onR * (isRed ? 1.72 : 1.98);
+    appendSeamlessLatheSolid(surface, {
+      center: [ox, bulbHeight * 0.50, oz],
+      height: bulbHeight,
+      rings,
+      sides,
+      radiusFn: rt => onR * Math.pow(Math.sin(rt * Math.PI), 0.68) * (1.10 - 0.42 * Math.pow(rt, 2.0)),
+      colorFn: (rt, angle) => {
+        const stripe = 0.90 + 0.11 * Math.sin(angle * 18);
+        return scaleVector(mixVectors(scaleVector(primaryColor, 0.76), primaryColor, Math.sin(rt * Math.PI * 0.9)), stripe);
+      },
+    });
+
     const whiskerCount = lod === 2 ? 4 : 7;
     for (let w = 0; w < whiskerCount; w++) {
       const wa = (w / whiskerCount) * TAU;
@@ -1908,20 +2210,20 @@ function buildRootVegetables(ctx: VegBuildContext): void {
         sides: 4,
         segments: 2,
         colorStart: rootTailColor,
-        colorEnd: garlicCream,
+        colorEnd: whiskerTip,
       });
     }
-    // Gracefully arching hollow green onion shoots (curved Bezier instead of stiff sticks!)
+
     for (let sh = 0; sh < shootCount; sh++) {
-      const sa = (sh / shootCount) * TAU + 0.4;
-      const shH = height * (0.38 + 0.10 * (sh % 3));
-      const outR = onR * (0.75 + 0.45 * rand());
+      const sa = (sh / shootCount) * TAU + idx * 0.7 + 0.4;
+      const shH = height * (0.42 + 0.10 * (sh % 3));
+      const outR = onR * (0.85 + 0.45 * rand());
       appendCappedBezierTube(foliage, {
         curve: {
-          p0: [ox + Math.cos(sa) * onR * 0.10, onR * 1.76, oz + Math.sin(sa) * onR * 0.10],
-          p1: [ox + Math.cos(sa) * outR * 0.35, onR * 1.76 + shH * 0.48, oz + Math.sin(sa) * outR * 0.35],
-          p2: [ox + Math.cos(sa) * outR * 0.82, onR * 1.76 + shH * 0.88, oz + Math.sin(sa) * outR * 0.82],
-          p3: [ox + Math.cos(sa) * outR * 1.25, onR * 1.76 + shH * 0.92, oz + Math.sin(sa) * outR * 1.25],
+          p0: [ox + Math.cos(sa) * onR * 0.10, bulbHeight * 0.88, oz + Math.sin(sa) * onR * 0.10],
+          p1: [ox + Math.cos(sa) * outR * 0.35, bulbHeight * 0.88 + shH * 0.48, oz + Math.sin(sa) * outR * 0.35],
+          p2: [ox + Math.cos(sa) * outR * 0.82, bulbHeight * 0.88 + shH * 0.88, oz + Math.sin(sa) * outR * 0.82],
+          p3: [ox + Math.cos(sa) * outR * 1.25, bulbHeight * 0.88 + shH * 0.92, oz + Math.sin(sa) * outR * 1.25],
         },
         segments: 7,
         sides: 6,
@@ -1933,27 +2235,55 @@ function buildRootVegetables(ctx: VegBuildContext): void {
         windEnd: 0.78,
       });
     }
-  };
+  }
+}
 
-  const appendGarlic = (gx: number, gz: number, garR: number): void => {
+/** 16. Garlic — purple-stripe-garlic | softneck-white-garlic | elephant-garlic. */
+function buildGarlic(ctx: VegBuildContext): void {
+  const { recipe, subType, lod, surface, foliage, soil, primaryColor, secondaryColor, accentColor } = ctx;
+  const { width, height } = recipe.parameters;
+  const isSoftneck = subType === 'softneck-white-garlic';
+  const isElephant = subType === 'elephant-garlic';
+  const rootTailColor = srgbHexToLinear('#9e8662');
+
+  const specs: [number, number, number][] = isElephant
+    ? [
+        [-width * 0.08, 0.04, width * 0.195],
+        [width * 0.18, -0.06, width * 0.158],
+      ]
+    : isSoftneck
+      ? [
+          [0, 0.04, width * 0.145],
+          [-width * 0.19, -0.05, width * 0.125],
+          [width * 0.19, -0.04, width * 0.120],
+          [0.02, -width * 0.18, width * 0.115],
+        ]
+      : [
+          [-width * 0.05, 0.05, width * 0.158],
+          [width * 0.18, -0.05, width * 0.132],
+          [-width * 0.18, -0.14, width * 0.122],
+        ];
+
+  const cloveLobes = isElephant ? 3 : 4; // abs(sin(angle * cloveLobes)) => 6 or 8 sculpted cloves
+  for (let idx = 0; idx < specs.length; idx++) {
+    const [gx, gz, garR] = specs[idx]!;
     appendSeamlessLatheSolid(surface, {
-      center: [gx, garR * 0.82, gz],
+      center: [gx, garR * 0.84, gz],
       height: garR * 1.68,
-      rings: 10,
-      sides: 20,
+      rings: lod === 0 ? 11 : 7,
+      sides: lod === 0 ? 20 : 12,
       radiusFn: (rt, angle) => {
         const bulb = Math.pow(Math.sin(rt * Math.PI), 0.66) * (1.14 - 0.50 * Math.pow(rt, 2.2));
-        // Distinct 8-clove deeply sculpted garlic lobes
-        const cloves = 1 + 0.16 * Math.abs(Math.sin(angle * 4)) * Math.sin(rt * Math.PI);
+        const cloves = 1 + (isElephant ? 0.19 : 0.16) * Math.abs(Math.sin(angle * cloveLobes)) * Math.sin(rt * Math.PI);
         return garR * bulb * cloves;
       },
       colorFn: (rt, angle) => {
-        const crease = Math.abs(Math.sin(angle * 4));
-        const base = mixVectors(garlicBlush, garlicCream, 0.55 + 0.45 * crease);
+        const crease = Math.abs(Math.sin(angle * cloveLobes));
+        const base = mixVectors(accentColor, primaryColor, 0.48 + 0.52 * crease);
         return scaleVector(base, 0.90 + 0.10 * rt);
       },
     });
-    // Short papery cut garlic neck stalk
+
     appendClosedPole(soil, {
       start: [gx, garR * 1.48, gz],
       end: [gx + 0.008, garR * 2.15, gz - 0.006],
@@ -1961,169 +2291,56 @@ function buildRootVegetables(ctx: VegBuildContext): void {
       radiusEnd: garR * 0.14,
       sides: 7,
       segments: 3,
-      colorStart: garlicCream,
+      colorStart: primaryColor,
       colorEnd: rootTailColor,
     });
-  };
 
-  if (isAllium) {
-    // Dedicated artisanal Allium arrangement: red onions, golden onions, hero & companion garlic bulbs + shallots
-    appendOnion(-width * 0.22, -width * 0.06, width * 0.105, redOnionCol, 6);
-    appendOnion(width * 0.20, -width * 0.10, width * 0.112, onionCopper, 6);
-    appendOnion(-width * 0.02, -width * 0.24, width * 0.095, primaryColor, 5);
-    appendOnion(width * 0.28, width * 0.14, width * 0.088, accentColor, 4);
-    appendGarlic(-width * 0.14, width * 0.20, width * 0.092);
-    appendGarlic(width * 0.06, width * 0.22, width * 0.078);
-    appendGarlic(-width * 0.30, width * 0.12, width * 0.068);
-    // Pair of golden shallots in earthy matte soil slot
-    for (let s = 0; s < 2; s++) {
-      const sx = width * (0.04 + s * 0.12);
-      const sz = width * (0.04 - s * 0.06);
-      const sr = width * 0.056;
-      appendSeamlessLatheSolid(soil, {
-        center: [sx, sr * 0.85, sz],
-        axis: normalizeVector([0.85, 0.25, s === 0 ? 0.35 : -0.35]),
-        height: sr * 2.35,
-        rings: 8,
-        sides: 12,
-        radiusFn: rt => sr * Math.pow(Math.sin(rt * Math.PI), 0.72) * (1.06 - 0.35 * rt),
-        colorFn: rt => mixVectors(scaleVector(onionCopper, 0.85), garlicBlush, rt * 0.3),
+    // Arching flat linear green garlic blades emerging cleanly from bulb neck (`foliage`)
+    const bladeCount = lod === 2 ? 3 : 5;
+    for (let b = 0; b < bladeCount; b++) {
+      const ba = (b / bladeCount) * TAU + idx * 1.1;
+      appendHighResBotanicalLeaf(foliage, {
+        origin: [gx, garR * 1.82, gz],
+        direction: normalizeVector([Math.cos(ba) * 0.54, 0.84, Math.sin(ba) * 0.54]),
+        length: height * (isElephant ? 0.62 : 0.52),
+        width: garR * (isElephant ? 0.42 : 0.30),
+        shape: 'sword',
+        rows: lod === 0 ? 7 : 4,
+        cols: 2,
+        arch: 0.24,
+        droop: 0.34,
+        vFold: 0.20,
+        colorBase: mixVectors(primaryColor, secondaryColor, 0.65),
+        colorTip: secondaryColor,
+        windBase: 0.15,
+        windTip: 0.68,
       });
     }
-    return;
-  }
-
-  if (isRainbow) {
-    // Rainbow Carrots (orange, purple, yellow, cream) arranged fanned in front-left + golden & ruby beets + radishes
-    const rainbowSpecs: [number, number, number, number, Vector3Tuple][] = [
-      [-width * 0.26, width * 0.16, 2.55, 1.06, primaryColor],
-      [-width * 0.18, width * 0.26, 2.28, 0.96, purpleCarrot],
-      [-width * 0.30, width * 0.02, 2.80, 0.94, yellowCarrot],
-      [-width * 0.08, width * 0.30, 1.98, 0.88, creamCarrot],
-    ];
-    for (let c = 0; c < rainbowSpecs.length; c++) {
-      const [cx, cz, yaw, sc, col] = rainbowSpecs[c]!;
-      appendCarrot(cx, cz, yaw, sc, col, c);
-    }
-    appendBeet(width * 0.20, width * 0.04, width * 0.105, accentColor, accentColor);
-    appendBeet(width * 0.06, -width * 0.16, width * 0.095, srgbHexToLinear('#9c1b44'), srgbHexToLinear('#9c1b44'));
-    // Earthy potatoes behind
-    appendSeamlessLatheSolid(soil, {
-      center: [-width * 0.08, width * 0.056, -width * 0.20],
-      axis: normalizeVector([0.92, 0.14, 0.32]),
-      height: width * 0.18,
-      rings: 9,
-      sides: 12,
-      radiusFn: (rt, angle) => width * 0.072 * Math.pow(Math.sin(rt * Math.PI), 0.68) * (1 + 0.07 * Math.sin(angle * 2 + rt * 4)),
-      colorFn: rt => mixVectors(scaleVector(potatoColor, 0.88), potatoColor, rt),
-    });
-    return;
-  }
-
-  // Default: Clean non-overlapping Artisanal Harvest Mix (every single root & bulb framed cleanly!)
-  // Carrots angled so crowns & airy fronds fan back-left while bright orange tapered bodies shine in front-left
-  const carrotSpecs: [number, number, number, number][] = [
-    [-width * 0.25, width * 0.14, 2.48, 1.06],
-    [-width * 0.16, width * 0.25, 2.18, 0.94],
-    [-width * 0.32, width * 0.00, 2.75, 0.88],
-  ];
-  for (let c = 0; c < carrotSpecs.length; c++) {
-    const [cx, cz, yaw, scale] = carrotSpecs[c]!;
-    appendCarrot(cx, cz, yaw, scale, primaryColor, c);
-  }
-
-  // Proportionate deep crimson Beetroot (mid-right)
-  appendBeet(width * 0.20, width * 0.04, width * 0.098, accentColor, accentColor);
-
-  // Pair of crisp Ruby & White Radishes with slender white root tails (front-center-right)
-  for (let r = 0; r < 2; r++) {
-    const radR = width * (0.052 + r * 0.008);
-    const rx = width * (0.06 + r * 0.12);
-    const rz = width * (0.26 - r * 0.04);
-    appendSeamlessLatheSolid(surface, {
-      center: [rx, radR * 1.0, rz],
-      height: radR * 1.94,
-      rings: 10,
-      sides: 12,
-      radiusFn: rt => radR * Math.pow(Math.sin(rt * Math.PI), 0.74),
-      colorFn: rt =>
-        rt < 0.32 ? mixVectors(radishWhite, accentColor, rt / 0.32) : mixVectors(accentColor, srgbHexToLinear('#de2446'), 0.45),
-    });
-    // Fine white radish taproot whisker
-    appendClosedPole(soil, {
-      start: [rx, 0.01, rz],
-      end: [rx + radR * 0.7, 0.003, rz + radR * 0.5],
-      radiusStart: 0.0028,
-      radiusEnd: 0.001,
-      sides: 4,
-      segments: 2,
-      colorStart: radishWhite,
-      colorEnd: radishWhite,
-    });
-    for (let rl = 0; rl < 4; rl++) {
-      const ra = (rl / 4) * TAU + r;
-      appendRoundedGardenLeaf(foliage, {
-        origin: [rx, radR * 1.88, rz],
-        direction: normalizeVector([Math.cos(ra) * 0.72, 0.68, Math.sin(ra) * 0.72]),
-        length: height * 0.20,
-        width: height * 0.12,
-        rows: 5,
-        cols: 3,
-        apexRoundness: 0.85,
-        droop: 0.32,
-        colorBase: secondaryColor,
-        colorTip: mixVectors(secondaryColor, srgbHexToLinear('#6fb838'), 0.26),
-        seed: r * 4 + rl,
-      });
-    }
-  }
-
-  // Earthy Golden Potatoes (rear-center)
-  for (let p = 0; p < 2; p++) {
-    const px = width * (-0.08 + p * 0.15);
-    const pz = -width * (0.16 + p * 0.05);
-    const pr = width * (0.074 - p * 0.01);
-    appendSeamlessLatheSolid(soil, {
-      center: [px, pr * 0.78, pz],
-      axis: normalizeVector([0.92, 0.16, p === 0 ? 0.32 : -0.35]),
-      height: pr * 2.50,
-      rings: 10,
-      sides: 12,
-      radiusFn: (rt, angle) =>
-        pr * Math.pow(Math.sin(rt * Math.PI), 0.68) * (1 + 0.08 * Math.sin(angle * 2 + rt * 5 + p) + 0.05 * Math.cos(angle * 3 - rt * 4)),
-      colorFn: (rt, angle) => {
-        const eye = Math.sin(angle * 4 + rt * 9) > 0.9 ? 0.80 : 1.0;
-        return scaleVector(mixVectors(scaleVector(potatoColor, 0.88), potatoColor, rt), eye);
-      },
-    });
-  }
-
-  if (accentFactor > 0.15) {
-    // Copper Onion with arching green tubular shoots (rear-right, clearly unobstructed!)
-    appendOnion(width * 0.28, -width * 0.16, width * 0.088, onionCopper, 5);
-    // Prominently visible Sculpted 8-Clove Garlic Bulb in front-center-left!
-    appendGarlic(-width * 0.06, width * 0.12, width * 0.076);
   }
 }
 
-/** 7. Bean & Pea Trellis — green-pole-beans | sugar-snap-peas | purple-wax-beans. */
-function buildBeanTrellis(ctx: VegBuildContext): void {
-  const { recipe, subType, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
+/** Shared centered bamboo tipi legume trellis helper for standalone Green Bean & Pea Plant. */
+function buildLegumeTrellisCore(
+  ctx: VegBuildContext,
+  options: {
+    isPea: boolean;
+    podLenFactor: number;
+    podRadiusRatio: number;
+    podCountScale: number;
+    useYellowPods: boolean;
+    extraTendrils: boolean;
+  },
+): void {
+  const { recipe, rand, lod, surface, foliage, petals, soil, primaryColor, secondaryColor, accentColor } = ctx;
   const { width, height, depth, formFactor, accentFactor, detailCount } = recipe.parameters;
-
-  const isPeas = subType === 'sugar-snap-peas';
-  const isPurpleWax = subType === 'purple-wax-beans';
 
   const bambooBase = srgbHexToLinear('#9a8a4e');
   const bambooTop = srgbHexToLinear('#cbb978');
   const twineCol = srgbHexToLinear('#705632');
-  const leafTip = isPeas
+  const leafTip = options.isPea
     ? mixVectors(secondaryColor, srgbHexToLinear('#84c86c'), 0.34)
     : mixVectors(secondaryColor, srgbHexToLinear('#74b83a'), 0.32);
-  const podLight = isPurpleWax
-    ? mixVectors(primaryColor, srgbHexToLinear('#a24ca8'), 0.34)
-    : mixVectors(primaryColor, srgbHexToLinear('#92da54'), 0.32);
-  const waxYellow = srgbHexToLinear('#e8c842');
+  const podLight = mixVectors(primaryColor, srgbHexToLinear('#e8f2be'), 0.26);
   const tendrilCol = mixVectors(secondaryColor, srgbHexToLinear('#84c44e'), 0.45);
 
   const poleCount = 4;
@@ -2132,7 +2349,6 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
   const poleBases: Vector3Tuple[] = [];
   const poleTops: Vector3Tuple[] = [];
 
-  // 4-leg bamboo tipi grounded cleanly at y = 0 (`wood-bamboo` PBR on `soil` slot!)
   for (let p = 0; p < poleCount; p++) {
     const ang = (p / poleCount) * TAU + Math.PI * 0.25;
     const base: Vector3Tuple = [Math.cos(ang) * width * 0.36, 0, Math.sin(ang) * depth * 0.36];
@@ -2153,7 +2369,6 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
       uvVScale: 3.0,
     });
 
-    // Raised bamboo cane nodal rings
     for (let n = 1; n <= 4; n++) {
       const nt = n * 0.2;
       const np = mixVectors(base, top, nt);
@@ -2170,15 +2385,12 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
     }
   }
 
-  // Horizontal hemp twine lashing rings at 28% and 58% height connecting the 4 bamboo poles + apex lashing collar
   for (const ringT of [0.28, 0.58]) {
     for (let p = 0; p < poleCount; p++) {
       const pNext = (p + 1) % poleCount;
-      const a = mixVectors(poleBases[p]!, poleTops[p]!, ringT);
-      const b = mixVectors(poleBases[pNext]!, poleTops[pNext]!, ringT);
       appendClosedPole(soil, {
-        start: a,
-        end: b,
+        start: mixVectors(poleBases[p]!, poleTops[p]!, ringT),
+        end: mixVectors(poleBases[pNext]!, poleTops[pNext]!, ringT),
         radiusStart: 0.0052,
         radiusEnd: 0.0052,
         sides: 5,
@@ -2199,8 +2411,7 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
     colorEnd: scaleVector(twineCol, 1.12),
   });
 
-  // Helical climbing vines spiraling up each bamboo cane from y = 0
-  const podTarget = clamp(Math.round(detailCount), 8, 22);
+  const podTarget = clamp(Math.round(detailCount * options.podCountScale), 8, 26);
   const clustersPerPole = Math.max(3, Math.round(podTarget / poleCount));
   const leafRows = lod === 0 ? 7 : 5;
   const leafCols = lod === 0 ? 4 : 3;
@@ -2209,7 +2420,7 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
     const base = poleBases[p]!;
     const top = poleTops[p]!;
     const helixSteps = lod === 0 ? 24 : 14;
-    const turns = isPeas ? 3.6 : 3.2;
+    const turns = options.isPea ? 3.6 : 3.2;
 
     let prevPt: Vector3Tuple = [base[0], 0.01, base[2]];
     const vineNodes: Vector3Tuple[] = [];
@@ -2241,12 +2452,11 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
       prevPt = curPt;
     }
 
-    // Lush soft-rounded trifoliolate foliage (never sharp pasted kites!) + curling spring tendrils
     for (let n = 0; n < vineNodes.length; n++) {
       const node = vineNodes[n]!;
       const outDir = normalizeVector([node[0], 0.20, node[2]]);
       const outAng = Math.atan2(outDir[2], outDir[0]) + (n % 2 === 0 ? 0.36 : -0.36);
-      const leafSize = width * (isPeas ? 0.088 : 0.105) * (0.86 + 0.24 * formFactor) * (0.88 + 0.22 * rand());
+      const leafSize = width * (options.isPea ? 0.088 : 0.105) * (0.86 + 0.24 * formFactor) * (0.88 + 0.22 * rand());
 
       for (const sideAng of [0, 0.84, -0.84]) {
         const la = outAng + sideAng;
@@ -2257,7 +2467,7 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
           width: leafSize * (sideAng === 0 ? 0.88 : 0.72),
           rows: leafRows,
           cols: leafCols,
-          apexRoundness: isPeas ? 0.90 : 0.58,
+          apexRoundness: options.isPea ? 0.90 : 0.58,
           baseWidthRatio: 0.34,
           arch: 0.16,
           droop: 0.38,
@@ -2273,15 +2483,14 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
         });
       }
 
-      // Curling helical vine tendrils (extra abundant on sugar-snap peas!)
-      if (lod < 2 && (isPeas ? n % 2 === 0 : n % 3 === 1)) {
+      if (lod < 2 && (options.extraTendrils ? n % 2 === 0 : n % 3 === 1)) {
         const tAng = outAng + (n % 2 === 0 ? 1.15 : -1.15);
         appendSpiralTendril(
           foliage,
           node,
           [Math.cos(tAng), 0.24, Math.sin(tAng)],
-          width * (isPeas ? 0.13 : 0.095),
-          isPeas ? 3.2 : 2.2,
+          width * (options.extraTendrils ? 0.135 : 0.095),
+          options.extraTendrils ? 3.2 : 2.2,
           0.015,
           tendrilCol,
           lod === 0 ? 14 : 9,
@@ -2289,20 +2498,18 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
       }
     }
 
-    // Abundant, clearly visible hanging clusters of plump curved bean/pea pods with distinct seed swells!
     for (let cl = 0; cl < clustersPerPole; cl++) {
       const nodeIdx = clamp(Math.floor(((cl + 0.5) / clustersPerPole) * vineNodes.length), 1, vineNodes.length - 1);
       const node = vineNodes[nodeIdx]!;
-      const podsInCluster = lod === 2 ? 1 : isPeas ? 2 : 2 + (cl % 2);
+      const podsInCluster = lod === 2 ? 1 : options.isPea ? 2 : 2 + (cl % 2);
       const baseOutA = Math.atan2(node[2], node[0]);
 
       for (let pd = 0; pd < podsInCluster; pd++) {
-        const podLen = height * (isPeas ? 0.095 : 0.145) * (0.90 + 0.22 * rand());
-        const podR = podLen * (isPeas ? 0.155 : 0.105);
+        const podLen = height * options.podLenFactor * (0.90 + 0.22 * rand());
+        const podR = podLen * options.podRadiusRatio;
         const outA = baseOutA + (pd - (podsInCluster - 1) * 0.5) * 0.44 + (cl % 2 === 0 ? 0.18 : -0.18);
         const reach = width * (0.055 + 0.025 * pd);
 
-        // Short peduncle stem hanging outward so pods drape cleanly OUTSIDE the leaves!
         const podStart: Vector3Tuple = [
           node[0] + Math.cos(outA) * reach,
           node[1] - 0.018,
@@ -2325,9 +2532,6 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
           p2: [podStart[0] + Math.cos(outA) * 0.062, podStart[1] - podLen * 0.72, podStart[2] + Math.sin(outA) * 0.062],
           p3: [podStart[0] + Math.cos(outA) * 0.018, podStart[1] - podLen, podStart[2] + Math.sin(outA) * 0.018],
         };
-        const useWaxYellow = isPurpleWax && (cl + pd) % 3 === 1;
-        const pColStart = useWaxYellow ? waxYellow : primaryColor;
-        const pColEnd = useWaxYellow ? scaleVector(waxYellow, 1.08) : podLight;
 
         appendCappedBezierTube(surface, {
           curve: podCurve,
@@ -2335,14 +2539,13 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
           sides: lod === 0 ? 9 : 6,
           radiusStart: podR * 0.55,
           radiusEnd: podR * 0.34,
-          colorStart: pColStart,
-          colorEnd: pColEnd,
+          colorStart: primaryColor,
+          colorEnd: options.useYellowPods ? scaleVector(primaryColor, 1.12) : podLight,
           radiusProfile: t => {
             const envelope = Math.pow(Math.sin(t * Math.PI), 0.42);
-            const seedFreq = isPeas ? 5 : 6;
-            const seedAmp = isPeas ? 0.24 : 0.18;
-            const seedBumps = 1 + seedAmp * Math.sin(t * Math.PI * seedFreq);
-            return envelope * seedBumps;
+            const seedFreq = options.isPea ? 5 : 6;
+            const seedAmp = options.isPea ? 0.24 : 0.18;
+            return envelope * (1 + seedAmp * Math.sin(t * Math.PI * seedFreq));
           },
           windStart: 0.25,
           windEnd: 0.68,
@@ -2350,7 +2553,6 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
       }
     }
 
-    // Delicate white/lavender legume blossoms near upper shoots
     if (accentFactor > 0.2) {
       for (let fl = Math.max(0, vineNodes.length - 4); fl < vineNodes.length; fl++) {
         const node = vineNodes[fl]!;
@@ -2369,6 +2571,34 @@ function buildBeanTrellis(ctx: VegBuildContext): void {
       }
     }
   }
+}
+
+/** 17. Green Bean — green-pole-beans | purple-wax-beans | golden-butter-beans. */
+function buildGreenBean(ctx: VegBuildContext): void {
+  const isPurple = ctx.subType === 'purple-wax-beans';
+  const isGolden = ctx.subType === 'golden-butter-beans';
+  buildLegumeTrellisCore(ctx, {
+    isPea: false,
+    podLenFactor: isPurple ? 0.155 : isGolden ? 0.135 : 0.145,
+    podRadiusRatio: isGolden ? 0.118 : 0.105,
+    podCountScale: isPurple ? 1.12 : isGolden ? 0.96 : 1.0,
+    useYellowPods: isGolden,
+    extraTendrils: false,
+  });
+}
+
+/** 18. Pea Plant — sugar-snap-peas | snow-pea-trellis | purple-podded-peas. */
+function buildPeaPlant(ctx: VegBuildContext): void {
+  const isSnow = ctx.subType === 'snow-pea-trellis';
+  const isPurple = ctx.subType === 'purple-podded-peas';
+  buildLegumeTrellisCore(ctx, {
+    isPea: true,
+    podLenFactor: isSnow ? 0.112 : isPurple ? 0.102 : 0.095,
+    podRadiusRatio: isSnow ? 0.125 : 0.155,
+    podCountScale: isPurple ? 1.14 : isSnow ? 0.94 : 1.0,
+    useYellowPods: false,
+    extraTendrils: true,
+  });
 }
 
 export function generateVegetablePropBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
@@ -2402,27 +2632,67 @@ export function generateVegetablePropBuffers(recipe: NaturePropRecipe): PlantMes
     case 'corn-stalk':
       buildCornStalk(ctx);
       break;
-    case 'broccoli-cauliflower':
-      buildBroccoliCauliflower(ctx);
+    case 'broccoli':
+      buildBroccoli(ctx);
       break;
-    case 'eggplant-pepper':
-      buildEggplantPepper(ctx);
+    case 'cauliflower':
+      buildCauliflower(ctx);
       break;
-    case 'leafy-greens':
-      buildLeafyGreens(ctx);
+    case 'eggplant':
+      buildEggplant(ctx);
       break;
-    case 'root-vegetables':
-      buildRootVegetables(ctx);
+    case 'bell-pepper':
+      buildBellPepper(ctx);
       break;
-    case 'bean-trellis':
-      buildBeanTrellis(ctx);
+    case 'lettuce':
+      buildLettuce(ctx);
       break;
-    case 'cucumber-zucchini':
-    case 'okra-jilo':
-    case 'cassava-sweet-potato':
-    case 'leafy-salad-herbs':
-    case 'leek-scallion':
-    case 'artichoke-asparagus':
+    case 'cabbage':
+      buildCabbage(ctx);
+      break;
+    case 'kale':
+      buildKale(ctx);
+      break;
+    case 'chard':
+      buildChard(ctx);
+      break;
+    case 'carrot':
+      buildCarrot(ctx);
+      break;
+    case 'beetroot':
+      buildBeetroot(ctx);
+      break;
+    case 'radish':
+      buildRadish(ctx);
+      break;
+    case 'potato':
+      buildPotato(ctx);
+      break;
+    case 'onion':
+      buildOnion(ctx);
+      break;
+    case 'garlic':
+      buildGarlic(ctx);
+      break;
+    case 'green-bean':
+      buildGreenBean(ctx);
+      break;
+    case 'pea-plant':
+      buildPeaPlant(ctx);
+      break;
+    case 'cucumber':
+    case 'zucchini':
+    case 'okra':
+    case 'jilo':
+    case 'cassava':
+    case 'sweet-potato':
+    case 'spinach':
+    case 'arugula':
+    case 'watercress':
+    case 'leek':
+    case 'scallion':
+    case 'artichoke':
+    case 'asparagus':
       buildComplementaryVegetable(variant, ctx);
       break;
   }
