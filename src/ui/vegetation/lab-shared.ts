@@ -73,7 +73,7 @@ export type StudioCategoryOption =
   | 'impostor';
 
 const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
-  ['trees', 'Árvores (25)'],
+  ['trees', 'Árvores (31)'],
   ['shrubs', 'Arbustos (7)'],
   ['aquatic', 'Aquáticas (7)'],
   ['flowers', 'Flores e Ornamentais (18)'],

@@ -27,7 +27,10 @@ import {
   DEFAULT_PHOTO3D_CONFIG,
   IMPOSTOR_PRESET_CATALOG,
   PHOTO3D_TECHNIQUE_CATALOG,
+  type ImpostorAlphaMode,
   type ImpostorBakeConfig,
+  type ImpostorDepthWriteMode,
+  type ImpostorDiagnosticChannel,
   type ImpostorPresetId,
   type ImpostorProjectionMode,
   type Photo3dReconstructionConfig,
@@ -47,6 +50,7 @@ import { createTreeRecipe, type TreeRecipe } from '../../model/assets/tree';
 import { createStudioPmremEnvironment } from '../../rendering/environment';
 import {
   bakeMultiviewImpostor,
+  bakeMultiviewImpostorAsync,
   type BakedImpostorResult,
 } from '../../rendering/impostor/impostor-baker';
 import {
@@ -484,6 +488,44 @@ function createStudioMarkup(): string {
                   <label class="imp-field">
                     <span>Contorno: <strong id="imp-outline-val">1 px</strong></span>
                     <input id="imp-outline" type="range" min="0" max="3" step="1" value="1">
+                  </label>
+                </div>
+
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Supersampling</span>
+                    <select id="imp-supersample">
+                      <option value="1" selected>1× (Rápido)</option>
+                      <option value="2">2× (Ultra nítido)</option>
+                    </select>
+                  </label>
+                  <label class="imp-field">
+                    <span>Bordas Alfa</span>
+                    <select id="imp-alpha-mode">
+                      <option value="cutout" selected>Cutout (AlphaTest)</option>
+                      <option value="dither">Dither 4×4 (Suave)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="imp-grid-2">
+                  <label class="imp-field">
+                    <span>Profundidade</span>
+                    <select id="imp-depth-write">
+                      <option value="flat" selected>Plana (Padrão)</option>
+                      <option value="surface">Superfície (Depth)</option>
+                    </select>
+                  </label>
+                  <label class="imp-field">
+                    <span>Diagnóstico Live</span>
+                    <select id="imp-diag-channel">
+                      <option value="lit" selected>Iluminado (PBR)</option>
+                      <option value="albedo">Albedo Puro</option>
+                      <option value="coverage">Cobertura Alfa</option>
+                      <option value="normal">Normais Mundo</option>
+                      <option value="depth">Profundidade</option>
+                      <option value="weights">Pesos de Blend</option>
+                    </select>
                   </label>
                 </div>
 
@@ -1226,7 +1268,15 @@ export function startImpostorLab(): void {
     requestRender();
   }
 
+  let activeBakeAbort: AbortController | undefined;
+  let bakeGenerationId = 0;
+
   function rebuildImpostorBake(reframe = true): void {
+    activeBakeAbort?.abort();
+    const controller = new AbortController();
+    activeBakeAbort = controller;
+    const generation = ++bakeGenerationId;
+
     if (currentSourceAsset) {
       currentSourceAsset.dispose();
       currentSourceAsset = undefined;
@@ -1234,17 +1284,34 @@ export function startImpostorLab(): void {
     const built = buildSubjectById(selectedSourceId);
     currentSourceAsset = built;
 
-    if (currentBaked) currentBaked.dispose();
-    currentBaked = bakeMultiviewImpostor(renderer, built.group, impostorConfig, built.name);
-    drawAtlasPreview();
+    const totalViews = impostorConfig.gridCols * impostorConfig.gridRows;
+    setNatureStatus(statusEl, `Assando impostor (0/${totalViews} vistas)…`, false, true);
 
-    if (activeMode === 'impostor') {
-      mountImpostorScene(reframe);
-    }
-    setNatureStatus(
-      statusEl,
-      `Impostor ${currentBaked.manifest.gridCols}×${currentBaked.manifest.gridRows} (${currentBaked.manifest.atlasWidth}px) assado em ${currentBaked.bakeTimeMs} ms.`,
-    );
+    void bakeMultiviewImpostorAsync(renderer, built.group, impostorConfig, built.name, {
+      viewsPerFrame: impostorConfig.supersample === 2 ? 4 : 8,
+      signal: controller.signal,
+      onProgress: (done, total) => {
+        if (generation !== bakeGenerationId) return;
+        setNatureStatus(statusEl, `Assando impostor (${done}/${total} vistas)…`, false, true);
+      },
+    }).then(baked => {
+      if (!baked || generation !== bakeGenerationId) {
+        baked?.dispose();
+        return;
+      }
+      if (currentBaked) currentBaked.dispose();
+      currentBaked = baked;
+      drawAtlasPreview();
+
+      if (activeMode === 'impostor') {
+        mountImpostorScene(reframe);
+      }
+      const ssTag = baked.config.supersample === 2 ? ' · 2× SS' : '';
+      setNatureStatus(
+        statusEl,
+        `Impostor ${baked.manifest.gridCols}×${baked.manifest.gridRows} (${baked.manifest.atlasWidth}px${ssTag}) assado em ${baked.bakeTimeMs} ms.`,
+      );
+    });
   }
 
   function mountOrthoScanScene(reframe = true): void {
@@ -1372,6 +1439,10 @@ export function startImpostorLab(): void {
     requireControl<HTMLElement>('imp-pixel-size-val').textContent = `${impostorConfig.pixelGridSize} px`;
     requireControl<HTMLInputElement>('imp-outline').value = String(impostorConfig.outlinePixels);
     requireControl<HTMLElement>('imp-outline-val').textContent = `${impostorConfig.outlinePixels} px`;
+    requireControl<HTMLSelectElement>('imp-supersample').value = String(impostorConfig.supersample);
+    requireControl<HTMLSelectElement>('imp-alpha-mode').value = impostorConfig.alphaMode;
+    requireControl<HTMLSelectElement>('imp-depth-write').value = impostorConfig.depthWriteMode;
+    requireControl<HTMLSelectElement>('imp-diag-channel').value = impostorConfig.diagnosticChannel;
 
     for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-imp-preset]')) {
       btn.classList.toggle('is-active', btn.dataset.impPreset === activePresetId);
@@ -1406,7 +1477,12 @@ export function startImpostorLab(): void {
 
   // Export Actions
   async function exportImpostorZip(): Promise<void> {
-    if (!currentBaked) rebuildImpostorBake(false);
+    if (!currentBaked) {
+      const built = currentSourceAsset ?? buildSubjectById(selectedSourceId);
+      currentSourceAsset = built;
+      currentBaked = bakeMultiviewImpostor(renderer, built.group, impostorConfig, selectedSourceId);
+      drawAtlasPreview();
+    }
     if (!currentBaked) return;
     setNatureStatus(statusEl, 'Empacotando spritesheets Albedo + Normal + Depth (.zip)...', false, true);
     const bytes = await buildImpostorZipBundle(currentBaked);
@@ -1669,6 +1745,36 @@ export function startImpostorLab(): void {
   requireControl<HTMLInputElement>('imp-outline').addEventListener('input', event => {
     impostorConfig = { ...impostorConfig, outlinePixels: Number((event.currentTarget as HTMLInputElement).value) };
     syncImpostorControlsUI();
+  });
+
+  requireControl<HTMLSelectElement>('imp-supersample').addEventListener('change', event => {
+    const val = Number((event.currentTarget as HTMLSelectElement).value) === 2 ? 2 : 1;
+    impostorConfig = { ...impostorConfig, supersample: val };
+    rebuildImpostorBake(false);
+  });
+
+  requireControl<HTMLSelectElement>('imp-alpha-mode').addEventListener('change', event => {
+    const alphaMode = (event.currentTarget as HTMLSelectElement).value as ImpostorAlphaMode;
+    impostorConfig = { ...impostorConfig, alphaMode };
+    if (currentBaked) currentBaked.config.alphaMode = alphaMode;
+    currentImpostorPreview?.setRuntimeOptions({ alphaMode });
+    requestRender();
+  });
+
+  requireControl<HTMLSelectElement>('imp-depth-write').addEventListener('change', event => {
+    const depthWriteMode = (event.currentTarget as HTMLSelectElement).value as ImpostorDepthWriteMode;
+    impostorConfig = { ...impostorConfig, depthWriteMode };
+    if (currentBaked) currentBaked.config.depthWriteMode = depthWriteMode;
+    currentImpostorPreview?.setRuntimeOptions({ depthWriteMode });
+    requestRender();
+  });
+
+  requireControl<HTMLSelectElement>('imp-diag-channel').addEventListener('change', event => {
+    const diagnosticChannel = (event.currentTarget as HTMLSelectElement).value as ImpostorDiagnosticChannel;
+    impostorConfig = { ...impostorConfig, diagnosticChannel };
+    if (currentBaked) currentBaked.config.diagnosticChannel = diagnosticChannel;
+    currentImpostorPreview?.setRuntimeOptions({ diagnosticChannel });
+    requestRender();
   });
 
   requireControl<HTMLInputElement>('imp-sun-angle').addEventListener('input', event => {

@@ -14,8 +14,8 @@ import type { NaturePropVariant } from './nature-prop';
 import { createAssetRandom } from './seed';
 import { shrubTypes } from './shrub';
 import type { ShrubType } from './shrub';
-import { ornamentalPresets, treeSpecies } from './tree';
-import type { OrnamentalPreset, TreeSpecies } from './tree';
+import { environmentalConditions, ornamentalPresets, treeSpecies } from './tree';
+import type { EnvironmentalCondition, OrnamentalPreset, TreeSpecies } from './tree';
 
 export const biomePresets = [
   'flower-garden',
@@ -78,6 +78,8 @@ export interface MapCompositionRecipe {
   readonly density: number;
   readonly showGround: boolean;
   readonly groundTheme: GroundTheme;
+  readonly environmentCondition?: EnvironmentalCondition;
+  readonly forestAgeYears?: number;
   readonly selectedId: number;
   readonly placements: readonly MapPlacement[];
 }
@@ -172,8 +174,14 @@ export const MAP_PALETTE_ITEMS: readonly MapPaletteItem[] = [
   { id: 'tree:oak', category: 'trees', label: 'Carvalho', asset: { kind: 'tree', species: 'oak' }, defaultScale: 0.72, footprintRadius: 2.1, swatch: '#4a7c3a' },
   { id: 'tree:maple', category: 'trees', label: 'Bordo', asset: { kind: 'tree', species: 'maple' }, defaultScale: 0.70, footprintRadius: 2.0, swatch: '#c95c2e' },
   { id: 'tree:birch', category: 'trees', label: 'Bétula', asset: { kind: 'tree', species: 'birch' }, defaultScale: 0.72, footprintRadius: 1.8, swatch: '#8ab852' },
+  { id: 'tree:ginkgo', category: 'trees', label: 'Ginkgo', asset: { kind: 'tree', species: 'ginkgo' }, defaultScale: 0.72, footprintRadius: 1.9, swatch: '#e5b82e' },
+  { id: 'tree:aspen', category: 'trees', label: 'Álamo', asset: { kind: 'tree', species: 'aspen' }, defaultScale: 0.74, footprintRadius: 1.6, swatch: '#a6c648' },
   { id: 'tree:pine', category: 'trees', label: 'Pinheiro', asset: { kind: 'tree', species: 'pine' }, defaultScale: 0.74, footprintRadius: 2.0, swatch: '#2e5d3a' },
   { id: 'tree:araucaria', category: 'trees', label: 'Araucária', asset: { kind: 'tree', species: 'araucaria' }, defaultScale: 0.72, footprintRadius: 2.2, swatch: '#2b593c' },
+  { id: 'tree:cedar', category: 'trees', label: 'Cedro-do-Líbano', asset: { kind: 'tree', species: 'cedar' }, defaultScale: 0.72, footprintRadius: 2.4, swatch: '#2c5c52' },
+  { id: 'tree:olive', category: 'trees', label: 'Oliveira', asset: { kind: 'tree', species: 'olive' }, defaultScale: 0.74, footprintRadius: 2.0, swatch: '#788e68' },
+  { id: 'tree:mangrove', category: 'trees', label: 'Mangue-vermelho', asset: { kind: 'tree', species: 'mangrove' }, defaultScale: 0.74, footprintRadius: 2.2, swatch: '#2d6e42' },
+  { id: 'tree:dragon-tree', category: 'trees', label: 'Árvore-do-Dragão', asset: { kind: 'tree', species: 'dragon-tree' }, defaultScale: 0.74, footprintRadius: 2.1, swatch: '#4a7f6c' },
   { id: 'tree:ipe-yellow', category: 'trees', label: 'Ipê-amarelo', asset: { kind: 'tree', species: 'oak', ornamental: 'ipe-yellow' }, defaultScale: 0.68, footprintRadius: 2.0, swatch: '#f2c21a' },
   { id: 'tree:cherry', category: 'trees', label: 'Cerejeira', asset: { kind: 'tree', species: 'oak', ornamental: 'cherry' }, defaultScale: 0.65, footprintRadius: 1.9, swatch: '#f29cb8' },
   { id: 'tree:jacaranda', category: 'trees', label: 'Jacarandá', asset: { kind: 'tree', species: 'oak', ornamental: 'jacaranda' }, defaultScale: 0.68, footprintRadius: 2.0, swatch: '#7862d9' },
@@ -739,6 +747,27 @@ export function parseMapCompositionRecipe(raw: unknown): MapCompositionRecipe {
     });
   }
 
+  let environmentCondition: EnvironmentalCondition | undefined;
+  if (raw.environmentCondition !== undefined) {
+    if (!isOption(raw.environmentCondition, environmentalConditions)) {
+      throw new Error('Condição ambiental inválida no mapa.');
+    }
+    if (raw.environmentCondition !== 'none') {
+      environmentCondition = raw.environmentCondition;
+    }
+  }
+
+  let forestAgeYears: number | undefined;
+  if (raw.forestAgeYears !== undefined) {
+    if (!isBoundedNumber(raw.forestAgeYears, 0, 120)) {
+      throw new Error('Idade simulada das árvores fora do intervalo permitido (0 a 120 anos).');
+    }
+    const roundedYears = Math.round(raw.forestAgeYears);
+    if (roundedYears > 0) {
+      forestAgeYears = roundedYears;
+    }
+  }
+
   const rawSelected = typeof raw.selectedId === 'number' && Number.isInteger(raw.selectedId) ? raw.selectedId : 0;
   const selectedId = seenIds.has(rawSelected) ? rawSelected : (placements[0]?.id ?? 0);
 
@@ -753,6 +782,8 @@ export function parseMapCompositionRecipe(raw: unknown): MapCompositionRecipe {
     density: Number(raw.density.toFixed(2)),
     showGround: raw.showGround,
     groundTheme: raw.groundTheme,
+    ...(environmentCondition ? { environmentCondition } : {}),
+    ...(forestAgeYears !== undefined ? { forestAgeYears } : {}),
     selectedId,
     placements,
   };

@@ -26,7 +26,7 @@ import {
   surfaceLeaves,
 } from './cartoon-geometry';
 import type { PlantMesh, Vec } from './cartoon-geometry';
-import { appendBanyanAerialRoots, appendOrchardFruits } from './orchard-fruits';
+import { appendBanyanAerialRoots, appendMangroveStiltRoots, appendOrchardFruits } from './orchard-fruits';
 import type { OrchardFruitAnchor } from './orchard-fruits';
 import { appendOrganicWood } from './wood-v7';
 
@@ -35,11 +35,14 @@ const speciesProfiles: Record<TreeSpecies, { spread: number; top: number; lobes:
   willow: { spread: 0.35, top: 0.75, lobes: 9, vertical: 1.18 },
   maple: { spread: 0.29, top: 0.72, lobes: 6, vertical: 0.85 },
   birch: { spread: 0.19, top: 0.78, lobes: 5, vertical: 1.25 },
+  ginkgo: { spread: 0.24, top: 0.76, lobes: 7, vertical: 1.04 },
+  aspen: { spread: 0.17, top: 0.80, lobes: 5, vertical: 1.32 },
   pine: { spread: 0.27, top: 0.76, lobes: 6, vertical: 0.56 },
   spruce: { spread: 0.24, top: 0.88, lobes: 7, vertical: 0.72 },
   cypress: { spread: 0.11, top: 0.84, lobes: 5, vertical: 1.85 },
   araucaria: { spread: 0.34, top: 0.88, lobes: 7, vertical: 0.42 },
   sequoia: { spread: 0.22, top: 0.90, lobes: 8, vertical: 0.82 },
+  cedar: { spread: 0.40, top: 0.86, lobes: 7, vertical: 0.40 },
   palm: { spread: 0.32, top: 0.86, lobes: 6, vertical: 0.52 },
   coconut: { spread: 0.34, top: 0.84, lobes: 6, vertical: 0.52 },
   baobab: { spread: 0.38, top: 0.78, lobes: 6, vertical: 0.48 },
@@ -47,6 +50,9 @@ const speciesProfiles: Record<TreeSpecies, { spread: number; top: number; lobes:
   eucalyptus: { spread: 0.21, top: 0.76, lobes: 6, vertical: 1.32 },
   jatoba: { spread: 0.36, top: 0.72, lobes: 8, vertical: 0.78 },
   bonsai: { spread: 0.34, top: 0.78, lobes: 6, vertical: 0.42 },
+  olive: { spread: 0.34, top: 0.66, lobes: 8, vertical: 0.68 },
+  mangrove: { spread: 0.38, top: 0.70, lobes: 8, vertical: 0.68 },
+  'dragon-tree': { spread: 0.36, top: 0.78, lobes: 8, vertical: 0.44 },
   apple: { spread: 0.31, top: 0.68, lobes: 7, vertical: 0.82 },
   orange: { spread: 0.29, top: 0.68, lobes: 7, vertical: 0.88 },
   lemon: { spread: 0.28, top: 0.66, lobes: 6, vertical: 0.86 },
@@ -59,6 +65,9 @@ const EVERGREEN_CARTOON_SPECIES = new Set<TreeSpecies>([
   'banyan',
   'eucalyptus',
   'jatoba',
+  'olive',
+  'mangrove',
+  'dragon-tree',
   'orange',
   'lemon',
   'mango',
@@ -236,13 +245,15 @@ function generateCartoonConifer(recipe: TreeRecipe) {
       ? '#948647'
       : species === 'sequoia'
         ? '#2e6032'
-        : species === 'spruce'
-          ? '#396f55'
-          : species === 'cypress'
-            ? '#36683f'
-            : species === 'araucaria'
-              ? '#2f6134'
-              : '#42783e');
+        : species === 'cedar'
+          ? '#326b5c'
+          : species === 'spruce'
+            ? '#396f55'
+            : species === 'cypress'
+              ? '#36683f'
+              : species === 'araucaria'
+                ? '#2f6134'
+                : '#42783e');
   const needleColor = srgbHexToLinear(needleHex);
   const stage = parameters.bloomStage ?? 'foliage';
   const hasNeedles = parameters.health !== 'dead' && stage !== 'bare' && (parameters.leafDensity ?? 1) > 0.02;
@@ -314,6 +325,34 @@ function generateCartoonConifer(recipe: TreeRecipe) {
         const coneH = (spanY / tiers) * (1.85 - frac * 0.22);
         appendConiferConeTier(foliage, [c[0], y, c[2]], coneR, coneH, scaleVector(needleColor, 0.86 + 0.22 * frac), phase + i * 1.1, detail, 8, 0.16);
       }
+    } else if (species === 'cedar') {
+      // Cedar of Lebanon: wide horizontal tabular blue-green needle shelves stacked to a flat summit
+      const tiers = recipe.lod === 0 ? 5 : recipe.lod === 1 ? 4 : 3;
+      for (let tIdx = 0; tIdx < tiers; tIdx++) {
+        const frac = tIdx / Math.max(1, tiers - 1);
+        const t = 0.42 + frac * 0.50;
+        const start = sampleCubicBezier(trunkCurve, t);
+        const arms = tIdx === tiers - 1 ? 4 : 5;
+        const env = 1.0 - 0.34 * Math.pow(frac, 1.3);
+        for (let b = 0; b < arms; b++) {
+          const angle = phase + tIdx * 0.9 + (b * TAU) / arms;
+          const reach = height * 0.36 * spread * env * (0.88 + random() * 0.22);
+          const end: Vec = [start[0] + Math.cos(angle) * reach, start[1] + height * 0.03, start[2] + Math.sin(angle) * reach];
+          appendOrganicWood(
+            bark,
+            [start, addVectors(start, polarPoint(angle, reach * 0.45, -height * 0.01)), addVectors(start, polarPoint(angle, reach * 0.82, height * 0.02)), end],
+            radius * (0.34 - 0.14 * frac),
+            radius * 0.07,
+            Math.max(4, detail - 2),
+            Math.max(5, detail - 2),
+            { ...woodOpts, phase: angle, rootExposure: 0, rootCount: 0, flare: 0.14 },
+          );
+          const padR = height * (0.16 + 0.04 * (1 - frac)) * spread * (parameters.leafScale ?? 1);
+          crownVolume(foliage, addVectors(end, [0, padR * 0.18, 0]), [padR, padR * 0.34, padR * 0.94], scaleVector(needleColor, 0.84 + 0.24 * frac), angle, 0.62, Math.max(5, detail - 2));
+        }
+      }
+      const capR = height * 0.25 * spread * (parameters.leafScale ?? 1);
+      crownVolume(foliage, addVectors(top, [0, height * 0.05, 0]), [capR, capR * 0.32, capR], scaleVector(needleColor, 1.06), phase, 0.56, detail);
     } else {
       // Araucária: iconic upward-curving candelabra limbs with flat umbrella cushions
       const whorls = recipe.lod === 2 ? 2 : 3;
@@ -542,6 +581,70 @@ function generateCartoonBonsai(recipe: TreeRecipe) {
   };
 }
 
+function generateCartoonDragonTree(recipe: TreeRecipe) {
+  const parameters = recipe.parameters;
+  const random = createAssetRandom(deriveAssetSeed(recipe.seed, 'cartoon-dragon'));
+  const phase = random() * TAU;
+  const ageScale = parameters.age === 'young' ? 0.74 : parameters.age === 'old' ? 1.14 : 1;
+  const height = parameters.height * ageScale;
+  const radius = parameters.trunkRadius * ageScale * 1.15;
+  const detail = styleDetail(recipe.style, recipe.styleOptions, recipe.lod === 0 ? 12 : recipe.lod === 1 ? 8 : 5, recipe.lod);
+
+  const bark = plantMesh('bark');
+  const foliage = plantMesh('foliage');
+  const forkY = height * 0.45;
+  const lean = parameters.curvature * height * 0.10;
+  const top: Vec = [Math.cos(phase) * lean, forkY, Math.sin(phase) * lean];
+  const trunkCurve: CubicBezierCurve = [[0, 0, 0], [0, forkY * 0.36, 0], scaleVector(top, 0.70), top];
+  const woodOpts = { phase, twist: 0.18, barkScale: 1, flare: 0.62, rootExposure: parameters.rootExposure * 0.6, rootCount: 5 };
+  appendOrganicWood(bark, trunkCurve, radius * 1.08, radius * 0.74, detail * 2, detail * 2, woodOpts);
+
+  const spread = parameters.crownWidth * (parameters.branchSpread ?? 1);
+  const leafColor = srgbHexToLinear(
+    parameters.leafColor ?? (parameters.health === 'dry' ? '#958b4e' : '#3a7c66'),
+  );
+  const stage = parameters.bloomStage ?? 'foliage';
+  const hasLeaves = parameters.health !== 'dead' && stage !== 'bare' && (parameters.leafDensity ?? 1) > 0.02;
+
+  // Upturned symmetrical candelabra forks supporting a tight sculpted umbrella canopy
+  const arms = recipe.lod === 2 ? 5 : 7;
+  for (let i = 0; i < arms; i++) {
+    const angle = phase + (i * TAU) / arms + (random() - 0.5) * 0.22;
+    const reach = height * 0.34 * spread * (0.90 + random() * 0.18);
+    const tipY = height * (0.78 + (random() - 0.5) * 0.05);
+    const end: Vec = [top[0] + Math.cos(angle) * reach, tipY, top[2] + Math.sin(angle) * reach];
+    const mid: Vec = [top[0] + Math.cos(angle) * reach * 0.55, forkY + (tipY - forkY) * 0.38, top[2] + Math.sin(angle) * reach * 0.55];
+    appendOrganicWood(
+      bark,
+      [top, mid, addVectors(mid, polarPoint(angle, reach * 0.3, (tipY - forkY) * 0.35)), end],
+      radius * 0.42,
+      radius * 0.18,
+      Math.max(4, detail - 2),
+      Math.max(5, detail - 2),
+      { ...woodOpts, phase: angle, rootExposure: 0, rootCount: 0, flare: 0.18 },
+    );
+    if (hasLeaves) {
+      const puffR = height * 0.18 * spread * (parameters.leafScale ?? 1);
+      crownVolume(foliage, addVectors(end, [0, puffR * 0.34, 0]), [puffR, puffR * 0.52, puffR], scaleVector(leafColor, 0.88 + 0.16 * (i % 2)), angle, 0.58, detail);
+    }
+  }
+  if (hasLeaves) {
+    const capR = height * 0.29 * spread * (parameters.leafScale ?? 1);
+    crownVolume(foliage, [top[0], height * 0.85, top[2]], [capR, capR * 0.44, capR], scaleVector(leafColor, 1.06), phase, 0.52, detail);
+  }
+
+  const woodColor = srgbHexToLinear(parameters.barkColor ?? '#b8b3a6');
+  for (let i = 0; i < bark.colors.length; i++) {
+    bark.colors[i] = bark.colors[i]! * woodColor[i % 3]!;
+  }
+  const activeMeshes = [bark, foliage].filter(mesh => mesh.indices.length > 0);
+  return {
+    meshes: activeMeshes,
+    flowerStats: undefined,
+    flowerFocus: undefined,
+  };
+}
+
 export function generateCartoonTree(recipe: TreeRecipe) {
   const parameters = recipe.parameters;
   if (isConiferSpecies(parameters.species)) {
@@ -552,6 +655,9 @@ export function generateCartoonTree(recipe: TreeRecipe) {
   }
   if (parameters.species === 'bonsai') {
     return generateCartoonBonsai(recipe);
+  }
+  if (parameters.species === 'dragon-tree') {
+    return generateCartoonDragonTree(recipe);
   }
 
   const random = createAssetRandom(deriveAssetSeed(recipe.seed, 'cartoon-v1'));
@@ -596,17 +702,25 @@ export function generateCartoonTree(recipe: TreeRecipe) {
           ? '#7f8368'
           : parameters.species === 'birch'
             ? '#c6b99a'
-            : parameters.species === 'baobab'
-              ? '#9b8b7a'
-              : parameters.species === 'eucalyptus'
-                ? '#c4c0a8'
-                : parameters.species === 'jabuticaba'
-                  ? '#b38366'
-                  : parameters.species === 'banyan'
-                    ? '#8a7e6e'
-                    : parameters.species === 'jatoba'
-                      ? '#664a37'
-                      : '#aa7447'),
+            : parameters.species === 'aspen'
+              ? '#e2e0d6'
+              : parameters.species === 'olive'
+                ? '#949084'
+                : parameters.species === 'mangrove'
+                  ? '#7d7063'
+                  : parameters.species === 'ginkgo'
+                    ? '#857868'
+                    : parameters.species === 'baobab'
+                      ? '#9b8b7a'
+                      : parameters.species === 'eucalyptus'
+                        ? '#c4c0a8'
+                        : parameters.species === 'jabuticaba'
+                          ? '#b38366'
+                          : parameters.species === 'banyan'
+                            ? '#8a7e6e'
+                            : parameters.species === 'jatoba'
+                              ? '#664a37'
+                              : '#aa7447'),
   );
   const leafColor = srgbHexToLinear(
     parameters.leafColor
@@ -620,17 +734,25 @@ export function generateCartoonTree(recipe: TreeRecipe) {
               ? '#489438'
               : parameters.ornamental === 'quaresmeira' || parameters.ornamental === 'manaca'
                 ? '#3f7c37'
-                : parameters.season === 'autumn' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
-                  ? '#db9242'
-                  : parameters.season === 'spring' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
-                    ? '#8eb65a'
-                    : parameters.species === 'eucalyptus'
-                      ? '#5b9082'
-                      : parameters.species === 'orange' || parameters.species === 'lemon' || parameters.species === 'mango' || parameters.species === 'jabuticaba'
-                        ? '#438236'
-                        : parameters.species === 'jatoba' || parameters.species === 'banyan'
-                          ? '#4c883d'
-                          : '#69a14b'),
+                : parameters.season === 'autumn' && parameters.species === 'ginkgo'
+                  ? '#edc026'
+                  : parameters.season === 'autumn' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
+                    ? '#db9242'
+                    : parameters.season === 'spring' && !EVERGREEN_CARTOON_SPECIES.has(parameters.species)
+                      ? '#8eb65a'
+                      : parameters.species === 'olive'
+                        ? '#7d926c'
+                        : parameters.species === 'mangrove'
+                          ? '#2f7642'
+                          : parameters.species === 'aspen'
+                            ? '#8ec04c'
+                            : parameters.species === 'eucalyptus'
+                              ? '#5b9082'
+                              : parameters.species === 'orange' || parameters.species === 'lemon' || parameters.species === 'mango' || parameters.species === 'jabuticaba'
+                                ? '#438236'
+                                : parameters.species === 'jatoba' || parameters.species === 'banyan'
+                                  ? '#4c883d'
+                                  : '#69a14b'),
   );
   const stage = parameters.bloomStage ?? (parameters.ornamental ? 'bloom' : 'foliage');
   const isEvergreen = !parameters.ornamental && EVERGREEN_CARTOON_SPECIES.has(parameters.species);
@@ -757,6 +879,10 @@ export function generateCartoonTree(recipe: TreeRecipe) {
   if (parameters.species === 'banyan') {
     const banyanRng = (id: string) => createAssetRandom(deriveAssetSeed(recipe.seed, `ct-${id}`));
     appendBanyanAerialRoots(bark, primaryLimbs, radius, recipe.lod, banyanRng);
+  }
+  if (parameters.species === 'mangrove') {
+    const mangroveRng = (id: string) => createAssetRandom(deriveAssetSeed(recipe.seed, `ct-${id}`));
+    appendMangroveStiltRoots(bark, trunkCurve, height, radius, recipe.lod, mangroveRng);
   }
   if (isOrchardSpecies(parameters.species) && !parameters.ornamental) {
     appendOrchardFruits(flowers, parameters.species, fruitAnchors, recipe);

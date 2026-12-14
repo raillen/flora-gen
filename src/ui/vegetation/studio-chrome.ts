@@ -1,3 +1,17 @@
+import {
+  DEFAULT_SIDEBAR_WIDTH_PX,
+  SIDEBAR_DRAWER_BREAKPOINT_PX,
+  SIDEBAR_WIDTH_STORAGE_KEY,
+  clampSidebarWidth,
+  computeKeyboardSidebarWidth,
+  computeResizedSidebarWidth,
+  computeSidebarWidthBounds,
+  groupDockToolIds,
+  parseStoredSidebarWidth,
+  shouldKeepDropUpOpenAfterClick,
+  type DockGroupDefinition,
+} from './studio-layout';
+
 export interface StudioSearchEntry {
   readonly title: string;
   readonly group: string;
@@ -38,9 +52,9 @@ const STUDIO_SEARCH_CATALOG: readonly StudioSearchEntry[] = [
   },
   // 9 Botanical Categories
   {
-    title: 'Árvores (25 espécies)',
+    title: 'Árvores (31 espécies)',
     group: 'Categoria',
-    keywords: 'arvores carvalho ipe pinheiro coqueiro palmeira salgueiro bordo betula cerejeira jacaranda baoba bonsai',
+    keywords: 'arvores carvalho ipe pinheiro coqueiro palmeira salgueiro bordo betula cerejeira jacaranda baoba bonsai ginkgo alamo cedro oliveira mangue dragao dracaena',
     href: './',
     icon: 'ph-tree',
   },
@@ -152,6 +166,17 @@ const STUDIO_SEARCH_CATALOG: readonly StudioSearchEntry[] = [
   },
 ];
 
+const STUDIO_SWITCH_ITEMS: ReadonlyArray<{
+  readonly key: 'impostor' | 'orthoscan' | 'composer';
+  readonly label: string;
+  readonly icon: string;
+  readonly href: string;
+}> = [
+  { key: 'impostor', label: 'Impostor 2.5D', icon: 'ph-stack', href: '?props=impostor&tab=impostor' },
+  { key: 'orthoscan', label: 'Orto-Scan 3D', icon: 'ph-camera-rotate', href: '?props=impostor&tab=orthoscan' },
+  { key: 'composer', label: 'Montar Mapa', icon: 'ph-map-trifold', href: '?props=composer' },
+];
+
 export type CompassCardinal = 'front' | 'right' | 'back' | 'left' | 'quarter';
 
 export interface StudioChromeOptions {
@@ -165,6 +190,14 @@ export interface StudioChromeOptions {
   onQuickStudioSwitch?: (target: 'impostor' | 'orthoscan') => boolean;
 }
 
+interface DropUpInstance {
+  readonly container: HTMLElement;
+  readonly trigger: HTMLButtonElement;
+  readonly menu: HTMLElement;
+  readonly setOpen: (open: boolean) => void;
+  readonly isOpen: () => boolean;
+}
+
 function normalizeSearch(value: string): string {
   return value
     .toLowerCase()
@@ -173,14 +206,468 @@ function normalizeSearch(value: string): string {
     .trim();
 }
 
+function readStoredSidebarWidth(): string | null {
+  try {
+    return window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSidebarWidth(widthPx: number): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(widthPx));
+  } catch {
+    // Ignore storage quota or sandbox errors
+  }
+}
+
+function replaceInspectorHeaderWithCategory(stage: HTMLElement, inspector: HTMLElement): void {
+  const categoryControl = stage.querySelector<HTMLElement>('.nature-category-control');
+  const inspectorHead = inspector.querySelector<HTMLElement>('.nature-inspector-head');
+  if (!inspectorHead) return;
+
+  for (const child of Array.from(inspectorHead.children)) {
+    if (!child.classList.contains('nature-head-actions')) {
+      child.remove();
+    }
+  }
+
+  if (categoryControl) {
+    inspectorHead.prepend(categoryControl);
+  }
+  inspectorHead.classList.add('vc-inspector-head-compact');
+}
+
+function installSidebarResizer(lab: HTMLElement, stage: HTMLElement, inspector: HTMLElement): void {
+  const resizer = document.createElement('div');
+  resizer.className = 'vc-sidebar-resizer';
+  resizer.setAttribute('role', 'separator');
+  resizer.setAttribute('aria-orientation', 'vertical');
+  resizer.setAttribute('aria-label', 'Redimensionar painel lateral');
+  resizer.tabIndex = 0;
+  resizer.title = 'Arraste para redimensionar o painel (duplo clique para restaurar)';
+
+  let currentWidth = parseStoredSidebarWidth(readStoredSidebarWidth(), window.innerWidth);
+
+  function applyWidth(nextWidth: number, persist: boolean): void {
+    const bounds = computeSidebarWidthBounds(window.innerWidth);
+    currentWidth = clampSidebarWidth(nextWidth, window.innerWidth);
+    lab.style.setProperty('--vc-sidebar-width', `${currentWidth}px`);
+    resizer.setAttribute('aria-valuemin', String(bounds.min));
+    resizer.setAttribute('aria-valuemax', String(bounds.max));
+    resizer.setAttribute('aria-valuenow', String(currentWidth));
+    if (persist) {
+      writeStoredSidebarWidth(currentWidth);
+    }
+  }
+
+  applyWidth(currentWidth, false);
+
+  let activePointerId: number | null = null;
+  let dragStartX = 0;
+  let dragStartWidth = currentWidth;
+
+  function finishDrag(persist: boolean): void {
+    if (activePointerId === null) return;
+    activePointerId = null;
+    lab.classList.remove('is-resizing');
+    resizer.classList.remove('is-dragging');
+    if (persist) {
+      writeStoredSidebarWidth(currentWidth);
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  resizer.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || window.innerWidth <= SIDEBAR_DRAWER_BREAKPOINT_PX) return;
+    event.preventDefault();
+    activePointerId = event.pointerId;
+    dragStartX = event.clientX;
+    dragStartWidth = Math.round(inspector.getBoundingClientRect().width) || currentWidth;
+    lab.classList.add('is-resizing');
+    resizer.classList.add('is-dragging');
+    resizer.setPointerCapture(event.pointerId);
+  });
+
+  resizer.addEventListener('pointermove', event => {
+    if (activePointerId !== event.pointerId) return;
+    const nextWidth = computeResizedSidebarWidth(
+      dragStartWidth,
+      dragStartX,
+      event.clientX,
+      window.innerWidth,
+    );
+    applyWidth(nextWidth, false);
+  });
+
+  resizer.addEventListener('pointerup', event => {
+    if (activePointerId !== event.pointerId) return;
+    if (resizer.hasPointerCapture(event.pointerId)) {
+      resizer.releasePointerCapture(event.pointerId);
+    }
+    finishDrag(true);
+  });
+
+  resizer.addEventListener('pointercancel', event => {
+    if (activePointerId !== event.pointerId) return;
+    finishDrag(false);
+  });
+
+  resizer.addEventListener('dblclick', () => {
+    if (window.innerWidth <= SIDEBAR_DRAWER_BREAKPOINT_PX) return;
+    applyWidth(DEFAULT_SIDEBAR_WIDTH_PX, true);
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  resizer.addEventListener('keydown', event => {
+    if (window.innerWidth <= SIDEBAR_DRAWER_BREAKPOINT_PX) return;
+    const nextWidth = computeKeyboardSidebarWidth(currentWidth, event.key, event.shiftKey, window.innerWidth);
+    if (nextWidth === null) return;
+    event.preventDefault();
+    applyWidth(nextWidth, true);
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth <= SIDEBAR_DRAWER_BREAKPOINT_PX) return;
+    applyWidth(currentWidth, false);
+  });
+
+  stage.append(resizer);
+}
+
+function positionDropUpWithinStage(menu: HTMLElement, stage: HTMLElement): void {
+  menu.style.removeProperty('transform');
+  const stageRect = stage.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const margin = 8;
+
+  let shiftX = 0;
+  if (menuRect.left < stageRect.left + margin) {
+    shiftX = stageRect.left + margin - menuRect.left;
+  } else if (menuRect.right > stageRect.right - margin) {
+    shiftX = stageRect.right - margin - menuRect.right;
+  }
+
+  if (shiftX !== 0) {
+    menu.style.transform = `translateX(${Math.round(shiftX)}px)`;
+  }
+}
+
+function resolveToolLabel(button: HTMLButtonElement): string {
+  const ariaLabel = button.getAttribute('aria-label')?.trim();
+  if (ariaLabel) return ariaLabel;
+  const title = button.getAttribute('title')?.trim();
+  if (title) return title;
+  return button.textContent?.trim() || 'Ação';
+}
+
+function decorateReparentedToolButton(button: HTMLButtonElement): void {
+  button.classList.add('vc-dropup-item');
+  button.setAttribute('role', button.hasAttribute('aria-pressed') ? 'menuitemcheckbox' : 'menuitem');
+
+  if (!button.querySelector('.vc-dropup-item-label')) {
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'vc-dropup-item-label';
+    labelSpan.textContent = resolveToolLabel(button);
+    button.append(labelSpan);
+  }
+
+  if (button.hasAttribute('aria-pressed') && !button.querySelector('.vc-dropup-check')) {
+    const check = document.createElement('span');
+    check.className = 'vc-dropup-check';
+    check.setAttribute('aria-hidden', 'true');
+    check.innerHTML = '<i class="ph-bold ph-check"></i>';
+    button.append(check);
+  }
+}
+
+function createDockDropUp(options: {
+  id: string;
+  label: string;
+  icon: string;
+  ariaLabel: string;
+  align: 'left' | 'right';
+  stage: HTMLElement;
+  onBeforeOpen: (self: DropUpInstance) => void;
+}): DropUpInstance {
+  const container = document.createElement('div');
+  container.className = `vc-dropup vc-dropup-align-${options.align}`;
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'vc-dropup-trigger';
+  trigger.setAttribute('aria-haspopup', 'menu');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', options.id);
+  trigger.setAttribute('aria-label', options.ariaLabel);
+  trigger.innerHTML = `
+    <i class="ph-bold ${options.icon}" aria-hidden="true"></i>
+    <span class="vc-dropup-label">${options.label}</span>
+    <span class="vc-dropup-badge" hidden aria-hidden="true"></span>
+    <i class="ph-bold ph-caret-up vc-dropup-caret" aria-hidden="true"></i>
+  `;
+
+  const menu = document.createElement('div');
+  menu.id = options.id;
+  menu.className = 'vc-dropup-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+
+  let openState = false;
+
+  const instance: DropUpInstance = {
+    container,
+    trigger,
+    menu,
+    isOpen: () => openState,
+    setOpen(open: boolean): void {
+      if (open === openState) return;
+      if (open) {
+        options.onBeforeOpen(instance);
+      }
+      openState = open;
+      menu.hidden = !open;
+      trigger.setAttribute('aria-expanded', String(open));
+      container.classList.toggle('is-open', open);
+      if (open) {
+        positionDropUpWithinStage(menu, options.stage);
+      } else {
+        menu.style.removeProperty('transform');
+      }
+    },
+  };
+
+  trigger.addEventListener('click', event => {
+    event.stopPropagation();
+    instance.setOpen(!openState);
+  });
+
+  container.append(trigger, menu);
+  return instance;
+}
+
+function syncDropUpActiveBadge(
+  dropUp: DropUpInstance,
+  definition: DockGroupDefinition,
+  buttons: readonly HTMLButtonElement[],
+): void {
+  if (!definition.tracksActiveState) return;
+  const badge = dropUp.trigger.querySelector<HTMLElement>('.vc-dropup-badge');
+  const activeCount = buttons.filter(button => button.getAttribute('aria-pressed') === 'true').length;
+
+  dropUp.trigger.classList.toggle('has-active', activeCount > 0);
+  if (badge) {
+    badge.hidden = activeCount === 0;
+    badge.textContent = String(activeCount);
+  }
+}
+
+function installDockDropUpMenus(
+  stage: HTMLElement,
+  options: StudioChromeOptions,
+): {
+  setActiveStudioBadge: (active: 'flora' | 'composer' | 'impostor' | 'orthoscan') => void;
+} {
+  const dropUps: DropUpInstance[] = [];
+
+  function closeExternalPopovers(): void {
+    const exportMenu = document.getElementById('nature-export-options');
+    const exportBtn = document.getElementById('nature-export-open');
+    if (exportMenu && !exportMenu.hidden) {
+      exportMenu.hidden = true;
+      exportBtn?.setAttribute('aria-expanded', 'false');
+    }
+
+    const shaderPopover = document.getElementById('nature-shader-popover');
+    const shaderBtn = document.getElementById('nature-style-open');
+    if (shaderPopover && !shaderPopover.hidden) {
+      shaderPopover.hidden = true;
+      shaderBtn?.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function closeAllDropUps(except?: DropUpInstance): void {
+    for (const dropUp of dropUps) {
+      if (dropUp !== except) {
+        dropUp.setOpen(false);
+      }
+    }
+  }
+
+  function handleBeforeOpen(self: DropUpInstance): void {
+    closeAllDropUps(self);
+    closeExternalPopovers();
+  }
+
+  // Flip existing "Arquivo" drop-up caret to point upward for visual consistency
+  const exportBtn = document.getElementById('nature-export-open');
+  if (exportBtn) {
+    const caret = exportBtn.querySelector<HTMLElement>('.ph-caret-down');
+    if (caret) {
+      caret.classList.remove('ph-caret-down');
+      caret.classList.add('ph-caret-up');
+    }
+    exportBtn.addEventListener('click', () => closeAllDropUps());
+  }
+
+  const styleBtn = document.getElementById('nature-style-open');
+  styleBtn?.addEventListener('click', () => closeAllDropUps());
+
+  // 1. Group `.viewport-toolbar` buttons into coherent drop-up menus (Ferramentas, Câmera, Exibição)
+  const viewportToolbar = stage.querySelector<HTMLElement>('.viewport-toolbar');
+  if (viewportToolbar) {
+    const existingButtons = Array.from(viewportToolbar.querySelectorAll<HTMLButtonElement>('button.viewport-tool'));
+    const buttonById = new Map<string, HTMLButtonElement>();
+    const orderedIds: string[] = [];
+
+    for (const button of existingButtons) {
+      if (!button.id) continue;
+      buttonById.set(button.id, button);
+      orderedIds.push(button.id);
+    }
+
+    const grouped = groupDockToolIds(orderedIds);
+    viewportToolbar.innerHTML = '';
+    viewportToolbar.classList.add('vc-dock-toolbar');
+
+    for (const group of grouped) {
+      const dropUp = createDockDropUp({
+        id: `vc-dock-menu-${group.definition.key}`,
+        label: group.definition.label,
+        icon: group.definition.icon,
+        ariaLabel: group.definition.ariaLabel,
+        align: 'left',
+        stage,
+        onBeforeOpen: handleBeforeOpen,
+      });
+
+      const groupButtons: HTMLButtonElement[] = [];
+      for (const toolId of group.toolIds) {
+        const button = buttonById.get(toolId);
+        if (!button) continue;
+        decorateReparentedToolButton(button);
+        const isToggle = button.hasAttribute('aria-pressed');
+
+        button.addEventListener('click', () => {
+          if (!shouldKeepDropUpOpenAfterClick(toolId, isToggle)) {
+            dropUp.setOpen(false);
+          }
+          window.queueMicrotask(() => syncDropUpActiveBadge(dropUp, group.definition, groupButtons));
+        });
+
+        dropUp.menu.append(button);
+        groupButtons.push(button);
+      }
+
+      if (group.definition.tracksActiveState) {
+        syncDropUpActiveBadge(dropUp, group.definition, groupButtons);
+        const observer = new MutationObserver(() => {
+          syncDropUpActiveBadge(dropUp, group.definition, groupButtons);
+        });
+        for (const button of groupButtons) {
+          observer.observe(button, { attributes: true, attributeFilter: ['aria-pressed'] });
+        }
+      }
+
+      dropUps.push(dropUp);
+      viewportToolbar.append(dropUp.container);
+    }
+  }
+
+  // 2. Group Studio Quick Switchers (Impostor 2.5D, Orto-Scan 3D, Mapa) into one compact "Estúdios" drop-up
+  const quickSwitchButtons: HTMLButtonElement[] = [];
+  let studiosDropUp: DropUpInstance | null = null;
+  const viewportActions = stage.querySelector<HTMLElement>('.viewport-actions');
+  if (viewportActions) {
+    studiosDropUp = createDockDropUp({
+      id: 'vc-dock-menu-studios',
+      label: 'Estúdios',
+      icon: 'ph-squares-four',
+      ariaLabel: 'Alternar entre estúdios 3D',
+      align: 'right',
+      stage,
+      onBeforeOpen: handleBeforeOpen,
+    });
+    studiosDropUp.container.classList.add('vc-studios-dropup');
+
+    for (const item of STUDIO_SWITCH_ITEMS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vc-dropup-item vc-quick-link';
+      btn.setAttribute('role', 'menuitem');
+      btn.dataset.vcStudioLink = item.key;
+      btn.innerHTML = `
+        <i class="ph-bold ${item.icon}" aria-hidden="true"></i>
+        <span class="vc-dropup-item-label">${item.label}</span>
+        <span class="vc-dropup-nav-indicator" aria-hidden="true"><i class="ph-bold ph-arrow-up-right"></i></span>
+      `;
+      btn.addEventListener('click', () => {
+        studiosDropUp?.setOpen(false);
+        if (
+          (item.key === 'impostor' || item.key === 'orthoscan')
+          && options.onQuickStudioSwitch?.(item.key)
+        ) {
+          return;
+        }
+        window.location.assign(item.href);
+      });
+      studiosDropUp.menu.append(btn);
+      quickSwitchButtons.push(btn);
+    }
+
+    dropUps.push(studiosDropUp);
+    viewportActions.prepend(studiosDropUp.container);
+  }
+
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Node)) return;
+    for (const dropUp of dropUps) {
+      if (dropUp.isOpen() && !dropUp.container.contains(event.target)) {
+        dropUp.setOpen(false);
+      }
+    }
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      closeAllDropUps();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    for (const dropUp of dropUps) {
+      if (dropUp.isOpen()) {
+        positionDropUpWithinStage(dropUp.menu, stage);
+      }
+    }
+  });
+
+  function setActiveStudioBadge(active: 'flora' | 'composer' | 'impostor' | 'orthoscan'): void {
+    let anyStudioActive = false;
+    for (const btn of quickSwitchButtons) {
+      const isActive = btn.dataset.vcStudioLink === active;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+      if (isActive) anyStudioActive = true;
+    }
+    studiosDropUp?.trigger.classList.toggle('has-active', anyStudioActive);
+  }
+
+  setActiveStudioBadge(options.activeStudio);
+  return { setActiveStudioBadge };
+}
+
 /**
  * Upgrades any Flora Gen workspace (`<main class="tree-lab">`) into the crisp
  * VehicleCraft Studio layout:
  * - Full-width 54px Studio Topbar (Logo + unboxed inline metrics + Global Search Ctrl+K + Theme + Export CTA)
  * - Clean top-center Stage Quick Bar (Undo/Redo + Zen Mode + Shader/Backdrop)
  * - Top-right interactive Camera Compass (N / E / S / W / 3/4)
- * - Right Inspector Category Bar (`Categoria: ...`) with zero hidden tools
- * - Visible bottom-right Quick Studio Switchers (Impostor 2.5D, Orto-Scan 3D, Montar Mapa)
+ * - Compact Right Inspector Header with the Category dropdown directly in place
+ * - Resizable Right Inspector Sidebar with drag handle & keyboard support
+ * - Coherent bottom floating dock drop-up menus (Câmera, Exibição, Ferramentas, Estúdios, Arquivo)
  *
  * Preserves every existing DOM element & ID by reparenting live controls safely.
  */
@@ -196,7 +683,7 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
   lab.dataset.vcChrome = 'ready';
   lab.classList.add('vc-studio-shell');
 
-  // 1. Build Full-Width Top Studio Header Bar (VehicleCraft Studio style)
+  // 1. Build Full-Width Top Studio Header Bar
   const topbar = document.createElement('header');
   topbar.className = 'vc-topbar';
   topbar.setAttribute('aria-label', 'Barra principal do Flora Gen Studio');
@@ -329,7 +816,7 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
     topRight.append(inspectorOpenBtn);
   }
 
-  // VehicleCraft Signature Dark Slate Primary CTA in Top-Right (`Exportar 3D`)
+  // Primary CTA in Top-Right (`Exportar 3D`)
   const topExportBtn = document.createElement('button');
   topExportBtn.type = 'button';
   topExportBtn.className = 'vc-topbar-cta';
@@ -349,27 +836,19 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
   topbar.append(topLeft, topRight);
   lab.prepend(topbar);
 
-  // 2. Move `#nature-category-select` right into the top of the Right Inspector (like VehicleCraft's "Categoria: Carro ▾")
-  const categoryControl = stage.querySelector<HTMLElement>('.nature-category-control');
-  const inspectorHead = inspector.querySelector<HTMLElement>('.nature-inspector-head');
-  if (categoryControl && inspectorHead) {
-    const catRow = document.createElement('div');
-    catRow.className = 'vc-inspector-category';
-    const catLabel = document.createElement('span');
-    catLabel.className = 'vc-inspector-category-label';
-    catLabel.textContent = 'Categoria:';
-    catRow.append(catLabel, categoryControl);
-    inspectorHead.after(catRow);
-  }
+  // 2. Replace redundant inspector header texts directly with `#nature-category-select`
+  replaceInspectorHeaderWithCategory(stage, inspector);
 
-  // 3. Transform `.viewport-hud` into the clean top-center VehicleCraft Quick-Shortcuts Bar (`.vc-stage-bar`)
+  // 3. Make the right inspector sidebar resizable via drag handle & keyboard
+  installSidebarResizer(lab, stage, inspector);
+
+  // 4. Transform `.viewport-hud` into the clean top-center Quick-Shortcuts Bar (`.vc-stage-bar`)
   const hud = stage.querySelector<HTMLElement>('.viewport-hud');
   const hudControls = hud?.querySelector<HTMLElement>('.viewport-controls');
   if (hud && hudControls) {
     hud.classList.add('vc-stage-hud');
     hudControls.classList.add('vc-stage-bar');
 
-    // Add Zen Mode ("Ocultar UI") button directly inside the quick bar
     const zenButton = document.createElement('button');
     zenButton.type = 'button';
     zenButton.className = 'vc-stage-bar-btn';
@@ -377,8 +856,7 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
     zenButton.title = 'Ocultar ou mostrar painel lateral (Modo Foco)';
     zenButton.innerHTML = '<i class="ph-bold ph-eye-slash" aria-hidden="true"></i><span>Ocultar UI</span>';
     zenButton.addEventListener('click', () => {
-      const zen = !lab.classList.toggle('is-zen-mode');
-      const isZen = !zen;
+      const isZen = lab.classList.toggle('is-zen-mode');
       zenButton.setAttribute('aria-pressed', String(isZen));
       const icon = zenButton.querySelector('i');
       const span = zenButton.querySelector('span');
@@ -395,7 +873,7 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
     }
   }
 
-  // 4. Add Top-Right Interactive Camera Compass (N / E / S / W / 3/4) inspired by VehicleCraft
+  // 5. Add Top-Right Interactive Camera Compass (N / E / S / W / 3/4)
   if (options.onCompassSnap) {
     const compass = document.createElement('div');
     compass.className = 'vc-compass';
@@ -418,54 +896,7 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
     stage.append(compass);
   }
 
-  // 5. Add Clean Visible Studio Quick Switchers to bottom-right `.viewport-actions` (Zero hidden tools!)
-  const quickSwitchButtons: HTMLButtonElement[] = [];
-  const viewportActions = stage.querySelector<HTMLElement>('.viewport-actions');
-  if (viewportActions) {
-    const switcherGroup = document.createElement('div');
-    switcherGroup.className = 'vc-studio-switchers';
-    switcherGroup.setAttribute('role', 'navigation');
-    switcherGroup.setAttribute('aria-label', 'Ferramentas rápidas do estúdio');
-
-    const switchItems: ReadonlyArray<{
-      key: 'impostor' | 'orthoscan' | 'composer';
-      label: string;
-      icon: string;
-      href: string;
-    }> = [
-      { key: 'impostor', label: 'Impostor 2.5D', icon: 'ph-stack', href: '?props=impostor&tab=impostor' },
-      { key: 'orthoscan', label: 'Orto-Scan 3D', icon: 'ph-camera-rotate', href: '?props=impostor&tab=orthoscan' },
-      { key: 'composer', label: 'Mapa', icon: 'ph-map-trifold', href: '?props=composer' },
-    ];
-
-    for (const item of switchItems) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'vc-quick-link';
-      btn.dataset.vcStudioLink = item.key;
-      btn.innerHTML = `<i class="ph-bold ${item.icon}" aria-hidden="true"></i><span>${item.label}</span>`;
-      btn.addEventListener('click', () => {
-        if (
-          (item.key === 'impostor' || item.key === 'orthoscan')
-          && options.onQuickStudioSwitch?.(item.key)
-        ) {
-          return;
-        }
-        window.location.assign(item.href);
-      });
-      switcherGroup.append(btn);
-      quickSwitchButtons.push(btn);
-    }
-
-    viewportActions.prepend(switcherGroup);
-  }
-
-  function setActiveStudioBadge(active: 'flora' | 'composer' | 'impostor' | 'orthoscan'): void {
-    for (const btn of quickSwitchButtons) {
-      btn.classList.toggle('is-active', btn.dataset.vcStudioLink === active);
-    }
-  }
-  setActiveStudioBadge(options.activeStudio);
-
-  return { setActiveStudioBadge };
+  // 6. Group bottom floating dock controls into coherent drop-up menus
+  return installDockDropUpMenus(stage, options);
 }
+

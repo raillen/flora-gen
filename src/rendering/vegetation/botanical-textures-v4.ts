@@ -1,3 +1,4 @@
+import type { LeafOutlineConfig } from '../../core/botany/leaf-outline';
 import type { TreeParameters, TreeRecipe } from '../../model/assets/tree';
 import { createBakedFlowerPbrPixels } from './flower-bake-v6';
 import { pixelChannelToCanvas } from './material-overrides';
@@ -8,6 +9,18 @@ import {
   generateTreeFoliagePbrPixels,
 } from './pbr-engine';
 import type { BarkSpeciesId, PbrPixelSet } from './pbr-engine';
+
+function resolveCustomLeafOutline(parameters: TreeParameters): LeafOutlineConfig | undefined {
+  const shape = parameters.leafShape;
+  const margin = parameters.leafMargin;
+  const hasCustomShape = shape !== undefined && shape !== 'default';
+  const hasCustomMargin = margin !== undefined && margin !== 'default';
+  if (!hasCustomShape && !hasCustomMargin) return undefined;
+  return {
+    shape: hasCustomShape ? shape : 'ovate',
+    margin: hasCustomMargin ? margin : 'entire',
+  };
+}
 
 function resolveBarkSpecies(parameters: TreeParameters): BarkSpeciesId {
   if (parameters.ornamental === 'cherry') return 'cherry';
@@ -69,6 +82,7 @@ export function createTreePbrBundle(
     parameters.surfaceRoughness,
     resolution,
     parameters.ornamental,
+    resolveCustomLeafOutline(parameters),
   );
 
   const hasFlowers =
@@ -146,6 +160,7 @@ export function createFoliageAtlasV4(parameters: TreeParameters, resolution = 51
     parameters.surfaceRoughness,
     resolution,
     parameters.ornamental,
+    resolveCustomLeafOutline(parameters),
   );
   return pixelChannelToCanvas(pixels, 'albedo');
 }

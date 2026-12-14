@@ -179,10 +179,26 @@ export function generateConiferTree(recipe: TreeRecipe): ConiferBuildResult {
 
   // Trunk curvature is naturally subtle on conifers (especially Araucaria, Spruce, Cypress, Sequoia)
   const leanFactor =
-    species === 'pine' ? 0.13 : species === 'araucaria' ? 0.05 : species === 'sequoia' ? 0.04 : 0.07;
+    species === 'pine'
+      ? 0.13
+      : species === 'cedar'
+        ? 0.09
+        : species === 'araucaria'
+          ? 0.05
+          : species === 'sequoia'
+            ? 0.04
+            : 0.07;
   const lean = parameters.curvature * height * leanFactor;
   const trunkTopFrac =
-    species === 'cypress' ? 0.94 : species === 'araucaria' ? 0.985 : species === 'sequoia' ? 0.97 : 0.98;
+    species === 'cypress'
+      ? 0.94
+      : species === 'cedar'
+        ? 0.92
+        : species === 'araucaria'
+          ? 0.985
+          : species === 'sequoia'
+            ? 0.97
+            : 0.98;
   const trunkHeight = height * trunkTopFrac;
   const trunk: CubicBezierCurve = [
     [0, 0, 0],
@@ -194,11 +210,13 @@ export function generateConiferTree(recipe: TreeRecipe): ConiferBuildResult {
   const trunkTipRadius =
     species === 'araucaria'
       ? radius * 0.26
-      : species === 'sequoia'
-        ? radius * 0.18
-        : species === 'pine'
-          ? radius * 0.12
-          : radius * 0.05;
+      : species === 'cedar'
+        ? radius * 0.22
+        : species === 'sequoia'
+          ? radius * 0.18
+          : species === 'pine'
+            ? radius * 0.12
+            : radius * 0.05;
 
   appendOrganicWood(
     bark,
@@ -209,7 +227,7 @@ export function generateConiferTree(recipe: TreeRecipe): ConiferBuildResult {
     lod === 0 ? 24 : lod === 1 ? 14 : 8,
     {
       phase,
-      twist: wood.woodTwist * (species === 'sequoia' ? 0.25 : 0.45),
+      twist: wood.woodTwist * (species === 'sequoia' ? 0.25 : species === 'cedar' ? 0.55 : 0.45),
       barkScale: wood.barkScale * (species === 'sequoia' ? 1.35 : 1),
       flare: wood.rootFlare * (species === 'cypress' ? 0.55 : species === 'sequoia' ? 0.46 : 0.85),
       rootExposure: parameters.rootExposure * (species === 'cypress' ? 0.5 : species === 'sequoia' ? 0.40 : 0.85),
@@ -219,7 +237,16 @@ export function generateConiferTree(recipe: TreeRecipe): ConiferBuildResult {
 
   const canopyCenter: Vector3Tuple = [
     lean * 0.5,
-    height * (species === 'araucaria' ? 0.84 : species === 'pine' ? 0.72 : species === 'sequoia' ? 0.68 : 0.56),
+    height
+      * (species === 'araucaria'
+        ? 0.84
+        : species === 'cedar'
+          ? 0.74
+          : species === 'pine'
+            ? 0.72
+            : species === 'sequoia'
+              ? 0.68
+              : 0.56),
     0,
   ];
 
@@ -757,6 +784,142 @@ export function generateConiferTree(recipe: TreeRecipe): ConiferBuildResult {
         capRng,
         false,
       );
+    }
+  }
+  // =========================================================================
+  // 6. CEDAR OF LEBANON (Cedrus libani) — grand sweeping horizontal tabular
+  //    boughs with distinct air gaps, visible lower trunk and flat needle shelves
+  // =========================================================================
+  else if (species === 'cedar') {
+    const cedarSpread = clamp(spreadScale * 0.62, 0.78, 1.32);
+    const startFrac = clamp(Math.max(0.38, options.branchStart), 0.36, 0.52);
+    const tierCount = lod === 0 ? 5 : lod === 1 ? 4 : 3;
+
+    const appendFlatCedarShelf = (
+      center: Vector3Tuple,
+      shelfRadius: number,
+      baseShade: number,
+      windBase: number,
+      rng: () => number,
+    ): void => {
+      const fanCount = lod === 0 ? 6 : lod === 1 ? 4 : 3;
+      const fanPhase = rng() * TAU;
+      for (let i = 0; i < fanCount; i++) {
+        const a = fanPhase + (i * TAU) / fanCount + (rng() - 0.5) * 0.30;
+        const elev = 0.02 + rng() * 0.09;
+        const len = shelfRadius * (0.90 + rng() * 0.24);
+        const origin = addVectors(center, polarPoint(a, shelfRadius * 0.10, (rng() - 0.35) * shelfRadius * 0.08));
+        appendNeedleCard(
+          foliage,
+          origin,
+          polarPoint(a, 1, elev),
+          len * 0.94,
+          len * 1.08,
+          (rng() - 0.5) * 0.16,
+          0.05,
+          Math.floor(rng() * 4),
+          canopyCenter,
+          clamp(baseShade * (0.90 + rng() * 0.14), 0.58, 1.05),
+          windBase,
+          subs,
+        );
+      }
+      // Subtle low flat cap closing the top of the shelf without puffing vertically
+      const capCount = lod === 0 ? 3 : 2;
+      for (let i = 0; i < capCount; i++) {
+        const a = fanPhase + 0.52 + (i * TAU) / capCount;
+        const len = shelfRadius * 0.72;
+        appendNeedleCard(
+          foliage,
+          addVectors(center, [0, shelfRadius * 0.07, 0]),
+          polarPoint(a, 1, 0.14 + rng() * 0.08),
+          len * 0.96,
+          len,
+          (rng() - 0.5) * 0.14,
+          0.04,
+          Math.floor(rng() * 4),
+          canopyCenter,
+          clamp(baseShade * 1.05, 0.65, 1.06),
+          windBase + 0.04,
+          subs,
+        );
+      }
+    };
+
+    for (let tier = 0; tier < tierCount; tier++) {
+      const tierFrac = tier / Math.max(1, tierCount - 1);
+      const t = startFrac + (0.92 - startFrac) * tierFrac;
+      // Wide lower and mid tabular decks tapering gently to a broad flat-topped crown
+      const envelope = 1.0 - 0.28 * Math.pow(tierFrac, 1.25);
+      const branchesInTier =
+        tier === tierCount - 1
+          ? lod === 2 ? 4 : 5
+          : lod === 2 ? 3 : Math.max(4, Math.round(4 + parameters.density * 1.8));
+
+      for (let b = 0; b < branchesInTier; b++) {
+        const rng = random(`cedar-limb-${tier}-${b}`);
+        const angle = phase + tier * 1.08 + (b * TAU) / branchesInTier + (rng() - 0.5) * 0.26;
+        const start = sampleCubicBezier(trunk, clamp(t + (rng() - 0.5) * 0.015, startFrac, 0.95));
+        const reach = height * 0.42 * cedarSpread * envelope * (0.86 + rng() * 0.24);
+        const rise = height * (0.025 - 0.012 * tierFrac) * (0.85 + rng() * 0.25);
+        const end = addVectors(start, polarPoint(angle, reach, rise));
+        const boughCurve: CubicBezierCurve = [
+          start,
+          addVectors(start, polarPoint(angle - 0.06, reach * 0.36, -height * 0.018)),
+          addVectors(start, polarPoint(angle + 0.05, reach * 0.74, rise * 0.55)),
+          end,
+        ];
+        const bRadius = Math.max(0.022, radius * (0.36 - 0.14 * tierFrac) * (0.88 + rng() * 0.20));
+        addBranchTube(
+          boughCurve,
+          bRadius,
+          bRadius * 0.22,
+          angle,
+          lod === 0 ? 10 : lod === 1 ? 6 : 4,
+          lod === 0 ? 10 : 6,
+        );
+
+        if (!hasNeedles) continue;
+        if (parameters.health === 'dry' && rng() < 0.24) continue;
+
+        // Crisp flat horizontal needle decks perched atop the outer 65% of each bough
+        const padSlots = lod === 0 ? [0.48, 0.76, 1.0] : lod === 1 ? [0.60, 1.0] : [0.86];
+        for (const slot of padSlots) {
+          const padRng = random(`cedar-pad-${tier}-${b}-${slot}`);
+          if (padRng() > Math.min(1, options.leafDensity * 1.18)) continue;
+          const pos = sampleCubicBezier(boughCurve, slot);
+          const shelfR = height * (0.095 + 0.030 * (1 - tierFrac)) * (0.76 + 0.28 * slot) * cedarSpread * leafScale;
+          const shade = clamp(0.72 + 0.24 * tierFrac + 0.08 * slot, 0.60, 1.05);
+          const windW = clamp(0.24 + tierFrac * 0.42 + slot * 0.20, 0.12, 0.90);
+          appendFlatCedarShelf(
+            addVectors(pos, [0, bRadius * 0.65 + shelfR * 0.06, 0]),
+            shelfR,
+            shade,
+            windW,
+            padRng,
+          );
+        }
+      }
+    }
+
+    // Broad flat-topped crowning cedar table at the summit
+    if (hasNeedles) {
+      const capRng = random('cedar-apex');
+      const apex = sampleCubicBezier(trunk, 0.97);
+      const topR = height * 0.175 * cedarSpread * leafScale;
+      appendFlatCedarShelf(addVectors(apex, [0, height * 0.025, 0]), topR, 1.03, 0.84, capRng);
+      if (lod < 2) {
+        for (let i = 0; i < 3; i++) {
+          const a = phase + (i * TAU) / 3 + 0.4;
+          appendFlatCedarShelf(
+            addVectors(apex, polarPoint(a, topR * 0.56, height * 0.015)),
+            topR * 0.68,
+            1.0,
+            0.86,
+            random(`cedar-apex-${i}`),
+          );
+        }
+      }
     }
   }
 

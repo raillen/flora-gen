@@ -4,7 +4,18 @@ import {
   computeOctahedralBlendWeights,
   computeTurntableBlendWeights,
 } from '../../core/impostor/octahedral-math';
+import type {
+  ImpostorAlphaMode,
+  ImpostorDepthWriteMode,
+  ImpostorDiagnosticChannel,
+} from '../../model/assets/impostor';
 import type { BakedImpostorResult } from './impostor-baker';
+
+export interface ImpostorRuntimeOptions {
+  readonly alphaMode?: ImpostorAlphaMode;
+  readonly depthWriteMode?: ImpostorDepthWriteMode;
+  readonly diagnosticChannel?: ImpostorDiagnosticChannel;
+}
 
 export interface ImpostorLiveUniformControls {
   group: THREE.Group;
@@ -12,7 +23,26 @@ export interface ImpostorLiveUniformControls {
   drawCalls: number;
   instanceCount: number;
   update(camera: THREE.Camera, sunDirection: THREE.Vector3, dynamicLightMix: number): void;
+  setRuntimeOptions(options: ImpostorRuntimeOptions): void;
   dispose(): void;
+}
+
+function diagnosticChannelToIndex(channel: ImpostorDiagnosticChannel): number {
+  switch (channel) {
+    case 'albedo':
+      return 1;
+    case 'coverage':
+      return 2;
+    case 'normal':
+      return 3;
+    case 'depth':
+      return 4;
+    case 'weights':
+      return 5;
+    case 'lit':
+    default:
+      return 0;
+  }
 }
 
 const IMPOSTOR_VERTEX_SHADER = `
@@ -27,8 +57,8 @@ const IMPOSTOR_VERTEX_SHADER = `
  * High-fidelity Depth-Reprojected Octahedral & 2.5D Turntable Impostor Shader.
  *
  * Uses per-frame tangent-plane depth parallax reprojection (Ryan Brucks method)
- * with 2-step iterative refinement so branches, foliage, and silhouettes stay aligned
- * across adjacent view transitions with zero double-vision ghosting and zero turning lag.
+ * with 2-step iterative refinement, optional 4x4 Bayer ordered dithering, and
+ * live diagnostic channel visualization (albedo, coverage, world normal, depth, weights).
  */
 const IMPOSTOR_FRAGMENT_SHADER = `
   uniform sampler2D uAlbedoAtlas;
@@ -53,8 +83,28 @@ const IMPOSTOR_FRAGMENT_SHADER = `
   uniform float uParallaxStrength;
   uniform vec3 uSunDir;
   uniform float uDynamicLightMix;
+  uniform float uAlphaMode;
+  uniform float uDiagnosticMode;
+  uniform float uWriteSurfaceDepth;
 
   varying vec2 vLocalUv;
+
+  float bayer4x4(vec2 fragCoord) {
+    vec2 cell = floor(mod(fragCoord, 4.0));
+    float x = cell.x;
+    float y = cell.y;
+    float index = 0.0;
+    if (y < 0.5) {
+      index = x < 0.5 ? 0.0 : x < 1.5 ? 8.0 : x < 2.5 ? 2.0 : 10.0;
+    } else if (y < 1.5) {
+      index = x < 0.5 ? 12.0 : x < 1.5 ? 4.0 : x < 2.5 ? 14.0 : 6.0;
+    } else if (y < 2.5) {
+      index = x < 0.5 ? 3.0 : x < 1.5 ? 11.0 : x < 2.5 ? 1.0 : 9.0;
+    } else {
+      index = x < 0.5 ? 15.0 : x < 1.5 ? 7.0 : x < 2.5 ? 13.0 : 5.0;
+    }
+    return (index + 0.5) / 16.0;
+  }
 
   vec2 cellUv(vec2 cell, vec2 uv) {
     vec2 safeUv = clamp(uv, vec2(0.004), vec2(0.996));
@@ -73,20 +123,16 @@ const IMPOSTOR_FRAGMENT_SHADER = `
     out vec3 normalW,
     out float depth
   ) {
-    // Project relative view vector onto the baked frame's tangent plane
     vec3 delta = uViewDir - frameDir;
     vec2 rayTan = vec2(dot(delta, frameRight), dot(delta, frameUp));
 
-    // Step 1: initial depth probe
     vec2 uv0 = cellUv(cell, localUv);
     float d0 = texture2D(uDepthAtlas, uv0).r;
     float aProbe = texture2D(uAlbedoAtlas, uv0).a;
-    // Only warp pixels with valid surface depth; fall back gently near edges
     float validD0 = mix(0.5, d0, step(0.1, aProbe));
     vec2 offset1 = rayTan * ((validD0 - 0.5) * uParallaxStrength);
     vec2 localUv1 = clamp(localUv - offset1, vec2(0.004), vec2(0.996));
 
-    // Step 2: refined depth probe for accurate silhouette & branch alignment
     vec2 uv1 = cellUv(cell, localUv1);
     float d1 = texture2D(uDepthAtlas, uv1).r;
     float aProbe1 = texture2D(uAlbedoAtlas, uv1).a;
@@ -108,6 +154,7 @@ const IMPOSTOR_FRAGMENT_SHADER = `
     float w0 = a0.a * uWeights.x;
     vec3 colorAccum = a0.rgb * w0;
     vec3 normalAccum = n0 * w0;
+    float depthAccum = d0 * w0;
     float alphaAccum = w0;
 
     if (uWeights.y > 0.001) {
@@ -116,6 +163,7 @@ const IMPOSTOR_FRAGMENT_SHADER = `
       float w1 = a1.a * uWeights.y;
       colorAccum += a1.rgb * w1;
       normalAccum += n1 * w1;
+      depthAccum += d1 * w1;
       alphaAccum += w1;
     }
 
@@ -125,16 +173,54 @@ const IMPOSTOR_FRAGMENT_SHADER = `
       float w2 = a2.a * uWeights.z;
       colorAccum += a2.rgb * w2;
       normalAccum += n2 * w2;
+      depthAccum += d2 * w2;
       alphaAccum += w2;
     }
 
-    if (alphaAccum < uAlphaCutoff) discard;
+    if (uDiagnosticMode > 1.5 && uDiagnosticMode < 2.5) {
+      // Coverage inspection mode visualizes the full alpha field prior to cutoff.
+      gl_FragColor = vec4(vec3(clamp(alphaAccum, 0.0, 1.0)), 1.0);
+      return;
+    }
 
-    vec3 baseSrgb = colorAccum / max(0.001, alphaAccum);
+    if (uAlphaMode > 0.5) {
+      float threshold = mix(uAlphaCutoff * 0.45, 0.96, bayer4x4(gl_FragCoord.xy));
+      if (alphaAccum < threshold) discard;
+    } else {
+      if (alphaAccum < uAlphaCutoff) discard;
+    }
+
+    float safeAlpha = max(0.001, alphaAccum);
+    vec3 baseSrgb = colorAccum / safeAlpha;
     vec3 baseLinear = pow(max(baseSrgb, vec3(0.0)), vec3(2.2));
     vec3 worldNormal = length(normalAccum) > 0.001 ? normalize(normalAccum) : vec3(0.0, 1.0, 0.0);
+    float blendedDepth = clamp(depthAccum / safeAlpha, 0.0, 1.0);
 
-    // Real-time sun + hemisphere relighting in linear space from the baked World Normal Atlas
+    #ifdef GL_EXT_frag_depth
+      if (uWriteSurfaceDepth > 0.5) {
+        gl_FragDepthEXT = clamp(gl_FragCoord.z + (0.5 - blendedDepth) * 0.012, 0.0001, 0.9999);
+      } else {
+        gl_FragDepthEXT = gl_FragCoord.z;
+      }
+    #endif
+
+    if (uDiagnosticMode > 0.5) {
+      if (uDiagnosticMode < 1.5) {
+        gl_FragColor = vec4(baseSrgb, 1.0);
+        return;
+      }
+      if (uDiagnosticMode < 3.5) {
+        gl_FragColor = vec4(worldNormal * 0.5 + 0.5, 1.0);
+        return;
+      }
+      if (uDiagnosticMode < 4.5) {
+        gl_FragColor = vec4(vec3(blendedDepth), 1.0);
+        return;
+      }
+      gl_FragColor = vec4(clamp(uWeights, 0.0, 1.0), 1.0);
+      return;
+    }
+
     vec3 sunDir = normalize(uSunDir);
     float ndl = max(0.0, dot(worldNormal, sunDir));
     float wrapNdl = clamp((dot(worldNormal, sunDir) + 0.35) / 1.35, 0.0, 1.0);
@@ -174,9 +260,13 @@ function createImpostorShaderMaterial(baked: BakedImpostorResult): THREE.ShaderM
       uParallaxStrength: { value: baked.config.depthParallaxStrength },
       uSunDir: { value: new THREE.Vector3(0.6, 0.85, 0.55).normalize() },
       uDynamicLightMix: { value: baked.config.litAlbedo ? 0.35 : 0.90 },
+      uAlphaMode: { value: baked.config.alphaMode === 'dither' ? 1 : 0 },
+      uDiagnosticMode: { value: diagnosticChannelToIndex(baked.config.diagnosticChannel) },
+      uWriteSurfaceDepth: { value: baked.config.depthWriteMode === 'surface' ? 1 : 0 },
     },
     vertexShader: IMPOSTOR_VERTEX_SHADER,
     fragmentShader: IMPOSTOR_FRAGMENT_SHADER,
+    extensions: { fragDepth: true },
     transparent: false,
     depthWrite: true,
     side: THREE.DoubleSide,
@@ -338,6 +428,17 @@ export function createInteractiveImpostorPreview(
 
       material.uniforms.uSunDir!.value.copy(sunDirection).normalize();
       material.uniforms.uDynamicLightMix!.value = dynamicLightMix;
+    },
+    setRuntimeOptions(options: ImpostorRuntimeOptions) {
+      if (options.alphaMode !== undefined) {
+        material.uniforms.uAlphaMode!.value = options.alphaMode === 'dither' ? 1 : 0;
+      }
+      if (options.depthWriteMode !== undefined) {
+        material.uniforms.uWriteSurfaceDepth!.value = options.depthWriteMode === 'surface' ? 1 : 0;
+      }
+      if (options.diagnosticChannel !== undefined) {
+        material.uniforms.uDiagnosticMode!.value = diagnosticChannelToIndex(options.diagnosticChannel);
+      }
     },
     dispose() {
       planeGeo.dispose();

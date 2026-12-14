@@ -1,3 +1,5 @@
+import { evaluateLeafHalfWidth } from '../../core/botany/leaf-outline';
+import type { LeafOutlineConfig } from '../../core/botany/leaf-outline';
 import { clamp } from '../../core/geometry/vector';
 import type { ShrubType } from '../../model/assets/shrub';
 import type { OrnamentalPreset, TreeParameters, TreeSeason, TreeSpecies } from '../../model/assets/tree';
@@ -639,6 +641,64 @@ const BARK_SPECIES_PALETTES: Record<BarkSpeciesId, BarkSpeciesPalette> = {
     ridgeScaleX: 10,
     ridgeScaleY: 6,
   },
+  ginkgo: {
+    ridge: [0.50, 0.45, 0.40],
+    mid: [0.35, 0.31, 0.27],
+    crevice: [0.15, 0.13, 0.11],
+    weather: [0.58, 0.54, 0.48],
+    baseRoughness: 0.86,
+    ridgeScaleX: 14,
+    ridgeScaleY: 3,
+  },
+  aspen: {
+    ridge: [0.90, 0.89, 0.85],
+    mid: [0.78, 0.77, 0.73],
+    crevice: [0.16, 0.15, 0.14],
+    weather: [0.93, 0.92, 0.89],
+    baseRoughness: 0.70,
+    ridgeScaleX: 6,
+    ridgeScaleY: 16,
+    birchLenticels: true,
+  },
+  cedar: {
+    ridge: [0.46, 0.34, 0.27],
+    mid: [0.31, 0.22, 0.18],
+    crevice: [0.12, 0.08, 0.07],
+    weather: [0.54, 0.46, 0.40],
+    baseRoughness: 0.90,
+    ridgeScaleX: 16,
+    ridgeScaleY: 4,
+  },
+  olive: {
+    ridge: [0.60, 0.58, 0.53],
+    mid: [0.42, 0.40, 0.36],
+    crevice: [0.16, 0.15, 0.13],
+    weather: [0.68, 0.66, 0.61],
+    baseRoughness: 0.90,
+    ridgeScaleX: 15,
+    ridgeScaleY: 3,
+    diagonalBraids: true,
+  },
+  mangrove: {
+    ridge: [0.50, 0.44, 0.38],
+    mid: [0.37, 0.32, 0.27],
+    crevice: [0.18, 0.15, 0.13],
+    weather: [0.58, 0.53, 0.47],
+    baseRoughness: 0.78,
+    ridgeScaleX: 9,
+    ridgeScaleY: 12,
+    horizontalRings: true,
+  },
+  'dragon-tree': {
+    ridge: [0.74, 0.71, 0.65],
+    mid: [0.59, 0.56, 0.51],
+    crevice: [0.34, 0.32, 0.29],
+    weather: [0.80, 0.77, 0.72],
+    baseRoughness: 0.70,
+    ridgeScaleX: 6,
+    ridgeScaleY: 8,
+    smoothBarrel: true,
+  },
   shrub: {
     ridge: [0.41, 0.32, 0.24],
     mid: [0.29, 0.22, 0.16],
@@ -912,6 +972,10 @@ type LeafSilhouetteShape =
   | 'maple'
   | 'birch'
   | 'willow'
+  | 'ginkgo'
+  | 'aspen'
+  | 'olive'
+  | 'mangrove'
   | 'boxwood'
   | 'azalea'
   | 'hydrangea'
@@ -946,6 +1010,26 @@ function leafHalfWidthAt(shape: LeafSilhouetteShape, t: number): number {
   }
   if (shape === 'willow') {
     return Math.sin(Math.PI * Math.pow(t, 0.72)) * 0.42;
+  }
+  if (shape === 'ginkgo') {
+    // Iconic Ginkgo biloba cuneate fan flaring wide toward the undulating distal margin
+    const fan = Math.pow(t, 0.74) * (1.24 - 0.22 * Math.pow(Math.max(0, t - 0.84) / 0.16, 1.6));
+    const wave = 0.94 + 0.06 * Math.sin(t * Math.PI * 10);
+    return clamp(fan * wave, 0, 1.18);
+  }
+  if (shape === 'aspen') {
+    // Populus tremuloides: rounded trembling cordate-ovate blade with soft crenate margin
+    const cordate = Math.sin(Math.PI * Math.pow(t, 0.62)) * (1.10 - 0.16 * t);
+    const crenate = 0.94 + 0.06 * Math.sin(t * Math.PI * 14);
+    return clamp(cordate * crenate, 0, 1.08);
+  }
+  if (shape === 'olive') {
+    // Olea europaea: narrow silvery Mediterranean lanceolate-linear blade
+    return Math.sin(Math.PI * Math.pow(t, 0.76)) * 0.40;
+  }
+  if (shape === 'mangrove') {
+    // Rhizophora mangle: smooth waxy oblong-elliptic coastal mangrove leaf
+    return Math.sin(Math.PI * Math.pow(t, 0.92)) * 0.86;
   }
   if (shape === 'eucalyptus') {
     // Graceful slender lanceolate-falcate blade tapering to a long acuminate point
@@ -1015,6 +1099,7 @@ function paintBotanicalLeaf(
   roughBase: number,
   clip?: TileClipRect,
   falcateBend = 0,
+  customOutline?: LeafOutlineConfig,
 ): void {
   const cosA = Math.cos(angle);
   const sinA = Math.sin(angle);
@@ -1038,7 +1123,10 @@ function paintBotanicalLeaf(
       if (t < 0 || t > 1) continue;
 
       const localW = -dx * sinA + dy * cosA - falcateBend * t * t;
-      const halfWidth = leafHalfWidthAt(shape, t) * (widthPx * 0.5);
+      const side: 1 | -1 = localW >= 0 ? 1 : -1;
+      const halfWidth =
+        (customOutline ? evaluateLeafHalfWidth(customOutline, t, side) : leafHalfWidthAt(shape, t))
+        * (widthPx * 0.5);
       if (halfWidth < 0.6) continue;
       const absW = Math.abs(localW);
       if (absW > halfWidth + 1.1) continue;
@@ -1185,12 +1273,16 @@ function getTreeFoliageColors(
     || species === 'cypress'
     || species === 'araucaria'
     || species === 'sequoia'
+    || species === 'cedar'
     || species === 'palm'
     || species === 'coconut'
     || species === 'banyan'
     || species === 'eucalyptus'
     || species === 'jatoba'
     || species === 'bonsai'
+    || species === 'olive'
+    || species === 'mangrove'
+    || species === 'dragon-tree'
     || species === 'orange'
     || species === 'lemon'
     || species === 'mango'
@@ -1207,6 +1299,14 @@ function getTreeFoliageColors(
     base = [0.24, 0.44, 0.17];
     tip = [0.47, 0.66, 0.25];
     vein = [0.53, 0.71, 0.32];
+  } else if (species === 'ginkgo') {
+    base = [0.26, 0.50, 0.17];
+    tip = [0.52, 0.72, 0.24];
+    vein = [0.62, 0.78, 0.32];
+  } else if (species === 'aspen') {
+    base = [0.30, 0.52, 0.17];
+    tip = [0.58, 0.75, 0.25];
+    vein = [0.66, 0.80, 0.34];
   } else if (species === 'pine') {
     base = [0.12, 0.29, 0.13];
     tip = [0.27, 0.49, 0.21];
@@ -1227,6 +1327,10 @@ function getTreeFoliageColors(
     base = [0.10, 0.27, 0.12];
     tip = [0.24, 0.46, 0.19];
     vein = [0.34, 0.52, 0.24];
+  } else if (species === 'cedar') {
+    base = [0.11, 0.31, 0.24];
+    tip = [0.24, 0.49, 0.39];
+    vein = [0.34, 0.58, 0.48];
   } else if (species === 'palm') {
     base = [0.14, 0.38, 0.13];
     tip = [0.34, 0.62, 0.20];
@@ -1255,6 +1359,18 @@ function getTreeFoliageColors(
     base = [0.12, 0.32, 0.14];
     tip = [0.28, 0.53, 0.22];
     vein = [0.38, 0.60, 0.28];
+  } else if (species === 'olive') {
+    base = [0.26, 0.38, 0.24];
+    tip = [0.52, 0.62, 0.48];
+    vein = [0.64, 0.72, 0.60];
+  } else if (species === 'mangrove') {
+    base = [0.09, 0.30, 0.14];
+    tip = [0.24, 0.52, 0.22];
+    vein = [0.38, 0.62, 0.30];
+  } else if (species === 'dragon-tree') {
+    base = [0.14, 0.34, 0.26];
+    tip = [0.32, 0.56, 0.44];
+    vein = [0.46, 0.66, 0.54];
   } else if (species === 'orange' || species === 'lemon') {
     base = [0.10, 0.32, 0.11];
     tip = [0.25, 0.52, 0.17];
@@ -1283,10 +1399,15 @@ function getTreeFoliageColors(
         base = [0.60, 0.16, 0.07];
         tip = [0.87, 0.43, 0.11];
         vein = [0.92, 0.62, 0.22];
-      } else if (species === 'birch') {
-        base = [0.72, 0.50, 0.11];
-        tip = [0.92, 0.76, 0.20];
-        vein = [0.95, 0.83, 0.38];
+      } else if (species === 'ginkgo') {
+        // Luminous pure sunlit golden saffron Ginkgo biloba autumn foliage
+        base = [0.68, 0.44, 0.04];
+        tip = [0.92, 0.70, 0.08];
+        vein = [0.96, 0.78, 0.16];
+      } else if (species === 'birch' || species === 'aspen') {
+        base = [0.76, 0.54, 0.10];
+        tip = [0.95, 0.80, 0.18];
+        vein = [0.98, 0.88, 0.36];
       } else {
         base = [0.56, 0.31, 0.10];
         tip = [0.81, 0.54, 0.17];
@@ -1296,7 +1417,10 @@ function getTreeFoliageColors(
       base = [0.38, 0.32, 0.22];
       tip = [0.51, 0.43, 0.29];
     }
-  } else if (season === 'winter' && (species === 'pine' || species === 'spruce' || species === 'cypress' || species === 'sequoia')) {
+  } else if (
+    season === 'winter'
+    && (species === 'pine' || species === 'spruce' || species === 'cypress' || species === 'sequoia' || species === 'cedar')
+  ) {
     // Subtle frosty cool evergreen winter shift
     base = mixRgb(base, [0.16, 0.30, 0.28], 0.28);
     tip = mixRgb(tip, [0.34, 0.48, 0.44], 0.24);
@@ -1427,10 +1551,10 @@ function paintNeedleBlade(
   }
 }
 
-/** Paints a 2x2 conifer needle spray atlas tailored to Pine, Spruce, Cypress, Araucaria, or Sequoia. */
+/** Paints a 2x2 conifer needle spray atlas tailored to Pine, Spruce, Cypress, Araucaria, Sequoia, or Cedar. */
 function paintConiferFoliageAtlas(
   buffers: CanvasPbrBuffers,
-  species: 'pine' | 'spruce' | 'cypress' | 'araucaria' | 'sequoia',
+  species: 'pine' | 'spruce' | 'cypress' | 'araucaria' | 'sequoia' | 'cedar',
   palette: { base: Rgb; tip: Rgb; vein: Rgb; twig: Rgb },
   roughBase: number,
 ): void {
@@ -1562,6 +1686,41 @@ function paintConiferFoliageAtlas(
           }
         }
       }
+    } else if (species === 'cedar') {
+      // Cedar of Lebanon: wide flat horizontal fan sprays packed with whorled short blue-green needle rosettes
+      const clusters: Array<[number, number]> = [
+        [ox + half * 0.50, oy + half * 0.24],
+        [ox + half * 0.26, oy + half * 0.38],
+        [ox + half * 0.74, oy + half * 0.38],
+        [ox + half * 0.22, oy + half * 0.58],
+        [ox + half * 0.50, oy + half * 0.52],
+        [ox + half * 0.78, oy + half * 0.58],
+        [ox + half * 0.36, oy + half * 0.74],
+        [ox + half * 0.64, oy + half * 0.74],
+      ];
+      clusters.forEach(([cx, cy], cIdx) => {
+        paintTwigSegment(buffers, baseX, baseY - half * 0.08, cx, cy, half * 0.011, half * 0.004, palette.twig, 0.13, clip);
+        const needles = 18;
+        for (let k = 0; k < needles; k++) {
+          const a = (k / needles) * Math.PI * 2 + rng() * 0.26;
+          const len = half * (0.11 + rng() * 0.055);
+          const shade = 0.78 + (cIdx / clusters.length) * 0.18 + (rng() - 0.5) * 0.12;
+          paintNeedleBlade(
+            buffers,
+            cx,
+            cy,
+            a,
+            len,
+            Math.max(1.4, half * 0.019),
+            scaleRgb(palette.base, shade),
+            scaleRgb(palette.tip, shade),
+            0.22 + (cIdx / clusters.length) * 0.38 + (k / needles) * 0.34,
+            roughBase,
+            0,
+            clip,
+          );
+        }
+      });
     } else {
       // Araucaria: radiating starburst clusters of thick pointed triangular dark-green needles
       const clusters: Array<[number, number]> = [
@@ -1593,6 +1752,54 @@ function paintConiferFoliageAtlas(
           );
         }
       });
+    }
+  }
+}
+
+/** Paints a 2x2 Dracaena draco sword-leaf rosette atlas with radiating stiff glaucous teal blades. */
+function paintDragonRosetteAtlas(
+  buffers: CanvasPbrBuffers,
+  palette: { base: Rgb; tip: Rgb; vein: Rgb; twig: Rgb },
+  roughBase: number,
+): void {
+  const half = buffers.size / 2;
+  const gutter = Math.max(4, Math.round(half * 0.04));
+
+  for (let tile = 0; tile < 4; tile++) {
+    const ox = (tile % 2) * half;
+    const oy = Math.floor(tile / 2) * half;
+    const clip: TileClipRect = {
+      minX: ox + gutter,
+      maxX: ox + half - 1 - gutter,
+      minY: oy + gutter,
+      maxY: oy + half - 1 - gutter,
+    };
+    const rng = makeRng(6131 + tile * 197);
+    const originX = ox + half * 0.50;
+    const originY = oy + half * 0.90;
+
+    // Dense radiating fan of 22 stiff sword-shaped Dracaena blades emerging from the crown node
+    const blades = 22;
+    for (let k = 0; k < blades; k++) {
+      const frac = k / (blades - 1);
+      const fanAngle = -Math.PI * 0.5 + (frac - 0.5) * 2.15 + (rng() - 0.5) * 0.09;
+      const len = half * (0.58 + (1 - Math.abs(frac - 0.5) * 1.1) * 0.24 + rng() * 0.08);
+      const shade = 0.78 + (1 - Math.abs(frac - 0.5) * 0.8) * 0.26 + (rng() - 0.5) * 0.08;
+      const baseWithResin = mixRgb(scaleRgb(palette.base, shade), [0.36, 0.22, 0.14], 0.14);
+      paintNeedleBlade(
+        buffers,
+        originX + (rng() - 0.5) * half * 0.06,
+        originY - rng() * half * 0.05,
+        fanAngle,
+        len,
+        Math.max(2.2, half * 0.036),
+        baseWithResin,
+        scaleRgb(palette.tip, shade),
+        0.20 + (k % 3) * 0.18 + (1 - Math.abs(frac - 0.5)) * 0.36,
+        roughBase,
+        (frac - 0.5) * half * 0.04,
+        clip,
+      );
     }
   }
 }
@@ -1829,8 +2036,10 @@ export function generateTreeFoliagePbrPixels(
   surfaceRoughness?: number,
   size = 512,
   ornamental?: OrnamentalPreset,
+  customOutline?: LeafOutlineConfig,
 ): PbrPixelSet {
-  const key = `tree-foliage:${size}:${species}:${ornamental ?? ''}:${season}:${health}:${leafColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}`;
+  const outlineKey = customOutline ? `${customOutline.shape}:${customOutline.margin}` : '';
+  const key = `tree-foliage:${size}:${species}:${ornamental ?? ''}:${season}:${health}:${leafColorOverride ?? ''}:${surfaceRoughness?.toFixed(2) ?? ''}:${outlineKey}`;
   return getCachedPbr(key, () => {
     const buffers = createCanvasPbrBuffers(size, surfaceRoughness ?? 0.68);
     const palette = getTreeFoliageColors(species, season, health, leafColorOverride, ornamental);
@@ -1846,7 +2055,7 @@ export function generateTreeFoliagePbrPixels(
               ? 0.72
               : 0.74);
 
-    if (ornamental === 'jacaranda' || ornamental === 'flamboyant' || ornamental === 'acacia') {
+    if (!customOutline && (ornamental === 'jacaranda' || ornamental === 'flamboyant' || ornamental === 'acacia')) {
       paintBipinnateFoliageAtlas(buffers, ornamental, palette, roughBase);
       dilatePbrAlphaCutout(buffers, 8, 2);
       const normal = buildNormalFromHeight(buffers.heights, size, 2.4 * (size / 512), false);
@@ -1861,11 +2070,12 @@ export function generateTreeFoliagePbrPixels(
     }
 
     if (
-      ornamental === 'ipe-yellow'
-      || ornamental === 'ipe-pink'
-      || ornamental === 'ipe-purple'
-      || ornamental === 'ipe-white'
-      || ornamental === 'paineira'
+      !customOutline
+      && (ornamental === 'ipe-yellow'
+        || ornamental === 'ipe-pink'
+        || ornamental === 'ipe-purple'
+        || ornamental === 'ipe-white'
+        || ornamental === 'paineira')
     ) {
       paintPalmateFoliageAtlas(buffers, ornamental, palette, roughBase);
       dilatePbrAlphaCutout(buffers, 8, 2);
@@ -1881,11 +2091,13 @@ export function generateTreeFoliagePbrPixels(
     }
 
     if (
-      species === 'pine'
-      || species === 'spruce'
-      || species === 'cypress'
-      || species === 'araucaria'
-      || species === 'sequoia'
+      !customOutline
+      && (species === 'pine'
+        || species === 'spruce'
+        || species === 'cypress'
+        || species === 'araucaria'
+        || species === 'sequoia'
+        || species === 'cedar')
     ) {
       paintConiferFoliageAtlas(buffers, species, palette, roughBase);
       dilatePbrAlphaCutout(buffers, 8, 2);
@@ -1900,7 +2112,21 @@ export function generateTreeFoliagePbrPixels(
       };
     }
 
-    if (species === 'palm' || species === 'coconut') {
+    if (!customOutline && species === 'dragon-tree') {
+      paintDragonRosetteAtlas(buffers, palette, roughBase);
+      dilatePbrAlphaCutout(buffers, 8, 2);
+      const normal = buildNormalFromHeight(buffers.heights, size, 2.7 * (size / 512), false);
+      return {
+        size,
+        albedo: buffers.albedo,
+        normal,
+        roughness: scalarFieldToRgba(buffers.roughness, size),
+        ao: scalarFieldToRgba(buffers.ao, size),
+        height: scalarFieldToRgba(buffers.heights, size),
+      };
+    }
+
+    if (!customOutline && (species === 'palm' || species === 'coconut')) {
       paintPalmFrondAtlas(buffers, species === 'coconut', palette, roughBase);
       dilatePbrAlphaCutout(buffers, 8, 1);
       const normal = buildNormalFromHeight(buffers.heights, size, 2.6 * (size / 512), false);
@@ -1923,7 +2149,14 @@ export function generateTreeFoliagePbrPixels(
           ? 'cherry'
           : ornamental === 'magnolia'
             ? 'magnolia'
-            : species === 'oak' || species === 'maple' || species === 'birch' || species === 'willow'
+            : species === 'oak'
+                || species === 'maple'
+                || species === 'birch'
+                || species === 'willow'
+                || species === 'ginkgo'
+                || species === 'aspen'
+                || species === 'olive'
+                || species === 'mangrove'
               ? species
               : species === 'eucalyptus'
                 ? 'eucalyptus'
@@ -1954,6 +2187,14 @@ export function generateTreeFoliagePbrPixels(
       switch (species) {
         case 'willow':
           return { len: 0.25, aspect: 0.28, subPairs: 4, perSub: 4, bend: 0.03 };
+        case 'ginkgo':
+          return { len: 0.22, aspect: 1.04, subPairs: 4, perSub: 3, bend: 0.008 };
+        case 'aspen':
+          return { len: 0.20, aspect: 0.84, subPairs: 4, perSub: 4, bend: 0.01 };
+        case 'olive':
+          return { len: 0.21, aspect: 0.34, subPairs: 5, perSub: 5, bend: 0.012 };
+        case 'mangrove':
+          return { len: 0.24, aspect: 0.56, subPairs: 4, perSub: 4, bend: 0.012 };
         case 'eucalyptus':
           return { len: 0.25, aspect: 0.34, subPairs: 4, perSub: 4, bend: 0.048 };
         case 'mango':
@@ -2032,6 +2273,7 @@ export function generateTreeFoliagePbrPixels(
         roughBase,
         clip,
         falcate,
+        customOutline,
       );
     };
 

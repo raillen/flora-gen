@@ -26,6 +26,15 @@ export const impostorPresets = [
 
 export type ImpostorPresetId = typeof impostorPresets[number];
 
+export const impostorAlphaModes = ['cutout', 'dither'] as const;
+export type ImpostorAlphaMode = typeof impostorAlphaModes[number];
+
+export const impostorDepthWriteModes = ['flat', 'surface'] as const;
+export type ImpostorDepthWriteMode = typeof impostorDepthWriteModes[number];
+
+export const impostorDiagnosticChannels = ['lit', 'albedo', 'coverage', 'normal', 'depth', 'weights'] as const;
+export type ImpostorDiagnosticChannel = typeof impostorDiagnosticChannels[number];
+
 export interface ImpostorBakeConfig {
   mode: ImpostorProjectionMode;
   gridCols: number;
@@ -40,6 +49,10 @@ export interface ImpostorBakeConfig {
   alphaCutoff: number;
   bleedIterations: number;
   blendFrames: boolean;
+  supersample: 1 | 2;
+  alphaMode: ImpostorAlphaMode;
+  depthWriteMode: ImpostorDepthWriteMode;
+  diagnosticChannel: ImpostorDiagnosticChannel;
 }
 
 export interface ImpostorPresetSpec {
@@ -70,6 +83,10 @@ export const IMPOSTOR_PRESET_CATALOG: readonly ImpostorPresetSpec[] = [
       alphaCutoff: 0.38,
       bleedIterations: 8,
       blendFrames: true,
+      supersample: 1,
+      alphaMode: 'cutout',
+      depthWriteMode: 'flat',
+      diagnosticChannel: 'lit',
     },
   },
   {
@@ -91,6 +108,10 @@ export const IMPOSTOR_PRESET_CATALOG: readonly ImpostorPresetSpec[] = [
       alphaCutoff: 0.38,
       bleedIterations: 8,
       blendFrames: true,
+      supersample: 1,
+      alphaMode: 'cutout',
+      depthWriteMode: 'flat',
+      diagnosticChannel: 'lit',
     },
   },
   {
@@ -112,6 +133,10 @@ export const IMPOSTOR_PRESET_CATALOG: readonly ImpostorPresetSpec[] = [
       alphaCutoff: 0.38,
       bleedIterations: 8,
       blendFrames: true,
+      supersample: 1,
+      alphaMode: 'cutout',
+      depthWriteMode: 'flat',
+      diagnosticChannel: 'lit',
     },
   },
   {
@@ -133,6 +158,10 @@ export const IMPOSTOR_PRESET_CATALOG: readonly ImpostorPresetSpec[] = [
       alphaCutoff: 0.45,
       bleedIterations: 4,
       blendFrames: false,
+      supersample: 1,
+      alphaMode: 'cutout',
+      depthWriteMode: 'flat',
+      diagnosticChannel: 'lit',
     },
   },
   {
@@ -154,6 +183,10 @@ export const IMPOSTOR_PRESET_CATALOG: readonly ImpostorPresetSpec[] = [
       alphaCutoff: 0.40,
       bleedIterations: 8,
       blendFrames: true,
+      supersample: 1,
+      alphaMode: 'cutout',
+      depthWriteMode: 'flat',
+      diagnosticChannel: 'lit',
     },
   },
 ];
@@ -260,6 +293,20 @@ export function clampImpostorConfig(input: Partial<ImpostorBakeConfig>): Imposto
       ? clampInt(input.gridRows, base.gridRows, 1, 8)
       : gridCols;
 
+  const alphaMode: ImpostorAlphaMode =
+    input.alphaMode && (impostorAlphaModes as readonly string[]).includes(input.alphaMode)
+      ? input.alphaMode
+      : base.alphaMode;
+  const depthWriteMode: ImpostorDepthWriteMode =
+    input.depthWriteMode && (impostorDepthWriteModes as readonly string[]).includes(input.depthWriteMode)
+      ? input.depthWriteMode
+      : base.depthWriteMode;
+  const diagnosticChannel: ImpostorDiagnosticChannel =
+    input.diagnosticChannel && (impostorDiagnosticChannels as readonly string[]).includes(input.diagnosticChannel)
+      ? input.diagnosticChannel
+      : base.diagnosticChannel;
+  const supersample: 1 | 2 = input.supersample === 2 ? 2 : 1;
+
   return {
     mode,
     gridCols,
@@ -274,5 +321,9 @@ export function clampImpostorConfig(input: Partial<ImpostorBakeConfig>): Imposto
     alphaCutoff: clampNum(input.alphaCutoff, base.alphaCutoff, 0.05, 0.9),
     bleedIterations: clampInt(input.bleedIterations, base.bleedIterations, 0, 12),
     blendFrames: input.blendFrames ?? base.blendFrames,
+    supersample,
+    alphaMode,
+    depthWriteMode,
+    diagnosticChannel,
   };
 }

@@ -17,11 +17,14 @@ export const treeSpecies = [
   'willow',
   'maple',
   'birch',
+  'ginkgo',
+  'aspen',
   'pine',
   'spruce',
   'cypress',
   'araucaria',
   'sequoia',
+  'cedar',
   'palm',
   'coconut',
   'baobab',
@@ -29,6 +32,9 @@ export const treeSpecies = [
   'eucalyptus',
   'jatoba',
   'bonsai',
+  'olive',
+  'mangrove',
+  'dragon-tree',
   'apple',
   'orange',
   'lemon',
@@ -36,9 +42,18 @@ export const treeSpecies = [
   'jabuticaba',
   'peach',
 ] as const;
-export const coniferSpecies = ['pine', 'spruce', 'cypress', 'araucaria', 'sequoia'] as const;
+export const coniferSpecies = ['pine', 'spruce', 'cypress', 'araucaria', 'sequoia', 'cedar'] as const;
 export const palmSpecies = ['palm', 'coconut'] as const;
-export const specialTreeSpecies = ['baobab', 'banyan', 'eucalyptus', 'jatoba', 'bonsai'] as const;
+export const specialTreeSpecies = [
+  'baobab',
+  'banyan',
+  'eucalyptus',
+  'jatoba',
+  'bonsai',
+  'olive',
+  'mangrove',
+  'dragon-tree',
+] as const;
 export const orchardSpecies = ['apple', 'orange', 'lemon', 'mango', 'jabuticaba', 'peach'] as const;
 export const treeSeasons = ['spring', 'summer', 'autumn', 'winter'] as const;
 export const treeAges = ['young', 'adult', 'old'] as const;
@@ -87,11 +102,47 @@ export const ornamentalPresets = [
 export const bloomStages = ['foliage', 'buds', 'bloom', 'fading', 'bare'] as const;
 export const crownShapes = ['natural', 'rounded', 'columnar', 'open', 'spreading'] as const;
 export const flowerModels = ['cards', 'corolla', 'hybrid', 'baked'] as const;
+export const environmentalConditions = [
+  'none',
+  'snow',
+  'moss',
+  'storm',
+  'lightning',
+  'charred',
+  'pruned',
+  'dead',
+] as const;
+export const treeBudgetProfiles = ['studio', 'game', 'mobile'] as const;
+export const leafShapePresets = [
+  'default',
+  'ovate',
+  'elliptic',
+  'lanceolate',
+  'cordate',
+  'fiddle',
+  'spoon',
+  'bilobed',
+  'mitten',
+  'lobed',
+] as const;
+export const leafMarginPresets = [
+  'default',
+  'entire',
+  'serrate',
+  'double',
+  'scalloped',
+  'spiny',
+  'wavy',
+] as const;
 
 export type OrnamentalPreset = typeof ornamentalPresets[number];
 export type BloomStage = typeof bloomStages[number];
 export type CrownShape = typeof crownShapes[number];
 export type FlowerModel = typeof flowerModels[number];
+export type EnvironmentalCondition = typeof environmentalConditions[number];
+export type TreeBudgetProfile = typeof treeBudgetProfiles[number];
+export type LeafShapePreset = typeof leafShapePresets[number];
+export type LeafMarginPreset = typeof leafMarginPresets[number];
 
 export const vegetationDefaults = {
   bloomStage: 'foliage',
@@ -194,6 +245,11 @@ export interface VegetationOptions {
   barkColor?: string;
   flowerColor?: string;
   surfaceRoughness?: number;
+  condition?: EnvironmentalCondition;
+  growthYears?: number;
+  budgetProfile?: TreeBudgetProfile;
+  leafShape?: LeafShapePreset;
+  leafMargin?: LeafMarginPreset;
 }
 
 export interface TreeParameters extends VegetationOptions {
@@ -486,6 +542,78 @@ export const treePresets: Readonly<Record<TreeSpecies, TreeParameters>> = {
     rootExposure: 0.30,
     health: 'healthy',
   },
+  ginkgo: {
+    species: 'ginkgo',
+    season: 'autumn',
+    age: 'adult',
+    height: 7.4,
+    trunkRadius: 0.24,
+    curvature: 0.12,
+    crownWidth: 0.86,
+    density: 0.78,
+    rootExposure: 0.34,
+    health: 'healthy',
+  },
+  aspen: {
+    species: 'aspen',
+    season: 'summer',
+    age: 'adult',
+    height: 8.6,
+    trunkRadius: 0.18,
+    curvature: 0.14,
+    crownWidth: 0.64,
+    density: 0.74,
+    rootExposure: 0.18,
+    health: 'healthy',
+  },
+  cedar: {
+    species: 'cedar',
+    season: 'summer',
+    age: 'adult',
+    height: 8.4,
+    trunkRadius: 0.38,
+    curvature: 0.14,
+    crownWidth: 1.32,
+    density: 0.86,
+    rootExposure: 0.44,
+    health: 'healthy',
+  },
+  olive: {
+    species: 'olive',
+    season: 'summer',
+    age: 'old',
+    height: 4.8,
+    trunkRadius: 0.42,
+    curvature: 0.48,
+    crownWidth: 1.24,
+    density: 0.84,
+    rootExposure: 0.64,
+    health: 'healthy',
+  },
+  mangrove: {
+    species: 'mangrove',
+    season: 'summer',
+    age: 'adult',
+    height: 5.4,
+    trunkRadius: 0.22,
+    curvature: 0.28,
+    crownWidth: 1.26,
+    density: 0.88,
+    rootExposure: 0.86,
+    health: 'healthy',
+  },
+  'dragon-tree': {
+    species: 'dragon-tree',
+    season: 'summer',
+    age: 'adult',
+    height: 5.6,
+    trunkRadius: 0.44,
+    curvature: 0.12,
+    crownWidth: 1.18,
+    density: 0.86,
+    rootExposure: 0.34,
+    health: 'healthy',
+  },
 };
 
 export function createTreeRecipe(species: TreeSpecies = 'oak', seed = 'PC-OAK-001'): TreeRecipe {
@@ -553,6 +681,7 @@ const VEGETATION_OPTION_CONSTRAINTS: readonly OptionConstraint[] = [
   { key: 'leafTransmission', minimumVersion: 10, minimum: 0, maximum: 1, errorPrefix: 'Parâmetro incompatível' },
   { key: 'flowerTransmission', minimumVersion: 10, minimum: 0, maximum: 1, errorPrefix: 'Parâmetro incompatível' },
   { key: 'surfaceRoughness', minimumVersion: 1, minimum: 0.15, maximum: 1, errorPrefix: 'Parâmetro de superfície inválido' },
+  { key: 'growthYears', minimumVersion: 1, minimum: 1, maximum: 120, integer: true, errorPrefix: 'Idade de crescimento inválida' },
 ];
 
 function isTreeGeneratorVersion(value: unknown): value is TreeGeneratorVersion {
@@ -617,6 +746,34 @@ function parseVegetationOptions(
       throw new Error(`Cor personalizada inválida: ${colorKey}`);
     }
     options[colorKey] = rawColor;
+  }
+
+  if (rawParameters.condition !== undefined) {
+    if (!isOption(rawParameters.condition, environmentalConditions)) {
+      throw new Error('Condição ambiental inválida.');
+    }
+    options.condition = rawParameters.condition;
+  }
+
+  if (rawParameters.budgetProfile !== undefined) {
+    if (!isOption(rawParameters.budgetProfile, treeBudgetProfiles)) {
+      throw new Error('Perfil de orçamento de malha inválido.');
+    }
+    options.budgetProfile = rawParameters.budgetProfile;
+  }
+
+  if (rawParameters.leafShape !== undefined) {
+    if (!isOption(rawParameters.leafShape, leafShapePresets)) {
+      throw new Error('Formato de folha inválido.');
+    }
+    options.leafShape = rawParameters.leafShape;
+  }
+
+  if (rawParameters.leafMargin !== undefined) {
+    if (!isOption(rawParameters.leafMargin, leafMarginPresets)) {
+      throw new Error('Margem de folha inválida.');
+    }
+    options.leafMargin = rawParameters.leafMargin;
   }
 
   return options;

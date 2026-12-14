@@ -6,6 +6,7 @@ import { createStudioPmremEnvironment } from '../environment';
 import { createSkyDome } from '../sky';
 import { getStudioBackdropPreset } from '../studio-presets';
 import type { StudioBackdropId } from '../studio-presets';
+import { createColliderDebugGroup, disposeDebugGroup } from './debug-overlays';
 import { createMapScene } from './map-scene';
 import type { MapSceneStats } from './map-scene';
 
@@ -104,6 +105,8 @@ export function createMapViewport(
   let plotRadius = 7;
   let gridVisible = true;
   let autoRotate = false;
+  let collidersVisible = false;
+  let colliderOverlay: Three.Group | undefined;
   let windStrength = 0;
   let windSpeed = 1;
   let windDirection = 0.5;
@@ -116,6 +119,19 @@ export function createMapViewport(
   let disposed = false;
 
   let gridY = -0.255;
+
+  function refreshColliderOverlay(): void {
+    if (colliderOverlay) {
+      scene.remove(colliderOverlay);
+      disposeDebugGroup(colliderOverlay);
+      colliderOverlay = undefined;
+    }
+    if (!collidersVisible) return;
+    const capsules = mapScene.getSceneColliders();
+    if (capsules.length === 0) return;
+    colliderOverlay = createColliderDebugGroup(capsules);
+    scene.add(colliderOverlay);
+  }
 
   function rebuildGrid(majorHex: string, minorHex: string): void {
     scene.remove(grid);
@@ -384,6 +400,7 @@ export function createMapViewport(
       gridY = recipe.showGround ? (recipe.groundTheme === 'cultivated-beds' ? -0.295 : -0.255) : -0.004;
       grid.position.y = gridY;
       const stats = mapScene.sync(recipe);
+      refreshColliderOverlay();
       if (!preserveCamera) {
         frameMap(false);
       } else {
@@ -410,6 +427,7 @@ export function createMapViewport(
     },
     movePreview(id: number, x: number, z: number): void {
       mapScene.move(id, x, z);
+      refreshColliderOverlay();
       requestRender();
     },
     setStudioPreset(presetId: StudioBackdropId): void {
@@ -422,6 +440,11 @@ export function createMapViewport(
     },
     setWireframe(enabled: boolean): void {
       mapScene.setWireframe(enabled);
+      requestRender();
+    },
+    setCollidersVisible(enabled: boolean): void {
+      collidersVisible = enabled;
+      refreshColliderOverlay();
       requestRender();
     },
     setAutoRotate(enabled: boolean): void {
@@ -449,6 +472,7 @@ export function createMapViewport(
       mapScene.setWind(0, 0, 0);
       return mapScene.root;
     },
+    getSceneColliders: () => mapScene.getSceneColliders(),
     getStats: () => mapScene.getStats(),
     dispose(): void {
       disposed = true;
@@ -463,6 +487,11 @@ export function createMapViewport(
       canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('lostpointercapture', onPointerCancel);
       window.removeEventListener('keydown', onKeyDown);
+      if (colliderOverlay) {
+        scene.remove(colliderOverlay);
+        disposeDebugGroup(colliderOverlay);
+        colliderOverlay = undefined;
+      }
       controls.dispose();
       mapScene.dispose();
       sky.mesh.geometry.dispose();

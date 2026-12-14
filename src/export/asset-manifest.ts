@@ -4,6 +4,10 @@
  */
 
 import * as THREE from 'three';
+import {
+  generateFallbackCapsuleCollider,
+  type CapsuleCollider,
+} from '../core/botany/colliders';
 import type { PlantGraphSummary } from '../core/botany/plant-graph';
 import type { AssetLod } from '../model/assets/contract';
 
@@ -30,6 +34,8 @@ export interface ManifestCollisionProxy {
     readonly center: readonly [number, number, number];
     readonly radius: number;
   };
+  /** Game-engine-ready trunk and primary limb capsule colliders in meters. */
+  readonly capsules: readonly CapsuleCollider[];
 }
 
 export interface ManifestLodEntry {
@@ -37,6 +43,13 @@ export interface ManifestLodEntry {
   readonly filename: string;
   readonly targetTriangleRatio: number;
   readonly screenHeightThreshold: number;
+  readonly triangles?: number;
+  readonly meshes?: number;
+}
+
+export interface ManifestLodMetrics {
+  readonly triangles: number;
+  readonly meshes: number;
 }
 
 export interface FloraAssetManifest {
@@ -74,6 +87,8 @@ export interface BuildAssetManifestOptions {
   readonly baseFilename: string;
   readonly formatExtension?: 'glb' | 'obj';
   readonly plantGraph?: PlantGraphSummary;
+  readonly capsules?: readonly CapsuleCollider[];
+  readonly lodMetrics?: Readonly<Partial<Record<AssetLod, ManifestLodMetrics>>>;
 }
 
 function roundCoord(value: number): number {
@@ -157,26 +172,22 @@ export function buildAssetManifest(
   const canopyRadius = Math.max(0.08, Math.hypot(dimX * 0.5, dimY * 0.38, dimZ * 0.5));
   const extension = options.formatExtension ?? 'glb';
 
-  const lodFiles: readonly ManifestLodEntry[] = [
-    {
-      lod: 0,
-      filename: `${options.baseFilename}-lod0.${extension}`,
-      targetTriangleRatio: 1.0,
-      screenHeightThreshold: 0.45,
-    },
-    {
-      lod: 1,
-      filename: `${options.baseFilename}-lod1.${extension}`,
-      targetTriangleRatio: 0.55,
-      screenHeightThreshold: 0.18,
-    },
-    {
-      lod: 2,
-      filename: `${options.baseFilename}-lod2.${extension}`,
-      targetTriangleRatio: 0.25,
-      screenHeightThreshold: 0.05,
-    },
-  ];
+  const lodFiles: readonly ManifestLodEntry[] = (
+    [
+      { lod: 0 as AssetLod, targetTriangleRatio: 1.0, screenHeightThreshold: 0.45 },
+      { lod: 1 as AssetLod, targetTriangleRatio: 0.55, screenHeightThreshold: 0.18 },
+      { lod: 2 as AssetLod, targetTriangleRatio: 0.25, screenHeightThreshold: 0.05 },
+    ] as const
+  ).map(entry => {
+    const measured = options.lodMetrics?.[entry.lod];
+    return {
+      lod: entry.lod,
+      filename: `${options.baseFilename}-lod${entry.lod}.${extension}`,
+      targetTriangleRatio: entry.targetTriangleRatio,
+      screenHeightThreshold: entry.screenHeightThreshold,
+      ...(measured ? { triangles: measured.triangles, meshes: measured.meshes } : {}),
+    };
+  });
 
   return {
     schema: ASSET_MANIFEST_SCHEMA,
@@ -207,6 +218,10 @@ export function buildAssetManifest(
         center: [roundCoord(centerX), roundCoord(minY + dimY * 0.58), roundCoord(centerZ)],
         radius: roundCoord(canopyRadius),
       },
+      capsules:
+        options.capsules && options.capsules.length > 0
+          ? options.capsules
+          : [generateFallbackCapsuleCollider([minX, minY, minZ], [maxX, maxY, maxZ])],
     },
     geometry: {
       meshCount,

@@ -1,8 +1,17 @@
 import * as Three from 'three';
-import { downloadBlob } from '../../export/download';
+import { generateCapsuleCollidersFromGraph } from '../../core/botany/colliders';
+import {
+  ENVIRONMENTAL_CONDITION_CATALOG,
+  TREE_BUDGET_PROFILE_SPECS,
+  resolveEffectiveTreeRecipe,
+  simulateTreeGrowth,
+} from '../../core/botany/growth-simulation';
+import { downloadBlob, downloadFile } from '../../export/download';
 import { createNaturePropAsset } from '../../generators/props/nature-prop-mesh';
 import { generateDeciduousTree } from '../../generators/vegetation/deciduous-tree';
 import type { VegetationTextureFactory, VegetationTextureKind } from '../../generators/vegetation/deciduous-tree';
+import { adaptTreeRecipeToPlantGraph } from '../../generators/vegetation/plant-graph-adapters';
+import { buildRiggedTreeWithWindAnimation, buildTreeRigPreviewData } from '../../generators/vegetation/tree-rig';
 import { createParameterLockStore, createRecipeHistory } from '../../model/assets/history';
 import {
   BOTANICAL_PALETTES,
@@ -38,10 +47,14 @@ import {
 import type {
   BloomStage,
   CrownShape,
+  EnvironmentalCondition,
   FlowerModel,
+  LeafMarginPreset,
+  LeafShapePreset,
   OrchardSpecies,
   OrnamentalPreset,
   TreeAge,
+  TreeBudgetProfile,
   TreeGeneratorVersion,
   TreeHealth,
   TreeParameters,
@@ -124,6 +137,8 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'willow', name: 'Salgueiro', family: 'deciduous' },
   { id: 'maple', name: 'Bordo', family: 'deciduous' },
   { id: 'birch', name: 'Bétula', family: 'deciduous' },
+  { id: 'ginkgo', name: 'Ginkgo', family: 'deciduous' },
+  { id: 'aspen', name: 'Álamo', family: 'deciduous' },
   { id: 'ipe-yellow', name: 'Ipê', family: 'ornamental' },
   { id: 'jacaranda', name: 'Jacarandá', family: 'ornamental' },
   { id: 'flamboyant', name: 'Flamboyant', family: 'ornamental' },
@@ -138,6 +153,7 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'cypress', name: 'Cipreste', family: 'conifer' },
   { id: 'araucaria', name: 'Araucária', family: 'conifer' },
   { id: 'sequoia', name: 'Sequoia', family: 'conifer' },
+  { id: 'cedar', name: 'Cedro-do-Líbano', family: 'conifer' },
   { id: 'palm', name: 'Palmeira', family: 'palm' },
   { id: 'coconut', name: 'Coqueiro', family: 'palm' },
   { id: 'baobab', name: 'Baobá', family: 'special' },
@@ -145,6 +161,9 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'eucalyptus', name: 'Eucalipto', family: 'special' },
   { id: 'jatoba', name: 'Jatobá', family: 'special' },
   { id: 'bonsai', name: 'Bonsai', family: 'special' },
+  { id: 'olive', name: 'Oliveira', family: 'special' },
+  { id: 'mangrove', name: 'Mangue-vermelho', family: 'special' },
+  { id: 'dragon-tree', name: 'Árvore-do-Dragão', family: 'special' },
 ];
 
 const CATALOG_FILTERS: readonly { id: TreeCatalogFamily; label: string }[] = [
@@ -356,17 +375,24 @@ const SPECIES_V4_TUNING: Partial<
       branchSpread?: number;
       crownShape?: CrownShape;
       rootFlare?: number;
+      woodTwist?: number;
       leafDensity?: number;
       leafScale?: number;
     }
   >
 > = {
+  ginkgo: { branchStart: 0.34, branchSpread: 0.94, crownShape: 'natural', leafDensity: 0.88 },
+  aspen: { branchStart: 0.46, branchSpread: 0.82, crownShape: 'columnar', leafDensity: 0.82 },
   sequoia: { branchStart: 0.42, branchSpread: 0.96, crownShape: 'natural', rootFlare: 0.55 },
+  cedar: { branchStart: 0.40, branchSpread: 1.08, crownShape: 'spreading', rootFlare: 0.64, leafDensity: 0.94 },
   baobab: { branchStart: 0.66, branchSpread: 1.06, crownShape: 'spreading', rootFlare: 0.28, leafDensity: 0.76 },
   banyan: { branchStart: 0.46, branchSpread: 1.32, crownShape: 'spreading', rootFlare: 0.78, leafDensity: 0.94 },
   eucalyptus: { branchStart: 0.48, branchSpread: 0.86, crownShape: 'columnar', leafDensity: 0.82 },
   jatoba: { branchStart: 0.44, branchSpread: 1.16, crownShape: 'rounded', rootFlare: 0.92, leafDensity: 0.96 },
   bonsai: { branchStart: 0.40, branchSpread: 1.08, crownShape: 'natural', rootFlare: 0.32, leafDensity: 1.0 },
+  olive: { branchStart: 0.30, branchSpread: 1.16, crownShape: 'spreading', rootFlare: 0.92, woodTwist: 0.90, leafDensity: 0.92 },
+  mangrove: { branchStart: 0.42, branchSpread: 1.18, crownShape: 'spreading', rootFlare: 0.45, leafDensity: 0.94 },
+  'dragon-tree': { branchStart: 0.44, branchSpread: 1.12, crownShape: 'spreading', rootFlare: 0.42, leafDensity: 0.98 },
   apple: { branchStart: 0.32, branchSpread: 1.06, crownShape: 'rounded', leafDensity: 0.92 },
   orange: { branchStart: 0.32, branchSpread: 1.0, crownShape: 'rounded', leafDensity: 0.95 },
   lemon: { branchStart: 0.30, branchSpread: 1.02, crownShape: 'rounded', leafDensity: 0.92 },
@@ -387,6 +413,7 @@ function createSpeciesPresetParameters(species: TreeSpecies, generatorVersion: T
     ...(tuning.leafDensity !== undefined ? { leafDensity: tuning.leafDensity } : {}),
     ...(tuning.leafScale !== undefined ? { leafScale: tuning.leafScale } : {}),
     ...(generatorVersion >= 7 && tuning.rootFlare !== undefined ? { rootFlare: tuning.rootFlare } : {}),
+    ...(generatorVersion >= 7 && tuning.woodTwist !== undefined ? { woodTwist: tuning.woodTwist } : {}),
   };
 }
 
@@ -482,6 +509,44 @@ function modelArtSvg(id: string): string {
       <ellipse cx="60" cy="20" rx="16" ry="6.5" fill="#478743"/>
     </svg>`;
   }
+  if (id === 'cedar') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M56 64 L58 20 L62 20 L64 64 Z" fill="#684a38"/>
+      <rect x="26" y="40" width="68" height="7" rx="3.5" fill="#235449"/>
+      <rect x="30" y="29" width="60" height="7" rx="3.5" fill="#2c6658"/>
+      <rect x="35" y="18" width="50" height="7" rx="3.5" fill="#357968"/>
+      <rect x="42" y="10" width="36" height="6" rx="3" fill="#428e7b"/>
+    </svg>`;
+  }
+  if (id === 'mangrove') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M57 44 L59 32 L61 32 L63 44 Z" fill="#706256"/>
+      <path d="M58 40 Q42 46 36 64 M59 42 Q49 49 46 64 M62 42 Q71 49 74 64 M62 40 Q78 46 84 64 M60 44 L60 64" stroke="#74665a" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      <ellipse cx="44" cy="27" rx="16" ry="10" fill="#235c34"/>
+      <ellipse cx="76" cy="27" rx="16" ry="10" fill="#235c34"/>
+      <ellipse cx="60" cy="20" rx="22" ry="12" fill="#327a46"/>
+    </svg>`;
+  }
+  if (id === 'dragon-tree') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M53 64 L55 38 L65 38 L67 64 Z" fill="#b4afa2"/>
+      <path d="M56 40 L42 26 M64 40 L78 26 M60 39 L52 24 M60 39 L68 24" stroke="#a6a194" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M32 28 Q60 6 88 28 Z" fill="#376e5c"/>
+      <path d="M38 25 Q60 10 82 25 Z" fill="#4c8c76"/>
+    </svg>`;
+  }
+  if (id === 'olive') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M52 64 C50 52 62 46 57 36 L63 36 C68 46 64 54 67 64 Z" fill="#8b877d"/>
+      <ellipse cx="44" cy="30" rx="16" ry="10" fill="#6b805c"/>
+      <ellipse cx="76" cy="30" rx="16" ry="10" fill="#788e68"/>
+      <ellipse cx="60" cy="22" rx="20" ry="11" fill="#8ea37e"/>
+    </svg>`;
+  }
   if (id === 'eucalyptus') {
     return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
       <rect width="120" height="72" rx="8" fill="#eef3f8"/>
@@ -504,6 +569,8 @@ function modelArtSvg(id: string): string {
     willow: ['#4f7c3c', '#74a052'],
     maple: ['#b84c24', '#e0892c'],
     birch: ['#588c3a', '#87b852'],
+    ginkgo: ['#d69f14', '#f7cf2c'],
+    aspen: ['#70a634', '#a4ce48'],
     jatoba: ['#2c5c28', '#467f3a'],
     apple: ['#3a6e2b', '#56903d'],
     orange: ['#2b6124', '#428034'],
@@ -528,11 +595,13 @@ function modelArtSvg(id: string): string {
   const trunk =
     id === 'birch'
       ? '#dcd5c6'
-      : id === 'paineira'
-        ? '#6c7262'
-        : id === 'jabuticaba'
-          ? '#b08468'
-          : '#5e4736';
+      : id === 'aspen'
+        ? '#e8e6dc'
+        : id === 'paineira'
+          ? '#6c7262'
+          : id === 'jabuticaba'
+            ? '#b08468'
+            : '#5e4736';
   const trunkPath =
     id === 'paineira'
       ? 'M55 64 C52 54 53 45 57 38 L63 38 C67 45 68 54 65 64 Z'
@@ -685,6 +754,9 @@ function createTreeLabMarkup(orchardMode: boolean): string {
           <button id="nature-auto-rotate" type="button" class="viewport-tool" aria-pressed="false" title="Girar automaticamente" aria-label="Girar automaticamente"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i></button>
           <button id="nature-grid" type="button" class="viewport-tool" aria-pressed="true" title="Mostrar/ocultar grade" aria-label="Grade do estúdio"><i class="ph-bold ph-grid-four" aria-hidden="true"></i></button>
           <button id="nature-wireframe" type="button" class="viewport-tool" aria-pressed="false" title="Modo wireframe" aria-label="Wireframe"><i class="ph-bold ph-polygon" aria-hidden="true"></i></button>
+          <button id="tree-debug-colliders" type="button" class="viewport-tool" aria-pressed="false" title="Cápsulas de colisão (Física)" aria-label="Cápsulas de colisão"><i class="ph-bold ph-shield-check" aria-hidden="true"></i></button>
+          <button id="tree-debug-rig" type="button" class="viewport-tool" aria-pressed="false" title="Esqueleto 3D (Rig)" aria-label="Esqueleto 3D"><i class="ph-bold ph-person-arms-spread" aria-hidden="true"></i></button>
+          <button id="tree-compare-lod" type="button" class="viewport-tool" aria-pressed="false" title="Comparar LOD 0 / 1 / 2" aria-label="Comparar LOD 0, 1 e 2"><i class="ph-bold ph-stack" aria-hidden="true"></i></button>
           <span class="toolbar-sep" aria-hidden="true"></span>
           <button id="tree-focus-flowers" type="button" class="viewport-tool" title="Focar flores" aria-label="Focar flores"><i class="ph-bold ph-flower-lotus" aria-hidden="true"></i></button>
           <button id="tree-focus-wood" type="button" class="viewport-tool" title="Focar tronco e raízes" aria-label="Focar tronco e raízes"><i class="ph-bold ph-tree" aria-hidden="true"></i></button>
@@ -703,6 +775,8 @@ function createTreeLabMarkup(orchardMode: boolean): string {
             </button>
             <div id="nature-export-options" class="export-dropdown" hidden>
               <button id="tree-glb" type="button"><i class="ph-bold ph-cube" aria-hidden="true"></i>Exportar GLB 2.0 (.glb)</button>
+              <button id="tree-glb-rigged" type="button"><i class="ph-bold ph-person-arms-spread" aria-hidden="true"></i>Exportar GLB Rigado + Vento (.glb)</button>
+              <button id="tree-lod-bundle" type="button"><i class="ph-bold ph-package" aria-hidden="true"></i>Pacote Multi-LOD 0/1/2 (.zip)</button>
               <button id="tree-obj" type="button"><i class="ph-bold ph-export" aria-hidden="true"></i>Exportar OBJ + MTL (.zip)</button>
               <button id="tree-json" type="button"><i class="ph-bold ph-code" aria-hidden="true"></i>Salvar Receita (.json)</button>
               <button id="tree-html" type="button"><i class="ph-bold ph-globe" aria-hidden="true"></i>Viewer 3D (.html)</button>
@@ -782,6 +856,14 @@ function createTreeLabMarkup(orchardMode: boolean): string {
                 </select>
               </label>
               <label class="param-compact">
+                <span>Perfil de malha (Game / Mobile)</span>
+                <select id="tree-budgetProfile">
+                  ${Object.values(TREE_BUDGET_PROFILE_SPECS)
+                    .map(spec => `<option value="${spec.id}">${spec.label}</option>`)
+                    .join('')}
+                </select>
+              </label>
+              <label class="param-compact">
                 <span>Forma vegetal</span>
                 <select id="tree-form-kind">
                   <option value="tree">Árvore completa</option>
@@ -814,11 +896,14 @@ function createTreeLabMarkup(orchardMode: boolean): string {
                     <option value="willow">Salgueiro</option>
                     <option value="maple">Bordo</option>
                     <option value="birch">Bétula</option>
+                    <option value="ginkgo">Ginkgo</option>
+                    <option value="aspen">Álamo</option>
                     <option value="pine">Pinheiro</option>
                     <option value="spruce">Abeto</option>
                     <option value="cypress">Cipreste</option>
                     <option value="araucaria">Araucária</option>
                     <option value="sequoia">Sequoia</option>
+                    <option value="cedar">Cedro-do-Líbano</option>
                     <option value="palm">Palmeira</option>
                     <option value="coconut">Coqueiro</option>
                     <option value="baobab">Baobá</option>
@@ -826,6 +911,9 @@ function createTreeLabMarkup(orchardMode: boolean): string {
                     <option value="eucalyptus">Eucalipto</option>
                     <option value="jatoba">Jatobá</option>
                     <option value="bonsai">Bonsai</option>
+                    <option value="olive">Oliveira</option>
+                    <option value="mangrove">Mangue-vermelho</option>
+                    <option value="dragon-tree">Árvore-do-Dragão</option>
                     <option value="apple">Macieira</option>
                     <option value="orange">Laranjeira</option>
                     <option value="lemon">Limoeiro</option>
@@ -869,6 +957,10 @@ function createTreeLabMarkup(orchardMode: boolean): string {
                   <option value="adult" selected>Adulta</option>
                   <option value="old">Madura / Antiga</option>
                 </select>
+              </label>
+              <label class="param-compact">
+                <span>Crescimento contínuo: <strong id="tree-growthYears-stage">Preset</strong></span>
+                <input id="tree-growthYears" type="range" min="0" max="120" step="1" value="0">
               </label>
               ${createNumberField('tree-height', 'Altura (m)', 1.5, 12, 0.1, 5.2, 'height')}
               ${createNumberField('tree-trunkRadius', 'Raio do tronco (m)', 0.06, 0.9, 0.01, 0.32, 'trunkRadius')}
@@ -935,6 +1027,43 @@ function createTreeLabMarkup(orchardMode: boolean): string {
                 </label>
               </div>
               <label class="param-compact">
+                <span>Condição ambiental</span>
+                <select id="tree-condition">
+                  ${ENVIRONMENTAL_CONDITION_CATALOG.map(
+                    item => `<option value="${item.id}">${item.label}</option>`,
+                  ).join('')}
+                </select>
+              </label>
+              <div class="two-col-selects">
+                <label class="param-compact">
+                  <span>Formato da folha</span>
+                  <select id="tree-leafShape">
+                    <option value="default" selected>Padrão</option>
+                    <option value="ovate">Ovada</option>
+                    <option value="elliptic">Elíptica</option>
+                    <option value="lanceolate">Lanceolada</option>
+                    <option value="cordate">Cordiforme</option>
+                    <option value="fiddle">Violino</option>
+                    <option value="spatulate">Espatulada</option>
+                    <option value="bilobed">Bilobada (Ginkgo)</option>
+                    <option value="mitten">Mitten</option>
+                    <option value="lobed">Lobada</option>
+                  </select>
+                </label>
+                <label class="param-compact">
+                  <span>Margem foliar</span>
+                  <select id="tree-leafMargin">
+                    <option value="default" selected>Padrão</option>
+                    <option value="entire">Inteira (Lisa)</option>
+                    <option value="serrate">Serrilhada</option>
+                    <option value="doubly-serrate">Dupl. serrilhada</option>
+                    <option value="crenate">Crenada</option>
+                    <option value="spiny">Espinhosa</option>
+                    <option value="sinuate">Sinuosa</option>
+                  </select>
+                </label>
+              </div>
+              <label class="param-compact">
                 <span>Silhueta da copa</span>
                 <select id="tree-crownShape">
                   <option value="natural">Natural</option>
@@ -947,6 +1076,10 @@ function createTreeLabMarkup(orchardMode: boolean): string {
               ${createNumberField('tree-crownWidth', 'Largura da copa', 0.45, 1.5, 0.05, 1, 'crownWidth')}
               ${createNumberField('tree-leafDensity', 'Densidade de folhas', 0, 1, 0.05, 1, 'leafDensity')}
               ${createNumberField('tree-leafScale', 'Escala das folhas', 0.45, 1.7, 0.05, 1, 'leafScale')}
+              <label class="param-compact">
+                <span>Opacidade da copa (Preview): <strong id="tree-canopy-opacity-val">100%</strong></span>
+                <input id="tree-canopy-opacity" type="range" min="0.25" max="1" step="0.05" value="1">
+              </label>
               ${createNumberField('tree-crownFill', 'Preenchimento interno', 0, 1, 0.05, 0.65, 'crownFill')}
               ${createNumberField('tree-crownLobes', 'Lobos da copa', 2, 9, 1, 5, 'crownLobes')}
               ${createNumberField('tree-crownDepth', 'Altura dos lobos', 0.55, 1.5, 0.05, 1, 'crownDepth')}
@@ -1010,13 +1143,19 @@ function createTreeLabMarkup(orchardMode: boolean): string {
             </div>
           </details>
 
-          <details class="nature-card">
+          <details class="nature-card" open>
             <summary class="nature-card-head">
-              <span>Simulação de Vento</span>
+              <span>Simulação de Vento GPU</span>
               <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
             </summary>
             <div class="nature-card-body">
-              ${createNumberField('tree-wind-strength', 'Força do vento', 0, 1, 0.05, 0, 'windStrength')}
+              <div id="tree-wind-presets" class="catalog-filter-bar" role="group" aria-label="Presets de vento GPU">
+                <button type="button" class="catalog-filter-btn is-active" data-wind-preset="0" data-wind-speed="1" aria-pressed="true">Calmo</button>
+                <button type="button" class="catalog-filter-btn" data-wind-preset="0.45" data-wind-speed="1.1" aria-pressed="false">Brisa</button>
+                <button type="button" class="catalog-filter-btn" data-wind-preset="1.05" data-wind-speed="1.6" aria-pressed="false">Forte</button>
+                <button type="button" class="catalog-filter-btn" data-wind-preset="1.75" data-wind-speed="2.3" aria-pressed="false">Tempestade</button>
+              </div>
+              ${createNumberField('tree-wind-strength', 'Força do vento', 0, 2, 0.05, 0, 'windStrength')}
               ${createNumberField('tree-wind-speed', 'Velocidade', 0, 3, 0.1, 1, 'windSpeed')}
               ${createNumberField('tree-wind-direction', 'Direção (rad)', 0, 6.28, 0.1, 0.5, 'windDirection')}
             </div>
@@ -1170,10 +1309,21 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   const ageSelect = requireControl<HTMLSelectElement>('tree-age');
   const healthSelect = requireControl<HTMLSelectElement>('tree-health');
   const lodSelect = requireControl<HTMLSelectElement>('tree-lod');
+  const budgetProfileSelect = requireControl<HTMLSelectElement>('tree-budgetProfile');
+  const conditionSelect = requireControl<HTMLSelectElement>('tree-condition');
+  const leafShapeSelect = requireControl<HTMLSelectElement>('tree-leafShape');
+  const leafMarginSelect = requireControl<HTMLSelectElement>('tree-leafMargin');
+  const growthYearsInput = requireControl<HTMLInputElement>('tree-growthYears');
+  const growthYearsStageLabel = requireControl<HTMLElement>('tree-growthYears-stage');
+  const canopyOpacityInput = requireControl<HTMLInputElement>('tree-canopy-opacity');
+  const canopyOpacityVal = requireControl<HTMLElement>('tree-canopy-opacity-val');
   const seedInput = requireControl<HTMLInputElement>('tree-seed');
   const bloomStageSelect = requireControl<HTMLSelectElement>('tree-bloomStage');
   const crownShapeSelect = requireControl<HTMLSelectElement>('tree-crownShape');
   const flowerModelSelect = requireControl<HTMLSelectElement>('tree-flowerModel');
+  const debugCollidersBtn = requireControl<HTMLButtonElement>('tree-debug-colliders');
+  const debugRigBtn = requireControl<HTMLButtonElement>('tree-debug-rig');
+  const compareLodBtn = requireControl<HTMLButtonElement>('tree-compare-lod');
 
   const leafColorInput = requireControl<HTMLInputElement>('tree-leaf-color');
   const barkColorInput = requireControl<HTMLInputElement>('tree-bark-color');
@@ -1205,6 +1355,9 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
   let hasCustomLeafColor = false;
   let hasCustomBarkColor = false;
   let hasCustomFlowerColor = false;
+  let collidersVisible = false;
+  let rigVisible = false;
+  let compareLodActive = false;
 
   const history = createRecipeHistory<TreeRecipe>(recipe);
   const overrides = new MaterialOverrideManager();
@@ -1438,6 +1591,16 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     ageSelect.value = p.age;
     healthSelect.value = p.health;
     lodSelect.value = String(current.lod);
+    budgetProfileSelect.value = p.budgetProfile ?? 'studio';
+    conditionSelect.value = p.condition ?? 'none';
+    leafShapeSelect.value = p.leafShape ?? 'default';
+    leafMarginSelect.value = p.leafMargin ?? 'default';
+    const growthYears = p.growthYears ?? 0;
+    growthYearsInput.value = String(growthYears);
+    growthYearsStageLabel.textContent =
+      growthYears > 0
+        ? `${growthYears} anos · ${simulateTreeGrowth({ ageYears: growthYears }).stage}`
+        : 'Preset';
     seedInput.value = current.seed;
     bloomStageSelect.value = p.bloomStage ?? (p.ornamental ? 'bloom' : vegetationDefaults.bloomStage);
     crownShapeSelect.value = p.crownShape ?? vegetationDefaults.crownShape;
@@ -1568,6 +1731,11 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
       ...(hasCustomBarkColor ? { barkColor: barkColorInput.value } : {}),
       ...(hasCustomFlowerColor ? { flowerColor: flowerColorInput.value } : {}),
       surfaceRoughness: Number(numberControl('tree-surfaceRoughness').value),
+      ...(conditionSelect.value !== 'none' ? { condition: conditionSelect.value as EnvironmentalCondition } : {}),
+      ...(leafShapeSelect.value !== 'default' ? { leafShape: leafShapeSelect.value as LeafShapePreset } : {}),
+      ...(leafMarginSelect.value !== 'default' ? { leafMargin: leafMarginSelect.value as LeafMarginPreset } : {}),
+      ...(Number(growthYearsInput.value) > 0 ? { growthYears: Math.round(Number(growthYearsInput.value)) } : {}),
+      ...(budgetProfileSelect.value !== 'studio' ? { budgetProfile: budgetProfileSelect.value as TreeBudgetProfile } : {}),
     };
 
     if (version >= 4) {
@@ -1661,12 +1829,105 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     return true;
   }
 
+  function createCurrentPacksTextureFactory(): VegetationTextureFactory | undefined {
+    const barkPack = currentPacks.bark;
+    const foliagePack = currentPacks.foliage;
+    const flowerPack = currentPacks.flowers;
+    if (!barkPack || !foliagePack || !flowerPack) return undefined;
+    return (kind: VegetationTextureKind) => {
+      switch (kind) {
+        case 'bark':
+          return barkPack.textures.albedo;
+        case 'normal':
+          return barkPack.textures.normal;
+        case 'roughness':
+          return barkPack.textures.roughness;
+        case 'barkAo':
+          return barkPack.textures.ao;
+        case 'foliage':
+          return foliagePack.textures.albedo;
+        case 'foliageNormal':
+          return foliagePack.textures.normal;
+        case 'foliageRoughness':
+          return foliagePack.textures.roughness;
+        case 'foliageAo':
+          return foliagePack.textures.ao;
+        case 'flowers':
+          return flowerPack.textures.albedo;
+        case 'flowerNormal':
+          return flowerPack.textures.normal;
+        case 'flowerRoughness':
+          return flowerPack.textures.roughness;
+        case 'flowerAo':
+          return flowerPack.textures.ao;
+      }
+    };
+  }
+
+  function syncDebugOverlays(reframeLod = false, notifyLodSummary = false): void {
+    if (!asset) {
+      viewport.setColliderOverlay(null, false);
+      viewport.setRigOverlay(null, false);
+      viewport.setLodComparisonGroups(null, false);
+      return;
+    }
+
+    if (collidersVisible) {
+      const { effectiveRecipe } = resolveEffectiveTreeRecipe(recipe);
+      const capsules = generateCapsuleCollidersFromGraph(adaptTreeRecipeToPlantGraph(effectiveRecipe));
+      viewport.setColliderOverlay(capsules, true);
+    } else {
+      viewport.setColliderOverlay(null, false);
+    }
+
+    if (rigVisible) {
+      const preview = buildTreeRigPreviewData(recipe, asset.metadata.dimensions[1]);
+      viewport.setRigOverlay(preview, true);
+    } else {
+      viewport.setRigOverlay(null, false);
+    }
+
+    if (compareLodActive) {
+      const factory = createCurrentPacksTextureFactory();
+      const footprint = Math.max(asset.metadata.dimensions[0], asset.metadata.dimensions[2]);
+      const spacing = Math.max(3.6, footprint * 1.18);
+      const companionLods = ([0, 1, 2] as const).filter(lod => lod !== recipe.lod);
+      const triByLod: Record<0 | 1 | 2, number> = { 0: 0, 1: 0, 2: 0 };
+      triByLod[recipe.lod] = Math.round(asset.triangles);
+
+      const entries = companionLods.map((lod, index) => {
+        const compRecipe = parseTreeRecipe({ ...recipe, lod });
+        const compAsset = generateDeciduousTree(compRecipe, factory);
+        overrides.applyToGroup(compAsset.group, currentPacks);
+        triByLod[lod] = Math.round(compAsset.triangles);
+        return {
+          group: compAsset.group,
+          offsetX: (index + 1) * spacing,
+          dispose: () => compAsset.dispose(),
+        };
+      });
+
+      viewport.setLodComparisonGroups(entries, reframeLod);
+      if (notifyLodSummary) {
+        const base = Math.max(1, triByLod[0]);
+        const drop1 = Math.max(0, Math.round((1 - triByLod[1] / base) * 100));
+        const drop2 = Math.max(0, Math.round((1 - triByLod[2] / base) * 100));
+        setNatureStatus(
+          status,
+          `Comparando LOD 0 (${triByLod[0].toLocaleString('pt-BR')} tris) · LOD 1 (${triByLod[1].toLocaleString('pt-BR')}, -${drop1}%) · LOD 2 (${triByLod[2].toLocaleString('pt-BR')}, -${drop2}%)`,
+        );
+      }
+    } else {
+      viewport.setLodComparisonGroups(null, reframeLod);
+    }
+  }
+
   function render(target: TreeRecipe, preserveCamera = false, pushHistory = true): void {
     try {
       const scenario = `tree:${target.parameters.ornamental ?? target.parameters.species}:lod${target.lod}:${target.style}`;
       const validated = profiler.measure(scenario, 'validate', () => parseTreeRecipe(target));
 
-      // FG-039: Update organ colors and surface roughness without rebuilding geometry or PlantGraph.
+      // FG-039: Update organ colors, leaf outline/margin, and roughness without rebuilding geometry.
       if (asset && canUpdateTreeAppearanceLive(recipe, validated)) {
         const liveAsset = asset;
         profiler.measure(scenario, 'appearance-only', () => {
@@ -1683,6 +1944,7 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
             recipe = validated;
             syncForm(recipe);
             renderMaterialLauncherThumbs();
+            if (compareLodActive) syncDebugOverlays(false, false);
             if (materialStudio.isOpen()) materialStudio.refresh();
             viewport.redraw();
             if (pushHistory) history.push(recipe);
@@ -1710,6 +1972,7 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
       recipe = validated;
       asset = next;
       viewport.setAsset(next, preserveCamera);
+      syncDebugOverlays(false, false);
       syncForm(recipe);
       renderMaterialLauncherThumbs();
       if (materialStudio.isOpen()) materialStudio.refresh();
@@ -1730,15 +1993,52 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
         setNatureStatus(status, error instanceof Error ? error.message : 'Parâmetros inválidos.', true);
       }
     },
-    target => target.id.startsWith('tree-wind-'),
+    target => target.id.startsWith('tree-wind-') || target.id === 'tree-canopy-opacity',
   );
 
-  // Wind controls update live without rebuilding geometry
+  // Wind controls & quick presets update live without rebuilding geometry
+  const windPresetsBar = requireControl<HTMLElement>('tree-wind-presets');
+  function syncWindPresetButtons(currentStrength: number): void {
+    for (const btn of windPresetsBar.querySelectorAll<HTMLButtonElement>('[data-wind-preset]')) {
+      const presetVal = Number(btn.dataset.windPreset);
+      const isMatch = Math.abs(presetVal - currentStrength) < 0.08;
+      btn.classList.toggle('is-active', isMatch);
+      btn.setAttribute('aria-pressed', String(isMatch));
+    }
+  }
+  windPresetsBar.addEventListener('click', event => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-wind-preset]');
+    if (!btn?.dataset.windPreset) return;
+    numberControl('tree-wind-strength').value = btn.dataset.windPreset;
+    if (btn.dataset.windSpeed) numberControl('tree-wind-speed').value = btn.dataset.windSpeed;
+    syncSliders();
+    applyWindFromControls();
+    syncWindPresetButtons(Number(btn.dataset.windPreset));
+  });
   for (const id of ['tree-wind-strength', 'tree-wind-speed', 'tree-wind-direction']) {
     const input = numberControl(id);
-    input.addEventListener('input', applyWindFromControls);
-    input.addEventListener('change', applyWindFromControls);
+    const onWindInput = () => {
+      applyWindFromControls();
+      syncWindPresetButtons(Number(numberControl('tree-wind-strength').value));
+    };
+    input.addEventListener('input', onWindInput);
+    input.addEventListener('change', onWindInput);
   }
+
+  // Smooth radix-sorted canopy opacity updates live without rebuilding geometry
+  const applyCanopyOpacity = () => {
+    const opacity = Number(canopyOpacityInput.value);
+    canopyOpacityVal.textContent = `${Math.round(opacity * 100)}%`;
+    viewport.setCanopyOpacity(opacity);
+  };
+  canopyOpacityInput.addEventListener('input', applyCanopyOpacity);
+  canopyOpacityInput.addEventListener('change', applyCanopyOpacity);
+
+  growthYearsInput.addEventListener('input', () => {
+    const years = Math.round(Number(growthYearsInput.value));
+    growthYearsStageLabel.textContent =
+      years > 0 ? `${years} anos · ${simulateTreeGrowth({ ageYears: years }).stage}` : 'Preset';
+  });
 
   // Color pickers & botanical swatches
   function syncAllFlowerColorInputs(hex: string): void {
@@ -1944,7 +2244,7 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     setNatureStatus(status, 'Parâmetros e materiais restaurados.');
   });
 
-  // Focus & camera tools
+  // Focus, camera & debug overlay tools
   bindNatureCameraTools(viewport);
   requireControl<HTMLButtonElement>('tree-focus-flowers').addEventListener('click', () => {
     if (!viewport.focusFlowers()) {
@@ -1952,6 +2252,37 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     }
   });
   requireControl<HTMLButtonElement>('tree-focus-wood').addEventListener('click', () => viewport.focusWood());
+  debugCollidersBtn.addEventListener('click', () => {
+    collidersVisible = !collidersVisible;
+    debugCollidersBtn.setAttribute('aria-pressed', String(collidersVisible));
+    syncDebugOverlays(false, false);
+    if (collidersVisible) {
+      const { effectiveRecipe } = resolveEffectiveTreeRecipe(recipe);
+      const count = generateCapsuleCollidersFromGraph(adaptTreeRecipeToPlantGraph(effectiveRecipe)).length;
+      setNatureStatus(status, `Overlay de física ativo (${count} cápsulas de colisão).`);
+    } else {
+      setNatureStatus(status, 'Overlay de cápsulas de colisão ocultado.');
+    }
+  });
+  debugRigBtn.addEventListener('click', () => {
+    rigVisible = !rigVisible;
+    debugRigBtn.setAttribute('aria-pressed', String(rigVisible));
+    syncDebugOverlays(false, false);
+    if (rigVisible && asset) {
+      const preview = buildTreeRigPreviewData(recipe, asset.metadata.dimensions[1]);
+      setNatureStatus(status, `Esqueleto 3D visível (${preview.joints.length} ossos · tronco + ramos).`);
+    } else {
+      setNatureStatus(status, 'Esqueleto 3D ocultado.');
+    }
+  });
+  compareLodBtn.addEventListener('click', () => {
+    compareLodActive = !compareLodActive;
+    compareLodBtn.setAttribute('aria-pressed', String(compareLodActive));
+    syncDebugOverlays(true, compareLodActive);
+    if (!compareLodActive) {
+      setNatureStatus(status, 'Comparador multi-LOD desativado.');
+    }
+  });
 
   // Material studio triggers
   requireControl<HTMLButtonElement>('tree-open-material-studio').addEventListener('click', () => materialStudio.open());
@@ -1966,6 +2297,66 @@ export function mountTreeLab(root: HTMLElement, options: TreeLabStartOptions = {
     getRecipe: () => recipe,
     beforeExport: () => live.flush(),
     onStatus: (message, isError) => setNatureStatus(status, message, isError),
+  });
+  const riggedGlbBtn = requireControl<HTMLButtonElement>('tree-glb-rigged');
+  riggedGlbBtn.addEventListener('click', async () => {
+    live.flush();
+    if (!asset) {
+      setNatureStatus(status, 'Gere uma árvore antes de exportar.', true);
+      return;
+    }
+    riggedGlbBtn.disabled = true;
+    riggedGlbBtn.setAttribute('aria-busy', 'true');
+    setNatureStatus(status, 'Montando esqueleto 3D e loop de vento (.glb)…');
+    let rig: ReturnType<typeof buildRiggedTreeWithWindAnimation> | undefined;
+    try {
+      asset.setWind(0, 0, 0);
+      rig = buildRiggedTreeWithWindAnimation(asset.group, recipe, {
+        durationSeconds: 4.0,
+        windStrength: Math.max(0.45, Number(numberControl('tree-wind-strength').value) || 0.85),
+      });
+      const { effectiveRecipe } = resolveEffectiveTreeRecipe(recipe);
+      const colliders = generateCapsuleCollidersFromGraph(adaptTreeRecipeToPlantGraph(effectiveRecipe));
+      const { serializeGlb } = await import('../../export/asset-glb');
+      const glbBuffer = await serializeGlb(rig.group, { animations: rig.animations, colliders });
+      const slug = recipe.parameters.ornamental ?? recipe.parameters.species;
+      downloadFile(glbBuffer, 'model/gltf-binary', `flora-gen-${slug}-rigged-wind.glb`);
+      setNatureStatus(status, `GLB rigado (${rig.boneCount} ossos + ${colliders.length} cápsulas + WindSwayLoop) exportado.`);
+    } catch (error) {
+      setNatureStatus(status, error instanceof Error ? error.message : 'Falha ao exportar GLB rigado.', true);
+    } finally {
+      rig?.dispose();
+      riggedGlbBtn.disabled = false;
+      riggedGlbBtn.removeAttribute('aria-busy');
+    }
+  });
+  const lodBundleBtn = requireControl<HTMLButtonElement>('tree-lod-bundle');
+  lodBundleBtn.addEventListener('click', async () => {
+    live.flush();
+    lodBundleBtn.disabled = true;
+    lodBundleBtn.setAttribute('aria-busy', 'true');
+    setNatureStatus(status, 'Preparando pacote Multi-LOD 0 / 1 / 2 (.zip)…');
+    try {
+      const { buildTreeMultiLodBundleZip } = await import('../../export/multi-lod-bundle');
+      const result = await buildTreeMultiLodBundleZip(recipe, {
+        textureFactory: createCurrentPacksTextureFactory(),
+        onMeshGroupCreated: group => overrides.applyToGroup(group, currentPacks),
+        onProgress: lod => setNatureStatus(status, `Empacotando LOD ${lod} (.glb)…`),
+      });
+      downloadBlob(
+        result.filename,
+        new Blob([result.zipBytes.buffer as ArrayBuffer], { type: 'application/zip' }),
+      );
+      setNatureStatus(
+        status,
+        `Pacote Multi-LOD salvo (LOD0: ${result.lodTriangles[0].toLocaleString('pt-BR')} · LOD1: ${result.lodTriangles[1].toLocaleString('pt-BR')} · LOD2: ${result.lodTriangles[2].toLocaleString('pt-BR')} tris + ${result.capsuleCount} cápsulas).`,
+      );
+    } catch (error) {
+      setNatureStatus(status, error instanceof Error ? error.message : 'Falha ao gerar pacote Multi-LOD.', true);
+    } finally {
+      lodBundleBtn.disabled = false;
+      lodBundleBtn.removeAttribute('aria-busy');
+    }
   });
   bindRecipeImport(
     requireControl<HTMLInputElement>('tree-import'),

@@ -1,12 +1,28 @@
 import type { DataTexture, Group } from 'three';
 import * as Three from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import type { CapsuleCollider } from '../core/botany/colliders';
 import { validateGlbBuffer } from './glb-validator';
 
-export function serializeGlb(group: Group): Promise<ArrayBuffer> {
+export interface SerializeGlbOptions {
+  readonly animations?: readonly Three.AnimationClip[];
+  readonly colliders?: readonly CapsuleCollider[];
+}
+
+export function serializeGlb(group: Group, options?: SerializeGlbOptions): Promise<ArrayBuffer> {
   group.updateMatrixWorld(true);
   ensureUv2Attributes(group);
   const restoreTextures = prepareGlbTextures(group);
+  const hadColliders = Object.prototype.hasOwnProperty.call(group.userData, 'floraGenColliders');
+  const previousColliders = group.userData.floraGenColliders;
+  if (options?.colliders && options.colliders.length > 0) {
+    group.userData.floraGenColliders = options.colliders;
+  }
+  const exporterOptions: { binary: boolean; onlyVisible: boolean; animations?: Three.AnimationClip[] } = {
+    binary: true,
+    onlyVisible: true,
+    ...(options?.animations && options.animations.length > 0 ? { animations: [...options.animations] } : {}),
+  };
   return new Promise<ArrayBuffer>((resolve, reject) => {
     try {
       new GLTFExporter().parse(group, result => {
@@ -20,11 +36,20 @@ export function serializeGlb(group: Group): Promise<ArrayBuffer> {
           return;
         }
         resolve(result);
-      }, { binary: true, onlyVisible: true });
+      }, exporterOptions);
     } catch (error) {
       reject(error instanceof Error ? error : new Error('Falha ao exportar GLB.'));
     }
-  }).finally(restoreTextures);
+  }).finally(() => {
+    restoreTextures();
+    if (options?.colliders && options.colliders.length > 0) {
+      if (hadColliders) {
+        group.userData.floraGenColliders = previousColliders;
+      } else {
+        delete group.userData.floraGenColliders;
+      }
+    }
+  });
 }
 
 function ensureUv2Attributes(group: Group): void {

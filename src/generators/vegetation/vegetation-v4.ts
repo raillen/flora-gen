@@ -1,4 +1,4 @@
-import { sampleCubicBezier } from '../../core/geometry/curve';
+import { sampleCubicBezier, sampleCubicBezierTangent } from '../../core/geometry/curve';
 import type { CubicBezierCurve } from '../../core/geometry/curve';
 import {
   alignMeshesToGround,
@@ -26,8 +26,10 @@ import {
 } from '../../model/assets/tree';
 import type { OrnamentalPreset, TreeRecipe, TreeSpecies } from '../../model/assets/tree';
 import { generateBonsaiTree } from './bonsai-tree';
+import { appendBranchCollar } from './branch-collar';
 import { generateConiferTree } from './conifer-tree';
-import { appendBanyanAerialRoots } from './orchard-fruits';
+import { generateDragonTree } from './dragon-tree';
+import { appendBanyanAerialRoots, appendMangroveStiltRoots } from './orchard-fruits';
 import { generatePalmTree } from './palm-tree';
 import {
   appendFoliageCard,
@@ -50,6 +52,9 @@ const EVERGREEN_BROADLEAF_SPECIES = new Set<TreeSpecies>([
   'banyan',
   'eucalyptus',
   'jatoba',
+  'olive',
+  'mangrove',
+  'dragon-tree',
   'orange',
   'lemon',
   'mango',
@@ -122,6 +127,9 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
     if (parameters.species === 'bonsai') {
       return generateBonsaiTree(recipe).meshes.filter(m => m.name !== 'pedicels') as VegetationMeshV4[];
     }
+    if (parameters.species === 'dragon-tree') {
+      return generateDragonTree(recipe).meshes as VegetationMeshV4[];
+    }
   }
   const options = { ...vegetationDefaults, ...parameters };
   const ornamentalProfile = parameters.ornamental ? ornamentalProfiles[parameters.ornamental] : undefined;
@@ -161,17 +169,33 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
     parameters.trunkRadius * (parameters.age === 'young' ? 0.62 : parameters.age === 'old' ? 1.2 : 1) * (isShrub ? 0.49 : 1);
   const random = (id: string) => createAssetRandom(deriveAssetSeed(recipe.seed, id));
   const phase = random('v3-trunk')() * TAU;
-  const lean = parameters.curvature * height * (parameters.species === 'baobab' ? 0.08 : 0.18);
-  const trunkBulge = parameters.species === 'baobab' ? 0.68 : ornamentalProfile?.trunkBulge;
+  const lean =
+    parameters.curvature
+    * height
+    * (parameters.species === 'baobab'
+      ? 0.08
+      : parameters.species === 'olive'
+        ? 0.28
+        : parameters.species === 'aspen'
+          ? 0.12
+          : 0.18);
+  const trunkBulge =
+    parameters.species === 'baobab'
+      ? 0.68
+      : parameters.species === 'olive'
+        ? 0.24
+        : ornamentalProfile?.trunkBulge;
   const leaderHeight = useOrganicWood
     ? height
       * (parameters.species === 'baobab'
         ? 0.80
-        : isIpe
-          ? 0.83
-          : parameters.species === 'oak'
-            ? 0.90
-            : 1)
+        : parameters.species === 'olive'
+          ? 0.78
+          : isIpe
+            ? 0.83
+            : parameters.species === 'oak'
+              ? 0.90
+              : 1)
     : height;
   const trunk: CubicBezierCurve = [
     [0, 0, 0],
@@ -236,8 +260,16 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
       implicit.push({
         curve: trunk,
         baseRadius: radius,
-        tipRadius: parameters.species === 'baobab' ? radius * 0.34 : radius * 0.045,
-        flare: wood.rootFlare * (parameters.species === 'jatoba' ? 1.45 : parameters.species === 'banyan' ? 1.35 : 1),
+        tipRadius: parameters.species === 'baobab' ? radius * 0.34 : parameters.species === 'olive' ? radius * 0.16 : radius * 0.045,
+        flare:
+          wood.rootFlare
+          * (parameters.species === 'jatoba'
+            ? 1.45
+            : parameters.species === 'banyan' || parameters.species === 'olive'
+              ? 1.35
+              : parameters.species === 'mangrove'
+                ? 0.65
+                : 1),
         ...(trunkBulge ? { bulge: trunkBulge } : {}),
       });
       appendImplicitRootBranches(
@@ -450,6 +482,23 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
         useOrganicWood ? 0.28 : 0.19,
         angle,
       );
+      if (useOrganicWood && !isShrub && lod < 2) {
+        const trunkTipR = parameters.species === 'baobab' ? radius * 0.34 : radius * 0.045;
+        appendBranchCollar(
+          bark,
+          limb,
+          branchRadius,
+          woodRadius(radius, trunkTipR, t),
+          sampleCubicBezierTangent(trunk, t),
+          {
+            rings: lod === 0 ? 4 : 3,
+            sides: lod === 0 ? 10 : 7,
+            flareRatio: 0.34,
+            collarSpan: 0.18,
+            barkScale: wood.barkScale,
+          },
+        );
+      }
     }
 
     const leafSize = height * (isShrub ? 0.44 : 0.25) * profile.leaf * parameters.crownWidth * (lod === 2 ? 1.2 : 1);
@@ -484,6 +533,22 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
         useOrganicWood ? 0.12 : 0,
         twigAngle,
       );
+      if (useOrganicWood && !isShrub && lod === 0) {
+        appendBranchCollar(
+          bark,
+          twig,
+          twigRadius,
+          woodRadius(branchRadius, branchRadius * 0.09, slotFraction),
+          sampleCubicBezierTangent(limb, slotFraction),
+          {
+            rings: 3,
+            sides: 8,
+            flareRatio: 0.28,
+            collarSpan: 0.16,
+            barkScale: wood.barkScale,
+          },
+        );
+      }
       emitSpray(twigEnd, twigAngle, leafSize * (0.86 + secondaryRandom() * 0.28), `spray-${i}-${slot}`);
       if (lod === 0 && !isShrub) {
         // Mid-twig leaf spray fills the crown seamlessly along the woody frame
@@ -554,6 +619,9 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
 
   if (parameters.species === 'banyan' && !isShrub) {
     appendBanyanAerialRoots(bark, primaryLimbs, radius, lod, random);
+  }
+  if (parameters.species === 'mangrove' && !isShrub) {
+    appendMangroveStiltRoots(bark, trunk, height, radius, lod, random);
   }
 
   const result = [bark, foliage, flowers].filter(mesh => mesh.indices.length > 0);

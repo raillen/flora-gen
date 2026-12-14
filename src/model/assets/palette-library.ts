@@ -85,6 +85,8 @@ const TREE_APPEARANCE_ONLY_KEYS = new Set<string>([
   'surfaceRoughness',
   'leafTransmission',
   'flowerTransmission',
+  'leafShape',
+  'leafMargin',
 ]);
 
 const SHRUB_APPEARANCE_ONLY_KEYS = new Set<string>([

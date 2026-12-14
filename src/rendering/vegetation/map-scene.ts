@@ -1,7 +1,18 @@
 import * as Three from 'three';
+import {
+  generateCapsuleCollidersFromGraph,
+  transformCapsuleColliders,
+  type CapsuleCollider,
+} from '../../core/botany/colliders';
+import { resolveEffectiveTreeRecipe } from '../../core/botany/growth-simulation';
 import { createNaturePropAsset } from '../../generators/props/nature-prop-mesh';
 import { generateDeciduousTree } from '../../generators/vegetation/deciduous-tree';
 import type { VegetationTextureFactory, VegetationTextureKind } from '../../generators/vegetation/deciduous-tree';
+import {
+  adaptNaturePropToPlantGraph,
+  adaptShrubRecipeToPlantGraph,
+  adaptTreeRecipeToPlantGraph,
+} from '../../generators/vegetation/plant-graph-adapters';
 import { generateShrubAsset } from '../../generators/vegetation/shrub-asset';
 import { getMapAssetKey } from '../../model/assets/biome-composer';
 import type { MapAssetRef, MapCompositionRecipe, MapPlacement, MapStyle } from '../../model/assets/biome-composer';
@@ -14,7 +25,7 @@ import {
   parseTreeRecipe,
   treePresets,
 } from '../../model/assets/tree';
-import type { TreeRecipe } from '../../model/assets/tree';
+import type { EnvironmentalCondition, TreeRecipe } from '../../model/assets/tree';
 import { createNaturePropTextureBundle } from '../props/prop-pbr';
 import { createTreePbrBundle } from './botanical-textures-v4';
 import { createMapGround } from './map-ground';
@@ -27,6 +38,7 @@ interface CachedPrototype {
   readonly radius: number;
   readonly triangles: number;
   readonly meshes: number;
+  readonly capsules: readonly CapsuleCollider[];
   setWind(time: number, strength: number, direction: number): void;
   dispose(): void;
 }
@@ -63,6 +75,8 @@ function buildTreePrototype(
   asset: Extract<MapAssetRef, { kind: 'tree' }>,
   style: MapStyle,
   lod: AssetLod,
+  condition?: EnvironmentalCondition,
+  forestAgeYears?: number,
 ): CachedPrototype {
   const base = createTreeRecipe(asset.species, `MAP-TREE-${asset.ornamental ?? asset.species}`);
   const preset = treePresets[asset.species];
@@ -78,6 +92,8 @@ function buildTreePrototype(
       ...preset,
       species: asset.species,
       leafDensity: 1,
+      ...(condition && condition !== 'none' ? { condition } : {}),
+      ...(forestAgeYears && forestAgeYears > 0 ? { growthYears: forestAgeYears } : {}),
       ...(isOrnamental
         ? {
             ornamental: asset.ornamental,
@@ -90,6 +106,12 @@ function buildTreePrototype(
     },
   });
 
+  const { effectiveRecipe } = resolveEffectiveTreeRecipe(recipe);
+  const capsules = generateCapsuleCollidersFromGraph(adaptTreeRecipeToPlantGraph(effectiveRecipe), {
+    maxLimbCapsules: 4,
+    trunkSegments: 2,
+  });
+
   if (style === 'cartoon') {
     const generated = generateDeciduousTree(recipe);
     const stats = countGroupGeometry(generated.group);
@@ -98,6 +120,7 @@ function buildTreePrototype(
       radius: stats.radius,
       triangles: stats.triangles,
       meshes: stats.meshes,
+      capsules,
       setWind: (time, strength, direction) => generated.setWind(time, strength, direction),
       dispose: () => generated.dispose(),
     };
@@ -132,6 +155,7 @@ function buildTreePrototype(
     radius: stats.radius,
     triangles: stats.triangles,
     meshes: stats.meshes,
+    capsules,
     setWind: (time, strength, direction) => generated.setWind(time, strength, direction),
     dispose() {
       generated.dispose();
@@ -157,6 +181,10 @@ function buildShrubPrototype(
       stage: asset.shrubType === 'azalea' || asset.shrubType === 'hydrangea' ? ('bloom' as const) : ('foliage' as const),
     },
   };
+  const capsules = generateCapsuleCollidersFromGraph(adaptShrubRecipeToPlantGraph(recipe), {
+    maxLimbCapsules: 2,
+    trunkSegments: 1,
+  });
   const generated = generateShrubAsset(recipe, provider);
   const stats = countGroupGeometry(generated.group);
   return {
@@ -164,6 +192,7 @@ function buildShrubPrototype(
     radius: stats.radius,
     triangles: stats.triangles,
     meshes: stats.meshes,
+    capsules,
     setWind: (time, strength, direction) => generated.setWind(time, strength, direction),
     dispose: () => generated.dispose(),
   };
@@ -184,6 +213,10 @@ function buildPropPrototype(
       ...(defaultSubType ? { subType: defaultSubType } : {}),
     },
   };
+  const capsules = generateCapsuleCollidersFromGraph(adaptNaturePropToPlantGraph(recipe), {
+    maxLimbCapsules: 0,
+    trunkSegments: 1,
+  }).slice(0, 1);
 
   if (style === 'cartoon') {
     const generated = createNaturePropAsset(recipe);
@@ -193,6 +226,7 @@ function buildPropPrototype(
       radius: stats.radius,
       triangles: stats.triangles,
       meshes: stats.meshes,
+      capsules,
       setWind: (time, strength, direction) => generated.setWind(time, strength, direction),
       dispose: () => generated.dispose(),
     };
@@ -206,6 +240,7 @@ function buildPropPrototype(
     radius: stats.radius,
     triangles: stats.triangles,
     meshes: stats.meshes,
+    capsules,
     setWind: (time, strength, direction) => generated.setWind(time, strength, direction),
     dispose() {
       generated.dispose();
@@ -274,14 +309,24 @@ export function createMapScene() {
     });
   }
 
-  function getOrBuildPrototype(asset: MapAssetRef, style: MapStyle, lod: AssetLod): { key: string; proto: CachedPrototype } {
-    const key = `${getMapAssetKey(asset)}:${style}:${lod}`;
+  function getOrBuildPrototype(
+    asset: MapAssetRef,
+    style: MapStyle,
+    lod: AssetLod,
+    condition?: EnvironmentalCondition,
+    forestAgeYears?: number,
+  ): { key: string; proto: CachedPrototype } {
+    const envSuffix =
+      asset.kind === 'tree'
+        ? `:${condition ?? 'none'}:${forestAgeYears ?? 0}`
+        : '';
+    const key = `${getMapAssetKey(asset)}:${style}:${lod}${envSuffix}`;
     const existing = prototypes.get(key);
     if (existing) return { key, proto: existing };
 
     const built =
       asset.kind === 'tree'
-        ? buildTreePrototype(asset, style, lod)
+        ? buildTreePrototype(asset, style, lod, condition, forestAgeYears)
         : asset.kind === 'shrub'
           ? buildShrubPrototype(asset, style, lod)
           : buildPropPrototype(asset, style, lod);
@@ -349,7 +394,13 @@ export function createMapScene() {
     let totalMeshes = 0;
 
     for (const placement of recipe.placements) {
-      const { key, proto } = getOrBuildPrototype(placement.asset, recipe.style, recipe.lod);
+      const { key, proto } = getOrBuildPrototype(
+        placement.asset,
+        recipe.style,
+        recipe.lod,
+        recipe.environmentCondition,
+        recipe.forestAgeYears,
+      );
       activeProtoKeys.add(key);
 
       let entry = placedNodes.get(placement.id);
@@ -439,6 +490,23 @@ export function createMapScene() {
     return { plants: placedNodes.size, triangles, meshes };
   }
 
+  function getSceneColliders(): readonly CapsuleCollider[] {
+    const result: CapsuleCollider[] = [];
+    for (const entry of placedNodes.values()) {
+      const proto = prototypes.get(entry.prototypeKey);
+      if (!proto || proto.capsules.length === 0) continue;
+      const worldCapsules = transformCapsuleColliders(proto.capsules, {
+        x: entry.placement.x,
+        z: entry.placement.z,
+        rotationYRadians: Three.MathUtils.degToRad(entry.placement.rotation),
+        scale: entry.placement.scale,
+        idPrefix: `plant-${entry.id}`,
+      });
+      result.push(...worldCapsules);
+    }
+    return result;
+  }
+
   function dispose(): void {
     for (const entry of placedNodes.values()) {
       plantsRoot.remove(entry.node);
@@ -471,6 +539,7 @@ export function createMapScene() {
     setWind,
     setWireframe,
     getStats,
+    getSceneColliders,
     dispose,
   };
 }

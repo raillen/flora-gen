@@ -1,9 +1,11 @@
 import * as Three from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { CapsuleCollider } from '../../core/botany/colliders';
 import type { NaturePropAsset } from '../../generators/props/nature-prop-mesh';
 import type { generateAquaticAsset } from '../../generators/vegetation/aquatic-asset';
 import type { generateDeciduousTree } from '../../generators/vegetation/deciduous-tree';
 import type { generateShrubAsset } from '../../generators/vegetation/shrub-asset';
+import type { TreeRigPreviewData } from '../../generators/vegetation/tree-rig';
 import { pondEffectsDefaults } from '../../model/assets/pond-settings';
 import type { PondEffects } from '../../model/assets/pond-settings';
 import type { ShaderMode } from '../../model/settings';
@@ -16,10 +18,20 @@ import { createAquaticScene } from './aquatic-scene';
 import type { PondPlant } from './aquatic-scene';
 import { createAquaticWater } from './aquatic-water';
 import type { PondSettings } from './aquatic-water';
+import { createColliderDebugGroup, createRigDebugGroup, disposeDebugGroup } from './debug-overlays';
 import { createPondBed, createPondUniforms, updatePondUniforms } from './pond-effects';
 import { createPondInteraction } from './pond-interaction';
 import type { PondInteractionCallbacks } from './pond-interaction';
 import { createPondReflection } from './pond-reflection';
+import { setCanopyOpacityOnGroup, updateTranslucentCanopySort } from './leaf-opacity';
+import { attachGpuWindToGroup } from './wind-shader';
+import type { GpuWindHandle } from './wind-shader';
+
+export interface LodComparisonEntry {
+  readonly group: Three.Group;
+  readonly offsetX: number;
+  dispose(): void;
+}
 
 type VegetationAsset =
   | ReturnType<typeof generateAquaticAsset>
@@ -145,6 +157,11 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   let compositionMode: ShaderMode = 'standard';
 
   let asset: VegetationAsset | undefined;
+  let gpuWind: GpuWindHandle | undefined;
+  let colliderOverlay: Three.Group | undefined;
+  let rigOverlay: Three.Group | undefined;
+  let lodCompareGroup: Three.Group | undefined;
+  let lodCompareDisposers: (() => void)[] = [];
   let radius = 5;
   let frameHandle = 0;
   let pendingRenderHandle = 0;
@@ -157,8 +174,32 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   let autoRotate = false;
   let wireframe = false;
   let gridVisible = true;
+  let canopyOpacity = 1;
   let studioPresetId: StudioBackdropId = 'studio-light';
   let updatingControls = false;
+
+  function clearColliderOverlay(): void {
+    if (!colliderOverlay) return;
+    scene.remove(colliderOverlay);
+    disposeDebugGroup(colliderOverlay);
+    colliderOverlay = undefined;
+  }
+
+  function clearRigOverlay(): void {
+    if (!rigOverlay) return;
+    scene.remove(rigOverlay);
+    disposeDebugGroup(rigOverlay);
+    rigOverlay = undefined;
+  }
+
+  function clearLodComparisonGroups(): void {
+    if (lodCompareGroup) {
+      scene.remove(lodCompareGroup);
+      lodCompareGroup = undefined;
+    }
+    for (const dispose of lodCompareDisposers) dispose();
+    lodCompareDisposers = [];
+  }
 
   function rebuildGrid(majorHex: string, minorHex: string): void {
     scene.remove(grid);
@@ -224,6 +265,9 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
           forceReflection,
         );
       water.setReflection(reflection.texture, reflection.matrix, reflected ? pondEffects.reflection : 0);
+      if (asset && canopyOpacity < 0.99) {
+        updateTranslucentCanopySort(asset.group, camera);
+      }
       renderer.render(scene, camera);
     });
     onDraw(renderer.info.render.calls);
@@ -302,7 +346,10 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     water.update(delta);
     composition.update(delta);
     previousTimestamp = now;
-    if (windActive) asset!.setWind(elapsed, strength, direction);
+    if (windActive) {
+      if (gpuWind) gpuWind.setWind(elapsed, strength, direction);
+      else asset!.setWind(elapsed, strength, direction);
+    }
     controls.autoRotate = autoRotate;
     controls.autoRotateSpeed = 2.0;
     updatingControls = true;
@@ -330,6 +377,7 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     frameHandle = 0;
     softwareTimer = 0;
     controls.autoRotate = false;
+    if (gpuWind) gpuWind.setWind(0, 0, direction);
     asset?.setWind(0, 0, direction);
     requestRender();
   }
@@ -342,8 +390,8 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     else setWind(strength, speed, direction);
   }
 
-  function applyWireframe(): void {
-    (aquaticScene.size ? aquaticScene.root : asset?.group)?.traverse(object => {
+  function applyWireframeToObject(root: Three.Object3D | undefined): void {
+    root?.traverse(object => {
       if (!(object instanceof Three.Mesh)) return;
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
@@ -352,6 +400,11 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
         material.needsUpdate = true;
       }
     });
+  }
+
+  function applyWireframe(): void {
+    applyWireframeToObject(aquaticScene.size ? aquaticScene.root : asset?.group);
+    applyWireframeToObject(lodCompareGroup);
   }
 
   function setWireframe(enabled: boolean): boolean {
@@ -382,13 +435,20 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   }
 
   function view(directionName: TreeView): void {
+    let framingRadius = radius;
     if (asset) {
       const box = new Three.Box3().setFromObject(aquaticScene.size ? aquaticScene.root : asset.group);
+      if (lodCompareGroup) {
+        box.union(new Three.Box3().setFromObject(lodCompareGroup));
+        const sphere = box.getBoundingSphere(new Three.Sphere());
+        framingRadius = Math.max(radius, sphere.radius);
+      }
       controls.target.copy(box.getCenter(new Three.Vector3()));
-      controls.minDistance = radius * (aquaticScene.size ? 0.12 : 0.35);
+      controls.minDistance = framingRadius * (aquaticScene.size ? 0.12 : 0.35);
+      controls.maxDistance = Math.max(radius * 12, framingRadius * 12);
     }
     const fov = Three.MathUtils.degToRad(camera.fov);
-    const distance = (radius / Math.sin(fov / 2)) * Math.max(1, 1 / camera.aspect) * 1.12;
+    const distance = (framingRadius / Math.sin(fov / 2)) * Math.max(1, 1 / camera.aspect) * 1.12;
     camera.position.copy(controls.target).addScaledVector(VIEW_DIRECTION_VECTORS[directionName].clone().normalize(), distance);
     controls.update();
     requestRender();
@@ -455,12 +515,25 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     const oldOffset = camera.position.clone().sub(oldTarget);
 
     composition.clear();
+    clearColliderOverlay();
+    clearRigOverlay();
+    clearLodComparisonGroups();
+    if (gpuWind) {
+      gpuWind.dispose();
+      gpuWind = undefined;
+    }
     if (asset) {
       scene.remove(asset.group);
       asset.dispose();
     }
     asset = next;
     scene.add(next.group);
+    if (isWindSupported(next)) {
+      gpuWind = attachGpuWindToGroup(next.group, next.metadata.dimensions[1]);
+    }
+    if (canopyOpacity < 0.99) {
+      setCanopyOpacityOnGroup(next.group, canopyOpacity, camera);
+    }
     applyWireframe();
 
     const box = new Three.Box3().setFromObject(next.group);
@@ -663,6 +736,52 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
     setGrid,
     setWireframe,
     setNight,
+    setCanopyOpacity(opacity: number) {
+      canopyOpacity = Math.max(0.2, Math.min(1, opacity));
+      if (asset) {
+        setCanopyOpacityOnGroup(asset.group, canopyOpacity, camera);
+        requestRender();
+      }
+    },
+    setColliderOverlay(capsules: readonly CapsuleCollider[] | null, visible: boolean) {
+      clearColliderOverlay();
+      if (visible && capsules && capsules.length > 0) {
+        colliderOverlay = createColliderDebugGroup(capsules);
+        scene.add(colliderOverlay);
+      }
+      requestRender();
+    },
+    setRigOverlay(preview: TreeRigPreviewData | null, visible: boolean) {
+      clearRigOverlay();
+      if (visible && preview && preview.joints.length > 0) {
+        const treeHeight = asset ? asset.metadata.dimensions[1] : 5;
+        rigOverlay = createRigDebugGroup(preview, treeHeight);
+        scene.add(rigOverlay);
+      }
+      requestRender();
+    },
+    setLodComparisonGroups(extraGroups: readonly LodComparisonEntry[] | null, reframe = true) {
+      clearLodComparisonGroups();
+      if (extraGroups && extraGroups.length > 0) {
+        lodCompareGroup = new Three.Group();
+        lodCompareGroup.name = 'FloraGenLodComparison';
+        for (const entry of extraGroups) {
+          entry.group.position.x = entry.offsetX;
+          lodCompareGroup.add(entry.group);
+          lodCompareDisposers.push(() => entry.dispose());
+        }
+        scene.add(lodCompareGroup);
+        applyWireframe();
+        if (reframe) {
+          view('front');
+          return;
+        }
+      } else if (reframe && asset) {
+        view('quarter');
+        return;
+      }
+      requestRender();
+    },
     setStudioPreset: applyStudioPreset,
     getStudioPreset: () => studioPresetId,
     zoom,
@@ -679,6 +798,13 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
       pondInteraction.dispose();
       controls.dispose();
       composition.dispose();
+      clearColliderOverlay();
+      clearRigOverlay();
+      clearLodComparisonGroups();
+      if (gpuWind) {
+        gpuWind.dispose();
+        gpuWind = undefined;
+      }
       if (aquaticScene.size) aquaticScene.dispose();
       else {
         asset?.dispose();

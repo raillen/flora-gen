@@ -1,3 +1,7 @@
+import {
+  ENVIRONMENTAL_CONDITION_CATALOG,
+  simulateTreeGrowth,
+} from '../../core/botany/growth-simulation';
 import { downloadFile } from '../../export/download';
 import { buildAssetManifest } from '../../export/asset-manifest';
 import { buildObjMtlBundleZip } from '../../export/asset-obj';
@@ -28,6 +32,7 @@ import type {
 } from '../../model/assets/biome-composer';
 import { createRecipeHistory } from '../../model/assets/history';
 import { formatMigrationStatus, migrateAndParseMapCompositionRecipe } from '../../model/assets/recipe-schema';
+import type { EnvironmentalCondition } from '../../model/assets/tree';
 import { styleNames } from '../../model/assets/vegetation-style';
 import type { StudioBackdropId } from '../../rendering/studio-presets';
 import { createMapViewport } from '../../rendering/vegetation/map-viewport';
@@ -213,6 +218,7 @@ function createMapLabMarkup(initialRecipe: MapCompositionRecipe): string {
           <button id="nature-auto-rotate" type="button" class="viewport-tool" aria-pressed="false" title="Girar automaticamente" aria-label="Girar automaticamente"><i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i></button>
           <button id="nature-grid" type="button" class="viewport-tool" aria-pressed="true" title="Mostrar/ocultar grade" aria-label="Grade do estúdio"><i class="ph-bold ph-grid-four" aria-hidden="true"></i></button>
           <button id="nature-wireframe" type="button" class="viewport-tool" aria-pressed="false" title="Modo wireframe" aria-label="Wireframe"><i class="ph-bold ph-polygon" aria-hidden="true"></i></button>
+          <button id="map-debug-colliders" type="button" class="viewport-tool" aria-pressed="false" title="Cápsulas de colisão (Física)" aria-label="Cápsulas de colisão"><i class="ph-bold ph-shield-check" aria-hidden="true"></i></button>
         </div>
 
         <div class="viewport-actions">
@@ -407,6 +413,28 @@ function createMapLabMarkup(initialRecipe: MapCompositionRecipe): string {
 
           <details class="nature-card" open>
             <summary class="nature-card-head">
+              <span>Clima e Crescimento</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <label class="param-compact">
+                <span>Condição ambiental</span>
+                <select id="map-condition">
+                  ${ENVIRONMENTAL_CONDITION_CATALOG.map(
+                    entry =>
+                      `<option value="${entry.id}"${(initialRecipe.environmentCondition ?? 'none') === entry.id ? ' selected' : ''}>${entry.label}</option>`,
+                  ).join('')}
+                </select>
+              </label>
+              <label class="param-compact">
+                <span>Crescimento das árvores <strong id="map-forest-age-stage" class="growth-stage-badge">${initialRecipe.forestAgeYears ? `${initialRecipe.forestAgeYears} anos · ${simulateTreeGrowth({ ageYears: initialRecipe.forestAgeYears }).stage}` : 'Preset'}</strong></span>
+                <input id="map-forest-age" type="range" min="0" max="120" step="1" value="${initialRecipe.forestAgeYears ?? 0}" aria-label="Idade simulada das árvores em anos">
+              </label>
+            </div>
+          </details>
+
+          <details class="nature-card" open>
+            <summary class="nature-card-head">
               <span>Vento ao vivo</span>
               <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
             </summary>
@@ -449,6 +477,9 @@ export function startMapLab(): void {
   const lodSelect = requireControl<HTMLSelectElement>('map-lod');
   const includeGroundInput = requireControl<HTMLInputElement>('map-include-ground');
   const groundThemeSelect = requireControl<HTMLSelectElement>('map-ground-theme');
+  const conditionSelect = requireControl<HTMLSelectElement>('map-condition');
+  const forestAgeInput = requireControl<HTMLInputElement>('map-forest-age');
+  const forestAgeStageEl = requireControl<HTMLElement>('map-forest-age-stage');
   const windStrengthInput = requireControl<HTMLInputElement>('map-wind-strength');
   const windSpeedInput = requireControl<HTMLInputElement>('map-wind-speed');
   const windDirectionInput = requireControl<HTMLInputElement>('map-wind-direction');
@@ -596,6 +627,13 @@ export function startMapLab(): void {
     lodSelect.value = String(recipe.lod);
     includeGroundInput.checked = recipe.showGround;
     groundThemeSelect.value = recipe.groundTheme;
+    conditionSelect.value = recipe.environmentCondition ?? 'none';
+    const ageYears = recipe.forestAgeYears ?? 0;
+    forestAgeInput.value = String(ageYears);
+    forestAgeStageEl.textContent =
+      ageYears > 0
+        ? `${ageYears} anos · ${simulateTreeGrowth({ ageYears }).stage}`
+        : 'Preset';
 
     const biomeName = BIOME_PRESET_META[recipe.preset].name;
     const styleLabel = getStyleDisplayLabel(recipe.style);
@@ -790,6 +828,15 @@ export function startMapLab(): void {
   bindToggle('nature-auto-rotate', enabled => viewport.setAutoRotate(enabled));
   bindToggle('nature-grid', enabled => viewport.setGrid(enabled));
   bindToggle('nature-wireframe', enabled => viewport.setWireframe(enabled));
+  bindToggle('map-debug-colliders', enabled => {
+    viewport.setCollidersVisible(enabled);
+    if (enabled) {
+      const count = viewport.getSceneColliders().length;
+      showStatus(`Overlay de física ativo (${count} cápsulas de colisão no mapa).`);
+    } else {
+      showStatus('Overlay de cápsulas de colisão ocultado.');
+    }
+  });
 
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-map-tool]')) {
     btn.addEventListener('click', () => {
@@ -972,12 +1019,40 @@ export function startMapLab(): void {
     showStatus('Mapa limpo. Use a aba Plantar ou Biomas para repovoar.');
   });
 
-  // Tab 4: Environment (ground & wind)
+  // Tab 4: Environment (ground, climate, growth & wind)
   includeGroundInput.addEventListener('change', () => {
     applyRecipe({ ...currentRecipe, showGround: includeGroundInput.checked });
   });
   groundThemeSelect.addEventListener('change', () => {
     applyRecipe({ ...currentRecipe, groundTheme: groundThemeSelect.value as GroundTheme });
+  });
+  conditionSelect.addEventListener('change', () => {
+    const selected = conditionSelect.value as EnvironmentalCondition;
+    const nextRecipe: MapCompositionRecipe = {
+      ...currentRecipe,
+      ...(selected !== 'none' ? { environmentCondition: selected } : { environmentCondition: undefined }),
+    };
+    applyRecipe(nextRecipe);
+    const label = ENVIRONMENTAL_CONDITION_CATALOG.find(item => item.id === selected)?.label ?? selected;
+    showStatus(`Condição ambiental das árvores: ${label}.`);
+  });
+  forestAgeInput.addEventListener('input', () => {
+    const years = Math.round(Number(forestAgeInput.value) || 0);
+    forestAgeStageEl.textContent =
+      years > 0 ? `${years} anos · ${simulateTreeGrowth({ ageYears: years }).stage}` : 'Preset';
+  });
+  forestAgeInput.addEventListener('change', () => {
+    const years = Math.max(0, Math.min(120, Math.round(Number(forestAgeInput.value) || 0)));
+    const nextRecipe: MapCompositionRecipe = {
+      ...currentRecipe,
+      ...(years > 0 ? { forestAgeYears: years } : { forestAgeYears: undefined }),
+    };
+    applyRecipe(nextRecipe);
+    showStatus(
+      years > 0
+        ? `Crescimento das árvores simulado em ${years} anos (${simulateTreeGrowth({ ageYears: years }).stage}).`
+        : 'Idade das árvores restaurada para o preset original.',
+    );
   });
 
   function updateWind(): void {
@@ -1010,7 +1085,8 @@ export function startMapLab(): void {
   requireControl<HTMLButtonElement>('map-glb').addEventListener('click', () => {
     void runExport('map-glb', 'GLB', async () => {
       const { serializeGlb } = await import('../../export/asset-glb');
-      const data = await serializeGlb(viewport.getExportGroup());
+      const colliders = viewport.getSceneColliders();
+      const data = await serializeGlb(viewport.getExportGroup(), { colliders });
       downloadFile(data, 'model/gltf-binary', `flora-gen-mapa-${currentRecipe.preset}.glb`);
     });
   });
@@ -1028,6 +1104,7 @@ export function startMapLab(): void {
         lod: currentRecipe.lod,
         baseFilename: baseName,
         formatExtension: 'obj',
+        capsules: viewport.getSceneColliders(),
       });
       const zipBytes = buildObjMtlBundleZip(group, baseName, { manifest });
       downloadFile(zipBytes, 'application/zip', `${baseName}-obj-mtl.zip`);

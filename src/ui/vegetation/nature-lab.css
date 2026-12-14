@@ -2687,8 +2687,14 @@ body {
   cursor: pointer;
 }
 
-.imp-checkbox input {
+.imp-checkbox input,
+.param-compact input[type="range"] {
   accent-color: var(--fg-accent);
+}
+
+.param-compact input[type="range"] {
+  width: 100%;
+  cursor: pointer;
 }
 
 .imp-full-btn {
@@ -2821,12 +2827,21 @@ body {
 
 .tree-lab.vc-studio-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 388px;
+  grid-template-columns: minmax(0, 1fr) var(--vc-sidebar-width, 388px);
   grid-template-rows: 54px minmax(0, 1fr);
   height: 100dvh;
   width: 100%;
   overflow: hidden;
   background: var(--fg-canvas);
+}
+
+.tree-lab.vc-studio-shell.is-resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.tree-lab.vc-studio-shell.is-resizing * {
+  cursor: col-resize !important;
 }
 
 .tree-lab.vc-studio-shell.is-zen-mode {
@@ -2837,6 +2852,10 @@ body {
   opacity: 0;
   pointer-events: none;
   border-left-color: transparent;
+}
+
+.tree-lab.vc-studio-shell.is-zen-mode .vc-sidebar-resizer {
+  display: none;
 }
 
 /* Full-width Top Studio Header Bar (54px crisp white, hairline bottom border) */
@@ -3080,9 +3099,12 @@ body {
   grid-column: 1;
   grid-row: 2;
   min-height: 0;
+  container-type: inline-size;
+  container-name: stage-area;
 }
 
 .vc-studio-shell .tree-panel {
+  position: relative;
   grid-column: 2;
   grid-row: 2;
   min-height: 0;
@@ -3090,6 +3112,68 @@ body {
   border-left: 1px solid var(--fg-border);
   box-shadow: none;
   transition: opacity 0.16s ease;
+}
+
+.tree-lab.vc-studio-shell.is-resizing .tree-panel {
+  transition: none;
+}
+
+/* Right-edge drag handle on stage flush against the inspector sidebar border */
+.vc-sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 9px;
+  cursor: col-resize;
+  z-index: 40;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.vc-sidebar-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background 0.14s ease;
+}
+
+.vc-sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  width: 3px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--fg-border-strong);
+  opacity: 0.4;
+  transform: translateY(-50%);
+  transition: opacity 0.14s ease, background 0.14s ease, height 0.14s ease;
+}
+
+.vc-sidebar-resizer:hover::before,
+.vc-sidebar-resizer.is-dragging::before,
+.vc-sidebar-resizer:focus-visible::before {
+  background: var(--fg-accent);
+}
+
+.vc-sidebar-resizer:hover::after,
+.vc-sidebar-resizer.is-dragging::after,
+.vc-sidebar-resizer:focus-visible::after {
+  background: var(--fg-accent);
+  opacity: 1;
+  height: 52px;
+}
+
+.vc-sidebar-resizer:focus-visible {
+  outline: none;
 }
 
 /* Top-Center Floating Quick-Shortcuts Bar (VehicleCraft pattern) */
@@ -3233,101 +3317,333 @@ body {
   background: var(--fg-accent);
 }
 
-/* Visible Studio Quick Switchers in Bottom-Right Dock (Zero hidden menus) */
-.vc-studio-switchers {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* Coherent Bottom Floating Dock Drop-Up Menus */
+.vc-studio-shell .viewport-dock {
+  gap: 8px;
+}
+
+.vc-studio-shell .viewport-toolbar.vc-dock-toolbar {
   padding: 3px;
-  border-radius: 10px;
+  gap: 2px;
+  border-radius: 12px;
   background: var(--fg-surface);
   border: 1px solid var(--fg-border);
   box-shadow: var(--fg-shadow-sm);
 }
 
-.vc-quick-link {
+.vc-dropup {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 7px;
+}
+
+.vc-dropup-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
   border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
-  color: var(--fg-text-muted);
+  color: var(--fg-text);
   font: inherit;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.vc-quick-link:hover {
+.vc-dropup-trigger:hover {
   background: var(--fg-surface-muted);
   color: var(--fg-text);
 }
 
-.vc-quick-link.is-active {
+.vc-dropup-trigger:focus:not(:focus-visible),
+.vc-dropup-item:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.vc-dropup-trigger:focus-visible,
+.vc-dropup-item:focus-visible {
+  outline: 2px solid var(--fg-accent);
+  outline-offset: 2px;
+}
+
+.vc-dropup.is-open > .vc-dropup-trigger,
+.vc-dropup-trigger.has-active {
+  background: var(--fg-accent-soft);
+  color: var(--fg-accent);
+  border-color: rgba(20, 107, 78, 0.24);
+}
+
+.vc-studios-dropup > .vc-dropup-trigger {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  box-shadow: var(--fg-shadow-sm);
+  color: var(--fg-text);
+  font-size: 0.81rem;
+}
+
+.vc-studios-dropup > .vc-dropup-trigger:hover {
+  border-color: var(--fg-border-strong);
+  background: var(--fg-surface-muted);
+}
+
+.vc-studios-dropup.is-open > .vc-dropup-trigger,
+.vc-studios-dropup > .vc-dropup-trigger.has-active {
   background: var(--fg-accent-soft);
   border-color: rgba(20, 107, 78, 0.3);
   color: var(--fg-accent);
 }
 
-/* Right Inspector: Clean Header + Category Bar + Flat Underlined Tabs + Hairline Sections */
-.vc-studio-shell .nature-inspector-head {
-  padding: 14px 16px 10px;
-  border-bottom: none;
-  background: var(--fg-surface);
+.vc-dropup-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--fg-accent);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-.vc-studio-shell .nature-eyebrow {
-  font-size: 0.64rem;
-  letter-spacing: 0.08em;
+.vc-dropup-badge[hidden] {
+  display: none;
+}
+
+.vc-dropup-caret {
+  font-size: 0.72rem;
+  color: var(--fg-text-muted);
+  transition: transform 0.16s ease, color 0.14s ease;
+}
+
+.vc-dropup.is-open > .vc-dropup-trigger .vc-dropup-caret {
+  transform: rotate(180deg);
   color: var(--fg-accent);
 }
 
-.vc-studio-shell .nature-inspector-head h1 {
-  font-size: 1.04rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.vc-dropup-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  min-width: 220px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border-radius: 13px;
+  background: var(--fg-surface-elevated);
+  border: 1px solid var(--fg-border);
+  box-shadow: var(--fg-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
 }
 
-.vc-studio-shell .nature-subtitle {
-  font-size: 0.74rem;
-  color: var(--fg-text-muted);
+.vc-dropup-menu[hidden] {
+  display: none;
 }
 
-.vc-inspector-category {
+.vc-dropup-align-left > .vc-dropup-menu {
+  left: 0;
+}
+
+.vc-dropup-align-right > .vc-dropup-menu {
+  right: 0;
+}
+
+.vc-dropup-menu .vc-dropup-item,
+.vc-dropup-menu .viewport-tool.vc-dropup-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-text);
+  font: inherit;
+  font-size: 0.81rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.vc-dropup-menu .vc-dropup-item:hover,
+.vc-dropup-menu .viewport-tool.vc-dropup-item:hover {
+  background: var(--fg-surface-muted);
+  color: var(--fg-text);
+}
+
+.vc-dropup-menu .vc-dropup-item > i {
+  font-size: 1rem;
+  color: var(--fg-text-muted);
+  flex-shrink: 0;
+}
+
+.vc-dropup-menu .vc-dropup-item:hover > i {
+  color: var(--fg-accent);
+}
+
+.vc-dropup-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vc-dropup-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1px solid var(--fg-border-strong);
+  background: transparent;
+  color: transparent;
+  font-size: 0.68rem;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.vc-dropup-menu .vc-dropup-item[aria-pressed="true"],
+.vc-dropup-menu .vc-dropup-item.is-active {
+  background: var(--fg-accent-soft);
+  color: var(--fg-accent);
+  font-weight: 600;
+}
+
+.vc-dropup-menu .vc-dropup-item[aria-pressed="true"] > i,
+.vc-dropup-menu .vc-dropup-item.is-active > i {
+  color: var(--fg-accent);
+}
+
+.vc-dropup-menu .vc-dropup-item[aria-pressed="true"] .vc-dropup-check,
+.vc-dropup-menu .vc-dropup-item.is-active .vc-dropup-check {
+  background: var(--fg-accent);
+  border-color: var(--fg-accent);
+  color: #ffffff;
+}
+
+.vc-dropup-nav-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  color: var(--fg-text-soft);
+  opacity: 0.65;
+  flex-shrink: 0;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.vc-dropup-menu .vc-dropup-item:hover .vc-dropup-nav-indicator,
+.vc-dropup-menu .vc-dropup-item.is-active .vc-dropup-nav-indicator {
+  opacity: 1;
+  color: var(--fg-accent);
+}
+
+/* Compact dock spacing when the stage narrows (e.g. wide resized sidebar) */
+@container stage-area (max-width: 740px) {
+  .vc-studio-shell .viewport-actions {
+    gap: 5px;
+  }
+  .vc-dropup-trigger {
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 0.75rem;
+  }
+  .vc-studios-dropup > .vc-dropup-trigger,
+  .vc-studio-shell .viewport-actions .studio-button {
+    height: 35px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+}
+
+@container stage-area (max-width: 820px) {
+  .vc-studio-shell .viewport-dock {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .vc-studio-shell .viewport-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .vc-studio-shell .viewport-actions .studio-button {
+    white-space: nowrap;
+  }
+}
+
+/* Right Inspector: Clean Compact Header with Category Dropdown Directly in Place */
+.vc-studio-shell .nature-inspector-head.vc-inspector-head-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 0 16px 12px;
+  padding: 11px 14px;
   border-bottom: 1px solid var(--fg-border);
   background: var(--fg-surface);
 }
 
-.vc-inspector-category-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--fg-text-muted);
-  white-space: nowrap;
-}
-
-.vc-inspector-category .nature-category-control {
-  flex: 1;
+.vc-studio-shell .nature-inspector-head.vc-inspector-head-compact .nature-category-control {
+  flex: 1 1 auto;
   min-width: 0;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--fg-surface-muted);
   border: 1px solid var(--fg-border);
   box-shadow: none;
 }
 
-.vc-inspector-category .nature-category-control select {
+.vc-studio-shell .nature-inspector-head.vc-inspector-head-compact .nature-category-control:hover {
+  border-color: var(--fg-border-strong);
+}
+
+.vc-studio-shell .nature-inspector-head.vc-inspector-head-compact .nature-category-control select {
   width: 100%;
-  font-size: 0.79rem;
+  max-width: none;
+  height: 32px;
+  padding: 0 30px 0 11px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.81rem;
   font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.vc-studio-shell .nature-inspector-head.vc-inspector-head-compact .nature-category-control i {
+  right: 10px;
+}
+
+.vc-studio-shell .nature-inspector-head.vc-inspector-head-compact .nature-head-actions {
+  flex-shrink: 0;
+}
+
+@media (min-width: 901px) {
+  .vc-studio-shell .nature-inspector-head.vc-inspector-head-compact .nature-head-actions:not(:has(> :not(.nature-inspector-close))) {
+    display: none;
+  }
 }
 
 /* Flat Underlined Horizontal Tabs (VehicleCraft signature — zero pill bars!) */
@@ -3552,9 +3868,6 @@ body {
   .vc-search-kbd {
     display: none;
   }
-  .vc-studio-switchers .vc-quick-link span {
-    display: none;
-  }
 }
 
 @media (max-width: 900px) {
@@ -3579,6 +3892,14 @@ body {
     padding: 0 10px !important;
     font-size: 0.76rem !important;
   }
+  .vc-studio-shell .nature-inspector-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .vc-sidebar-resizer {
+    display: none;
+  }
   .vc-studio-shell .viewport-hud.vc-stage-hud {
     max-width: calc(100% - 20px);
     left: 10px;
@@ -3589,9 +3910,6 @@ body {
     right: 10px;
     width: 52px;
     height: 52px;
-  }
-  .vc-studio-switchers {
-    display: none;
   }
   .vc-studio-shell .tree-panel {
     position: fixed;
@@ -3605,6 +3923,45 @@ body {
   }
   .vc-studio-shell .tree-panel[data-drawer-open] {
     transform: translateX(0);
+  }
+  .vc-studio-shell .viewport-dock {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 820px) {
+  .vc-studio-shell .viewport-dock {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .vc-studio-shell .viewport-toolbar.vc-dock-toolbar {
+    justify-content: center;
+  }
+  .vc-studio-shell .viewport-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .vc-studios-dropup > .vc-dropup-trigger,
+  .vc-studio-shell .viewport-actions .studio-button {
+    height: 34px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 0.73rem;
+    white-space: nowrap;
+  }
+  .vc-dropup-trigger {
+    height: 30px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 0.74rem;
   }
 }
 

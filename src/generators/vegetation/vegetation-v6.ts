@@ -12,6 +12,7 @@ import { flowerDefaultsV5, isConiferSpecies, isOrchardSpecies, isPalmSpecies } f
 import type { TreeRecipe } from '../../model/assets/tree';
 import { generateBonsaiTree } from './bonsai-tree';
 import { generateConiferTree } from './conifer-tree';
+import { generateDragonTree } from './dragon-tree';
 import { appendOrchardFruits } from './orchard-fruits';
 import type { OrchardFruitAnchor } from './orchard-fruits';
 import { generatePalmTree } from './palm-tree';
@@ -270,6 +271,9 @@ export function generateVegetationV6(recipe: TreeRecipe) {
     }
     if (recipe.parameters.species === 'bonsai') {
       return generateBonsaiTree(recipe);
+    }
+    if (recipe.parameters.species === 'dragon-tree') {
+      return generateDragonTree(recipe);
     }
   }
   const anchors: SprayAnchor[] = [];

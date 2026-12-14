@@ -685,3 +685,98 @@ export function appendBanyanAerialRoots(
     }
   }
 }
+
+/** Appends iconic arched coastal aerial stilt/prop roots radiating from the lower Red Mangrove trunk cleanly to y = 0. */
+export function appendMangroveStiltRoots(
+  barkMesh: PlantMeshBuffers<string>,
+  trunk: CubicBezierCurve,
+  height: number,
+  trunkRadius: number,
+  lod: 0 | 1 | 2,
+  random: (id: string) => () => number,
+): void {
+  const primaryCount = lod === 0 ? 14 : lod === 1 ? 9 : 6;
+  const phase = random('mangrove-stilt-phase')() * TAU;
+
+  for (let i = 0; i < primaryCount; i++) {
+    const rng = random(`mangrove-stilt-${i}`);
+    const tierFrac = i / Math.max(1, primaryCount - 1);
+    const trunkT = 0.12 + tierFrac * 0.26 + (rng() - 0.5) * 0.03;
+    const origin = sampleCubicBezier(trunk, clamp(trunkT, 0.10, 0.42));
+    const angle = phase + (i * TAU) / primaryCount + (rng() - 0.5) * 0.32;
+    // Higher stilts reach farther outward, forming the unmistakable interlocking coastal cage
+    const reach =
+      Math.max(trunkRadius * 2.4, height * (0.16 + tierFrac * 0.18)) * (0.86 + rng() * 0.30);
+    const archPeakY = origin[1] * (0.82 + rng() * 0.18);
+    const rootRadius = Math.max(0.018, trunkRadius * (0.28 - 0.08 * tierFrac) * (0.86 + rng() * 0.26));
+
+    const mid1: Vector3Tuple = [
+      origin[0] + Math.cos(angle) * reach * 0.42,
+      archPeakY,
+      origin[2] + Math.sin(angle) * reach * 0.42,
+    ];
+    const mid2: Vector3Tuple = [
+      origin[0] + Math.cos(angle + (rng() - 0.5) * 0.14) * reach * 0.84,
+      origin[1] * 0.44,
+      origin[2] + Math.sin(angle + (rng() - 0.5) * 0.14) * reach * 0.84,
+    ];
+    const foot: Vector3Tuple = [
+      origin[0] + Math.cos(angle) * reach,
+      0,
+      origin[2] + Math.sin(angle) * reach,
+    ];
+    const stiltCurve: CubicBezierCurve = [foot, mid2, mid1, origin];
+
+    appendOrganicWood(
+      barkMesh,
+      stiltCurve,
+      rootRadius * 0.84,
+      rootRadius * 1.12,
+      lod === 0 ? 12 : lod === 1 ? 8 : 5,
+      lod === 0 ? 8 : 6,
+      {
+        phase: angle,
+        twist: 0.28,
+        barkScale: 1.0,
+        flare: 0.22,
+        rootExposure: 0.15,
+        rootCount: 2,
+      },
+    );
+
+    // Secondary forked prop root springing off the arch knee for authentic tangled coastal mangrove depth
+    if (lod < 2 && i % 2 === 0) {
+      const knee = sampleCubicBezier(stiltCurve, 0.56);
+      const forkAngle = angle + (i % 4 === 0 ? 0.44 : -0.44) + (rng() - 0.5) * 0.18;
+      const forkReach = reach * (0.48 + rng() * 0.22);
+      const forkFoot: Vector3Tuple = [
+        knee[0] + Math.cos(forkAngle) * forkReach,
+        0,
+        knee[2] + Math.sin(forkAngle) * forkReach,
+      ];
+      const forkCurve: CubicBezierCurve = [
+        forkFoot,
+        [knee[0] + Math.cos(forkAngle) * forkReach * 0.72, knee[1] * 0.46, knee[2] + Math.sin(forkAngle) * forkReach * 0.72],
+        [knee[0] + Math.cos(forkAngle) * forkReach * 0.30, knee[1] * 0.90, knee[2] + Math.sin(forkAngle) * forkReach * 0.30],
+        knee,
+      ];
+      appendOrganicWood(
+        barkMesh,
+        forkCurve,
+        rootRadius * 0.56,
+        rootRadius * 0.74,
+        lod === 0 ? 8 : 5,
+        6,
+        {
+          phase: forkAngle,
+          twist: 0.22,
+          barkScale: 1.0,
+          flare: 0.14,
+          rootExposure: 0,
+          rootCount: 0,
+        },
+      );
+    }
+  }
+}
+

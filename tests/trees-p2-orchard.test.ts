@@ -48,7 +48,7 @@ function measureMeshBounds(group: Three.Group, name?: string): Three.Box3 {
 
 test('Sequoia, 5 special/monumental trees, and 6 orchard species classify cleanly and build deterministically across LODs', () => {
   assert.equal(isConiferSpecies('sequoia'), true);
-  assert.equal(specialTreeSpecies.length, 5);
+  assert.equal(specialTreeSpecies.length, 8);
   assert.equal(orchardSpecies.length, 6);
 
   for (const species of P2_AND_ORCHARD_SPECIES) {

@@ -1,4 +1,5 @@
 import * as Three from 'three';
+import { buildCoveragePreservingMipmaps } from '../../core/textures/foliage-mips';
 import { createZipArchive } from '../../export/zip';
 import type { ZipEntry } from '../../export/zip';
 import type { PbrChannelKey, PbrPixelSet } from './pbr-engine';
@@ -175,7 +176,8 @@ export function createPbrTexturePack(
   tileable: boolean,
 ): ProceduralSlotPack {
   const wrap = tileable ? Three.RepeatWrapping : Three.ClampToEdgeWrapping;
-  const makeTex = (data: Uint8ClampedArray, isColor: boolean): Three.DataTexture => {
+  const isCutoutSlot = slotId === 'foliage' || slotId === 'flowers';
+  const makeTex = (data: Uint8ClampedArray, isColor: boolean, useCoverageMips = false): Three.DataTexture => {
     const view = new Uint8Array(data.buffer as ArrayBuffer, data.byteOffset, data.byteLength);
     const tex = new Three.DataTexture(view, pixels.size, pixels.size, Three.RGBAFormat);
     tex.encoding = isColor ? Three.sRGBEncoding : Three.LinearEncoding;
@@ -183,7 +185,21 @@ export function createPbrTexturePack(
     tex.wrapT = wrap;
     tex.flipY = !tileable;
     tex.anisotropy = 4;
-    tex.generateMipmaps = true;
+    if (useCoverageMips && (pixels.size & (pixels.size - 1)) === 0 && pixels.size >= 32) {
+      const mips = buildCoveragePreservingMipmaps(view, pixels.size, pixels.size, {
+        alphaCutoff: slotId === 'flowers' ? 0.45 : 0.43,
+        tileGrid: slotId === 'flowers' ? 4 : 2,
+        isSrgb: isColor,
+      });
+      tex.mipmaps = mips.map(level => ({
+        data: level.data,
+        width: level.width,
+        height: level.height,
+      })) as unknown as ImageData[];
+      tex.generateMipmaps = false;
+    } else {
+      tex.generateMipmaps = true;
+    }
     tex.minFilter = Three.LinearMipmapLinearFilter;
     tex.magFilter = Three.LinearFilter;
     tex.needsUpdate = true;
@@ -191,7 +207,7 @@ export function createPbrTexturePack(
   };
 
   const textures: Record<PbrChannelKey, Three.DataTexture> = {
-    albedo: makeTex(pixels.albedo, true),
+    albedo: makeTex(pixels.albedo, true, isCutoutSlot),
     normal: makeTex(pixels.normal, false),
     roughness: makeTex(pixels.roughness, false),
     ao: makeTex(pixels.ao, false),

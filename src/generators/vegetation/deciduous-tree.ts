@@ -1,8 +1,10 @@
 import * as Three from 'three';
+import { resolveEffectiveTreeRecipe } from '../../core/botany/growth-simulation';
 import { createAssetRandom } from '../../model/assets/seed';
 import { parseTreeRecipe } from '../../model/assets/tree';
 import type { AssetMetadata, TreeRecipe, VectorTuple } from '../../model/assets/tree';
 import { generateCartoonTree } from './cartoon-tree';
+import { applySurfaceConditionToTreeGroup } from './surface-deposition';
 import { createTaperedSweep } from './sweep';
 import { generateTreeMeshV2 } from './tree-mesh-v2';
 import { buildTreeShape } from './tree-shape';
@@ -137,7 +139,18 @@ function populateLegacyTree(group: Three.Group, recipe: TreeRecipe): void {
     }
   }
 
-  const barkColor = parameters.species === 'birch' ? '#d6c9ae' : parameters.species === 'willow' ? '#786046' : '#73513c';
+  const barkColor =
+    parameters.species === 'birch'
+      ? '#d6c9ae'
+      : parameters.species === 'aspen'
+        ? '#e2dfd5'
+        : parameters.species === 'dragon-tree'
+          ? '#b8b5ab'
+          : parameters.species === 'olive'
+            ? '#8a867c'
+            : parameters.species === 'willow'
+              ? '#786046'
+              : '#73513c';
   appendBatch(group, bark, 'bark', barkColor, false);
   const palette = parameters.health === 'dry' ? legacyDryPalette : legacySeasonalPalettes[parameters.season];
   leaves.forEach((batch, index) => appendBatch(group, batch, `foliage-${index}`, palette[index]!, true));
@@ -350,22 +363,24 @@ export function populateTreeV3(
 
 export function generateDeciduousTree(input: TreeRecipe, createTexture?: VegetationTextureFactory) {
   const recipe = parseTreeRecipe(input);
-  const parameters = recipe.parameters;
+  const { effectiveRecipe, surfaceProfile } = resolveEffectiveTreeRecipe(recipe);
+  const parameters = effectiveRecipe.parameters;
   const group = new Three.Group();
   group.name = `Deciduous_${parameters.species}`;
 
-  if (recipe.generatorVersion === 1) populateLegacyTree(group, recipe);
-  else if (recipe.generatorVersion === 2) populateTreeV2(group, recipe);
+  if (effectiveRecipe.generatorVersion === 1) populateLegacyTree(group, effectiveRecipe);
+  else if (effectiveRecipe.generatorVersion === 2) populateTreeV2(group, effectiveRecipe);
 
   const payload =
-    recipe.style !== 'faceted'
-      ? generateCartoonTree(recipe)
-      : recipe.generatorVersion >= 6
-        ? generateVegetationV6(recipe)
-        : recipe.generatorVersion === 5
-          ? generateVegetationV5(recipe)
+    effectiveRecipe.style !== 'faceted'
+      ? generateCartoonTree(effectiveRecipe)
+      : effectiveRecipe.generatorVersion >= 6
+        ? generateVegetationV6(effectiveRecipe)
+        : effectiveRecipe.generatorVersion === 5
+          ? generateVegetationV5(effectiveRecipe)
           : undefined;
-  const windMeshes = recipe.generatorVersion >= 3 ? populateTreeV3(group, recipe, createTexture, payload) : [];
+  const windMeshes =
+    effectiveRecipe.generatorVersion >= 3 ? populateTreeV3(group, effectiveRecipe, createTexture, payload) : [];
 
   // Position the lowest point of the root/trunk at the asset ground plane.
   const originalBounds = new Three.Box3().setFromObject(group);
@@ -373,8 +388,27 @@ export function generateDeciduousTree(input: TreeRecipe, createTexture?: Vegetat
     child.position.y -= originalBounds.min.y;
   }
 
+  if (surfaceProfile.condition !== 'none') {
+    applySurfaceConditionToTreeGroup(group, surfaceProfile);
+    // Re-sync CPU wind rest positions after geometric snow/moss vertex displacement.
+    for (const windMesh of windMeshes) {
+      const posAttr = windMesh.geometry.getAttribute('position');
+      if (posAttr && posAttr.array instanceof Float32Array && posAttr.array.length === windMesh.rest.length) {
+        windMesh.rest.set(posAttr.array);
+        windMesh.live.set(posAttr.array);
+      }
+    }
+  }
+
   const bounds = new Three.Box3().setFromObject(group);
   const dimensions = bounds.getSize(new Three.Vector3());
+  const styleTags = [
+    'nature',
+    'deciduous',
+    parameters.species,
+    recipe.style,
+    ...(surfaceProfile.condition !== 'none' ? [`condition:${surfaceProfile.condition}`] : []),
+  ];
   const metadata: AssetMetadata = {
     dimensions: toVectorTuple(dimensions),
     pivot: [0, 0, 0],
@@ -389,7 +423,7 @@ export function generateDeciduousTree(input: TreeRecipe, createTexture?: Vegetat
     ],
     materialSlots: group.children.map(child => child.name),
     lodLevels: [0, 1, 2],
-    styleTags: ['nature', 'deciduous', parameters.species, recipe.style],
+    styleTags,
     exportSettings: { unitScale: 1 },
   };
 

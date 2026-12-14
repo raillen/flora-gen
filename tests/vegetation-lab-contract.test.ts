@@ -62,7 +62,7 @@ test('árvores organizadas por famílias sem frutíferas, frutíferas integradas
   );
   const propLabSource = readFileSync(new URL('../src/ui/props/prop-lab.ts', import.meta.url), 'utf8');
 
-  assert.ok(labSharedSource.includes("['trees', 'Árvores (25)']"));
+  assert.ok(labSharedSource.includes("['trees', 'Árvores (31)']"));
   assert.ok(labSharedSource.includes("['fruits', 'Frutas e Frutíferas (26)']"));
   assert.ok(!labSharedSource.includes("'crops'"));
   assert.ok(!labSharedSource.includes('Lavoura e Colheita'));

@@ -1,4 +1,6 @@
 import type { Group } from 'three';
+import { generateCapsuleCollidersFromGraph, type CapsuleCollider } from '../../core/botany/colliders';
+import { resolveEffectiveTreeRecipe } from '../../core/botany/growth-simulation';
 import { summarizePlantGraph, type PlantGraphSummary } from '../../core/botany/plant-graph';
 import { buildAssetManifest } from '../../export/asset-manifest';
 import { buildObjMtlBundleZip } from '../../export/asset-obj';
@@ -33,17 +35,23 @@ interface NatureExportOptions {
   onStatus: (message: string, isError?: boolean) => void;
 }
 
-function summarizeRecipePlantGraph(recipe: ExportableNatureRecipe): PlantGraphSummary | undefined {
-  if (recipe.generatorId === 'deciduous-tree') {
-    return summarizePlantGraph(adaptTreeRecipeToPlantGraph(recipe));
-  }
-  if (recipe.generatorId === 'shrub') {
-    return summarizePlantGraph(adaptShrubRecipeToPlantGraph(recipe));
-  }
-  if (recipe.generatorId === 'nature-prop') {
-    return summarizePlantGraph(adaptNaturePropToPlantGraph(recipe));
-  }
-  return undefined;
+function buildRecipePlantGraphMetadata(recipe: ExportableNatureRecipe): {
+  summary?: PlantGraphSummary;
+  capsules?: readonly CapsuleCollider[];
+} {
+  const graph =
+    recipe.generatorId === 'deciduous-tree'
+      ? adaptTreeRecipeToPlantGraph(resolveEffectiveTreeRecipe(recipe).effectiveRecipe)
+      : recipe.generatorId === 'shrub'
+        ? adaptShrubRecipeToPlantGraph(recipe)
+        : recipe.generatorId === 'nature-prop'
+          ? adaptNaturePropToPlantGraph(recipe)
+          : undefined;
+  if (!graph) return {};
+  return {
+    summary: summarizePlantGraph(graph),
+    capsules: generateCapsuleCollidersFromGraph(graph),
+  };
 }
 
 function resolveRecipeIdentity(recipe: ExportableNatureRecipe): {
@@ -88,6 +96,7 @@ export function bindNatureExports(options: NatureExportOptions): void {
     asset.setWind(0, 0, 0);
     const recipe = options.getRecipe();
     const identity = resolveRecipeIdentity(recipe);
+    const graphMeta = buildRecipePlantGraphMetadata(recipe);
     const manifest = buildAssetManifest(asset.group, {
       assetId: `${identity.category}-${identity.speciesId}`,
       category: identity.category,
@@ -97,7 +106,8 @@ export function bindNatureExports(options: NatureExportOptions): void {
       lod: recipe.lod,
       baseFilename: filename,
       formatExtension: 'obj',
-      plantGraph: summarizeRecipePlantGraph(recipe),
+      plantGraph: graphMeta.summary,
+      capsules: graphMeta.capsules,
     });
     const zipBytes = buildObjMtlBundleZip(asset.group, filename, { manifest });
     downloadFile(zipBytes, 'application/zip', `${filename}-obj-mtl.zip`);
@@ -111,8 +121,13 @@ export function bindNatureExports(options: NatureExportOptions): void {
     const asset = options.getAsset();
     if (!asset) throw new Error('Gere um modelo antes de exportar.');
     asset.setWind(0, 0, 0);
+    const graphMeta = buildRecipePlantGraphMetadata(options.getRecipe());
     const { serializeGlb } = await import('../../export/asset-glb');
-    downloadFile(await serializeGlb(asset.group), 'model/gltf-binary', `${filename}.glb`);
+    downloadFile(
+      await serializeGlb(asset.group, { colliders: graphMeta.capsules }),
+      'model/gltf-binary',
+      `${filename}.glb`,
+    );
   }, 'GLB');
 
   bindExport(`${options.prefix}-html`, async () => {
