@@ -12,6 +12,7 @@ import {
   type DockGroupDefinition,
 } from './studio-layout';
 import { CURATED_TREE_RECIPES } from '../../model/assets/tree-showcase';
+import { openAgentConnectModal } from './agent-connect-modal';
 
 export interface StudioSearchEntry {
   readonly title: string;
@@ -57,6 +58,13 @@ const STUDIO_SEARCH_CATALOG: readonly StudioSearchEntry[] = [
     keywords: 'mapa bioma compor cena jardim horta pomar floresta terreno',
     href: '?props=composer',
     icon: 'ph-map-trifold',
+  },
+  {
+    title: 'API 3D & Servidor MCP (Conectar Code Agents, cURL & CLI)',
+    group: 'Automação & Agentes',
+    keywords: 'api rest mcp model context protocol code agent claude cursor cli openapi glb obj batch automatizar',
+    href: '#api-mcp',
+    icon: 'ph-plugs-connected',
   },
   // Curated Ready-to-Use Tree Recipes
   ...CURATED_TREE_RECIPES.map(entry => ({
@@ -799,10 +807,25 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
       renderSearchDropdown(searchInput.value);
     } else if (event.key === 'Enter' && currentMatches[activeSearchIndex]) {
       event.preventDefault();
-      window.location.assign(currentMatches[activeSearchIndex]!.href);
+      const targetHref = currentMatches[activeSearchIndex]!.href;
+      if (targetHref === '#api-mcp') {
+        searchDropdown.hidden = true;
+        openAgentConnectModal();
+      } else {
+        window.location.assign(targetHref);
+      }
     } else if (event.key === 'Escape') {
       searchDropdown.hidden = true;
       searchInput.blur();
+    }
+  });
+
+  searchDropdown.addEventListener('click', event => {
+    const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href="#api-mcp"]') : null;
+    if (anchor) {
+      event.preventDefault();
+      searchDropdown.hidden = true;
+      openAgentConnectModal();
     }
   });
 
@@ -821,6 +844,16 @@ export function enhanceFloraStudioChrome(options: StudioChromeOptions): {
   });
 
   // Promote existing Theme button & mobile Inspector Open button into Topbar Right
+  const apiConnectBtn = document.createElement('button');
+  apiConnectBtn.id = 'vc-agent-connect-open';
+  apiConnectBtn.type = 'button';
+  apiConnectBtn.className = 'vc-topbar-api-btn';
+  apiConnectBtn.title = 'Conectar via API 3D, MCP (Code Agents) ou CLI';
+  apiConnectBtn.setAttribute('aria-label', 'API 3D e MCP para agentes');
+  apiConnectBtn.innerHTML = '<i class="ph-bold ph-plugs-connected" aria-hidden="true"></i><span>API / MCP</span>';
+  apiConnectBtn.addEventListener('click', () => openAgentConnectModal());
+  topRight.append(apiConnectBtn);
+
   const nightButton = document.getElementById('nature-night');
   if (nightButton) {
     nightButton.classList.add('vc-topbar-icon-btn');

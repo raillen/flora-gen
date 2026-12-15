@@ -30,6 +30,11 @@ import type {
   MapPlacement,
   MapStyle,
 } from '../../model/assets/biome-composer';
+import {
+  buildBiomeShareUrl,
+  decodeBiomeShareToken,
+  extractBiomeShareTokenFromUrl,
+} from '../../model/assets/biome-share';
 import { createRecipeHistory } from '../../model/assets/history';
 import { formatMigrationStatus, migrateAndParseMapCompositionRecipe } from '../../model/assets/recipe-schema';
 import type { EnvironmentalCondition } from '../../model/assets/tree';
@@ -239,6 +244,7 @@ function createMapLabMarkup(initialRecipe: MapCompositionRecipe): string {
               <div class="dropdown-divider"></div>
               <button id="map-json" type="button"><i class="ph-bold ph-download-simple" aria-hidden="true"></i> Salvar mapa JSON</button>
               <button id="map-import-trigger" type="button"><i class="ph-bold ph-upload-simple" aria-hidden="true"></i> Importar mapa JSON…</button>
+              <button id="map-share-menu-btn" type="button"><i class="ph-bold ph-link-simple" aria-hidden="true"></i> Copiar link curto do bioma</button>
             </div>
           </div>
           <input id="map-import-file" type="file" accept="application/json,.json" hidden>
@@ -293,7 +299,7 @@ function createMapLabMarkup(initialRecipe: MapCompositionRecipe): string {
               <div class="seed-row">
                 <label class="param-compact">
                   <span>Semente (Seed)</span>
-                  <input id="map-seed" type="text" value="${initialRecipe.seed}">
+                  <input id="map-seed" type="text" value="">
                 </label>
                 <button id="map-seed-random" type="button" class="seed-dice-btn" title="Nova semente aleatória" aria-label="Nova semente">
                   <i class="ph-bold ph-dice-five" aria-hidden="true"></i>
@@ -315,9 +321,14 @@ function createMapLabMarkup(initialRecipe: MapCompositionRecipe): string {
                   <option value="2"${initialRecipe.lod === 2 ? ' selected' : ''}>Leve (LOD 2)</option>
                 </select>
               </label>
-              <button id="map-regenerate-biome" type="button" class="flora-btn-primary">
-                <i class="ph-bold ph-sparkle" aria-hidden="true"></i><span>Gerar bioma</span>
-              </button>
+              <div class="map-actions-row">
+                <button id="map-regenerate-biome" type="button" class="flora-btn-primary">
+                  <i class="ph-bold ph-sparkle" aria-hidden="true"></i><span>Gerar bioma</span>
+                </button>
+                <button id="map-share-link" type="button" class="flora-btn-secondary" title="Copiar link curto compartilhável desta cena">
+                  <i class="ph-bold ph-link-simple" aria-hidden="true"></i><span>Copiar link</span>
+                </button>
+              </div>
             </div>
           </details>
         </div>
@@ -460,7 +471,21 @@ function createMapLabMarkup(initialRecipe: MapCompositionRecipe): string {
 }
 
 export function startMapLab(): void {
-  const initialRecipe = createMapCompositionRecipe('flower-garden');
+  let initialRecipe = createMapCompositionRecipe('flower-garden');
+  let loadedFromSharedUrl = false;
+  let sharedUrlError: string | null = null;
+  const sharedToken = extractBiomeShareTokenFromUrl(`${window.location.search}${window.location.hash}`);
+  if (sharedToken) {
+    try {
+      initialRecipe = decodeBiomeShareToken(sharedToken);
+      loadedFromSharedUrl = true;
+    } catch (error) {
+      sharedUrlError =
+        error instanceof Error
+          ? `Link de bioma inválido: ${error.message}`
+          : 'Link de bioma inválido; carregado bioma padrão.';
+    }
+  }
   document.title = 'Flora Gen — Montar Mapa';
   document.body.innerHTML = createMapLabMarkup(initialRecipe);
 
@@ -563,34 +588,55 @@ export function startMapLab(): void {
 
   function renderSceneList(): void {
     sceneCountEl.textContent = String(currentRecipe.placements.length);
+    sceneListEl.replaceChildren();
     if (currentRecipe.placements.length === 0) {
-      sceneListEl.innerHTML =
-        '<p class="map-empty-state">Nenhuma planta no mapa. Escolha um bioma na aba <strong>Biomas</strong> ou adicione espécies na aba <strong>Plantar</strong>.</p>';
+      const emptyP = document.createElement('p');
+      emptyP.className = 'map-empty-state';
+      emptyP.textContent =
+        'Nenhuma planta no mapa. Escolha um bioma na aba Biomas ou adicione espécies na aba Plantar.';
+      sceneListEl.append(emptyP);
       renderSelectedControls();
       return;
     }
 
-    sceneListEl.innerHTML = currentRecipe.placements
-      .map(item => {
-        const isActive = item.id === currentRecipe.selectedId ? ' is-active' : '';
-        const dotColor =
-          item.asset.kind === 'tree'
-            ? '#3a7a42'
-            : item.asset.kind === 'shrub'
-              ? '#4c8e40'
-              : '#e55c82';
-        return `<button type="button" class="map-scene-item${isActive}" data-scene-select="${item.id}" role="listitem">
-          <span class="map-item-lead">
-            <span class="map-item-swatch" style="background:${dotColor};"></span>
-            <span class="map-item-copy">
-              <strong>#${item.id} · ${item.label}</strong>
-              <small>X ${item.x.toFixed(1)}m · Z ${item.z.toFixed(1)}m · ${item.scale.toFixed(2)}×</small>
-            </span>
-          </span>
-          <i class="ph-bold ph-crosshair-simple" aria-hidden="true"></i>
-        </button>`;
-      })
-      .join('');
+    const fragment = document.createDocumentFragment();
+    for (const item of currentRecipe.placements) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `map-scene-item${item.id === currentRecipe.selectedId ? ' is-active' : ''}`;
+      btn.dataset.sceneSelect = String(item.id);
+      btn.setAttribute('role', 'listitem');
+
+      const lead = document.createElement('span');
+      lead.className = 'map-item-lead';
+
+      const swatch = document.createElement('span');
+      swatch.className = 'map-item-swatch';
+      swatch.style.background =
+        item.asset.kind === 'tree'
+          ? '#3a7a42'
+          : item.asset.kind === 'shrub'
+            ? '#4c8e40'
+            : '#e55c82';
+
+      const copy = document.createElement('span');
+      copy.className = 'map-item-copy';
+      const title = document.createElement('strong');
+      title.textContent = `#${item.id} · ${item.label}`;
+      const meta = document.createElement('small');
+      meta.textContent = `X ${item.x.toFixed(1)}m · Z ${item.z.toFixed(1)}m · ${item.scale.toFixed(2)}×`;
+      copy.append(title, meta);
+
+      lead.append(swatch, copy);
+
+      const icon = document.createElement('i');
+      icon.className = 'ph-bold ph-crosshair-simple';
+      icon.setAttribute('aria-hidden', 'true');
+
+      btn.append(lead, icon);
+      fragment.append(btn);
+    }
+    sceneListEl.append(fragment);
     renderSelectedControls();
   }
 
@@ -1141,6 +1187,35 @@ export function startMapLab(): void {
     importFileInput.click();
   });
 
+  function copySharedBiomeLink(): void {
+    setExportOpen(false);
+    try {
+      const shared = buildBiomeShareUrl(currentRecipe, window.location.origin);
+      try {
+        window.history.replaceState(null, '', shared.relativeUrl);
+      } catch {
+        // Ignore history restriction in embedded frames
+      }
+      const modeLabel = shared.compactPresetMode ? 'compacto' : 'customizado';
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        void navigator.clipboard.writeText(shared.url).then(
+          () => showStatus(`Link do bioma copiado (${shared.token.length} chars · ${modeLabel}).`),
+          () => showStatus(`Link atualizado na URL (${shared.token.length} chars · ${modeLabel}).`),
+        );
+      } else {
+        showStatus(`Link atualizado na URL (${shared.token.length} chars · ${modeLabel}).`);
+      }
+    } catch (error) {
+      showStatus(
+        error instanceof Error ? error.message : 'Não foi possível gerar link compartilhável.',
+        true,
+      );
+    }
+  }
+
+  requireControl<HTMLButtonElement>('map-share-link').addEventListener('click', copySharedBiomeLink);
+  requireControl<HTMLButtonElement>('map-share-menu-btn').addEventListener('click', copySharedBiomeLink);
+
   bindRecipeImport(
     importFileInput,
     migrateAndParseMapCompositionRecipe,
@@ -1216,4 +1291,11 @@ export function startMapLab(): void {
   syncBackdropButtons('studio-light');
   renderPaletteList();
   applyRecipe(initialRecipe, { recordHistory: false, frameCamera: true });
+  if (loadedFromSharedUrl) {
+    showStatus(
+      `Bioma compartilhado carregado: ${BIOME_PRESET_META[initialRecipe.preset].name} (${initialRecipe.placements.length} plantas).`,
+    );
+  } else if (sharedUrlError) {
+    showStatus(sharedUrlError, true);
+  }
 }
