@@ -2,7 +2,7 @@
  * Pure Node.js headless 3D generation & export engine for Flora Gen.
  * Powers the REST API (/api/v1/*), MCP Server (/mcp & stdio), and CLI.
  *
- * Supports all 150+ botanical species across 9 categories in 5 engine-ready formats:
+ * Supports all 312 botanical species & detached produce across 11 categories in 5 engine-ready formats:
  * - glb (validated glTF 2.0 binary with embedded extras.floraGenColliders)
  * - obj (Wavefront OBJ)
  * - obj-mtl-zip (OBJ + MTL + FloraAssetManifest in deterministic PKZIP)
@@ -371,7 +371,23 @@ export function parseGenerate3dRequest(input: unknown): Generate3dRequest {
       ? 'azalea'
       : explicitCategory === 'aquatic'
         ? 'victoria'
-        : 'oak';
+        : explicitCategory === 'vines'
+          ? 'english-ivy'
+          : explicitCategory === 'flowers'
+            ? 'sunflower'
+            : explicitCategory === 'grasses'
+              ? 'pampas'
+              : explicitCategory === 'wild-flora'
+                ? 'fern'
+                : explicitCategory === 'vegetables'
+                  ? 'tomato-plant'
+                  : explicitCategory === 'fruits'
+                    ? 'pomegranate'
+                    : explicitCategory === 'herbs'
+                      ? 'basil'
+                      : explicitCategory === 'produce'
+                        ? 'produce-apple'
+                        : 'oak';
 
   const category = resolveCategoryForSpecies(speciesRaw, explicitCategory);
   const seed = typeof input.seed === 'string' && input.seed.trim().length > 0
@@ -426,6 +442,11 @@ export function parseGenerate3dRequest(input: unknown): Generate3dRequest {
   } else {
     const style: NaturePropStyle = normalizeShrubOrPropStyle(input.style);
     const base = createNaturePropRecipe(speciesRaw as NaturePropVariant, seed, style);
+    const topLevelPropOverrides: Record<string, unknown> = {};
+    if (input.presentation !== undefined) topLevelPropOverrides.presentation = input.presentation;
+    if (input.ripeness !== undefined) topLevelPropOverrides.ripeness = input.ripeness;
+    if (input.subType !== undefined) topLevelPropOverrides.subType = input.subType;
+    if (input.supportMode !== undefined) topLevelPropOverrides.supportMode = input.supportMode;
     recipe = parseNaturePropRecipe({
       ...base,
       style,
@@ -433,6 +454,7 @@ export function parseGenerate3dRequest(input: unknown): Generate3dRequest {
       parameters: {
         ...base.parameters,
         ...paramOverrides,
+        ...topLevelPropOverrides,
         variant: speciesRaw as NaturePropVariant,
       },
     });

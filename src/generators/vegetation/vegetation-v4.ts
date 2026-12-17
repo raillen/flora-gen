@@ -25,6 +25,7 @@ import {
   woodDefaultsV7,
 } from '../../model/assets/tree';
 import type { OrnamentalPreset, TreeRecipe, TreeSpecies } from '../../model/assets/tree';
+import { generateGiantBambooTree } from './bamboo-tree';
 import { generateBonsaiTree } from './bonsai-tree';
 import { appendBranchCollar } from './branch-collar';
 import { generateConiferTree } from './conifer-tree';
@@ -49,16 +50,39 @@ export interface BotanicalAnchorObserver {
 }
 
 const EVERGREEN_BROADLEAF_SPECIES = new Set<TreeSpecies>([
+  'tea-tree',
+  'date-palm',
+  'buriti',
+  'carnauba',
   'banyan',
   'eucalyptus',
   'jatoba',
   'olive',
   'mangrove',
   'dragon-tree',
+  'giant-bamboo',
+  'umbrella-acacia',
+  'joshua-tree',
+  'banksia',
+  'brazil-nut-tree',
+  'rubber-tree',
+  'cecropia',
+  'swamp-hollow',
   'orange',
   'lemon',
   'mango',
   'jabuticaba',
+  'durian-tree',
+  'lychee-tree',
+  'breadfruit-tree',
+  'cocoa-tree',
+  'cupuacu-tree',
+  'acai-tree',
+  'pequi-tree',
+  'jackfruit-tree',
+  'soursop-tree',
+  'starfruit-tree',
+  'coffee-tree',
 ]);
 
 interface OrnamentalProfile {
@@ -121,14 +145,17 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
     if (isConiferSpecies(parameters.species)) {
       return generateConiferTree(recipe).meshes as VegetationMeshV4[];
     }
-    if (isPalmSpecies(parameters.species)) {
+    if (isPalmSpecies(parameters.species) || parameters.species === 'acai-tree') {
       return generatePalmTree(recipe).meshes.filter(m => m.name !== 'pedicels') as VegetationMeshV4[];
     }
     if (parameters.species === 'bonsai') {
       return generateBonsaiTree(recipe).meshes.filter(m => m.name !== 'pedicels') as VegetationMeshV4[];
     }
-    if (parameters.species === 'dragon-tree') {
+    if (parameters.species === 'dragon-tree' || parameters.species === 'joshua-tree') {
       return generateDragonTree(recipe).meshes as VegetationMeshV4[];
+    }
+    if (parameters.species === 'giant-bamboo') {
+      return generateGiantBambooTree(recipe).meshes as VegetationMeshV4[];
     }
   }
   const options = { ...vegetationDefaults, ...parameters };
@@ -209,11 +236,13 @@ export function generateVegetationV4(recipe: TreeRecipe, observer?: BotanicalAnc
   const flowers = createPlantMeshBuffers<'bark' | 'foliage' | 'flowers'>('flowers');
 
   const isEvergreenBroadleaf = !isIpe && EVERGREEN_BROADLEAF_SPECIES.has(parameters.species);
+  const isSkeletalSpecies = parameters.species === 'dead-snag' || parameters.species === 'charred-ashwood';
   const hasLeaves =
-    (parameters.season !== 'winter' || isEvergreenBroadleaf || (isIpe && stage === 'foliage'))
+    !isSkeletalSpecies
+    && (parameters.season !== 'winter' || isEvergreenBroadleaf || (isIpe && stage === 'foliage'))
     && parameters.health !== 'dead'
     && leafFraction > 0;
-  const hasFlowers = parameters.health !== 'dead' && flowerFraction > 0;
+  const hasFlowers = !isSkeletalSpecies && parameters.health !== 'dead' && flowerFraction > 0;
   const branchCount = isShrub
     ? 8 + Math.round(parameters.density * 4)
     : parameters.species === 'baobab'

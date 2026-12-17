@@ -31,7 +31,9 @@ import {
 import type { Vector3Tuple } from '../../core/geometry/vector';
 import type { NaturePropRecipe, PropMeshSlot, VegetableVariant } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
+import { buildLegumeOrGrainProp } from './legume-grain-generator';
 import { buildComplementaryVegetable } from './vegetable-complement';
+import { buildWorldVegetableProp } from './world-vegetable-generator';
 
 export interface VegBuildContext {
   recipe: NaturePropRecipe;
@@ -2694,6 +2696,9 @@ export function generateVegetablePropBuffers(recipe: NaturePropRecipe): PlantMes
     case 'artichoke':
     case 'asparagus':
       buildComplementaryVegetable(variant, ctx);
+      break;
+    default:
+      buildLegumeOrGrainProp(variant, ctx) || buildWorldVegetableProp(variant, ctx);
       break;
   }
 

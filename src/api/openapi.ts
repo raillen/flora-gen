@@ -9,6 +9,7 @@ import { FLORA_BIOME_EXPORT_FORMATS, MAX_HEADLESS_BIOME_PLACEMENTS } from './flo
 import { biomePresets, groundThemes, mapStyles } from '../model/assets/biome-composer';
 import { gameSpriteStyleIds } from '../model/assets/game-sprites';
 import { environmentalConditions } from '../model/assets/tree';
+import { vineSupportModes } from '../model/assets/nature-prop-types';
 import { ENGINE_PRESET_IDS } from '../export/engine-presets';
 import { ASYNC_JOB_TYPES } from './job-queue';
 
@@ -17,9 +18,9 @@ export function buildFloraOpenApiSpec(serverOrigin = 'http://localhost:3000'): R
     openapi: '3.1.0',
     info: {
       title: 'Flora Gen 3D, 2.5D, Biomes & Engine Packs API & MCP',
-      version: '1.4.0',
+      version: '1.8.0',
       description:
-        'Headless procedural 3D, 2.5D, multi-species Biome, and Game Engine Package (Godot 4, Unity, Unreal Engine 5) botanical asset generator with async jobs & HMAC-signed webhooks, compact shareable biome links, and zero-dependency TypeScript/Python client SDKs.',
+        'Headless procedural 3D, 2.5D, Climbing Vines (wall/arch/hanging/ground), Survival Fungi & Berries, Legumes, Cereal/Fiber Crops, PANCs, Medicinal/Alchemical Herbs, Global Ornamentals, Detached Harvested Produce, Global & Survival Trees (67 species), multi-species Biomes, and Game Engine Packages (Godot 4, Unity, Unreal Engine 5) across 312 species & 11 categories.',
     },
     servers: [
       {
@@ -81,6 +82,26 @@ export function buildFloraOpenApiSpec(serverOrigin = 'http://localhost:3000'): R
               example: 'oak-hero',
               description: 'Optional sanitized filename stem (without extension).',
             },
+            subType: {
+              type: 'string',
+              example: 'hass',
+              description: 'Optional cultivar/variety ID for supported botanical species or detached produce.',
+            },
+            presentation: {
+              type: 'string',
+              enum: ['whole', 'halved', 'cluster'],
+              description: 'Detached produce presentation mode (category="produce"): whole, halved (3D cross-section), or cluster.',
+            },
+            ripeness: {
+              type: 'string',
+              enum: ['unripe', 'ripe', 'overripe', 'rotten'],
+              description: 'Detached produce ripeness / survival spoilage state (category="produce").',
+            },
+            supportMode: {
+              type: 'string',
+              enum: [...vineSupportModes],
+              description: 'Climbing vine support structure (category="vines"): wall, arch, hanging, or ground.',
+            },
             parameters: {
               type: 'object',
               additionalProperties: true,
@@ -141,6 +162,10 @@ export function buildFloraOpenApiSpec(serverOrigin = 'http://localhost:3000'): R
             seed: { type: 'string', example: 'AGENT-25D-001' },
             style: { type: 'string', enum: ['faceted', 'stylized', 'cartoon', 'realistic'] },
             lod: { type: 'integer', enum: [0, 1, 2], default: 1 },
+            subType: { type: 'string', description: 'Optional cultivar/variety ID.' },
+            presentation: { type: 'string', enum: ['whole', 'halved', 'cluster'], description: 'Detached produce presentation (produce category).' },
+            ripeness: { type: 'string', enum: ['unripe', 'ripe', 'overripe', 'rotten'], description: 'Detached produce ripeness/spoilage state (produce category).' },
+            supportMode: { type: 'string', enum: [...vineSupportModes], description: 'Climbing vine support mode (vines category).' },
             outputFormat: {
               type: 'string',
               enum: [...FLORA_25D_OUTPUT_FORMATS],
@@ -226,6 +251,8 @@ export function buildFloraOpenApiSpec(serverOrigin = 'http://localhost:3000'): R
             seed: { type: 'string', example: 'ENGINE-OAK-01' },
             style: { type: 'string', enum: ['faceted', 'stylized', 'cartoon', 'realistic'] },
             lod: { type: 'integer', enum: [0, 1, 2], default: 0 },
+            subType: { type: 'string', description: 'Optional cultivar/variety ID.' },
+            supportMode: { type: 'string', enum: [...vineSupportModes], description: 'Climbing vine support mode (vines category).' },
             includeMultiLod: {
               type: 'boolean',
               description: 'Include LOD 0/1/2 GLBs inside the engine package (defaults to true for trees).',
@@ -267,11 +294,11 @@ export function buildFloraOpenApiSpec(serverOrigin = 'http://localhost:3000'): R
       },
       '/api/v1/catalog': {
         get: {
-          summary: 'List and search all 150+ 3D botanical species',
+          summary: 'List and search all 312 botanical 3D species & detached produce across 11 categories',
           parameters: [
             { name: 'category', in: 'query', schema: { type: 'string', enum: ['all', ...FLORA_API_CATEGORIES] } },
             { name: 'search', in: 'query', schema: { type: 'string' } },
-            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 250, default: 200 } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 600, default: 500 } },
           ],
           responses: { '200': { description: 'Filtered species catalog with category counts.' } },
         },

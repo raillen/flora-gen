@@ -26,9 +26,10 @@ import {
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
 import type { HerbVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
+import { buildMedicinalAlchemicalHerb } from './alchemical-world-flower-generator';
 import { buildMedicinalHerbProp } from './herb-medicinals';
 
-interface HerbBuildContext {
+export interface HerbBuildContext {
   recipe: NaturePropRecipe;
   rand: () => number;
   lod: 0 | 1 | 2;
@@ -1739,6 +1740,9 @@ export function generateHerbPropBuffers(recipe: NaturePropRecipe): PlantMeshBuff
     case 'ginger':
     case 'turmeric':
       buildMedicinalHerbProp(variant, ctx);
+      break;
+    default:
+      buildMedicinalAlchemicalHerb(variant, ctx);
       break;
   }
 

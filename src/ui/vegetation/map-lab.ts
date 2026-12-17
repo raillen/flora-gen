@@ -90,6 +90,8 @@ const PALETTE_CATEGORY_LABELS: Readonly<Record<MapPaletteCategory, string>> = {
   vegetables: 'Verdura / Legume',
   fruits: 'Frutífera',
   herbs: 'Erva / Medicinal',
+  vines: 'Trepadeira & Cipó',
+  produce: 'Fruto / Colheita Solta',
 };
 
 type PaletteFilterValue = 'all' | MapPaletteCategory;

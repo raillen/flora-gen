@@ -25,7 +25,7 @@ export function sanitizeSdkBaseUrl(rawUrl: string | undefined): string {
 export function generateTypeScriptSdkSource(defaultBaseUrl?: string): string {
   const safeUrl = sanitizeSdkBaseUrl(defaultBaseUrl);
   return `/**
- * Flora Gen — Zero-Dependency TypeScript Client SDK (API v1.4.0)
+ * Flora Gen — Zero-Dependency TypeScript Client SDK (API v1.8.0)
  * Works in Node.js 20+, Deno, Bun, and modern browsers using native fetch.
  *
  * Example:
@@ -180,7 +180,7 @@ export class FloraGenClient {
 export function generatePythonSdkSource(defaultBaseUrl?: string): string {
   const safeUrl = sanitizeSdkBaseUrl(defaultBaseUrl);
   return `"""
-Flora Gen — Zero-Dependency Python 3 Client SDK (API v1.4.0)
+Flora Gen — Zero-Dependency Python 3 Client SDK (API v1.8.0)
 Uses only the Python standard library (works out of the box in Blender Python,
 CI pipelines, and code agent sandboxes without pip install).
 

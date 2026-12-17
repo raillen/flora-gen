@@ -13,9 +13,22 @@ import {
   HERB_SUBTYPES,
 } from './nature-prop-catalog-fruits-herbs';
 import {
+  GLOBAL_FLOWER_PRESETS,
+  GLOBAL_FLOWER_SUBTYPES,
+} from './nature-prop-catalog-medicinals-flowers';
+import {
+  PRODUCE_PRESETS,
+  PRODUCE_SUBTYPES,
+} from './nature-prop-catalog-produce';
+import {
   VEGETABLE_PRESETS,
   VEGETABLE_SUBTYPES,
 } from './nature-prop-catalog-vegetables';
+import {
+  VINE_PRESETS,
+  VINE_SUBTYPES,
+  VINE_SUPPORT_OPTIONS,
+} from './nature-prop-catalog-vines';
 import {
   flowerVariants,
   fruitVariants,
@@ -24,7 +37,12 @@ import {
   naturePropCategories,
   naturePropStyles,
   naturePropVariants,
+  producePresentations,
+  produceRipenessStates,
+  produceVariants,
   vegetableVariants,
+  vineSupportModes,
+  vineVariants,
   wildFloraVariants,
 } from './nature-prop-types';
 import type {
@@ -42,6 +60,18 @@ import type {
 } from './nature-prop-types';
 
 export * from './nature-prop-types';
+export { VINE_SUPPORT_OPTIONS };
+export type { VineSupportOption } from './nature-prop-catalog-vines';
+export {
+  V180_GRAINS_INDUSTRIAL,
+  V180_GLOBAL_VEGETABLES_PANCS,
+  V180_LEGUMES,
+} from './nature-prop-catalog-crops-legumes';
+export {
+  V180_ALCHEMICAL_HERBS,
+  V180_GLOBAL_FLOWERS,
+  V180_MEDICINAL_HERBS,
+} from './nature-prop-catalog-medicinals-flowers';
 
 export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCategoryMeta> = {
   flowers: {
@@ -157,7 +187,7 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
   herbs: {
     id: 'herbs',
     label: 'Ervas e Medicinais',
-    pluralTitle: 'Ervas Aromáticas, Medicinais, Chás e Especiarias',
+    pluralTitle: 'Ervas Aromáticas, Medicinais, Alquímicas e Especiarias',
     seedPrefix: 'FG-HERB',
     defaultVariant: 'basil',
     variants: herbVariants,
@@ -174,6 +204,50 @@ export const NATURE_PROP_CATEGORY_META: Record<NaturePropCategory, NaturePropCat
       primary: 'Folhagem principal',
       secondary: 'Caules / ramos / rizomas',
       accent: 'Flores / espigas / brotos',
+    },
+  },
+  vines: {
+    id: 'vines',
+    label: 'Trepadeiras e Cipós',
+    pluralTitle: 'Trepadeiras, Cipós e Lianas (Muro, Arco, Pendente e Rasteiro)',
+    seedPrefix: 'FG-VINE',
+    defaultVariant: 'english-ivy',
+    variants: vineVariants,
+    fields: [
+      ['width', 'Largura / extensão (m)', 0.45, 3.6, 0.05, 'geometry'],
+      ['height', 'Altura / queda (m)', 0.35, 3.6, 0.05, 'geometry'],
+      ['depth', 'Profundidade do volume (m)', 0.25, 2.2, 0.05, 'geometry'],
+      ['irregularity', 'Assimetria e enrolamento', 0.05, 1.0, 0.02, 'geometry'],
+      ['formFactor', 'Caimento / densidade de gavinhas', 0.10, 1.0, 0.02, 'detail'],
+      ['accentFactor', 'Floração / brácteas / bagas', 0.05, 1.0, 0.02, 'detail'],
+      ['detailCount', 'Ramos principais / cachos', 4, 24, 1, 'detail'],
+    ],
+    colorLabels: {
+      primary: 'Folhagem principal',
+      secondary: 'Caule lenhoso / suporte',
+      accent: 'Flores / brácteas / brotos',
+    },
+  },
+  produce: {
+    id: 'produce',
+    label: 'Frutos & Colheitas',
+    pluralTitle: 'Frutos & Colheitas Soltas (Sem Árvore)',
+    seedPrefix: 'FG-PROD',
+    defaultVariant: 'produce-apple',
+    variants: produceVariants,
+    fields: [
+      ['width', 'Largura / diâmetro (m)', 0.12, 1.4, 0.02, 'geometry'],
+      ['height', 'Altura do fruto (m)', 0.10, 1.4, 0.02, 'geometry'],
+      ['depth', 'Profundidade (m)', 0.12, 1.4, 0.02, 'geometry'],
+      ['irregularity', 'Assimetria orgânica', 0.0, 1.0, 0.02, 'geometry'],
+      ['formFactor', 'Proporção / curvatura', 0.15, 1.0, 0.02, 'detail'],
+      ['accentFactor', 'Cabo / folha / sementes', 0.0, 1.0, 0.05, 'detail'],
+      ['detailCount', 'Unidades no cacho / detalhe', 2, 14, 1, 'detail'],
+    ],
+    colorLabels: {
+      primary: 'Casca / corpo principal',
+      secondary: 'Polpa / interior / sementes',
+      accent: 'Cabo / cálice / folhas',
     },
   },
 };
@@ -539,6 +613,7 @@ const FLOWER_SUBTYPES: Record<FlowerVariant, readonly NaturePropSubtypeOption[]>
       colors: { primary: '#322622', secondary: '#367426', accent: '#b8a888' },
     },
   ],
+  ...GLOBAL_FLOWER_SUBTYPES,
 };
 
 const GRASS_SUBTYPES: Record<GrassVariant, readonly NaturePropSubtypeOption[]> = {
@@ -701,6 +776,52 @@ const WILD_FLORA_SUBTYPES: Partial<Record<WildFloraVariant, readonly NaturePropS
       label: 'Mycena Bioluminescente',
       subtitle: 'Agrupamento delicado de chapéus translúcidos ciano-esmeralda brilhantes',
       colors: { primary: '#22c4a6', secondary: '#76e8d4', accent: '#a8fff0' },
+    },
+    {
+      id: 'indigo-magecap',
+      label: 'Magecap Índigo Arcano',
+      subtitle: 'Chapéus pontiagudos azul-índigo luminescente de sobrevivência alquímica',
+      colors: { primary: '#2a38a8', secondary: '#7892ec', accent: '#6cf0ff' },
+    },
+  ],
+  'shiitake-polypore': [
+    {
+      id: 'shiitake-log',
+      label: 'Shiitake Culinário em Tora',
+      subtitle: 'Tora musgosa cravejada de cogumelos marrom-castanho fendido e estipes creme',
+      colors: { primary: '#7a4a2a', secondary: '#5c422c', accent: '#e8d8bc' },
+    },
+    {
+      id: 'turkey-tail-shelves',
+      label: 'Orelha-de-Pau Cauda-de-Peru',
+      subtitle: 'Leques concêntricos multicoloridos em patamares sobre madeira em decomposição',
+      colors: { primary: '#8e5a34', secondary: '#5a402c', accent: '#d8b46e' },
+    },
+    {
+      id: 'reishi-varnished',
+      label: 'Reishi Envernizado Medicinal',
+      subtitle: 'Cogumelos-prateleira lustrosos mogno-avermelhado com borda creme',
+      colors: { primary: '#8e241c', secondary: '#583e2a', accent: '#f2e0aa' },
+    },
+  ],
+  'puffball-devilstrand': [
+    {
+      id: 'devilstrand-fiber',
+      label: 'Cogumelo Devilstrand Carmesim',
+      subtitle: 'Cúpulas sedosas vermelho-rubi produtoras de fibra ignífuga sobre musgo',
+      colors: { primary: '#b4182a', secondary: '#3e5e32', accent: '#ff5268' },
+    },
+    {
+      id: 'giant-meadow-puffball',
+      label: 'Bufo-de-Lobo Gigante (Puffball)',
+      subtitle: 'Grandes esferas branco-creme porosas com abertura apical soltando esporos',
+      colors: { primary: '#ebe6d6', secondary: '#486c34', accent: '#c8be9e' },
+    },
+    {
+      id: 'spiny-gem-puffball',
+      label: 'Puffball Perolado Espinhoso',
+      subtitle: 'Agrupamento de pequenos globos texturizados ocre-marfim em clareira',
+      colors: { primary: '#d8c8a2', secondary: '#466832', accent: '#a8946e' },
     },
   ],
   cactus: [
@@ -922,6 +1043,8 @@ export const NATURE_PROP_SUBTYPES: Partial<Record<NaturePropVariant, readonly Na
   ...VEGETABLE_SUBTYPES,
   ...FRUIT_SUBTYPES,
   ...HERB_SUBTYPES,
+  ...VINE_SUBTYPES,
+  ...PRODUCE_SUBTYPES,
 };
 
 export function getNaturePropSubtypes(variant: NaturePropVariant): readonly NaturePropSubtypeOption[] {
@@ -1325,6 +1448,7 @@ const FLOWER_PRESETS: Record<FlowerVariant, NaturePropPresetMeta> = {
       surfaceRoughness: 0.44,
     },
   },
+  ...GLOBAL_FLOWER_PRESETS,
 };
 
 const GRASS_PRESETS: Record<GrassVariant, NaturePropPresetMeta> = {
@@ -1704,6 +1828,50 @@ const WILD_FLORA_PRESETS: Record<WildFloraVariant, NaturePropPresetMeta> = {
       surfaceRoughness: 0.74,
     },
   },
+  'shiitake-polypore': {
+    variant: 'shiitake-polypore',
+    category: 'wild-flora',
+    label: 'Shiitake & Orelhas-de-Pau em Tora',
+    subtitle: 'Shiitake em Tora, Cauda-de-Peru e Reishi medicinal crescendo em prateleiras na madeira',
+    seed: 'FG-WILD-SHIITAKE',
+    parameters: {
+      variant: 'shiitake-polypore',
+      subType: 'shiitake-log',
+      width: 1.15,
+      height: 0.56,
+      depth: 0.84,
+      irregularity: 0.48,
+      formFactor: 0.62,
+      accentFactor: 0.82,
+      detailCount: 12,
+      primaryColor: '#7a4a2a',
+      secondaryColor: '#5c422c',
+      accentColor: '#e8d8bc',
+      surfaceRoughness: 0.78,
+    },
+  },
+  'puffball-devilstrand': {
+    variant: 'puffball-devilstrand',
+    category: 'wild-flora',
+    label: 'Puffball & Devilstrand',
+    subtitle: 'Cogumelo Devilstrand carmesim, Bufo-de-Lobo Gigante e Puffball perolado de forrageio',
+    seed: 'FG-WILD-PUFFBALL',
+    parameters: {
+      variant: 'puffball-devilstrand',
+      subType: 'devilstrand-fiber',
+      width: 0.92,
+      height: 0.46,
+      depth: 0.92,
+      irregularity: 0.42,
+      formFactor: 0.68,
+      accentFactor: 0.88,
+      detailCount: 8,
+      primaryColor: '#b4182a',
+      secondaryColor: '#3e5e32',
+      accentColor: '#ff5268',
+      surfaceRoughness: 0.72,
+    },
+  },
 };
 
 export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta> = {
@@ -1713,6 +1881,8 @@ export const NATURE_PROP_PRESETS: Record<NaturePropVariant, NaturePropPresetMeta
   ...VEGETABLE_PRESETS,
   ...FRUIT_PRESETS,
   ...HERB_PRESETS,
+  ...VINE_PRESETS,
+  ...PRODUCE_PRESETS,
 };
 
 export function isNaturePropCategory(value: unknown): value is NaturePropCategory {
@@ -1779,10 +1949,38 @@ export function parseNaturePropRecipe(value: unknown): NaturePropRecipe {
     resolvedSubType = raw.subType;
   }
 
+  const defaultParams = NATURE_PROP_PRESETS[variant].parameters;
+  let resolvedPresentation = defaultParams.presentation;
+  if (raw.presentation !== undefined) {
+    if (!isOption(raw.presentation, producePresentations)) {
+      throw new Error(`Apresentação inválida para ${variant}: ${String(raw.presentation)}`);
+    }
+    resolvedPresentation = raw.presentation;
+  }
+
+  let resolvedRipeness = defaultParams.ripeness;
+  if (raw.ripeness !== undefined) {
+    if (!isOption(raw.ripeness, produceRipenessStates)) {
+      throw new Error(`Estágio de maturação inválido para ${variant}: ${String(raw.ripeness)}`);
+    }
+    resolvedRipeness = raw.ripeness;
+  }
+
+  let resolvedSupportMode = defaultParams.supportMode;
+  if (raw.supportMode !== undefined) {
+    if (!isOption(raw.supportMode, vineSupportModes)) {
+      throw new Error(`Modo de suporte inválido para ${variant}: ${String(raw.supportMode)}`);
+    }
+    resolvedSupportMode = raw.supportMode;
+  }
+
   const parsed: NaturePropParameters = {
-    ...NATURE_PROP_PRESETS[variant].parameters,
+    ...defaultParams,
     variant,
     ...(resolvedSubType ? { subType: resolvedSubType } : {}),
+    ...(resolvedSupportMode ? { supportMode: resolvedSupportMode } : {}),
+    ...(resolvedPresentation ? { presentation: resolvedPresentation } : {}),
+    ...(resolvedRipeness ? { ripeness: resolvedRipeness } : {}),
     primaryColor: raw.primaryColor,
     secondaryColor: raw.secondaryColor,
     accentColor: raw.accentColor,

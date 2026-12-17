@@ -150,7 +150,13 @@ function populateLegacyTree(group: Three.Group, recipe: TreeRecipe): void {
             ? '#8a867c'
             : parameters.species === 'willow'
               ? '#786046'
-              : '#73513c';
+              : parameters.species === 'charred-ashwood'
+                ? '#282321'
+                : parameters.species === 'dead-snag'
+                  ? '#8f867a'
+                  : parameters.species === 'japanese-maple'
+                    ? '#7e7068'
+                    : '#73513c';
   appendBatch(group, bark, 'bark', barkColor, false);
   const palette = parameters.health === 'dry' ? legacyDryPalette : legacySeasonalPalettes[parameters.season];
   leaves.forEach((batch, index) => appendBatch(group, batch, `foliage-${index}`, palette[index]!, true));
@@ -265,15 +271,28 @@ export function populateTreeV3(
 
     const pedicelRoughness =
       recipe.parameters.species === 'jabuticaba'
-        ? 0.16
+        || recipe.parameters.species === 'plum-tree'
+        || recipe.parameters.species === 'coffee-tree'
+        || recipe.parameters.species === 'acai-tree'
+        ? 0.18
         : recipe.parameters.species === 'peach'
+          || recipe.parameters.species === 'cupuacu-tree'
+          || recipe.parameters.species === 'durian-tree'
+          || recipe.parameters.species === 'jackfruit-tree'
+          || recipe.parameters.species === 'soursop-tree'
+          || recipe.parameters.species === 'walnut-tree'
           ? 0.64
           : recipe.parameters.species === 'apple'
               || recipe.parameters.species === 'orange'
               || recipe.parameters.species === 'lemon'
               || recipe.parameters.species === 'mango'
+              || recipe.parameters.species === 'pear-tree'
+              || recipe.parameters.species === 'fig-tree'
+              || recipe.parameters.species === 'lychee-tree'
+              || recipe.parameters.species === 'starfruit-tree'
+              || recipe.parameters.species === 'cocoa-tree'
               || recipe.parameters.species === 'bonsai'
-            ? 0.34
+            ? 0.32
             : 0.44;
 
     const material = new Three.MeshStandardMaterial({
@@ -390,6 +409,13 @@ export function generateDeciduousTree(input: TreeRecipe, createTexture?: Vegetat
 
   if (surfaceProfile.condition !== 'none') {
     applySurfaceConditionToTreeGroup(group, surfaceProfile);
+    // Re-ground after geometric vertex displacement (e.g., moss swell on lower root caps).
+    const conditionedBounds = new Three.Box3().setFromObject(group);
+    if (Number.isFinite(conditionedBounds.min.y) && Math.abs(conditionedBounds.min.y) > 1e-6) {
+      for (const child of group.children) {
+        child.position.y -= conditionedBounds.min.y;
+      }
+    }
     // Re-sync CPU wind rest positions after geometric snow/moss vertex displacement.
     for (const windMesh of windMeshes) {
       const posAttr = windMesh.geometry.getAttribute('position');

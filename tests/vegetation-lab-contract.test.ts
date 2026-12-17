@@ -62,21 +62,27 @@ test('árvores organizadas por famílias sem frutíferas, frutíferas integradas
   );
   const propLabSource = readFileSync(new URL('../src/ui/props/prop-lab.ts', import.meta.url), 'utf8');
 
-  assert.ok(labSharedSource.includes("['trees', 'Árvores (31)']"));
-  assert.ok(labSharedSource.includes("['fruits', 'Frutas e Frutíferas (26)']"));
+  assert.ok(labSharedSource.includes("['trees', 'Árvores (55)']"));
+  assert.ok(labSharedSource.includes("['fruits', 'Frutas e Frutíferas (48)']"));
   assert.ok(!labSharedSource.includes("'crops'"));
   assert.ok(!labSharedSource.includes('Lavoura e Colheita'));
 
-  for (const moved of ['Macieira', 'Laranjeira', 'Limoeiro', 'Mangueira', 'Jabuticabeira', 'Pessegueiro']) {
+  for (const moved of [
+    'Macieira', 'Laranjeira', 'Limoeiro', 'Mangueira', 'Jabuticabeira', 'Pessegueiro',
+    'Durianzeiro', 'Lichieira', 'Fruta-Pão', 'Figueira-Comum', 'Pereira', 'Ameixeira',
+    'Nogueira', 'Cacaueiro', 'Cupuaçuzeiro', 'Açaizeiro', 'Pequizeiro', 'Jaqueira',
+    'Gravioleira', 'Caramboleira', 'Cafeeiro',
+  ]) {
     assert.ok(!treeLabSource.includes(`name: '${moved}'`), `${moved} não deve ficar no catálogo de Árvores`);
     assert.ok(orchardCatalogSource.includes(`name: '${moved}'`), `${moved} deve existir no catálogo de Árvores de Pomar`);
   }
   assert.ok(propLabSource.includes('ORCHARD_TREE_CARDS'), 'Frutas e Frutíferas deve exibir as árvores de pomar');
-  assert.ok(labSharedSource.includes("['flowers', 'Flores e Ornamentais (18)']"));
+  assert.ok(labSharedSource.includes("['flowers', 'Flores e Ornamentais (28)']"));
   assert.ok(labSharedSource.includes("['grasses', 'Gramíneas (6)']"));
-  assert.ok(labSharedSource.includes("['wild-flora', 'Flora Silvestre (11)']"));
-  assert.ok(labSharedSource.includes("['herbs', 'Ervas e Medicinais (17)']"));
-  assert.ok(labSharedSource.includes("['vegetables', 'Verduras e Legumes (31)']"));
+  assert.ok(labSharedSource.includes("['wild-flora', 'Flora Silvestre (13)']"));
+  assert.ok(labSharedSource.includes("['herbs', 'Ervas e Medicinais (31)']"));
+  assert.ok(labSharedSource.includes("['vegetables', 'Verduras e Legumes (67)']"));
+  assert.ok(labSharedSource.includes("['vines', 'Trepadeiras & Cipós (11)']"));
   assert.ok(propLabSource.includes('data-section-family="tropical-flowers"'));
   assert.ok(propLabSource.includes('data-section-family="ornamental-foliage"'));
   assert.ok(propLabSource.includes('data-section-family="medicinal-herbs"'));

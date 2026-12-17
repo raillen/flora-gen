@@ -6,7 +6,9 @@ import { generateFlowerPropBuffers } from './flower-generator';
 import { generateFruitPropBuffers } from './fruit-generator';
 import { generateGrassPropBuffers } from './grass-generator';
 import { generateHerbPropBuffers } from './herb-generator';
+import { generateProducePropBuffers } from './produce-generator';
 import { generateVegetablePropBuffers } from './vegetable-generator';
+import { generateVinePropBuffers } from './vine-generator';
 import { generateWildFloraPropBuffers } from './wild-flora-generator';
 
 export interface PropTextureSet {
@@ -56,6 +58,10 @@ export function generateNaturePropBuffers(recipe: NaturePropRecipe): PlantMeshBu
       return generateFruitPropBuffers(recipe);
     case 'herbs':
       return generateHerbPropBuffers(recipe);
+    case 'vines':
+      return generateVinePropBuffers(recipe);
+    case 'produce':
+      return generateProducePropBuffers(recipe);
   }
 }
 
@@ -100,14 +106,47 @@ export function createNaturePropAsset(
     const variant = recipe.parameters.variant;
     const subType = recipe.parameters.subType;
     const baseRough = recipe.parameters.surfaceRoughness;
-    const isMushroomCap = data.name === 'petals' && variant === 'mushroom';
-    const isBiolumMushroom = variant === 'mushroom' && subType === 'bioluminescent';
+    const isProduce = recipe.category === 'produce';
+    const isRottenProduce = isProduce && recipe.parameters.ripeness === 'rotten';
+    const isProduceFlesh = isProduce && data.name === 'petals';
+    const isVelvetProduce =
+      isProduce
+      && data.name === 'surface'
+      && (variant === 'produce-peach'
+        || variant === 'produce-cupuacu'
+        || variant === 'produce-coconut'
+        || variant === 'produce-brazil-nut'
+        || variant === 'produce-wheat-sheaf');
+    const isMushroomCap =
+      (data.name === 'petals' && (variant === 'mushroom' || variant === 'puffball-devilstrand'))
+      || (data.name === 'surface' && variant === 'produce-mushroom');
+    const isBiolumMushroom =
+      ((variant === 'mushroom' || variant === 'produce-mushroom')
+        && (subType === 'bioluminescent' || subType === 'indigo-magecap'))
+      || (variant === 'puffball-devilstrand' && subType === 'devilstrand-fiber')
+      || variant === 'glow-thistle'
+      || variant === 'alchemical-lotus';
+    const vineMode = recipe.parameters.supportMode ?? 'wall';
+    const isStoneRuin =
+      recipe.category === 'vines' && data.name === 'soil' && (vineMode === 'wall' || vineMode === 'ground');
+    const isCottonFiber =
+      (data.name === 'petals' && variant === 'cotton')
+      || (data.name === 'surface' && (variant === 'cotton' || variant === 'dandelion'));
     const isWoodBark =
       (data.name === 'surface'
-        || (data.name === 'soil' && (variant === 'hibiscus' || variant === 'cassava' || variant === 'sweet-potato')))
+        || (data.name === 'soil'
+          && (variant === 'hibiscus'
+            || variant === 'cassava'
+            || variant === 'sweet-potato'
+            || variant === 'taro-yam'
+            || variant === 'shiitake-polypore'
+            || variant === 'quassia-amara'
+            || variant === 'passionflower'
+            || (recipe.category === 'vines' && (vineMode === 'arch' || vineMode === 'hanging')))))
       && (variant === 'fallen-log'
         || variant === 'stump'
         || variant === 'fallen-branch'
+        || variant === 'shiitake-polypore'
         || variant === 'rosemary'
         || variant === 'lavender'
         || variant === 'hibiscus'
@@ -116,14 +155,30 @@ export function createNaturePropAsset(
         || variant === 'marjoram'
         || variant === 'sage'
         || variant === 'bay-laurel'
+        || variant === 'quassia-amara'
+        || variant === 'passionflower'
         || variant === 'cassava'
-        || variant === 'sweet-potato');
+        || variant === 'sweet-potato'
+        || variant === 'taro-yam'
+        || (recipe.category === 'vines'
+          && variant !== 'string-of-pearls'
+          && variant !== 'kudzu'
+          && variant !== 'hop-vine'
+          && variant !== 'australian-clematis'
+          && variant !== 'pothos-philodendron'));
     const isGlossyHerbLeaf =
       data.name === 'foliage'
-      && (variant === 'basil' || variant === 'monstera' || variant === 'bromeliad' || variant === 'bay-laurel');
+      && (variant === 'basil'
+        || variant === 'monstera'
+        || variant === 'bromeliad'
+        || variant === 'bay-laurel'
+        || variant === 'pothos-philodendron'
+        || variant === 'anthurium'
+        || variant === 'taioba'
+        || variant === 'ora-pro-nobis');
     const isVelvetHerbLeaf =
       data.name === 'foliage'
-      && (variant === 'lavender' || variant === 'sage' || variant === 'artichoke');
+      && (variant === 'lavender' || variant === 'sage' || variant === 'artichoke' || variant === 'comfrey');
     const isSucculentWax =
       (data.name === 'foliage' || data.name === 'surface')
       && (variant === 'aloe-vera'
@@ -131,44 +186,77 @@ export function createNaturePropAsset(
         || variant === 'echeveria'
         || variant === 'sempervivum'
         || variant === 'sedum'
-        || variant === 'snake-plant');
-    const isRhizomeSkin = data.name === 'surface' && (variant === 'ginger' || variant === 'turmeric');
-    const isTuberBark = data.name === 'surface' && (variant === 'cassava' || variant === 'sweet-potato');
-    const isArtichokeBract = data.name === 'surface' && (variant === 'artichoke' || variant === 'asparagus');
+        || variant === 'snake-plant'
+        || variant === 'string-of-pearls');
+    const isRhizomeSkin = data.name === 'surface' && (variant === 'ginger' || variant === 'turmeric' || variant === 'ginseng');
+    const isTuberBark =
+      data.name === 'surface'
+      && (variant === 'cassava' || variant === 'sweet-potato' || variant === 'taro-yam' || variant === 'peanut');
+    const isArtichokeBract =
+      data.name === 'surface'
+      && (variant === 'artichoke' || variant === 'asparagus' || variant === 'fennel' || variant === 'brussels-sprouts');
     const isMossVelvet =
       data.name === 'foliage'
       && (variant === 'fallen-log'
         || variant === 'stump'
+        || variant === 'shiitake-polypore'
+        || variant === 'puffball-devilstrand'
         || (variant === 'fallen-branch' && (!subType || subType === 'oak-gnarled' || subType === 'driftwood')));
     const isLilyPad =
       data.name === 'foliage'
-      && (variant === 'water-lily' || variant === 'victoria-regia' || variant === 'lotus');
+      && (variant === 'water-lily' || variant === 'victoria-regia' || variant === 'lotus' || variant === 'alchemical-lotus');
     const isDriedLeaf = data.name === 'foliage' && variant === 'leaf-litter';
     const isBambooPole =
       (data.name === 'soil'
         && (variant === 'green-bean'
           || variant === 'pea-plant'
           || variant === 'ornamental-bamboo'
-          || variant === 'cucumber'))
-      || (data.name === 'surface' && variant === 'ornamental-bamboo');
+          || variant === 'cucumber'
+          || variant === 'sugarcane'
+          || variant === 'chayote'))
+      || (data.name === 'surface' && (variant === 'ornamental-bamboo' || variant === 'sugarcane'));
     const isFlowerStem = data.name === 'soil' && recipe.category === 'flowers' && !isBambooPole && !isWoodBark;
     const isFlowerDisc =
       data.name === 'surface'
       && ((recipe.category === 'flowers' && !isBambooPole && !isSucculentWax && !isWoodBark)
         || variant === 'chamomile'
-        || variant === 'calendula');
+        || variant === 'calendula'
+        || variant === 'yarrow'
+        || variant === 'st-johns-wort');
     const isGrassBlade =
       data.name === 'foliage'
       && (recipe.category === 'grasses'
         || variant === 'lemongrass'
         || variant === 'leek'
-        || variant === 'scallion');
-    const isGrassCulm = data.name === 'soil' && recipe.category === 'grasses';
+        || variant === 'scallion'
+        || variant === 'wheat'
+        || variant === 'barley'
+        || variant === 'rice'
+        || variant === 'oat'
+        || variant === 'rye'
+        || variant === 'sugarcane'
+        || variant === 'saffron-crocus');
+    const isGrassCulm =
+      data.name === 'soil'
+      && (recipe.category === 'grasses'
+        || variant === 'wheat'
+        || variant === 'barley'
+        || variant === 'rice'
+        || variant === 'oat'
+        || variant === 'rye'
+        || variant === 'flax');
     const isGrassPlume = data.name === 'petals' && recipe.category === 'grasses';
     const isCattailVelvet = data.name === 'surface' && variant === 'cattail';
     const isGrassSurface = data.name === 'surface' && recipe.category === 'grasses' && !isCattailVelvet;
     const isBrassicaCurd = data.name === 'surface' && (variant === 'broccoli' || variant === 'cauliflower');
-    const isCornKernel = data.name === 'surface' && variant === 'corn-stalk';
+    const isCornKernel =
+      data.name === 'surface'
+      && (variant === 'corn-stalk'
+        || variant === 'wheat'
+        || variant === 'barley'
+        || variant === 'oat'
+        || variant === 'rye'
+        || variant === 'rice');
     const isVegetableSkin =
       data.name === 'surface'
       && (variant === 'lettuce'
@@ -182,7 +270,14 @@ export function createNaturePropAsset(
         || variant === 'onion'
         || variant === 'garlic'
         || variant === 'leek'
-        || variant === 'scallion');
+        || variant === 'scallion'
+        || variant === 'bok-choy'
+        || variant === 'rhubarb'
+        || variant === 'celery'
+        || variant === 'turnip'
+        || variant === 'parsnip'
+        || variant === 'daikon'
+        || variant === 'opium-poppy');
     const isHerbaceousVegStem =
       (data.name === 'soil'
         && (variant === 'broccoli'
@@ -193,6 +288,8 @@ export function createNaturePropAsset(
           || variant === 'chard'
           || variant === 'watermelon'
           || variant === 'melon'
+          || variant === 'pumpkin-vine'
+          || variant === 'winter-squash'
           || variant === 'zucchini'
           || variant === 'okra'
           || variant === 'jilo'
@@ -203,17 +300,57 @@ export function createNaturePropAsset(
           || variant === 'scallion'
           || variant === 'artichoke'
           || variant === 'asparagus'
-          || variant === 'melissa'))
-      || (data.name === 'surface' && (variant === 'spinach' || variant === 'arugula' || variant === 'watercress'));
+          || variant === 'melissa'
+          || variant === 'bok-choy'
+          || variant === 'rhubarb'
+          || variant === 'fennel'
+          || variant === 'celery'
+          || variant === 'brussels-sprouts'
+          || variant === 'taioba'
+          || variant === 'ora-pro-nobis'
+          || variant === 'warrigal-greens'
+          || variant === 'maxixe'
+          || variant === 'chili-pepper'
+          || variant === 'amaranth'
+          || variant === 'hemp'
+          || variant === 'jute'
+          || variant === 'tobacco'
+          || variant === 'black-bean'
+          || variant === 'cowpea'
+          || variant === 'soybean'
+          || variant === 'chickpea'
+          || variant === 'lentil'
+          || variant === 'fava-bean'
+          || variant === 'peanut'))
+      || (data.name === 'surface'
+        && (variant === 'spinach'
+          || variant === 'arugula'
+          || variant === 'watercress'
+          || variant === 'taioba'
+          || variant === 'ora-pro-nobis'
+          || variant === 'warrigal-greens'
+          || variant === 'hemp'
+          || variant === 'flax'
+          || variant === 'jute'
+          || variant === 'tobacco'));
     const isBerrySkin =
       data.name === 'surface'
       && (variant === 'strawberry-plant'
         || variant === 'blackberry'
         || variant === 'raspberry'
-        || variant === 'blueberry');
-    const isMelonRind = data.name === 'surface' && (variant === 'watermelon' || variant === 'melon');
+        || variant === 'blueberry'
+        || variant === 'survival-berry-bush'
+        || variant === 'lingonberry'
+        || variant === 'cloudberry'
+        || variant === 'cranberry'
+        || variant === 'currant'
+        || variant === 'guarana-bush'
+        || variant === 'quandong');
+    const isMelonRind =
+      data.name === 'surface'
+      && (variant === 'watermelon' || variant === 'melon' || variant === 'pumpkin-vine' || variant === 'winter-squash');
     const isPineappleSkin =
-      data.name === 'surface' && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis');
+      data.name === 'surface' && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis' || variant === 'maxixe');
     const isFibrousPseudostem =
       data.name === 'soil'
       && (variant === 'banana-plant'
@@ -221,7 +358,8 @@ export function createNaturePropAsset(
         || variant === 'papaya-tree'
         || variant === 'lemongrass');
     const isFruitCactusFoliage =
-      data.name === 'foliage' && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis');
+      data.name === 'foliage'
+      && (variant === 'pineapple-plant' || variant === 'dragonfruit-trellis' || variant === 'mandacaru-bloom');
 
     const slotRough =
       data.name === 'soil'
@@ -233,10 +371,18 @@ export function createNaturePropAsset(
               ? 0.78
               : isGrassCulm
                 ? Math.max(0.74, baseRough)
-                : variant === 'mushroom'
-                  ? 0.72
-                  : 0.90
-        : isCattailVelvet
+                : isStoneRuin
+                  ? 0.88
+                  : variant === 'mushroom' || variant === 'puffball-devilstrand'
+                    ? 0.72
+                    : 0.90
+        : isRottenProduce || isCottonFiber
+          ? clamp(Math.max(0.84, baseRough + 0.24), 0.86, 0.96)
+          : isProduceFlesh
+            ? clamp(baseRough * 0.72, 0.28, 0.56)
+            : isVelvetProduce
+              ? clamp(Math.max(0.76, baseRough), 0.74, 0.94)
+              : isCattailVelvet
           ? 0.93
           : isBrassicaCurd
             ? Math.max(0.86, baseRough)
@@ -280,34 +426,60 @@ export function createNaturePropAsset(
                                                   ? Math.max(0.50, baseRough)
                                                   : baseRough;
     const hasRoughMap = Boolean(tex?.roughnessMap);
-    const isWaxyBotanicalSurface =
-      data.name === 'surface'
-      && !isBrassicaCurd
-      && !isVegetableSkin
-      && !isMelonRind
-      && !isPineappleSkin
-      && !isRhizomeSkin
-      && !isTuberBark
-      && !isArtichokeBract
-      && !isWoodBark
-      && variant !== 'banana-plant'
-      && (recipe.category === 'fruits'
-        || variant === 'tomato-plant'
-        || variant === 'eggplant'
-        || variant === 'bell-pepper'
-        || variant === 'corn-stalk'
-        || variant === 'green-bean'
-        || variant === 'pea-plant'
-        || variant === 'cucumber'
-        || variant === 'zucchini'
-        || variant === 'okra'
-        || variant === 'jilo'
-        || variant === 'ornamental-bamboo'
-        || (variant === 'fallen-branch' && subType === 'bamboo-cane'))
+    const isWaxyProduceSurface =
+      isProduce
+      && data.name === 'surface'
+      && !isRottenProduce
+      && !isVelvetProduce
+      && variant !== 'produce-potato'
+      && variant !== 'produce-pineapple'
+      && variant !== 'produce-durian'
+      && variant !== 'produce-soursop'
+      && variant !== 'produce-breadfruit'
+      && variant !== 'produce-onion-garlic'
       && baseRough < 0.62;
+    const isWaxyBotanicalSurface =
+      isWaxyProduceSurface
+      || (data.name === 'surface'
+        && !isBrassicaCurd
+        && !isVegetableSkin
+        && !isMelonRind
+        && !isPineappleSkin
+        && !isRhizomeSkin
+        && !isTuberBark
+        && !isArtichokeBract
+        && !isWoodBark
+        && !isCottonFiber
+        && variant !== 'banana-plant'
+        && (recipe.category === 'fruits'
+          || variant === 'tomato-plant'
+          || variant === 'eggplant'
+          || variant === 'bell-pepper'
+          || variant === 'chili-pepper'
+          || variant === 'chayote'
+          || variant === 'corn-stalk'
+          || variant === 'green-bean'
+          || variant === 'pea-plant'
+          || variant === 'black-bean'
+          || variant === 'cowpea'
+          || variant === 'soybean'
+          || variant === 'chickpea'
+          || variant === 'lentil'
+          || variant === 'fava-bean'
+          || variant === 'cucumber'
+          || variant === 'zucchini'
+          || variant === 'okra'
+          || variant === 'jilo'
+          || variant === 'ornamental-bamboo'
+          || variant === 'sugarcane'
+          || variant === 'string-of-pearls'
+          || (variant === 'fallen-branch' && subType === 'bamboo-cane'))
+        && baseRough < 0.62);
+    const isJuicyProduceFlesh = isProduceFlesh && !isRottenProduce && recipe.style === 'stylized';
     const isDewyAmanitaCap =
       isMushroomCap && (!subType || subType === 'amanita' || subType === 'bolete') && recipe.style === 'stylized';
-    const usePhysical = recipe.style === 'stylized' && (isWaxyBotanicalSurface || isDewyAmanitaCap);
+    const usePhysical =
+      recipe.style === 'stylized' && (isWaxyBotanicalSurface || isDewyAmanitaCap || isJuicyProduceFlesh);
 
     let material: Three.Material;
     if (usePhysical) {
@@ -318,17 +490,17 @@ export function createNaturePropAsset(
         normalMap: tex?.normalMap ?? null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: tex?.aoMap ?? null,
-        aoMapIntensity: isDewyAmanitaCap ? 0.56 : isBerrySkin ? 0.62 : 0.50,
+        aoMapIntensity: isDewyAmanitaCap ? 0.56 : isBerrySkin ? 0.62 : isJuicyProduceFlesh ? 0.44 : 0.50,
         roughness: hasRoughMap ? 1.0 : slotRough,
         metalness: 0,
-        clearcoat: isDewyAmanitaCap ? 0.18 : isBerrySkin ? 0.08 : 0.10,
-        clearcoatRoughness: isDewyAmanitaCap ? 0.32 : isBerrySkin ? 0.34 : 0.26,
+        clearcoat: isDewyAmanitaCap ? 0.18 : isJuicyProduceFlesh ? 0.22 : isBerrySkin ? 0.08 : 0.12,
+        clearcoatRoughness: isDewyAmanitaCap ? 0.32 : isJuicyProduceFlesh ? 0.24 : isBerrySkin ? 0.34 : 0.26,
         reflectivity: 0.44,
-        envMapIntensity: isDewyAmanitaCap ? 0.32 : isBerrySkin ? 0.24 : 0.28,
+        envMapIntensity: isDewyAmanitaCap ? 0.32 : isJuicyProduceFlesh ? 0.34 : isBerrySkin ? 0.24 : 0.28,
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (phys.normalMap) {
-        const ns = isDewyAmanitaCap ? 0.72 : isBerrySkin ? 1.12 : 0.62;
+        const ns = isDewyAmanitaCap ? 0.72 : isBerrySkin ? 1.12 : isJuicyProduceFlesh ? 0.56 : 0.68;
         phys.normalScale.set(ns, ns);
       }
       material = phys;
@@ -340,9 +512,9 @@ export function createNaturePropAsset(
         normalMap: tex?.normalMap ?? null,
         roughnessMap: hasRoughMap ? (tex?.roughnessMap ?? null) : null,
         aoMap: tex?.aoMap ?? null,
-        aoMapIntensity: isWoodBark || isTuberBark
+        aoMapIntensity: isWoodBark || isTuberBark || isStoneRuin
           ? 0.74
-          : isMossVelvet || isCattailVelvet || isBrassicaCurd || isPineappleSkin
+          : isMossVelvet || isCattailVelvet || isBrassicaCurd || isPineappleSkin || isCottonFiber
             ? 0.68
             : isFlowerDisc || isGrassCulm || isCornKernel || isFibrousPseudostem || isArtichokeBract
               ? 0.62
@@ -358,13 +530,21 @@ export function createNaturePropAsset(
         // Three.js multiplies material.roughness * roughnessMap; keep multiplier at 1.0 when map already stores target roughness.
         roughness: isCartoon ? 0.78 : hasRoughMap ? 1.0 : slotRough,
         metalness: 0,
-        emissive: isBiolumMushroom && (data.name === 'petals' || data.name === 'soil')
-          ? new Three.Color(recipe.parameters.accentColor)
-          : new Three.Color(0x000000),
-        emissiveIntensity: isBiolumMushroom ? (data.name === 'petals' ? 0.34 : 0.16) : 0,
-        envMapIntensity: isWoodBark || isFibrousPseudostem || isTuberBark
+        emissive:
+          isBiolumMushroom
+          && (data.name === 'petals'
+            || ((variant === 'mushroom' || variant === 'puffball-devilstrand') && data.name === 'soil')
+            || ((isProduce || variant === 'alchemical-lotus' || variant === 'glow-thistle') && data.name === 'surface'))
+            ? new Three.Color(recipe.parameters.accentColor)
+            : new Three.Color(0x000000),
+        emissiveIntensity: isBiolumMushroom
+          ? data.name === 'petals' || (isProduce && data.name === 'surface')
+            ? 0.34
+            : 0.16
+          : 0,
+        envMapIntensity: isWoodBark || isFibrousPseudostem || isTuberBark || isStoneRuin
           ? 0.18
-          : isMossVelvet || isCattailVelvet || isBrassicaCurd
+          : isMossVelvet || isCattailVelvet || isBrassicaCurd || isCottonFiber
             ? 0.08
             : isGrassPlume || isGrassSurface || isArtichokeBract
               ? 0.14
@@ -394,9 +574,9 @@ export function createNaturePropAsset(
         side: isThinBotanical ? Three.DoubleSide : Three.FrontSide,
       });
       if (std.normalMap) {
-        const ns = isWoodBark || isTuberBark
+        const ns = isWoodBark || isTuberBark || isRottenProduce || isStoneRuin
           ? 1.32
-            : isMossVelvet || isCattailVelvet || isBrassicaCurd || isPineappleSkin
+            : isMossVelvet || isCattailVelvet || isBrassicaCurd || isPineappleSkin || isCottonFiber
               ? 1.28
               : isLilyPad || isCornKernel || isFibrousPseudostem
                 ? 1.18

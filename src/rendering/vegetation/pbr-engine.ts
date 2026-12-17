@@ -402,6 +402,9 @@ interface BarkSpeciesPalette {
   horizontalRings?: boolean;
   peelingStrips?: boolean;
   smoothBarrel?: boolean;
+  bambooCulm?: boolean;
+  leopardSpot?: boolean;
+  charredEmber?: boolean;
 }
 
 export type BarkSpeciesId = TreeSpecies | 'ipe' | 'shrub' | 'cherry' | 'paineira';
@@ -709,6 +712,378 @@ const BARK_SPECIES_PALETTES: Record<BarkSpeciesId, BarkSpeciesPalette> = {
     ridgeScaleX: 10,
     ridgeScaleY: 2,
   },
+  'japanese-maple': {
+    ridge: [0.48, 0.44, 0.41],
+    mid: [0.36, 0.33, 0.30],
+    crevice: [0.21, 0.19, 0.17],
+    weather: [0.58, 0.56, 0.52],
+    baseRoughness: 0.72,
+    ridgeScaleX: 8,
+    ridgeScaleY: 4,
+    smoothBarrel: true,
+  },
+  teak: {
+    ridge: [0.54, 0.44, 0.34],
+    mid: [0.38, 0.30, 0.22],
+    crevice: [0.17, 0.13, 0.09],
+    weather: [0.62, 0.54, 0.44],
+    baseRoughness: 0.88,
+    ridgeScaleX: 14,
+    ridgeScaleY: 3,
+  },
+  'tea-tree': {
+    ridge: [0.78, 0.70, 0.58],
+    mid: [0.60, 0.52, 0.41],
+    crevice: [0.30, 0.24, 0.18],
+    weather: [0.84, 0.78, 0.68],
+    baseRoughness: 0.84,
+    ridgeScaleX: 7,
+    ridgeScaleY: 2,
+    peelingStrips: true,
+  },
+  beech: {
+    ridge: [0.64, 0.63, 0.60],
+    mid: [0.52, 0.51, 0.49],
+    crevice: [0.34, 0.33, 0.31],
+    weather: [0.72, 0.72, 0.68],
+    baseRoughness: 0.62,
+    ridgeScaleX: 6,
+    ridgeScaleY: 8,
+    smoothBarrel: true,
+  },
+  poplar: {
+    ridge: [0.56, 0.53, 0.47],
+    mid: [0.40, 0.37, 0.32],
+    crevice: [0.16, 0.14, 0.12],
+    weather: [0.66, 0.63, 0.57],
+    baseRoughness: 0.84,
+    ridgeScaleX: 11,
+    ridgeScaleY: 3,
+  },
+  larch: {
+    ridge: [0.46, 0.33, 0.24],
+    mid: [0.31, 0.21, 0.16],
+    crevice: [0.12, 0.08, 0.06],
+    weather: [0.54, 0.46, 0.38],
+    baseRoughness: 0.90,
+    ridgeScaleX: 13,
+    ridgeScaleY: 4,
+  },
+  'scots-pine': {
+    ridge: [0.68, 0.39, 0.24],
+    mid: [0.48, 0.26, 0.16],
+    crevice: [0.18, 0.10, 0.07],
+    weather: [0.72, 0.50, 0.35],
+    baseRoughness: 0.84,
+    ridgeScaleX: 9,
+    ridgeScaleY: 4,
+    peelingStrips: true,
+  },
+  'date-palm': {
+    ridge: [0.48, 0.39, 0.29],
+    mid: [0.34, 0.27, 0.19],
+    crevice: [0.16, 0.12, 0.08],
+    weather: [0.56, 0.48, 0.38],
+    baseRoughness: 0.88,
+    ridgeScaleX: 8,
+    ridgeScaleY: 16,
+    ringedPalm: true,
+  },
+  buriti: {
+    ridge: [0.56, 0.49, 0.40],
+    mid: [0.42, 0.36, 0.29],
+    crevice: [0.20, 0.17, 0.13],
+    weather: [0.64, 0.59, 0.51],
+    baseRoughness: 0.82,
+    ridgeScaleX: 7,
+    ridgeScaleY: 14,
+    ringedPalm: true,
+  },
+  carnauba: {
+    ridge: [0.54, 0.44, 0.33],
+    mid: [0.39, 0.31, 0.23],
+    crevice: [0.17, 0.13, 0.10],
+    weather: [0.62, 0.54, 0.44],
+    baseRoughness: 0.86,
+    ridgeScaleX: 8,
+    ridgeScaleY: 15,
+    ringedPalm: true,
+  },
+  'giant-bamboo': {
+    ridge: [0.44, 0.62, 0.26],
+    mid: [0.32, 0.49, 0.19],
+    crevice: [0.72, 0.72, 0.52],
+    weather: [0.62, 0.66, 0.34],
+    baseRoughness: 0.44,
+    ridgeScaleX: 18,
+    ridgeScaleY: 4,
+    bambooCulm: true,
+  },
+  'umbrella-acacia': {
+    ridge: [0.40, 0.31, 0.22],
+    mid: [0.27, 0.20, 0.14],
+    crevice: [0.11, 0.08, 0.06],
+    weather: [0.52, 0.45, 0.36],
+    baseRoughness: 0.88,
+    ridgeScaleX: 14,
+    ridgeScaleY: 3,
+  },
+  'joshua-tree': {
+    ridge: [0.50, 0.42, 0.32],
+    mid: [0.36, 0.29, 0.22],
+    crevice: [0.16, 0.12, 0.09],
+    weather: [0.62, 0.55, 0.45],
+    baseRoughness: 0.90,
+    ridgeScaleX: 10,
+    ridgeScaleY: 12,
+    ringedPalm: true,
+  },
+  banksia: {
+    ridge: [0.43, 0.37, 0.32],
+    mid: [0.28, 0.24, 0.20],
+    crevice: [0.12, 0.10, 0.08],
+    weather: [0.54, 0.49, 0.43],
+    baseRoughness: 0.90,
+    ridgeScaleX: 13,
+    ridgeScaleY: 5,
+  },
+  marula: {
+    ridge: [0.60, 0.52, 0.45],
+    mid: [0.46, 0.39, 0.33],
+    crevice: [0.24, 0.20, 0.17],
+    weather: [0.68, 0.62, 0.55],
+    baseRoughness: 0.80,
+    ridgeScaleX: 7,
+    ridgeScaleY: 5,
+    peelingStrips: true,
+  },
+  kapok: {
+    ridge: [0.58, 0.56, 0.50],
+    mid: [0.44, 0.43, 0.38],
+    crevice: [0.24, 0.23, 0.20],
+    weather: [0.66, 0.65, 0.59],
+    baseRoughness: 0.74,
+    ridgeScaleX: 8,
+    ridgeScaleY: 6,
+    smoothBarrel: true,
+  },
+  'brazil-nut-tree': {
+    ridge: [0.40, 0.32, 0.26],
+    mid: [0.26, 0.20, 0.16],
+    crevice: [0.10, 0.08, 0.06],
+    weather: [0.50, 0.45, 0.39],
+    baseRoughness: 0.90,
+    ridgeScaleX: 15,
+    ridgeScaleY: 3,
+  },
+  'rubber-tree': {
+    ridge: [0.64, 0.60, 0.53],
+    mid: [0.48, 0.45, 0.39],
+    crevice: [0.24, 0.22, 0.19],
+    weather: [0.72, 0.69, 0.63],
+    baseRoughness: 0.72,
+    ridgeScaleX: 8,
+    ridgeScaleY: 12,
+    horizontalRings: true,
+  },
+  brazilwood: {
+    ridge: [0.48, 0.36, 0.27],
+    mid: [0.33, 0.23, 0.17],
+    crevice: [0.15, 0.09, 0.07],
+    weather: [0.56, 0.46, 0.37],
+    baseRoughness: 0.84,
+    ridgeScaleX: 11,
+    ridgeScaleY: 4,
+  },
+  'pau-ferro': {
+    ridge: [0.82, 0.78, 0.69],
+    mid: [0.48, 0.41, 0.32],
+    crevice: [0.26, 0.22, 0.18],
+    weather: [0.86, 0.83, 0.75],
+    baseRoughness: 0.58,
+    ridgeScaleX: 6,
+    ridgeScaleY: 5,
+    leopardSpot: true,
+  },
+  cecropia: {
+    ridge: [0.74, 0.75, 0.68],
+    mid: [0.60, 0.62, 0.54],
+    crevice: [0.36, 0.37, 0.32],
+    weather: [0.80, 0.81, 0.75],
+    baseRoughness: 0.68,
+    ridgeScaleX: 6,
+    ridgeScaleY: 14,
+    birchLenticels: true,
+  },
+  'dead-snag': {
+    ridge: [0.64, 0.61, 0.56],
+    mid: [0.46, 0.44, 0.40],
+    crevice: [0.20, 0.19, 0.17],
+    weather: [0.74, 0.72, 0.67],
+    baseRoughness: 0.92,
+    ridgeScaleX: 15,
+    ridgeScaleY: 2,
+    diagonalBraids: true,
+  },
+  'charred-ashwood': {
+    ridge: [0.09, 0.08, 0.08],
+    mid: [0.05, 0.05, 0.05],
+    crevice: [0.20, 0.09, 0.04],
+    weather: [0.16, 0.15, 0.15],
+    baseRoughness: 0.94,
+    ridgeScaleX: 12,
+    ridgeScaleY: 10,
+    charredEmber: true,
+  },
+  'swamp-hollow': {
+    ridge: [0.44, 0.42, 0.36],
+    mid: [0.30, 0.29, 0.24],
+    crevice: [0.13, 0.14, 0.11],
+    weather: [0.52, 0.52, 0.44],
+    baseRoughness: 0.88,
+    ridgeScaleX: 14,
+    ridgeScaleY: 3,
+    diagonalBraids: true,
+  },
+  'durian-tree': {
+    ridge: [0.48, 0.38, 0.31],
+    mid: [0.34, 0.26, 0.21],
+    crevice: [0.15, 0.11, 0.09],
+    weather: [0.56, 0.48, 0.41],
+    baseRoughness: 0.84,
+    ridgeScaleX: 12,
+    ridgeScaleY: 4,
+  },
+  'lychee-tree': {
+    ridge: [0.44, 0.38, 0.33],
+    mid: [0.30, 0.26, 0.22],
+    crevice: [0.14, 0.12, 0.10],
+    weather: [0.54, 0.49, 0.43],
+    baseRoughness: 0.82,
+    ridgeScaleX: 11,
+    ridgeScaleY: 4,
+  },
+  'breadfruit-tree': {
+    ridge: [0.54, 0.48, 0.40],
+    mid: [0.39, 0.34, 0.28],
+    crevice: [0.18, 0.16, 0.13],
+    weather: [0.62, 0.57, 0.49],
+    baseRoughness: 0.78,
+    ridgeScaleX: 10,
+    ridgeScaleY: 6,
+  },
+  'fig-tree': {
+    ridge: [0.66, 0.63, 0.57],
+    mid: [0.52, 0.49, 0.44],
+    crevice: [0.28, 0.26, 0.23],
+    weather: [0.74, 0.71, 0.65],
+    baseRoughness: 0.72,
+    ridgeScaleX: 7,
+    ridgeScaleY: 6,
+    smoothBarrel: true,
+  },
+  'pear-tree': {
+    ridge: [0.42, 0.35, 0.30],
+    mid: [0.28, 0.23, 0.20],
+    crevice: [0.12, 0.10, 0.08],
+    weather: [0.52, 0.46, 0.41],
+    baseRoughness: 0.86,
+    ridgeScaleX: 14,
+    ridgeScaleY: 5,
+  },
+  'plum-tree': {
+    ridge: [0.38, 0.28, 0.25],
+    mid: [0.26, 0.19, 0.17],
+    crevice: [0.13, 0.09, 0.08],
+    weather: [0.48, 0.38, 0.35],
+    baseRoughness: 0.74,
+    ridgeScaleX: 8,
+    ridgeScaleY: 14,
+    birchLenticels: true,
+  },
+  'walnut-tree': {
+    ridge: [0.45, 0.41, 0.36],
+    mid: [0.30, 0.27, 0.24],
+    crevice: [0.12, 0.11, 0.09],
+    weather: [0.56, 0.53, 0.48],
+    baseRoughness: 0.88,
+    ridgeScaleX: 13,
+    ridgeScaleY: 3,
+    diagonalBraids: true,
+  },
+  'cocoa-tree': {
+    ridge: [0.42, 0.32, 0.26],
+    mid: [0.29, 0.22, 0.18],
+    crevice: [0.14, 0.10, 0.08],
+    weather: [0.52, 0.44, 0.37],
+    baseRoughness: 0.80,
+    ridgeScaleX: 10,
+    ridgeScaleY: 5,
+  },
+  'cupuacu-tree': {
+    ridge: [0.46, 0.37, 0.29],
+    mid: [0.32, 0.25, 0.20],
+    crevice: [0.15, 0.12, 0.09],
+    weather: [0.55, 0.48, 0.40],
+    baseRoughness: 0.82,
+    ridgeScaleX: 11,
+    ridgeScaleY: 4,
+  },
+  'acai-tree': {
+    ridge: [0.56, 0.53, 0.46],
+    mid: [0.42, 0.40, 0.34],
+    crevice: [0.21, 0.19, 0.16],
+    weather: [0.64, 0.61, 0.55],
+    baseRoughness: 0.78,
+    ridgeScaleX: 6,
+    ridgeScaleY: 14,
+    ringedPalm: true,
+  },
+  'pequi-tree': {
+    ridge: [0.48, 0.42, 0.34],
+    mid: [0.33, 0.29, 0.23],
+    crevice: [0.14, 0.12, 0.09],
+    weather: [0.58, 0.53, 0.45],
+    baseRoughness: 0.90,
+    ridgeScaleX: 14,
+    ridgeScaleY: 4,
+  },
+  'jackfruit-tree': {
+    ridge: [0.44, 0.36, 0.28],
+    mid: [0.31, 0.25, 0.19],
+    crevice: [0.15, 0.12, 0.09],
+    weather: [0.54, 0.47, 0.39],
+    baseRoughness: 0.84,
+    ridgeScaleX: 12,
+    ridgeScaleY: 5,
+  },
+  'soursop-tree': {
+    ridge: [0.49, 0.44, 0.38],
+    mid: [0.35, 0.31, 0.27],
+    crevice: [0.17, 0.15, 0.13],
+    weather: [0.58, 0.54, 0.48],
+    baseRoughness: 0.78,
+    ridgeScaleX: 10,
+    ridgeScaleY: 5,
+  },
+  'starfruit-tree': {
+    ridge: [0.46, 0.39, 0.33],
+    mid: [0.33, 0.27, 0.23],
+    crevice: [0.16, 0.13, 0.11],
+    weather: [0.56, 0.50, 0.44],
+    baseRoughness: 0.78,
+    ridgeScaleX: 11,
+    ridgeScaleY: 4,
+  },
+  'coffee-tree': {
+    ridge: [0.46, 0.39, 0.32],
+    mid: [0.33, 0.28, 0.22],
+    crevice: [0.17, 0.14, 0.11],
+    weather: [0.56, 0.50, 0.42],
+    baseRoughness: 0.76,
+    ridgeScaleX: 10,
+    ridgeScaleY: 5,
+  },
 };
 
 export interface BarkPbrInput {
@@ -786,7 +1161,45 @@ export function generateBarkPbrPixels(input: BarkPbrInput, size = 512): PbrPixel
         let color: Rgb;
         let rough = basePalette.baseRoughness;
 
-        if (basePalette.birchLenticels) {
+        if (basePalette.bambooCulm) {
+          // Smooth matte-glossy green bamboo culm with pale nodal diaphragm rings and fine vertical fibers
+          const nodeFreq = 6;
+          const ringWave = Math.sin((v + warpV * 0.06) * Math.PI * 2 * nodeFreq);
+          const nodalBand = smoothstep(0.90, 0.985, Math.abs(ringWave));
+          const nodalSheath = smoothstep(0.76, 0.92, Math.abs(ringWave)) * (1 - nodalBand);
+          const verticalFibers = tileFbm(u, v * 0.25, 42, 4, 2, 331 + seedOffset);
+          const caneVar = tileFbm(u, v, 4, 6, 2, 443 + seedOffset);
+          h = clamp(0.56 + nodalBand * 0.34 - nodalSheath * 0.12 + (verticalFibers - 0.5) * 0.08 * fibers);
+          creviceMask = clamp(nodalSheath * 0.72);
+          color = mixRgb(midColor, ridgeColor, smoothstep(0.25, 0.80, verticalFibers * 0.7 + caneVar * 0.3));
+          color = mixRgb(color, weatherColor, nodalSheath * 0.42);
+          color = mixRgb(color, creviceColor, nodalBand * 0.85);
+          rough = clamp(basePalette.baseRoughness + nodalBand * 0.30 - (verticalFibers - 0.5) * 0.06);
+        } else if (basePalette.leopardSpot) {
+          // Exfoliating Pau-Ferro / Sycamore marbled pale-cream, olive-taupe and warm russet mosaic plates
+          const macro = tileFbm(wu, wv, basePalette.ridgeScaleX, basePalette.ridgeScaleY, 4, 389 + seedOffset);
+          const midPatch = tileFbm(wu + 0.31, wv + 0.19, basePalette.ridgeScaleX * 1.8, basePalette.ridgeScaleY * 1.8, 3, 509 + seedOffset);
+          const micro = tileNoise(u, v, 34, 16, 617 + seedOffset);
+          const upperMask = smoothstep(0.52, 0.62, macro);
+          const deepMask = smoothstep(0.64, 0.76, midPatch);
+          h = clamp(0.46 + upperMask * 0.24 - deepMask * 0.16 + (micro - 0.5) * 0.06 * fibers);
+          creviceMask = clamp(deepMask * 0.45 + (1 - upperMask) * 0.25);
+          color = mixRgb(midColor, ridgeColor, upperMask);
+          color = mixRgb(color, creviceColor, deepMask * 0.78);
+          rough = clamp(basePalette.baseRoughness + deepMask * 0.16 - upperMask * 0.08);
+        } else if (basePalette.charredEmber) {
+          // Deeply carbonized alligator-scale charcoal plates with subtle warm ember-ash crevices
+          const blocks = tileRidged(wu * 0.9, wv, 10, 14, 3, 317 + seedOffset);
+          const fissuresField = tileRidged(wu, wv * 1.2, 16, 8, 2, 421 + seedOffset);
+          const ashGrain = tileNoise(u, v, 36, 36, 547 + seedOffset);
+          const plate = Math.pow(clamp(blocks * 0.7 + fissuresField * 0.3), 1.25);
+          h = clamp(0.18 + plate * 0.74 + (ashGrain - 0.5) * 0.08 * fibers);
+          creviceMask = clamp(1 - smoothstep(0.16, 0.56, h));
+          const ashTone = mixRgb(midColor, weatherColor, smoothstep(0.65, 0.92, ashGrain) * 0.35);
+          color = mixRgb(creviceColor, ashTone, smoothstep(0.10, 0.36, h));
+          color = mixRgb(color, ridgeColor, smoothstep(0.48, 0.88, h));
+          rough = clamp(basePalette.baseRoughness - (1 - creviceMask) * 0.04);
+        } else if (basePalette.birchLenticels) {
           // Papery birch or glossy cherry bark with crisp horizontal lenticels and peeling strips
           const paperGrain = tileFbm(wu, wv, 8, 28, 3, 307 + seedOffset);
           const peelBand = tileRidged(u, v + warpV * 0.4, 4, 14, 2, 409 + seedOffset);
@@ -804,8 +1217,15 @@ export function generateBarkPbrPixels(input: BarkPbrInput, size = 512): PbrPixel
           color = mixRgb(color, creviceColor, creviceMask * 0.86);
           rough = clamp(basePalette.baseRoughness - (1 - creviceMask) * 0.14 + darkScars * 0.24);
         } else if (basePalette.ringedPalm) {
-          // Tropical palm & coconut trunk with horizontal annular leaf-scar rings and fibrous vertical grain
-          const ringFreq = input.species === 'coconut' ? 14 : 11;
+          // Tropical palm trunk with horizontal annular leaf-scar rings and fibrous vertical grain
+          const ringFreq =
+            input.species === 'date-palm'
+              ? 18
+              : input.species === 'carnauba'
+                ? 16
+                : input.species === 'coconut'
+                  ? 14
+                  : 11;
           const ringWave = Math.sin((v + warpV * 0.18) * Math.PI * 2 * ringFreq);
           const ringCrease = smoothstep(0.42, 0.96, -ringWave);
           const fibrous = tileFbm(wu, wv, 22, 6, 3, 353 + seedOffset);
@@ -1270,13 +1690,18 @@ function getTreeFoliageColors(
 
   const isEvergreen =
     species === 'pine'
+    || species === 'scots-pine'
     || species === 'spruce'
     || species === 'cypress'
     || species === 'araucaria'
     || species === 'sequoia'
     || species === 'cedar'
+    || species === 'tea-tree'
     || species === 'palm'
     || species === 'coconut'
+    || species === 'date-palm'
+    || species === 'buriti'
+    || species === 'carnauba'
     || species === 'banyan'
     || species === 'eucalyptus'
     || species === 'jatoba'
@@ -1284,10 +1709,29 @@ function getTreeFoliageColors(
     || species === 'olive'
     || species === 'mangrove'
     || species === 'dragon-tree'
+    || species === 'giant-bamboo'
+    || species === 'umbrella-acacia'
+    || species === 'joshua-tree'
+    || species === 'banksia'
+    || species === 'brazil-nut-tree'
+    || species === 'rubber-tree'
+    || species === 'cecropia'
+    || species === 'swamp-hollow'
     || species === 'orange'
     || species === 'lemon'
     || species === 'mango'
-    || species === 'jabuticaba';
+    || species === 'jabuticaba'
+    || species === 'durian-tree'
+    || species === 'lychee-tree'
+    || species === 'breadfruit-tree'
+    || species === 'cocoa-tree'
+    || species === 'cupuacu-tree'
+    || species === 'acai-tree'
+    || species === 'pequi-tree'
+    || species === 'jackfruit-tree'
+    || species === 'soursop-tree'
+    || species === 'starfruit-tree'
+    || species === 'coffee-tree';
 
   if (species === 'willow') {
     base = [0.22, 0.41, 0.19];
@@ -1296,6 +1740,26 @@ function getTreeFoliageColors(
   } else if (species === 'maple') {
     base = [0.19, 0.38, 0.15];
     tip = [0.39, 0.58, 0.22];
+  } else if (species === 'japanese-maple') {
+    base = [0.42, 0.06, 0.05];
+    tip = [0.74, 0.14, 0.10];
+    vein = [0.84, 0.24, 0.16];
+  } else if (species === 'teak') {
+    base = [0.18, 0.36, 0.14];
+    tip = [0.38, 0.56, 0.22];
+    vein = [0.48, 0.63, 0.29];
+  } else if (species === 'tea-tree') {
+    base = [0.24, 0.42, 0.29];
+    tip = [0.46, 0.62, 0.46];
+    vein = [0.56, 0.70, 0.54];
+  } else if (species === 'beech') {
+    base = [0.15, 0.36, 0.12];
+    tip = [0.34, 0.57, 0.18];
+    vein = [0.46, 0.64, 0.26];
+  } else if (species === 'poplar') {
+    base = [0.22, 0.44, 0.15];
+    tip = [0.48, 0.68, 0.22];
+    vein = [0.58, 0.74, 0.32];
   } else if (species === 'birch') {
     base = [0.24, 0.44, 0.17];
     tip = [0.47, 0.66, 0.25];
@@ -1312,6 +1776,14 @@ function getTreeFoliageColors(
     base = [0.12, 0.29, 0.13];
     tip = [0.27, 0.49, 0.21];
     vein = [0.34, 0.54, 0.24];
+  } else if (species === 'scots-pine') {
+    base = [0.12, 0.29, 0.22];
+    tip = [0.26, 0.49, 0.36];
+    vein = [0.36, 0.56, 0.44];
+  } else if (species === 'larch') {
+    base = [0.20, 0.44, 0.16];
+    tip = [0.44, 0.66, 0.22];
+    vein = [0.52, 0.72, 0.28];
   } else if (species === 'spruce') {
     base = [0.10, 0.27, 0.21];
     tip = [0.22, 0.45, 0.34];
@@ -1332,7 +1804,7 @@ function getTreeFoliageColors(
     base = [0.11, 0.31, 0.24];
     tip = [0.24, 0.49, 0.39];
     vein = [0.34, 0.58, 0.48];
-  } else if (species === 'palm') {
+  } else if (species === 'palm' || species === 'acai-tree') {
     base = [0.14, 0.38, 0.13];
     tip = [0.34, 0.62, 0.20];
     vein = [0.46, 0.66, 0.25];
@@ -1340,6 +1812,46 @@ function getTreeFoliageColors(
     base = [0.18, 0.42, 0.14];
     tip = [0.46, 0.68, 0.21];
     vein = [0.56, 0.72, 0.28];
+  } else if (species === 'date-palm') {
+    base = [0.20, 0.40, 0.22];
+    tip = [0.42, 0.60, 0.36];
+    vein = [0.52, 0.68, 0.44];
+  } else if (species === 'buriti') {
+    base = [0.15, 0.40, 0.15];
+    tip = [0.38, 0.64, 0.22];
+    vein = [0.48, 0.70, 0.28];
+  } else if (species === 'carnauba') {
+    base = [0.22, 0.42, 0.28];
+    tip = [0.46, 0.64, 0.46];
+    vein = [0.58, 0.72, 0.56];
+  } else if (species === 'giant-bamboo') {
+    base = [0.22, 0.48, 0.14];
+    tip = [0.48, 0.72, 0.22];
+    vein = [0.58, 0.78, 0.30];
+  } else if (species === 'umbrella-acacia' || species === 'marula') {
+    base = [0.26, 0.39, 0.14];
+    tip = [0.50, 0.60, 0.23];
+    vein = [0.58, 0.68, 0.30];
+  } else if (species === 'joshua-tree') {
+    base = [0.26, 0.35, 0.18];
+    tip = [0.46, 0.54, 0.30];
+    vein = [0.56, 0.62, 0.38];
+  } else if (species === 'banksia') {
+    base = [0.19, 0.35, 0.18];
+    tip = [0.42, 0.56, 0.34];
+    vein = [0.52, 0.64, 0.42];
+  } else if (species === 'kapok' || species === 'brazil-nut-tree' || species === 'rubber-tree' || species === 'brazilwood' || species === 'pau-ferro') {
+    base = [0.12, 0.32, 0.12];
+    tip = [0.30, 0.54, 0.19];
+    vein = [0.40, 0.60, 0.26];
+  } else if (species === 'cecropia') {
+    base = [0.16, 0.36, 0.18];
+    tip = [0.44, 0.60, 0.42];
+    vein = [0.58, 0.70, 0.54];
+  } else if (species === 'swamp-hollow') {
+    base = [0.16, 0.33, 0.15];
+    tip = [0.36, 0.52, 0.22];
+    vein = [0.45, 0.58, 0.28];
   } else if (species === 'baobab') {
     base = [0.20, 0.39, 0.14];
     tip = [0.42, 0.58, 0.22];
@@ -1372,19 +1884,36 @@ function getTreeFoliageColors(
     base = [0.14, 0.34, 0.26];
     tip = [0.32, 0.56, 0.44];
     vein = [0.46, 0.66, 0.54];
-  } else if (species === 'orange' || species === 'lemon') {
+  } else if (species === 'orange' || species === 'lemon' || species === 'coffee-tree') {
     base = [0.10, 0.32, 0.11];
     tip = [0.25, 0.52, 0.17];
     vein = [0.36, 0.60, 0.24];
-  } else if (species === 'mango') {
+  } else if (
+    species === 'mango'
+    || species === 'durian-tree'
+    || species === 'lychee-tree'
+    || species === 'breadfruit-tree'
+    || species === 'cocoa-tree'
+    || species === 'cupuacu-tree'
+    || species === 'jackfruit-tree'
+    || species === 'soursop-tree'
+    || species === 'starfruit-tree'
+  ) {
     base = [0.11, 0.30, 0.12];
     tip = [0.30, 0.52, 0.17];
     vein = [0.42, 0.58, 0.23];
-  } else if (species === 'jabuticaba') {
+  } else if (species === 'jabuticaba' || species === 'pequi-tree') {
     base = [0.14, 0.35, 0.13];
     tip = [0.36, 0.56, 0.20];
     vein = [0.46, 0.62, 0.25];
-  } else if (species === 'apple' || species === 'peach') {
+  } else if (
+    species === 'apple'
+    || species === 'peach'
+    || species === 'pear-tree'
+    || species === 'plum-tree'
+    || species === 'walnut-tree'
+    || species === 'fig-tree'
+  ) {
     base = [0.17, 0.37, 0.14];
     tip = [0.38, 0.58, 0.22];
     vein = [0.46, 0.64, 0.29];
@@ -1392,23 +1921,37 @@ function getTreeFoliageColors(
 
   if (!isEvergreen) {
     if (season === 'spring') {
-      base = [0.27, 0.48, 0.17];
-      tip = [0.52, 0.72, 0.26];
-      vein = [0.58, 0.76, 0.34];
+      if (species === 'japanese-maple') {
+        base = [0.56, 0.12, 0.08];
+        tip = [0.82, 0.24, 0.14];
+        vein = [0.90, 0.34, 0.20];
+      } else {
+        base = [0.27, 0.48, 0.17];
+        tip = [0.52, 0.72, 0.26];
+        vein = [0.58, 0.76, 0.34];
+      }
     } else if (season === 'autumn') {
-      if (species === 'maple') {
+      if (species === 'japanese-maple') {
+        base = [0.64, 0.08, 0.05];
+        tip = [0.92, 0.22, 0.09];
+        vein = [0.96, 0.36, 0.14];
+      } else if (species === 'maple') {
         base = [0.60, 0.16, 0.07];
         tip = [0.87, 0.43, 0.11];
         vein = [0.92, 0.62, 0.22];
-      } else if (species === 'ginkgo') {
-        // Luminous pure sunlit golden saffron Ginkgo biloba autumn foliage
+      } else if (species === 'ginkgo' || species === 'larch') {
+        // Luminous pure sunlit golden saffron Ginkgo biloba / Larix autumn foliage
         base = [0.68, 0.44, 0.04];
         tip = [0.92, 0.70, 0.08];
         vein = [0.96, 0.78, 0.16];
-      } else if (species === 'birch' || species === 'aspen') {
+      } else if (species === 'birch' || species === 'aspen' || species === 'poplar') {
         base = [0.76, 0.54, 0.10];
         tip = [0.95, 0.80, 0.18];
         vein = [0.98, 0.88, 0.36];
+      } else if (species === 'beech') {
+        base = [0.58, 0.28, 0.08];
+        tip = [0.82, 0.48, 0.14];
+        vein = [0.88, 0.58, 0.22];
       } else {
         base = [0.56, 0.31, 0.10];
         tip = [0.81, 0.54, 0.17];
@@ -1420,7 +1963,7 @@ function getTreeFoliageColors(
     }
   } else if (
     season === 'winter'
-    && (species === 'pine' || species === 'spruce' || species === 'cypress' || species === 'sequoia' || species === 'cedar')
+    && (species === 'pine' || species === 'scots-pine' || species === 'spruce' || species === 'cypress' || species === 'sequoia' || species === 'cedar')
   ) {
     // Subtle frosty cool evergreen winter shift
     base = mixRgb(base, [0.16, 0.30, 0.28], 0.28);
@@ -1853,6 +2396,45 @@ function paintPalmFrondAtlas(
   }
 }
 
+/** Paints a full-resolution palmate pleated fan frond atlas for Buriti & Carnauba (u = across wings, v = petiole base to fan rim). */
+function paintPalmateFanAtlas(
+  buffers: CanvasPbrBuffers,
+  isCarnauba: boolean,
+  palette: { base: Rgb; tip: Rgb; vein: Rgb; twig: Rgb },
+  roughBase: number,
+): void {
+  const size = buffers.size;
+  const midX = size * 0.5;
+  const hubY = size * 0.66; // v = 0.34 (bottom image is v = 0)
+  const rng = makeRng(isCarnauba ? 9103 : 8903);
+
+  const stalkColor = mixRgb(palette.base, [0.48, 0.50, 0.24], 0.42);
+  paintTwigSegment(buffers, midX, size * 0.99, midX, hubY, size * 0.020, size * 0.012, stalkColor, 0.88);
+
+  const rayCount = isCarnauba ? 30 : 26;
+  for (let i = 0; i < rayCount; i++) {
+    const frac = i / (rayCount - 1);
+    const fanAngle = -Math.PI * 0.5 + (frac - 0.5) * 2.28 + (rng() - 0.5) * 0.04;
+    const radialWeight = 1 - 0.24 * Math.abs(frac - 0.5) * 1.8;
+    const len = size * (0.44 + 0.16 * radialWeight + rng() * 0.03);
+    const halfW = Math.max(2.2, size * (isCarnauba ? 0.022 : 0.028) * (0.78 + 0.25 * radialWeight));
+    const shade = 0.84 + 0.20 * radialWeight + (i % 2 === 0 ? 0.06 : -0.04);
+    paintNeedleBlade(
+      buffers,
+      midX,
+      hubY,
+      fanAngle,
+      len,
+      halfW,
+      scaleRgb(palette.base, shade),
+      scaleRgb(palette.tip, shade),
+      0.28 + (i % 3) * 0.08 + radialWeight * 0.35,
+      isCarnauba ? Math.max(0.28, roughBase - 0.14) : roughBase,
+      (frac - 0.5) * size * 0.018,
+    );
+  }
+}
+
 /** Paints a 2x2 bipinnate feathery fern-like foliage atlas for Jacaranda, Flamboyant, and Acacia. */
 function paintBipinnateFoliageAtlas(
   buffers: CanvasPbrBuffers,
@@ -2059,7 +2641,12 @@ export function generateTreeFoliagePbrPixels(
     const specializedAtlasSpecies: ReadonlySet<TreeSpecies> = new Set([
       'palm',
       'coconut',
+      'date-palm',
+      'buriti',
+      'carnauba',
+      'acai-tree',
       'dragon-tree',
+      'joshua-tree',
       'bonsai',
     ]);
     if (!specializedAtlasSpecies.has(species)) {
@@ -2132,7 +2719,7 @@ export function generateTreeFoliagePbrPixels(
       };
     }
 
-    if (!customOutline && species === 'dragon-tree') {
+    if (!customOutline && (species === 'dragon-tree' || species === 'joshua-tree')) {
       paintDragonRosetteAtlas(buffers, palette, roughBase);
       dilatePbrAlphaCutout(buffers, 8, 2);
       const normal = buildNormalFromHeight(buffers.heights, size, 2.7 * (size / 512), false);
@@ -2146,8 +2733,25 @@ export function generateTreeFoliagePbrPixels(
       };
     }
 
-    if (!customOutline && (species === 'palm' || species === 'coconut')) {
-      paintPalmFrondAtlas(buffers, species === 'coconut', palette, roughBase);
+    if (!customOutline && (species === 'buriti' || species === 'carnauba')) {
+      paintPalmateFanAtlas(buffers, species === 'carnauba', palette, roughBase);
+      dilatePbrAlphaCutout(buffers, 8, 1);
+      const normal = buildNormalFromHeight(buffers.heights, size, 2.5 * (size / 512), false);
+      return {
+        size,
+        albedo: buffers.albedo,
+        normal,
+        roughness: scalarFieldToRgba(buffers.roughness, size),
+        ao: scalarFieldToRgba(buffers.ao, size),
+        height: scalarFieldToRgba(buffers.heights, size),
+      };
+    }
+
+    if (
+      !customOutline
+      && (species === 'palm' || species === 'coconut' || species === 'date-palm' || species === 'acai-tree')
+    ) {
+      paintPalmFrondAtlas(buffers, species === 'coconut' || species === 'date-palm', palette, roughBase);
       dilatePbrAlphaCutout(buffers, 8, 1);
       const normal = buildNormalFromHeight(buffers.heights, size, 2.6 * (size / 512), false);
       return {

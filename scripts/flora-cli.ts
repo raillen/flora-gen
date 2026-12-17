@@ -71,7 +71,7 @@ function printHelp(): void {
       '  list [--category <cat>] [--search <texto>] [--limit <n>]',
       '  presets',
       '  schema <categoria-ou-especie>',
-      '  build --species <id> [--seed <seed>] [--style faceted|stylized|cartoon] [--lod 0|1|2] [--format glb|obj|obj-mtl-zip|multi-lod-zip|manifest] [--preset <id>] [-o <caminho>]',
+      '  build --species <id> [--seed <seed>] [--style faceted|stylized|cartoon] [--lod 0|1|2] [--presentation whole|halved|cluster] [--ripeness unripe|ripe|overripe|rotten] [--support-mode wall|arch|hanging|ground] [--subtype <id>] [--format glb|obj|obj-mtl-zip|multi-lod-zip|manifest] [--preset <id>] [-o <caminho>]',
       '',
       'Comandos 2.5D:',
       '  presets-25d',
@@ -89,7 +89,8 @@ function printHelp(): void {
       '  sdk <ts|py> [--base-url http://localhost:3000] [-o <caminho>]',
       '',
       'Exemplos:',
-      '  npm run cli -- list --category trees',
+      '  npm run cli -- list --category produce',
+      '  npm run cli -- build --species produce-avocado --presentation halved --ripeness ripe -o assets/avocado-half.glb',
       '  npm run cli -- build --species oak --lod 1 --format glb -o assets/oak.glb',
       '  npm run cli -- sprites --species sunflower --style-id isometric-2to1 --directions 4 --frames 4 -o assets/sunflower-iso.zip',
       '  npm run cli -- batch-25d --species sunflower,rose,tulip --mode game-sprites --style-id topdown-rpg-45 -o assets/flowers-pack.zip',
@@ -116,7 +117,7 @@ async function main(): Promise<void> {
     const result = queryFloraCatalog({
       category: flags.get('category'),
       search: flags.get('search'),
-      limit: flags.has('limit') ? Number(flags.get('limit')) : 200,
+      limit: flags.has('limit') ? Number(flags.get('limit')) : 500,
     });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     return;
@@ -146,6 +147,10 @@ async function main(): Promise<void> {
       ...(lodFlag !== undefined ? { lod: Number(lodFlag) } : {}),
       ...(flags.get('format') ? { format: flags.get('format') } : {}),
       ...(flags.get('filename') ? { filename: flags.get('filename') } : {}),
+      ...(flags.get('presentation') ? { presentation: flags.get('presentation') } : {}),
+      ...(flags.get('ripeness') ? { ripeness: flags.get('ripeness') } : {}),
+      ...(flags.get('support-mode') ? { supportMode: flags.get('support-mode') } : {}),
+      ...(flags.get('subtype') ? { subType: flags.get('subtype') } : {}),
       ...(parameters ? { parameters } : {}),
     };
 
@@ -196,6 +201,10 @@ async function main(): Promise<void> {
       ...(flags.get('lod') !== undefined ? { lod: Number(flags.get('lod')) } : {}),
       ...(flags.get('out-format') ? { outputFormat: flags.get('out-format') } : {}),
       ...(flags.get('filename') ? { filename: flags.get('filename') } : {}),
+      ...(flags.get('presentation') ? { presentation: flags.get('presentation') } : {}),
+      ...(flags.get('ripeness') ? { ripeness: flags.get('ripeness') } : {}),
+      ...(flags.get('support-mode') ? { supportMode: flags.get('support-mode') } : {}),
+      ...(flags.get('subtype') ? { subType: flags.get('subtype') } : {}),
       ...(flags.get('style-id') ? { styleId: flags.get('style-id') } : {}),
       ...(flags.get('directions') !== undefined ? { directions: Number(flags.get('directions')) } : {}),
       ...(flags.get('frames') !== undefined ? { animFrames: Number(flags.get('frames')) } : {}),
@@ -406,6 +415,10 @@ async function main(): Promise<void> {
       ...(flags.get('seed') ? { seed: flags.get('seed') } : {}),
       ...(flags.get('style') ? { style: flags.get('style') } : {}),
       ...(flags.get('lod') !== undefined ? { lod: Number(flags.get('lod')) } : {}),
+      ...(flags.get('presentation') ? { presentation: flags.get('presentation') } : {}),
+      ...(flags.get('ripeness') ? { ripeness: flags.get('ripeness') } : {}),
+      ...(flags.get('support-mode') ? { supportMode: flags.get('support-mode') } : {}),
+      ...(flags.get('subtype') ? { subType: flags.get('subtype') } : {}),
       ...(flags.has('single-lod') ? { includeMultiLod: false } : {}),
       ...(flags.has('multi-lod') ? { includeMultiLod: true } : {}),
       ...(flags.get('filename') ? { filename: flags.get('filename') } : {}),

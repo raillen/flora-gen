@@ -198,7 +198,7 @@ test('REST API v1.2.0, OpenAPI 3.1, MCP HTTP (13 tools / 5 resources), and API k
       biomeFormats: string[];
       endpoints: Record<string, string>;
     };
-    assert.equal(health.version, '1.4.0');
+    assert.equal(health.version, '1.8.0');
     assert.ok(health.biomeFormats.includes('glb'));
     assert.ok(health.endpoints.batch25d?.endsWith('/api/v1/batch-25d'));
     assert.ok(health.endpoints.biomes?.endsWith('/api/v1/biomes'));
@@ -210,7 +210,7 @@ test('REST API v1.2.0, OpenAPI 3.1, MCP HTTP (13 tools / 5 resources), and API k
       info: { version: string };
       paths: Record<string, unknown>;
     };
-    assert.equal(openapi.info.version, '1.4.0');
+    assert.equal(openapi.info.version, '1.8.0');
     assert.ok('/api/v1/batch-25d' in openapi.paths);
     assert.ok('/api/v1/biomes' in openapi.paths);
     assert.ok('/api/v1/generate-biome' in openapi.paths);

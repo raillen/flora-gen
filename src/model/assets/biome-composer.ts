@@ -146,7 +146,9 @@ export type MapPaletteCategory =
   | 'wild-flora'
   | 'vegetables'
   | 'fruits'
-  | 'herbs';
+  | 'herbs'
+  | 'vines'
+  | 'produce';
 
 export interface MapPaletteItem {
   readonly id: string;
@@ -167,6 +169,8 @@ export const MAP_PALETTE_CATEGORIES: readonly [MapPaletteCategory, string][] = [
   ['vegetables', 'Verduras'],
   ['fruits', 'Frutas'],
   ['herbs', 'Ervas'],
+  ['vines', 'Trepadeiras'],
+  ['produce', 'Frutos Soltos'],
 ];
 
 export const MAP_PALETTE_ITEMS: readonly MapPaletteItem[] = [
@@ -307,6 +311,78 @@ export const MAP_PALETTE_ITEMS: readonly MapPaletteItem[] = [
   { id: 'prop:bay-laurel', category: 'herbs', label: 'Louro', asset: { kind: 'prop', variant: 'bay-laurel' }, defaultScale: 1.15, footprintRadius: 0.62, swatch: '#2b642c' },
   { id: 'prop:ginger', category: 'herbs', label: 'Gengibre', asset: { kind: 'prop', variant: 'ginger' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#c89a56' },
   { id: 'prop:turmeric', category: 'herbs', label: 'Cúrcuma', asset: { kind: 'prop', variant: 'turmeric' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#d87818' },
+
+  // Frutos & Colheitas Soltas (World Drops / Sobrevivência)
+  { id: 'prop:produce-apple', category: 'produce', label: 'Maçã Solta', asset: { kind: 'prop', variant: 'produce-apple' }, defaultScale: 1.35, footprintRadius: 0.36, swatch: '#c82428' },
+  { id: 'prop:produce-orange', category: 'produce', label: 'Laranja Solta', asset: { kind: 'prop', variant: 'produce-orange' }, defaultScale: 1.35, footprintRadius: 0.36, swatch: '#ec7c16' },
+  { id: 'prop:produce-watermelon', category: 'produce', label: 'Melancia Solta', asset: { kind: 'prop', variant: 'produce-watermelon' }, defaultScale: 1.15, footprintRadius: 0.54, swatch: '#286428' },
+  { id: 'prop:produce-banana', category: 'produce', label: 'Penca de Bananas', asset: { kind: 'prop', variant: 'produce-banana' }, defaultScale: 1.25, footprintRadius: 0.44, swatch: '#ecc828' },
+  { id: 'prop:produce-pineapple', category: 'produce', label: 'Abacaxi Colhido', asset: { kind: 'prop', variant: 'produce-pineapple' }, defaultScale: 1.15, footprintRadius: 0.42, swatch: '#dc9a22' },
+  { id: 'prop:produce-avocado', category: 'produce', label: 'Abacate Solto', asset: { kind: 'prop', variant: 'produce-avocado' }, defaultScale: 1.3, footprintRadius: 0.38, swatch: '#2d4c24' },
+  { id: 'prop:produce-cocoa', category: 'produce', label: 'Cacau Colhido', asset: { kind: 'prop', variant: 'produce-cocoa' }, defaultScale: 1.25, footprintRadius: 0.42, swatch: '#b8421c' },
+  { id: 'prop:produce-durian', category: 'produce', label: 'Durião Espinhoso', asset: { kind: 'prop', variant: 'produce-durian' }, defaultScale: 1.15, footprintRadius: 0.5, swatch: '#8b8e32' },
+  { id: 'prop:produce-survival-berry', category: 'produce', label: 'Berries Survival', asset: { kind: 'prop', variant: 'produce-survival-berry' }, defaultScale: 1.4, footprintRadius: 0.34, swatch: '#c82032' },
+  { id: 'prop:produce-pumpkin', category: 'produce', label: 'Abóbora de Colheita', asset: { kind: 'prop', variant: 'produce-pumpkin' }, defaultScale: 1.1, footprintRadius: 0.56, swatch: '#e46c18' },
+  { id: 'prop:produce-wheat-sheaf', category: 'produce', label: 'Feixe de Trigo', asset: { kind: 'prop', variant: 'produce-wheat-sheaf' }, defaultScale: 1.15, footprintRadius: 0.48, swatch: '#d8b44c' },
+  { id: 'prop:produce-mushroom', category: 'produce', label: 'Cogumelo Colhido', asset: { kind: 'prop', variant: 'produce-mushroom' }, defaultScale: 1.35, footprintRadius: 0.36, swatch: '#c43228' },
+
+  // v1.6.0 — Expansão Global de Árvores, Survival & Pomar (preservando índices anteriores para fgb1_)
+  { id: 'tree:japanese-maple', category: 'trees', label: 'Bordo-Japonês', asset: { kind: 'tree', species: 'japanese-maple' }, defaultScale: 0.72, footprintRadius: 1.8, swatch: '#b8282c' },
+  { id: 'tree:beech', category: 'trees', label: 'Faia', asset: { kind: 'tree', species: 'beech' }, defaultScale: 0.72, footprintRadius: 2.1, swatch: '#4a7c3a' },
+  { id: 'tree:poplar', category: 'trees', label: 'Choupo', asset: { kind: 'tree', species: 'poplar' }, defaultScale: 0.74, footprintRadius: 1.4, swatch: '#6ba446' },
+  { id: 'tree:larch', category: 'trees', label: 'Lariço', asset: { kind: 'tree', species: 'larch' }, defaultScale: 0.74, footprintRadius: 1.8, swatch: '#d99824' },
+  { id: 'tree:scots-pine', category: 'trees', label: 'Pinheiro-da-Escócia', asset: { kind: 'tree', species: 'scots-pine' }, defaultScale: 0.74, footprintRadius: 2.0, swatch: '#3c6e46' },
+  { id: 'tree:date-palm', category: 'trees', label: 'Tamareira', asset: { kind: 'tree', species: 'date-palm' }, defaultScale: 0.74, footprintRadius: 1.9, swatch: '#64885a' },
+  { id: 'tree:buriti', category: 'trees', label: 'Buriti', asset: { kind: 'tree', species: 'buriti' }, defaultScale: 0.74, footprintRadius: 1.9, swatch: '#4a883e' },
+  { id: 'tree:giant-bamboo', category: 'trees', label: 'Bambu Gigante', asset: { kind: 'tree', species: 'giant-bamboo' }, defaultScale: 0.74, footprintRadius: 1.6, swatch: '#589c3a' },
+  { id: 'tree:umbrella-acacia', category: 'trees', label: 'Acácia Guarda-Chuva', asset: { kind: 'tree', species: 'umbrella-acacia' }, defaultScale: 0.72, footprintRadius: 2.3, swatch: '#72983e' },
+  { id: 'tree:joshua-tree', category: 'trees', label: 'Árvore-de-Josué', asset: { kind: 'tree', species: 'joshua-tree' }, defaultScale: 0.76, footprintRadius: 1.8, swatch: '#8c9c62' },
+  { id: 'tree:kapok', category: 'trees', label: 'Samaúma (Kapok)', asset: { kind: 'tree', species: 'kapok' }, defaultScale: 0.70, footprintRadius: 2.6, swatch: '#3c7840' },
+  { id: 'tree:pau-ferro', category: 'trees', label: 'Pau-Ferro', asset: { kind: 'tree', species: 'pau-ferro' }, defaultScale: 0.72, footprintRadius: 2.1, swatch: '#588c48' },
+  { id: 'tree:cecropia', category: 'trees', label: 'Embaúba', asset: { kind: 'tree', species: 'cecropia' }, defaultScale: 0.72, footprintRadius: 1.7, swatch: '#789c72' },
+  { id: 'tree:dead-snag', category: 'trees', label: 'Árvore Morta (Snag)', asset: { kind: 'tree', species: 'dead-snag' }, defaultScale: 0.74, footprintRadius: 1.6, swatch: '#9c968c' },
+  { id: 'tree:charred-ashwood', category: 'trees', label: 'Árvore Queimada', asset: { kind: 'tree', species: 'charred-ashwood' }, defaultScale: 0.74, footprintRadius: 1.6, swatch: '#322b28' },
+  { id: 'tree:swamp-hollow', category: 'trees', label: 'Árvore Oca de Pântano', asset: { kind: 'tree', species: 'swamp-hollow' }, defaultScale: 0.72, footprintRadius: 2.2, swatch: '#4a5a3a' },
+  { id: 'tree:cocoa-tree', category: 'trees', label: 'Cacaueiro', asset: { kind: 'tree', species: 'cocoa-tree' }, defaultScale: 0.74, footprintRadius: 1.8, swatch: '#b84c20' },
+  { id: 'tree:acai-tree', category: 'trees', label: 'Açaizeiro', asset: { kind: 'tree', species: 'acai-tree' }, defaultScale: 0.74, footprintRadius: 1.6, swatch: '#3a2248' },
+  { id: 'tree:jackfruit-tree', category: 'trees', label: 'Jaqueira', asset: { kind: 'tree', species: 'jackfruit-tree' }, defaultScale: 0.72, footprintRadius: 2.1, swatch: '#7c9c32' },
+  { id: 'tree:coffee-tree', category: 'trees', label: 'Cafeeiro', asset: { kind: 'tree', species: 'coffee-tree' }, defaultScale: 0.80, footprintRadius: 1.4, swatch: '#c42428' },
+
+  // v1.7.0 & v1.8.0 — Trepadeiras, Berries/Fungos de Sobrevivência, Grãos, Leguminosas, PANCs, Alquímicas e Ornamentais Globais
+  { id: 'prop:english-ivy', category: 'vines', label: 'Hera Inglesa', asset: { kind: 'prop', variant: 'english-ivy' }, defaultScale: 1.0, footprintRadius: 0.9, swatch: '#2e5d2e' },
+  { id: 'prop:wisteria-vine', category: 'vines', label: 'Glicínia (Wisteria)', asset: { kind: 'prop', variant: 'wisteria-vine' }, defaultScale: 1.0, footprintRadius: 1.1, swatch: '#9872d8' },
+  { id: 'prop:cipo-sao-joao', category: 'vines', label: 'Cipó-de-São-João', asset: { kind: 'prop', variant: 'cipo-sao-joao' }, defaultScale: 1.0, footprintRadius: 1.0, swatch: '#f26a1c' },
+  { id: 'prop:bougainvillea-vine', category: 'vines', label: 'Primavera / Buganvília', asset: { kind: 'prop', variant: 'bougainvillea-vine' }, defaultScale: 1.0, footprintRadius: 1.05, swatch: '#d61c72' },
+  { id: 'prop:amazon-liana', category: 'vines', label: 'Cipó Amazônico (Liana)', asset: { kind: 'prop', variant: 'amazon-liana' }, defaultScale: 1.0, footprintRadius: 0.95, swatch: '#5e4228' },
+  { id: 'prop:ashvine-bramble', category: 'vines', label: 'Sarça Ashvine', asset: { kind: 'prop', variant: 'ashvine-bramble' }, defaultScale: 1.0, footprintRadius: 0.95, swatch: '#3d3632' },
+  { id: 'prop:string-of-pearls', category: 'vines', label: 'Colar-de-Pérolas', asset: { kind: 'prop', variant: 'string-of-pearls' }, defaultScale: 1.15, footprintRadius: 0.65, swatch: '#589e48' },
+  { id: 'prop:survival-berry-bush', category: 'fruits', label: 'Arbusto de Berries', asset: { kind: 'prop', variant: 'survival-berry-bush' }, defaultScale: 1.15, footprintRadius: 0.78, swatch: '#c62436' },
+  { id: 'prop:lingonberry', category: 'fruits', label: 'Lingonberry Nórdico', asset: { kind: 'prop', variant: 'lingonberry' }, defaultScale: 1.25, footprintRadius: 0.62, swatch: '#c41c28' },
+  { id: 'prop:guarana-bush', category: 'fruits', label: 'Guaranazeiro', asset: { kind: 'prop', variant: 'guarana-bush' }, defaultScale: 1.05, footprintRadius: 0.92, swatch: '#d6261e' },
+  { id: 'prop:shiitake-polypore', category: 'wild-flora', label: 'Shiitake & Orelha-de-Pau', asset: { kind: 'prop', variant: 'shiitake-polypore' }, defaultScale: 1.15, footprintRadius: 0.82, swatch: '#8b5a34' },
+  { id: 'prop:puffball-devilstrand', category: 'wild-flora', label: 'Fungo Devilstrand & Puffball', asset: { kind: 'prop', variant: 'puffball-devilstrand' }, defaultScale: 1.25, footprintRadius: 0.64, swatch: '#a82246' },
+  { id: 'prop:wheat', category: 'vegetables', label: 'Trigo Dourado', asset: { kind: 'prop', variant: 'wheat' }, defaultScale: 1.1, footprintRadius: 0.65, swatch: '#e4b842' },
+  { id: 'prop:rice', category: 'vegetables', label: 'Arroz em Espiga', asset: { kind: 'prop', variant: 'rice' }, defaultScale: 1.1, footprintRadius: 0.65, swatch: '#c8b848' },
+  { id: 'prop:sugarcane', category: 'vegetables', label: 'Cana-de-Açúcar', asset: { kind: 'prop', variant: 'sugarcane' }, defaultScale: 0.95, footprintRadius: 0.78, swatch: '#7ca842' },
+  { id: 'prop:cotton', category: 'vegetables', label: 'Algodoeiro', asset: { kind: 'prop', variant: 'cotton' }, defaultScale: 1.1, footprintRadius: 0.72, swatch: '#f4f0e8' },
+  { id: 'prop:hemp', category: 'vegetables', label: 'Cânhamo Industrial', asset: { kind: 'prop', variant: 'hemp' }, defaultScale: 1.0, footprintRadius: 0.72, swatch: '#4a8838' },
+  { id: 'prop:black-bean', category: 'vegetables', label: 'Feijão-Preto', asset: { kind: 'prop', variant: 'black-bean' }, defaultScale: 1.15, footprintRadius: 0.64, swatch: '#3d7c34' },
+  { id: 'prop:soybean', category: 'vegetables', label: 'Soja', asset: { kind: 'prop', variant: 'soybean' }, defaultScale: 1.15, footprintRadius: 0.64, swatch: '#56943c' },
+  { id: 'prop:peanut', category: 'vegetables', label: 'Amendoim', asset: { kind: 'prop', variant: 'peanut' }, defaultScale: 1.2, footprintRadius: 0.62, swatch: '#c89b52' },
+  { id: 'prop:pumpkin-vine', category: 'vegetables', label: 'Abóbora Rasteira', asset: { kind: 'prop', variant: 'pumpkin-vine' }, defaultScale: 1.1, footprintRadius: 0.88, swatch: '#e66c18' },
+  { id: 'prop:chili-pepper', category: 'vegetables', label: 'Pimenteira', asset: { kind: 'prop', variant: 'chili-pepper' }, defaultScale: 1.15, footprintRadius: 0.62, swatch: '#d6221c' },
+  { id: 'prop:taioba', category: 'vegetables', label: 'Taioba (PANC)', asset: { kind: 'prop', variant: 'taioba' }, defaultScale: 1.1, footprintRadius: 0.74, swatch: '#2e6e36' },
+  { id: 'prop:ora-pro-nobis', category: 'vegetables', label: 'Ora-pro-nóbis', asset: { kind: 'prop', variant: 'ora-pro-nobis' }, defaultScale: 1.05, footprintRadius: 0.78, swatch: '#e89624' },
+  { id: 'prop:opium-poppy', category: 'herbs', label: 'Papoula Medicinal', asset: { kind: 'prop', variant: 'opium-poppy' }, defaultScale: 1.2, footprintRadius: 0.56, swatch: '#c4243a' },
+  { id: 'prop:saffron-crocus', category: 'herbs', label: 'Açafrão Verdadeiro', asset: { kind: 'prop', variant: 'saffron-crocus' }, defaultScale: 1.3, footprintRadius: 0.48, swatch: '#8c5ad6' },
+  { id: 'prop:glow-thistle', category: 'herbs', label: 'Cardo Luminescente', asset: { kind: 'prop', variant: 'glow-thistle' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#22e0c8' },
+  { id: 'prop:alchemical-lotus', category: 'herbs', label: 'Lótus Alquímico', asset: { kind: 'prop', variant: 'alchemical-lotus' }, defaultScale: 1.2, footprintRadius: 0.64, swatch: '#68b2ff' },
+  { id: 'prop:passionflower', category: 'flowers', label: 'Flor-da-Paixão', asset: { kind: 'prop', variant: 'passionflower' }, defaultScale: 1.15, footprintRadius: 0.68, swatch: '#7848c6' },
+  { id: 'prop:flame-lily', category: 'flowers', label: 'Lírio-Chama', asset: { kind: 'prop', variant: 'flame-lily' }, defaultScale: 1.15, footprintRadius: 0.62, swatch: '#e8341c' },
+  { id: 'prop:peony', category: 'flowers', label: 'Peônia', asset: { kind: 'prop', variant: 'peony' }, defaultScale: 1.2, footprintRadius: 0.6, swatch: '#e86898' },
+  { id: 'prop:dahlia', category: 'flowers', label: 'Dália', asset: { kind: 'prop', variant: 'dahlia' }, defaultScale: 1.2, footprintRadius: 0.6, swatch: '#d62856' },
+  { id: 'prop:anthurium', category: 'flowers', label: 'Antúrio', asset: { kind: 'prop', variant: 'anthurium' }, defaultScale: 1.2, footprintRadius: 0.58, swatch: '#c81c28' },
+  { id: 'prop:mandacaru-bloom', category: 'flowers', label: 'Flor do Mandacaru', asset: { kind: 'prop', variant: 'mandacaru-bloom' }, defaultScale: 1.05, footprintRadius: 0.72, swatch: '#f6f0dc' },
 ];
 
 export function clampMapCoordinate(value: number): number {

@@ -678,8 +678,8 @@ test('ProcThreeTree species expansion: Ginkgo, Aspen, Cedar, Olive, Mangrove and
   }
 });
 
-test('Curated Tree Recipe Gallery & Side-by-Side A/B Comparator: 10 showcase recipes and 5 comparison modes work deterministically', () => {
-  assert.equal(CURATED_TREE_RECIPES.length, 10);
+test('Curated Tree Recipe Gallery & Side-by-Side A/B Comparator: 16 showcase recipes and 5 comparison modes work deterministically', () => {
+  assert.equal(CURATED_TREE_RECIPES.length, 16);
   const seenIds = new Set<string>();
   for (const entry of CURATED_TREE_RECIPES) {
     assert.ok(!seenIds.has(entry.id), `curated recipe id must be unique: ${entry.id}`);

@@ -70,19 +70,23 @@ export type StudioCategoryOption =
   | 'vegetables'
   | 'fruits'
   | 'herbs'
+  | 'vines'
+  | 'produce'
   | 'composer'
   | 'impostor';
 
 const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
-  ['trees', 'Árvores (31)'],
+  ['trees', 'Árvores (55)'],
   ['shrubs', 'Arbustos (7)'],
   ['aquatic', 'Aquáticas (7)'],
-  ['flowers', 'Flores e Ornamentais (18)'],
+  ['flowers', 'Flores e Ornamentais (28)'],
   ['grasses', 'Gramíneas (6)'],
-  ['wild-flora', 'Flora Silvestre (11)'],
-  ['vegetables', 'Verduras e Legumes (31)'],
-  ['fruits', 'Frutas e Frutíferas (26)'],
-  ['herbs', 'Ervas e Medicinais (17)'],
+  ['wild-flora', 'Flora Silvestre (13)'],
+  ['vegetables', 'Verduras e Legumes (67)'],
+  ['fruits', 'Frutas e Frutíferas (48)'],
+  ['herbs', 'Ervas e Medicinais (31)'],
+  ['vines', 'Trepadeiras & Cipós (11)'],
+  ['produce', 'Frutos & Colheitas Soltas (48)'],
   ['composer', 'Montar Mapa (4)'],
   ['impostor', 'Impostor, Sprites & Foto→3D'],
 ];

@@ -1,6 +1,6 @@
 /**
  * Pure Node.js headless 2.5D generation engine for Flora Gen.
- * Renders any of the 150+ botanical species into game-ready 2.5D sprites & atlases
+ * Renders any of the 312 botanical species into game-ready 2.5D sprites & atlases
  * without requiring a browser or WebGL context:
  * - `game-sprites`: 10 game camera styles, multi-direction, looping wind animation, Pixel Art + Normal Map 2D
  * - `sprite-stack`: Horizontal orthographic cross-section strips/grids (danielwh2/sprite-stacking style)

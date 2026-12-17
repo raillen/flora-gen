@@ -538,7 +538,7 @@ export class AsyncJobManager {
     const eventName = job.status === 'completed' ? 'job.completed' : 'job.failed';
     const bodyJson = JSON.stringify({
       event: eventName,
-      version: '1.4.0',
+      version: '1.6.0',
       job: {
         id: job.id,
         type: job.type,
@@ -559,7 +559,7 @@ export class AsyncJobManager {
       const timestampSec = String(Math.floor(Date.now() / 1000));
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
-        'User-Agent': 'FloraGen-Webhook/1.4.0',
+        'User-Agent': 'FloraGen-Webhook/1.6.0',
         'X-Flora-Event': eventName,
         'X-Flora-Job-Id': job.id,
         'X-Flora-Timestamp': timestampSec,

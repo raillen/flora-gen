@@ -7,15 +7,30 @@ import { formatMigrationStatus, migrateAndParseNaturePropRecipe } from '../../mo
 import {
   NATURE_PROP_CATEGORY_META,
   NATURE_PROP_PRESETS,
+  V180_ALCHEMICAL_HERBS,
+  V180_GLOBAL_FLOWERS,
+  V180_GLOBAL_VEGETABLES_PANCS,
+  V180_GRAINS_INDUSTRIAL,
+  V180_LEGUMES,
+  V180_MEDICINAL_HERBS,
+  VINE_SUPPORT_OPTIONS,
   createNaturePropRecipe,
   getNaturePropSubtypes,
 } from '../../model/assets/nature-prop';
+import {
+  PRODUCE_PRESENTATION_OPTIONS,
+  PRODUCE_RIPENESS_OPTIONS,
+  PRODUCE_SECTION_GROUPS,
+} from '../../model/assets/nature-prop-catalog-produce';
 import type {
   NaturePropCategory,
   NaturePropRecipe,
   NaturePropStyle,
   NaturePropVariant,
+  ProducePresentation,
+  ProduceRipeness,
   PropMeshSlot,
+  VineSupportMode,
 } from '../../model/assets/nature-prop';
 import { styleNames } from '../../model/assets/vegetation-style';
 import { createNaturePropTextureBundle } from '../../rendering/props/prop-pbr';
@@ -154,6 +169,34 @@ const PROP_CATEGORY_SWATCHES: Record<
       ['#3a7e2e', 'Gengibre e Cúrcuma'],
     ],
   },
+  vines: {
+    title: 'Paleta da trepadeira',
+    hint: 'Altere a cor da folhagem principal e explore os 4 modos de suporte acima (Muro, Arco, Pendente, Rasteiro).',
+    options: [
+      ['#2d6826', 'Verde Hera'],
+      ['#4b8e2e', 'Kudzu Vivo'],
+      ['#467c32', 'Folha Glicínia'],
+      ['#3b722c', 'Ramo Lúpulo'],
+      ['#d6187c', 'Bougainvillea'],
+      ['#f26a18', 'Cipó-de-São-João'],
+      ['#9872dc', 'Glicínia Lilás'],
+      ['#5c8452', 'Colar-de-Pérolas'],
+    ],
+  },
+  produce: {
+    title: 'Cor da casca / fruto',
+    hint: 'Ajuste o tom externo da casca ou use os controles de Maturação (Verde → Podre) acima.',
+    options: [
+      ['#c82428', 'Vermelho Rubi'],
+      ['#ec7c16', 'Laranja Cítrico'],
+      ['#ecc828', 'Amarelo Tropical'],
+      ['#62a428', 'Verde Fresco'],
+      ['#56246e', 'Roxo Açaí / Uva'],
+      ['#d62872', 'Magenta Pitaya'],
+      ['#784826', 'Castanho Casca'],
+      ['#5a5634', 'Oliva / Podre'],
+    ],
+  },
 };
 
 function getStyleDisplayLabel(style: NaturePropStyle): string {
@@ -255,11 +298,13 @@ function createPropLabMarkup(category: NaturePropCategory): string {
       'sedum',
       'ornamental-bamboo',
     ];
+    const globalFlowers: readonly NaturePropVariant[] = [...V180_GLOBAL_FLOWERS];
     catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar flores e ornamentais por grupo">
         <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
-        <button type="button" class="catalog-filter-btn" data-prop-filter="classic-flowers" aria-pressed="false">Flores Clássicas (${classicFlowers.length})</button>
-        <button type="button" class="catalog-filter-btn" data-prop-filter="tropical-flowers" aria-pressed="false">Flores Tropicais (${tropicalFlowers.length})</button>
-        <button type="button" class="catalog-filter-btn" data-prop-filter="ornamental-foliage" aria-pressed="false">Folhagens e Suculentas (${ornamentalFoliages.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="classic-flowers" aria-pressed="false">Clássicas (${classicFlowers.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="tropical-flowers" aria-pressed="false">Tropicais (${tropicalFlowers.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="ornamental-foliage" aria-pressed="false">Suculentas (${ornamentalFoliages.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="global-flowers" aria-pressed="false">Globais (${globalFlowers.length})</button>
       </div>
       <div id="prop-catalog" class="catalog-sections">
         <section class="catalog-section" data-section-family="classic-flowers">
@@ -283,6 +328,13 @@ function createPropLabMarkup(category: NaturePropCategory): string {
           </div>
           <div class="nature-catalog">${renderVariantCards(ornamentalFoliages)}</div>
         </section>
+        <section class="catalog-section" data-section-family="global-flowers">
+          <div class="catalog-section-head">
+            <span>Ornamentais &amp; Flores Globais</span>
+            <span class="catalog-section-count">${globalFlowers.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(globalFlowers)}</div>
+        </section>
       </div>`;
   } else if (category === 'herbs') {
     const culinaryHerbs: readonly NaturePropVariant[] = [
@@ -305,11 +357,14 @@ function createPropLabMarkup(category: NaturePropCategory): string {
       'bay-laurel',
       'ginger',
       'turmeric',
+      ...V180_MEDICINAL_HERBS,
     ];
+    const alchemicalHerbs: readonly NaturePropVariant[] = [...V180_ALCHEMICAL_HERBS];
     catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar ervas por grupo">
         <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
-        <button type="button" class="catalog-filter-btn" data-prop-filter="culinary-herbs" aria-pressed="false">Ervas e Temperos (${culinaryHerbs.length})</button>
-        <button type="button" class="catalog-filter-btn" data-prop-filter="medicinal-herbs" aria-pressed="false">Medicinais e Especiarias (${medicinalHerbs.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="culinary-herbs" aria-pressed="false">Culinárias (${culinaryHerbs.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="medicinal-herbs" aria-pressed="false">Medicinais (${medicinalHerbs.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="alchemical-herbs" aria-pressed="false">Alquímicas (${alchemicalHerbs.length})</button>
       </div>
       <div id="prop-catalog" class="catalog-sections">
         <section class="catalog-section" data-section-family="culinary-herbs">
@@ -325,6 +380,13 @@ function createPropLabMarkup(category: NaturePropCategory): string {
             <span class="catalog-section-count">${medicinalHerbs.length}</span>
           </div>
           <div class="nature-catalog">${renderVariantCards(medicinalHerbs)}</div>
+        </section>
+        <section class="catalog-section" data-section-family="alchemical-herbs">
+          <div class="catalog-section-head">
+            <span>Ervas Alquímicas &amp; Sobrevivência</span>
+            <span class="catalog-section-count">${alchemicalHerbs.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(alchemicalHerbs)}</div>
         </section>
       </div>`;
   } else if (category === 'vegetables') {
@@ -363,10 +425,16 @@ function createPropLabMarkup(category: NaturePropCategory): string {
       'artichoke',
       'asparagus',
     ];
+    const legumesGroup: readonly NaturePropVariant[] = [...V180_LEGUMES];
+    const grainsIndustrialGroup: readonly NaturePropVariant[] = [...V180_GRAINS_INDUSTRIAL];
+    const globalPancsGroup: readonly NaturePropVariant[] = [...V180_GLOBAL_VEGETABLES_PANCS];
     catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar hortaliças por grupo">
         <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todas (${meta.variants.length})</button>
-        <button type="button" class="catalog-filter-btn" data-prop-filter="classic-vegetables" aria-pressed="false">Horta Clássica (${classicVegetables.length})</button>
-        <button type="button" class="catalog-filter-btn" data-prop-filter="complementary-vegetables" aria-pressed="false">Hortaliças Complementares (${complementaryVegetables.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="classic-vegetables" aria-pressed="false">Clássica (${classicVegetables.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="complementary-vegetables" aria-pressed="false">Hortaliças (${complementaryVegetables.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="legumes" aria-pressed="false">Leguminosas (${legumesGroup.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="grains-industrial" aria-pressed="false">Grãos &amp; Fibra (${grainsIndustrialGroup.length})</button>
+        <button type="button" class="catalog-filter-btn" data-prop-filter="global-pancs" aria-pressed="false">PANCs &amp; Globais (${globalPancsGroup.length})</button>
       </div>
       <div id="prop-catalog" class="catalog-sections">
         <section class="catalog-section" data-section-family="classic-vegetables">
@@ -383,7 +451,53 @@ function createPropLabMarkup(category: NaturePropCategory): string {
           </div>
           <div class="nature-catalog">${renderVariantCards(complementaryVegetables)}</div>
         </section>
+        <section class="catalog-section" data-section-family="legumes">
+          <div class="catalog-section-head">
+            <span>Leguminosas &amp; Vagens</span>
+            <span class="catalog-section-count">${legumesGroup.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(legumesGroup)}</div>
+        </section>
+        <section class="catalog-section" data-section-family="grains-industrial">
+          <div class="catalog-section-head">
+            <span>Cereais, Grãos &amp; Fibras</span>
+            <span class="catalog-section-count">${grainsIndustrialGroup.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(grainsIndustrialGroup)}</div>
+        </section>
+        <section class="catalog-section" data-section-family="global-pancs">
+          <div class="catalog-section-head">
+            <span>Cultivos Globais &amp; PANCs</span>
+            <span class="catalog-section-count">${globalPancsGroup.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(globalPancsGroup)}</div>
+        </section>
       </div>`;
+  } else if (category === 'produce') {
+    const produceFilterLabels: Record<string, string> = {
+      'temperate-mediterranean': 'Temperadas',
+      'tropical-global': 'Tropicais',
+      'berries-survival': 'Berries',
+      'harvest-forage': 'Horta',
+    };
+    const filterButtons = PRODUCE_SECTION_GROUPS.map(
+      group =>
+        `<button type="button" class="catalog-filter-btn" data-prop-filter="${group.id}" aria-pressed="false">${produceFilterLabels[group.id] ?? group.label.replace(/[,&].*/, '').trim()} (${group.variants.length})</button>`,
+    ).join('');
+    const sectionBlocks = PRODUCE_SECTION_GROUPS.map(
+      group => `<section class="catalog-section" data-section-family="${group.id}">
+          <div class="catalog-section-head">
+            <span>${group.label}</span>
+            <span class="catalog-section-count">${group.variants.length}</span>
+          </div>
+          <div class="nature-catalog">${renderVariantCards(group.variants)}</div>
+        </section>`,
+    ).join('');
+    catalogMarkup = `<div id="prop-catalog-filters" class="catalog-filter-bar" role="group" aria-label="Filtrar frutos e colheitas por grupo">
+        <button type="button" class="catalog-filter-btn is-active" data-prop-filter="all" aria-pressed="true">Todos (${meta.variants.length})</button>
+        ${filterButtons}
+      </div>
+      <div id="prop-catalog" class="catalog-sections">${sectionBlocks}</div>`;
   } else {
     catalogMarkup = `<div class="nature-catalog">${catalogButtons}</div>`;
   }
@@ -404,7 +518,8 @@ function createPropLabMarkup(category: NaturePropCategory): string {
     category === 'wild-flora' ||
     category === 'vegetables' ||
     category === 'fruits' ||
-    category === 'herbs';
+    category === 'herbs' ||
+    category === 'vines';
   const swatchMeta = PROP_CATEGORY_SWATCHES[category];
   const categorySwatchesMarkup = `<div class="color-swatch-row">${swatchMeta.options
     .map(
@@ -501,6 +616,48 @@ function createPropLabMarkup(category: NaturePropCategory): string {
 
       <form id="prop-form" class="tree-form" novalidate>
         <div class="nature-panel tab-content-stack" data-prop-panel="models">
+          ${category === 'vines' ? `<details id="prop-vine-controls" class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Modo de Suporte da Trepadeira</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="param-compact">
+                <span>Ancoragem &amp; Estrutura 3D</span>
+                <div class="catalog-filter-bar" role="group" aria-label="Modo de suporte da trepadeira">
+                  ${VINE_SUPPORT_OPTIONS.map(
+                    opt => `<button type="button" class="catalog-filter-btn" data-vine-support="${opt.id}" title="${opt.subtitle}" aria-pressed="false">${opt.shortLabel}</button>`,
+                  ).join('')}
+                </div>
+              </div>
+              <p id="prop-vine-state-hint" class="flower-color-hint"></p>
+            </div>
+          </details>` : ''}
+          ${category === 'produce' ? `<details id="prop-produce-controls" class="nature-card" open>
+            <summary class="nature-card-head">
+              <span>Estado do Fruto & Colheita</span>
+              <i class="ph-bold ph-caret-down" aria-hidden="true"></i>
+            </summary>
+            <div class="nature-card-body">
+              <div class="param-compact">
+                <span>Apresentação (Inteiro / Cortado / Cacho)</span>
+                <div class="catalog-filter-bar" role="group" aria-label="Apresentação do fruto">
+                  ${PRODUCE_PRESENTATION_OPTIONS.map(
+                    opt => `<button type="button" class="catalog-filter-btn" data-produce-presentation="${opt.id}" title="${opt.hint}" aria-pressed="false">${opt.label}</button>`,
+                  ).join('')}
+                </div>
+              </div>
+              <div class="param-compact">
+                <span>Maturação / Frescor (Sobrevivência)</span>
+                <div class="catalog-filter-bar" role="group" aria-label="Maturação ou apodrecimento do fruto">
+                  ${PRODUCE_RIPENESS_OPTIONS.map(
+                    opt => `<button type="button" class="catalog-filter-btn" data-produce-ripeness="${opt.id}" title="${opt.hint}" aria-pressed="false">${opt.label}</button>`,
+                  ).join('')}
+                </div>
+              </div>
+              <p id="prop-produce-state-hint" class="flower-color-hint"></p>
+            </div>
+          </details>` : ''}
           <details id="prop-subtype-card" class="nature-card" open hidden>
             <summary class="nature-card-head">
               <span>Espécie / Variedade</span>
@@ -670,6 +827,8 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
   const subtypeCard = requireControl<HTMLDetailsElement>('prop-subtype-card');
   const subtypeSelect = requireControl<HTMLSelectElement>('prop-subtype');
   const subtypeHint = requireControl<HTMLElement>('prop-subtype-hint');
+  const produceStateHint = document.getElementById('prop-produce-state-hint');
+  const vineStateHint = document.getElementById('prop-vine-state-hint');
   let renderedSubtypeVariant: NaturePropVariant | undefined;
 
   const resolvedInitialVariant: NaturePropVariant =
@@ -678,6 +837,23 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
       : meta.defaultVariant;
 
   let recipe: NaturePropRecipe = createNaturePropRecipe(resolvedInitialVariant);
+  if (category === 'produce') {
+    const query = new URLSearchParams(window.location.search);
+    const qPres = query.get('presentation');
+    const qRipe = query.get('ripeness');
+    if (qPres && PRODUCE_PRESENTATION_OPTIONS.some(opt => opt.id === qPres)) {
+      recipe.parameters.presentation = qPres as ProducePresentation;
+    }
+    if (qRipe && PRODUCE_RIPENESS_OPTIONS.some(opt => opt.id === qRipe)) {
+      recipe.parameters.ripeness = qRipe as ProduceRipeness;
+    }
+  } else if (category === 'vines') {
+    const query = new URLSearchParams(window.location.search);
+    const qSupport = query.get('support') ?? query.get('supportMode');
+    if (qSupport && VINE_SUPPORT_OPTIONS.some(opt => opt.id === qSupport)) {
+      recipe.parameters.supportMode = qSupport as VineSupportMode;
+    }
+  }
   let activeAsset: NaturePropAsset | undefined;
   let activeBundle: ManagedPropTextureBundle | undefined;
   let pbrResolution: 512 | 1024 = 512;
@@ -741,9 +917,57 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
 
     const preset = NATURE_PROP_PRESETS[recipe.parameters.variant];
     const styleLabel = getStyleDisplayLabel(recipe.style);
-    subtitle.textContent = activeSubtypeLabel
-      ? `${preset.label} · ${activeSubtypeLabel} · ${styleLabel}`
-      : `${preset.label} · ${styleLabel}`;
+
+    let produceSuffix = '';
+    if (category === 'produce') {
+      const activePresentation: ProducePresentation =
+        recipe.parameters.presentation ?? preset.parameters.presentation ?? 'whole';
+      const activeRipeness: ProduceRipeness =
+        recipe.parameters.ripeness ?? preset.parameters.ripeness ?? 'ripe';
+      for (const btn of form.querySelectorAll<HTMLButtonElement>('[data-produce-presentation]')) {
+        const isMatch = btn.dataset.producePresentation === activePresentation;
+        btn.classList.toggle('is-active', isMatch);
+        btn.setAttribute('aria-pressed', String(isMatch));
+      }
+      for (const btn of form.querySelectorAll<HTMLButtonElement>('[data-produce-ripeness]')) {
+        const isMatch = btn.dataset.produceRipeness === activeRipeness;
+        btn.classList.toggle('is-active', isMatch);
+        btn.setAttribute('aria-pressed', String(isMatch));
+      }
+      const presMeta = PRODUCE_PRESENTATION_OPTIONS.find(opt => opt.id === activePresentation);
+      const ripeMeta = PRODUCE_RIPENESS_OPTIONS.find(opt => opt.id === activeRipeness);
+      if (presMeta && ripeMeta) {
+        produceSuffix = `${presMeta.label} · ${ripeMeta.label}`;
+        if (produceStateHint) {
+          produceStateHint.textContent = `${presMeta.hint} — ${ripeMeta.hint}.`;
+        }
+      }
+    }
+
+    let vineSuffix = '';
+    if (category === 'vines') {
+      const activeSupport: VineSupportMode =
+        recipe.parameters.supportMode ?? preset.parameters.supportMode ?? 'wall';
+      for (const btn of form.querySelectorAll<HTMLButtonElement>('[data-vine-support]')) {
+        const isMatch = btn.dataset.vineSupport === activeSupport;
+        btn.classList.toggle('is-active', isMatch);
+        btn.setAttribute('aria-pressed', String(isMatch));
+      }
+      const supportMeta = VINE_SUPPORT_OPTIONS.find(opt => opt.id === activeSupport);
+      if (supportMeta) {
+        vineSuffix = supportMeta.label;
+        if (vineStateHint) {
+          vineStateHint.textContent = `${supportMeta.subtitle}.`;
+        }
+      }
+    }
+
+    const subtitleParts = [preset.label];
+    if (activeSubtypeLabel) subtitleParts.push(activeSubtypeLabel);
+    if (produceSuffix) subtitleParts.push(produceSuffix);
+    if (vineSuffix) subtitleParts.push(vineSuffix);
+    subtitleParts.push(styleLabel);
+    subtitle.textContent = subtitleParts.join(' · ');
     if (styleLabelEl) styleLabelEl.textContent = styleLabel;
     syncShaderPopoverSelection(recipe.style);
   }
@@ -958,15 +1182,74 @@ export function startNaturePropLab(category: NaturePropCategory, initialVariant?
   }
 
   // Wire catalog model cards
+  const syncCategoryUrl = () => {
+    if (category === 'produce') {
+      const params = new URLSearchParams();
+      params.set('props', category);
+      params.set('model', recipe.parameters.variant);
+      if (recipe.parameters.presentation) params.set('presentation', recipe.parameters.presentation);
+      if (recipe.parameters.ripeness) params.set('ripeness', recipe.parameters.ripeness);
+      window.history.replaceState(null, '', `?${params.toString()}`);
+      return;
+    }
+    if (category === 'vines') {
+      const params = new URLSearchParams();
+      params.set('props', category);
+      params.set('model', recipe.parameters.variant);
+      if (recipe.parameters.supportMode) params.set('support', recipe.parameters.supportMode);
+      window.history.replaceState(null, '', `?${params.toString()}`);
+      return;
+    }
+    window.history.replaceState(null, '', `?props=${encodeURIComponent(category)}&model=${encodeURIComponent(recipe.parameters.variant)}`);
+  };
+
   for (const card of document.querySelectorAll<HTMLButtonElement>('.nature-preset-card[data-model]')) {
     card.addEventListener('click', () => {
       const variant = card.dataset.model as NaturePropVariant;
-      if (category === 'fruits') {
-        window.history.replaceState(null, '', `?props=fruits&model=${encodeURIComponent(variant)}`);
-      }
       recipe = createNaturePropRecipe(variant, undefined, recipe.style);
+      syncCategoryUrl();
       syncFormFromRecipe();
       rebuildProp(true, true);
+    });
+  }
+
+  // Wire Vine support modes (wall / arch / hanging / ground)
+  if (category === 'vines') {
+    form.addEventListener('click', event => {
+      const supportBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-vine-support]');
+      if (supportBtn?.dataset.vineSupport) {
+        const next = structuredClone(recipe);
+        next.parameters.supportMode = supportBtn.dataset.vineSupport as VineSupportMode;
+        recipe = next;
+        syncCategoryUrl();
+        syncFormFromRecipe();
+        rebuildProp(true, true);
+      }
+    });
+  }
+
+  // Wire Produce Presentation (Inteiro / Cortado / Cacho) & Ripeness (Verde / Maduro / Passado / Podre)
+  if (category === 'produce') {
+    form.addEventListener('click', event => {
+      const presBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-produce-presentation]');
+      if (presBtn?.dataset.producePresentation) {
+        const next = structuredClone(recipe);
+        next.parameters.presentation = presBtn.dataset.producePresentation as ProducePresentation;
+        recipe = next;
+        syncCategoryUrl();
+        syncFormFromRecipe();
+        rebuildProp(true, true);
+        return;
+      }
+      const ripeBtn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-produce-ripeness]');
+      if (ripeBtn?.dataset.produceRipeness) {
+        const next = structuredClone(recipe);
+        next.parameters.ripeness = ripeBtn.dataset.produceRipeness as ProduceRipeness;
+        recipe = next;
+        syncCategoryUrl();
+        syncFormFromRecipe();
+        rebuildProp(false, true);
+      }
     });
   }
 

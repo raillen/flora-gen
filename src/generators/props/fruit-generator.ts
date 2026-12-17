@@ -28,6 +28,15 @@ import { getNaturePropSubtypes } from '../../model/assets/nature-prop';
 import type { FruitVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
 import {
+  buildCloudberry,
+  buildCranberry,
+  buildCurrant,
+  buildGuaranaBush,
+  buildLingonberry,
+  buildQuandong,
+  buildSurvivalBerryBush,
+} from './berry-shrubs';
+import {
   buildAvocadoTree,
   buildBlackberryBush,
   buildBlueberryBush,
@@ -1735,6 +1744,27 @@ export function generateFruitPropBuffers(recipe: NaturePropRecipe): PlantMeshBuf
       break;
     case 'persimmon':
       buildPersimmonTree(ctx);
+      break;
+    case 'survival-berry-bush':
+      buildSurvivalBerryBush(ctx);
+      break;
+    case 'lingonberry':
+      buildLingonberry(ctx);
+      break;
+    case 'cloudberry':
+      buildCloudberry(ctx);
+      break;
+    case 'cranberry':
+      buildCranberry(ctx);
+      break;
+    case 'currant':
+      buildCurrant(ctx);
+      break;
+    case 'guarana-bush':
+      buildGuaranaBush(ctx);
+      break;
+    case 'quandong':
+      buildQuandong(ctx);
       break;
   }
 

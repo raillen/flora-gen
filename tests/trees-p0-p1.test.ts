@@ -114,7 +114,11 @@ test('conifers generate deterministic valid geometry, evergreen winter foliage, 
 
     const winterMesh = generateConiferTree(winter);
     const winterFoliage = findMesh(winterMesh.meshes, 'foliage');
-    assert.ok(winterFoliage && winterFoliage.indices.length > 0, `${species}: evergreen retains winter foliage`);
+    if (species === 'larch') {
+      assert.ok(!winterFoliage || winterFoliage.indices.length === 0, 'larch: deciduous conifer drops needles in winter');
+    } else {
+      assert.ok(winterFoliage && winterFoliage.indices.length > 0, `${species}: evergreen retains winter foliage`);
+    }
 
     const roundTrip = parseTreeRecipe(JSON.parse(JSON.stringify(recipe0)));
     assert.equal(roundTrip.parameters.species, species);

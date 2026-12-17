@@ -52,7 +52,7 @@ export function listEnginePresetsCatalog(): {
   readonly engines: readonly EnginePresetDescriptor[];
 } {
   return {
-    version: '1.4.0',
+    version: '1.8.0',
     engines: ENGINE_PRESET_CATALOG,
   };
 }

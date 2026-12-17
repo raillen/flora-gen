@@ -1107,7 +1107,13 @@ export function buildProcThreeTreeWood(
       profileEnv = (0.30 + 0.70 * Math.pow(1 - u, 0.42)) * (0.82 + 0.24 * Math.sin(u * Math.PI));
     }
 
-    const fractured = shouldFractureScaffold(config.condition, u, a, rng());
+    const effectiveFractureCondition =
+      config.species === 'charred-ashwood' && config.condition === 'none'
+        ? 'charred'
+        : config.species === 'dead-snag' && config.condition === 'none'
+          ? 'dead'
+          : config.condition;
+    const fractured = shouldFractureScaffold(effectiveFractureCondition, u, a, rng());
     const lengthVar = 1 - 0.24 * variation + 0.48 * variation * rng();
     const rawLength = h * config.spread * 0.68 * profileEnv * asym * lobeFactor * lengthVar;
     const length = fractured ? rawLength * (0.34 + 0.24 * rng()) : rawLength;

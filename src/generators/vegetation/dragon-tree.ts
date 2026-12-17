@@ -156,13 +156,14 @@ function appendDragonRosette(
  */
 export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
   const parameters = recipe.parameters;
+  const isJoshua = parameters.species === 'joshua-tree';
   const options = { ...vegetationDefaults, ...parameters };
   const wood = { ...woodDefaultsV7, ...parameters };
   const lod = recipe.lod;
   const ageScale = parameters.age === 'young' ? 0.74 : parameters.age === 'old' ? 1.14 : 1;
   const height = parameters.height * ageScale;
   const radius = parameters.trunkRadius * (parameters.age === 'young' ? 0.72 : parameters.age === 'old' ? 1.18 : 1);
-  const random = (id: string) => createAssetRandom(deriveAssetSeed(recipe.seed, id));
+  const random = (id: string) => createAssetRandom(deriveAssetSeed(recipe.seed, isJoshua ? `joshua-${id}` : id));
   const phase = random('dragon-phase')() * TAU;
 
   const bark = createPlantMeshBuffers<'bark' | 'foliage'>('bark');
@@ -171,12 +172,11 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
   const shape = options.crownShape;
   const widthFactor =
     shape === 'columnar' ? 0.70 : shape === 'spreading' ? 1.16 : shape === 'open' ? 1.06 : 1;
-  const spreadScale = clamp(parameters.crownWidth * options.branchSpread * widthFactor * 0.80, 0.70, 1.24);
+  const spreadScale = clamp(parameters.crownWidth * options.branchSpread * widthFactor * (isJoshua ? 0.74 : 0.80), 0.65, 1.24);
   const leafScale = options.leafScale * (lod === 2 ? 1.24 : lod === 1 ? 1.08 : 1);
 
-  // 1. Thick smooth pale-grey columnar trunk rising to the primary dichotomous fork crown
-  const forkHeight = height * clamp(options.branchStart > 0.36 ? options.branchStart : 0.44, 0.34, 0.54);
-  const lean = parameters.curvature * height * 0.10;
+  const forkHeight = height * clamp(options.branchStart > 0.36 ? options.branchStart : (isJoshua ? 0.36 : 0.44), 0.30, 0.54);
+  const lean = parameters.curvature * height * (isJoshua ? 0.16 : 0.10);
   const trunkTop: Vector3Tuple = [Math.cos(phase) * lean, forkHeight, Math.sin(phase) * lean];
   const trunkCurve: CubicBezierCurve = [
     [0, 0, 0],
@@ -188,13 +188,13 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
   appendOrganicWood(
     bark,
     trunkCurve,
-    radius * 1.12,
-    radius * 0.78,
+    radius * (isJoshua ? 1.06 : 1.12),
+    radius * (isJoshua ? 0.72 : 0.78),
     lod === 0 ? 22 : lod === 1 ? 14 : 8,
     lod === 0 ? 22 : lod === 1 ? 14 : 8,
     {
       phase,
-      twist: wood.woodTwist * 0.22,
+      twist: wood.woodTwist * (isJoshua ? 0.36 : 0.22),
       barkScale: wood.barkScale,
       flare: wood.rootFlare * 0.78,
       rootExposure: parameters.rootExposure * 0.65,
@@ -203,13 +203,15 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
     },
   );
 
-  const canopyCenter: Vector3Tuple = [trunkTop[0], height * 0.78, trunkTop[2]];
+  const canopyCenter: Vector3Tuple = [trunkTop[0], height * 0.76, trunkTop[2]];
   const terminalTips: ForkTip[] = [];
 
-  // 2. Recursive dichotomous/trichotomous upturned candelabra forks
-  const maxDepth = lod === 2 ? 2 : 3;
-  const primaryArms = Math.max(4, Math.min(6, Math.round(4 + parameters.density * 2.0)));
-  const domeTopY = height * 0.86;
+  const maxDepth = lod === 2 ? 2 : isJoshua ? 2 : 3;
+  const primaryArms = Math.max(
+    isJoshua ? 3 : 4,
+    Math.min(6, Math.round((isJoshua ? 3.2 : 4.0) + parameters.density * (isJoshua ? 1.6 : 2.0))),
+  );
+  const domeTopY = height * (isJoshua ? 0.88 : 0.86);
 
   const growFork = (
     origin: Vector3Tuple,
@@ -223,33 +225,33 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
     const rng = random(`dragon-fork-${branchId}`);
     const levelFrac = depth / maxDepth;
     const stepReach =
-      height * (depth === 1 ? 0.19 : depth === 2 ? 0.14 : 0.10) * spreadScale * (0.88 + rng() * 0.22);
-    // Interior branches rise slightly higher to form the proud convex mushroom umbrella top
+      height * (isJoshua ? (depth === 1 ? 0.22 : 0.14) : depth === 1 ? 0.19 : depth === 2 ? 0.14 : 0.10) * spreadScale * (0.86 + rng() * 0.28);
     const targetTopY = isInterior ? domeTopY + height * 0.05 : domeTopY;
     const remainingLift = Math.max(height * 0.08, (targetTopY - origin[1]) / (maxDepth - depth + 1));
-    const stepLift = remainingLift * (depth === 1 ? 0.94 : 1.0 + (rng() - 0.5) * 0.12);
+    const stepLift = remainingLift * (depth === 1 ? 0.94 : 1.0 + (rng() - 0.5) * (isJoshua ? 0.28 : 0.12));
 
     const endX = origin[0] + Math.cos(azimuth) * stepReach * radialBias;
     const endZ = origin[2] + Math.sin(azimuth) * stepReach * radialBias;
     const rimDist = Math.hypot(endX - trunkTop[0], endZ - trunkTop[2]);
-    const domeDrop = isInterior
+    const domeDrop = isInterior || isJoshua
       ? 0
       : Math.min(height * 0.085, rimDist * rimDist * 0.028 / Math.max(0.8, height * 0.25));
     const endY = Math.min(height * 0.94, origin[1] + stepLift - domeDrop * (depth === maxDepth ? 1 : 0.35));
     const end: Vector3Tuple = [endX, endY, endZ];
 
+    const kink = isJoshua ? (rng() - 0.5) * stepReach * 0.34 : 0;
     const mid1: Vector3Tuple = [
-      origin[0] + (endX - origin[0]) * 0.42,
-      origin[1] + (endY - origin[1]) * 0.28,
-      origin[2] + (endZ - origin[2]) * 0.42,
+      origin[0] + (endX - origin[0]) * 0.42 + Math.sin(azimuth) * kink,
+      origin[1] + (endY - origin[1]) * (isJoshua ? 0.20 : 0.28),
+      origin[2] + (endZ - origin[2]) * 0.42 - Math.cos(azimuth) * kink,
     ];
     const mid2: Vector3Tuple = [
-      origin[0] + (endX - origin[0]) * 0.82,
-      origin[1] + (endY - origin[1]) * 0.68,
-      origin[2] + (endZ - origin[2]) * 0.82,
+      origin[0] + (endX - origin[0]) * 0.82 - Math.sin(azimuth) * kink * 0.6,
+      origin[1] + (endY - origin[1]) * (isJoshua ? 0.60 : 0.68),
+      origin[2] + (endZ - origin[2]) * 0.82 + Math.cos(azimuth) * kink * 0.6,
     ];
 
-    const tipRadius = Math.max(0.024, baseRadius * (depth === maxDepth ? 0.62 : 0.68));
+    const tipRadius = Math.max(0.024, baseRadius * (depth === maxDepth ? 0.64 : 0.70));
     appendOrganicWood(
       bark,
       [origin, mid1, mid2, end],
@@ -259,7 +261,7 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
       lod === 0 ? 10 : lod === 1 ? 7 : 5,
       {
         phase: azimuth,
-        twist: 0.15,
+        twist: isJoshua ? 0.28 : 0.15,
         barkScale: wood.barkScale,
         flare: 0.22,
         rootExposure: 0,
@@ -277,15 +279,14 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
       return;
     }
 
-    // Dichotomous/trichotomous split: outer arms also sprout an interior crown-filling fork
-    const splitCount = !isInterior && depth === 1 && lod === 0 ? 3 : 2;
-    const spreadAngle = isInterior ? 1.15 : depth === 1 ? 0.62 : 0.56;
+    const splitCount = !isInterior && depth === 1 && lod === 0 && !isJoshua ? 3 : 2;
+    const spreadAngle = isInterior ? 1.15 : isJoshua ? 0.92 : depth === 1 ? 0.62 : 0.56;
     for (let child = 0; child < splitCount; child++) {
       const isCenterFiller = !isInterior && splitCount === 3 && child === 1;
       const offset = splitCount === 2 ? (child === 0 ? -0.5 : 0.5) : child - 1;
       const childAzimuth = isCenterFiller
         ? azimuth + Math.PI + (rng() - 0.5) * 0.45
-        : azimuth + offset * spreadAngle + (rng() - 0.5) * 0.22;
+        : azimuth + offset * spreadAngle + (rng() - 0.5) * (isJoshua ? 0.42 : 0.22);
       const childRadial = isInterior
         ? 0.34 + 0.14 * rng()
         : isCenterFiller
@@ -303,22 +304,20 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
     }
   };
 
-  // Spawn radiating outer candelabra arms
   for (let i = 0; i < primaryArms; i++) {
     const rng = random(`dragon-prim-${i}`);
-    const azimuth = phase + (i * TAU) / primaryArms + (rng() - 0.5) * 0.22;
+    const azimuth = phase + (i * TAU) / primaryArms + (rng() - 0.5) * (isJoshua ? 0.45 : 0.22);
     growFork(
       addVectors(trunkTop, [0, -radius * 0.22, 0]),
-      radius * 0.46,
+      radius * (isJoshua ? 0.54 : 0.46),
       azimuth,
-      0.95,
+      isJoshua ? 1.05 : 0.95,
       1,
       `p${i}`,
       false,
     );
   }
-  // Spawn 3 interior ascending core arms (2 at LOD 2) so the center of the umbrella dome is lush and continuous
-  const coreCount = lod === 2 ? 2 : 3;
+  const coreCount = isJoshua ? (lod === 2 ? 1 : 2) : lod === 2 ? 2 : 3;
   for (let c = 0; c < coreCount; c++) {
     const coreAzimuth = phase + GOLDEN_ANGLE + (c * TAU) / coreCount;
     growFork(
@@ -332,11 +331,10 @@ export function generateDragonTree(recipe: TreeRecipe): DragonTreeBuildResult {
     );
   }
 
-  // 3. Dense spiky blue-green sword-leaf rosettes crowning every terminal fork tip
   const stage = parameters.bloomStage ?? 'foliage';
   const hasLeaves = parameters.health !== 'dead' && stage !== 'bare' && options.leafDensity > 0.01;
   if (hasLeaves) {
-    const baseRosetteR = height * (lod === 2 ? 0.19 : 0.162) * spreadScale * leafScale;
+    const baseRosetteR = height * (lod === 2 ? 0.19 : isJoshua ? 0.18 : 0.162) * spreadScale * leafScale;
     terminalTips.forEach((tip, index) => {
       const rng = random(`dragon-ros-${index}`);
       if (parameters.health === 'dry' && rng() < 0.18) return;

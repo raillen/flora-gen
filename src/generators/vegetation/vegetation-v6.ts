@@ -1,15 +1,23 @@
+import { createOrthonormalBasis } from '../../core/geometry/curve';
+import { appendMeshVertex, appendQuadGridIndices } from '../../core/geometry/mesh';
 import {
   GOLDEN_ANGLE,
+  TAU,
   addVectors,
+  clamp,
   dotProduct,
+  mixVectors,
   normalizeVector,
   rotateVectorAroundY,
   scaleVector,
+  srgbHexToLinear,
   subtractVectors,
 } from '../../core/geometry/vector';
+import type { Vector3Tuple } from '../../core/geometry/vector';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
 import { flowerDefaultsV5, isConiferSpecies, isOrchardSpecies, isPalmSpecies } from '../../model/assets/tree';
 import type { TreeRecipe } from '../../model/assets/tree';
+import { generateGiantBambooTree } from './bamboo-tree';
 import { generateBonsaiTree } from './bonsai-tree';
 import { generateConiferTree } from './conifer-tree';
 import { generateDragonTree } from './dragon-tree';
@@ -308,19 +316,83 @@ function stratifySprayAnchors(
   return stratified;
 }
 
+function appendBanksiaFlowerSpikes(
+  mesh: FlowerMesh,
+  anchors: readonly SprayAnchor[],
+  recipe: TreeRecipe,
+): void {
+  const outer = anchors.filter(a => !a.inner);
+  const candidates = outer.length > 0 ? outer : anchors;
+  if (candidates.length === 0) return;
+
+  const lod = recipe.lod;
+  const maxSpikes = lod === 0 ? 22 : lod === 1 ? 14 : 8;
+  const rings = lod === 0 ? 7 : lod === 1 ? 5 : 3;
+  const sides = lod === 0 ? 9 : lod === 1 ? 7 : 5;
+  const stride = Math.max(1, Math.floor(candidates.length / maxSpikes));
+  const spikeHeight = recipe.parameters.height * 0.036 * (recipe.parameters.flowerScale ?? 1);
+  const spikeRadius = spikeHeight * 0.36;
+
+  const goldBase = srgbHexToLinear('#c89614');
+  const goldMid = srgbHexToLinear('#e0b31e');
+  const goldTip = srgbHexToLinear('#ebd02e');
+  const customFlower = recipe.parameters.flowerColor ? srgbHexToLinear(recipe.parameters.flowerColor) : null;
+
+  let count = 0;
+  for (let idx = 0; idx < candidates.length && count < maxSpikes; idx += stride) {
+    const anchor = candidates[idx]!;
+    const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `banksia-spike/${anchor.id}`));
+    const tiltAngle = anchor.angle + (rng() - 0.5) * 0.4;
+    const axis = normalizeVector([Math.cos(tiltAngle) * 0.28, 0.96, Math.sin(tiltAngle) * 0.28]);
+    const basis = createOrthonormalBasis(axis, rng() * TAU);
+    const h = spikeHeight * (0.85 + rng() * 0.32);
+    const rMax = spikeRadius * (0.88 + rng() * 0.24);
+    const base: Vector3Tuple = [
+      anchor.base[0] + axis[0] * rMax * 0.4,
+      anchor.base[1] + axis[1] * rMax * 0.4,
+      anchor.base[2] + axis[2] * rMax * 0.4,
+    ];
+    const start = mesh.positions.length / 3;
+
+    for (let r = 0; r <= rings; r++) {
+      const t = r / rings;
+      // Cylindrical bottlebrush profile rounded cleanly at base and tip
+      const profile = Math.sin(Math.PI * clamp(t * 0.92 + 0.04, 0.02, 0.98));
+      const rad = rMax * (0.28 + 0.72 * Math.pow(profile, 0.55));
+      const center = addVectors(base, scaleVector(axis, h * t));
+      const colBase = customFlower ?? (t < 0.5 ? mixVectors(goldBase, goldMid, t * 2) : mixVectors(goldMid, goldTip, (t - 0.5) * 2));
+
+      for (let s = 0; s <= sides; s++) {
+        const a = (TAU * (s % sides)) / sides;
+        const bractJitter = 1 + 0.14 * Math.sin(a * 5 + t * 14);
+        const radial = addVectors(scaleVector(basis.right, Math.cos(a)), scaleVector(basis.up, Math.sin(a)));
+        const pos = addVectors(center, scaleVector(radial, rad * bractJitter));
+        const normal = normalizeVector(addVectors(radial, scaleVector(axis, (t - 0.5) * 0.45)));
+        const shade = 0.80 + 0.28 * t;
+        appendMeshVertex(mesh, pos, normal, s / sides, t, scaleVector(colBase, shade), 0.18 + 0.25 * t);
+      }
+    }
+    appendQuadGridIndices(mesh, start, rings, sides);
+    count++;
+  }
+}
+
 export function generateVegetationV6(recipe: TreeRecipe) {
   if (recipe.parameters.form !== 'shrub') {
     if (isConiferSpecies(recipe.parameters.species)) {
       return generateConiferTree(recipe);
     }
-    if (isPalmSpecies(recipe.parameters.species)) {
+    if (isPalmSpecies(recipe.parameters.species) || recipe.parameters.species === 'acai-tree') {
       return generatePalmTree(recipe);
     }
     if (recipe.parameters.species === 'bonsai') {
       return generateBonsaiTree(recipe);
     }
-    if (recipe.parameters.species === 'dragon-tree') {
+    if (recipe.parameters.species === 'dragon-tree' || recipe.parameters.species === 'joshua-tree') {
       return generateDragonTree(recipe);
+    }
+    if (recipe.parameters.species === 'giant-bamboo') {
+      return generateGiantBambooTree(recipe);
     }
   }
   let anchors: SprayAnchor[] = [];
@@ -546,6 +618,16 @@ export function generateVegetationV6(recipe: TreeRecipe) {
     && recipe.parameters.form !== 'shrub'
   ) {
     appendOrchardFruits(stems, recipe.parameters.species, fruitAnchors, recipe);
+  }
+  if (
+    recipe.parameters.species === 'banksia'
+    && recipe.parameters.health !== 'dead'
+    && stage !== 'bare'
+    && !recipe.parameters.ornamental
+    && recipe.parameters.form !== 'shrub'
+    && (recipe.parameters.flowerDensity ?? 0.85) > 0
+  ) {
+    appendBanksiaFlowerSpikes(stems, anchors, recipe);
   }
 
   const floralMeshes = [stems, cards, corollas].filter(mesh => mesh.indices.length > 0);

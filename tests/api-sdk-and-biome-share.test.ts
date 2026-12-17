@@ -138,7 +138,7 @@ test('FloraGenClient TypeScript SDK, SDK download routes, Biome Share routes, MC
     const client = new FloraGenClient({ baseUrl: srv.baseUrl });
 
     const health = await client.health();
-    assert.equal(health.version, '1.4.0');
+    assert.equal(health.version, '1.8.0');
 
     const biomes = await client.listBiomes();
     assert.equal((biomes.presets as unknown[]).length, 4);

@@ -26,7 +26,11 @@ import {
   generateVineBuffers,
   generateWaterLilyBuffers,
 } from './wild-flora-botanicals';
-import { generateMushroomBuffers } from './wild-flora-mushrooms';
+import {
+  generateMushroomBuffers,
+  generatePuffballDevilstrandBuffers,
+  generateShiitakePolyporeBuffers,
+} from './wild-flora-mushrooms';
 import {
   generateFallenBranchBuffers,
   generateFallenLogBuffers,
@@ -173,6 +177,10 @@ export function generateWildFloraPropBuffers(recipe: NaturePropRecipe): PlantMes
   switch (variant) {
     case 'mushroom':
       return generateMushroomBuffers(recipe);
+    case 'shiitake-polypore':
+      return generateShiitakePolyporeBuffers(recipe);
+    case 'puffball-devilstrand':
+      return generatePuffballDevilstrandBuffers(recipe);
     case 'cactus':
       return generateCactusBuffers(recipe);
     case 'fallen-log':

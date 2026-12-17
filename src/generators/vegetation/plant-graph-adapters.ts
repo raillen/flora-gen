@@ -340,11 +340,15 @@ function resolvePropOrganKinds(category: NaturePropCategory): {
       return { primary: 'fruit', secondary: 'leaf' };
     case 'herbs':
       return { primary: 'leaf', secondary: 'flower' };
+    case 'vines':
+      return { primary: 'leaf', secondary: 'flower' };
+    case 'produce':
+      return { primary: 'fruit', secondary: null };
   }
 }
 
 /**
- * Adapts any standalone NaturePropRecipe (all 103 botanical variants across 6 categories)
+ * Adapts any standalone NaturePropRecipe (all 231 botanical variants across 8 categories)
  * into a validated deterministic PlantGraph invariant to color overrides.
  */
 export function adaptNaturePropToPlantGraph(input: NaturePropRecipe): PlantGraph {

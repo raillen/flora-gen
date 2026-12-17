@@ -295,7 +295,7 @@ test('REST API v1.4.0, FloraGenClient, MCP (18 tools / 8 resources), Async Jobs,
 
     // 1. Health & Engine Presets catalog
     const health = await client.health();
-    assert.equal(health.version, '1.4.0');
+    assert.equal(health.version, '1.8.0');
     assert.deepEqual(health.engines, ['godot4', 'unity', 'unreal5']);
 
     const engines = await client.listEngines();

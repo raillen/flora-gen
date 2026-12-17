@@ -53,6 +53,8 @@ function detectCurrentStudioContext(): DetectedStudioContext {
     || props === 'vegetables'
     || props === 'fruits'
     || props === 'herbs'
+    || props === 'vines'
+    || props === 'produce'
   ) {
     const fallbackByCat: Record<string, string> = {
       flowers: 'sunflower',
@@ -61,8 +63,16 @@ function detectCurrentStudioContext(): DetectedStudioContext {
       vegetables: 'tomato-plant',
       fruits: 'pomegranate',
       herbs: 'basil',
+      vines: 'wisteria-vine',
+      produce: 'produce-avocado',
     };
-    return { category: props, species: variantParam || fallbackByCat[props] || 'sunflower', seed, initialPipeline: '3d' };
+    const modelParam = params.get('model');
+    return {
+      category: props,
+      species: modelParam || variantParam || fallbackByCat[props] || 'sunflower',
+      seed,
+      initialPipeline: '3d',
+    };
   }
   return {
     category: 'trees',
@@ -333,8 +343,8 @@ export function openAgentConnectModal(): void {
           <pre class="vc-agent-code"><code id="vc-code-sdk-quick"></code></pre>
         </div>
         <div class="vc-agent-endpoints">
-          <div class="vc-agent-ep-row"><code>GET /api/v1/catalog</code><span>Lista e filtra as 157 espécies por categoria ou busca</span></div>
-          <div class="vc-agent-ep-row"><code>GET /api/v1/presets</code><span>Lista as 10 receitas 3D prontas de vitrine</span></div>
+          <div class="vc-agent-ep-row"><code>GET /api/v1/catalog</code><span>Lista e filtra as 312 espécies &amp; frutos soltos em 11 categorias</span></div>
+          <div class="vc-agent-ep-row"><code>GET /api/v1/presets</code><span>Lista as 16 receitas 3D prontas de vitrine</span></div>
           <div class="vc-agent-ep-row"><code>GET /api/v1/25d/presets</code><span>Lista 10 estilos Game Sprites, 5 Sprite Stacks e 5 Impostors</span></div>
           <div class="vc-agent-ep-row"><code>GET /api/v1/biomes</code><span>Lista os 4 biomas botânicos (Montar Mapa) e temas de solo</span></div>
           <div class="vc-agent-ep-row"><code>GET /api/v1/engines</code><span>Lista presets de exportação Godot 4, Unity e Unreal Engine 5</span></div>
@@ -350,7 +360,7 @@ export function openAgentConnectModal(): void {
           <div class="vc-agent-ep-row"><code>GET /api/v1/sdk/python</code><span>Baixa SDK cliente Python 3 stdlib (pronto para Blender/CI)</span></div>
           <div class="vc-agent-ep-row"><code>POST /api/v1/batch</code><span>Gera até 8 modelos 3D em um único .zip</span></div>
           <div class="vc-agent-ep-row"><code>POST /mcp</code><span>Servidor MCP 2025-03-26 (18 tools e 8 resources)</span></div>
-          <div class="vc-agent-ep-row"><code>GET /api/v1/openapi.json</code><span>Especificação OpenAPI 3.1 completa (v1.4.0)</span></div>
+          <div class="vc-agent-ep-row"><code>GET /api/v1/openapi.json</code><span>Especificação OpenAPI 3.1 completa (v1.8.0)</span></div>
         </div>
       </section>
     </div>

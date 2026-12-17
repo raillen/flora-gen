@@ -1,5 +1,5 @@
 /**
- * Lightweight, zero-dependency TypeScript client SDK for the Flora Gen REST API (v1.4.0).
+ * Lightweight, zero-dependency TypeScript client SDK for the Flora Gen REST API (v1.8.0).
  * Works in Node.js 20+, Deno, Bun, and modern browsers using native `fetch`.
  */
 
@@ -42,6 +42,10 @@ export interface Generate3dClientInput {
   readonly lod?: 0 | 1 | 2;
   readonly format?: 'glb' | 'obj' | 'obj-mtl-zip' | 'multi-lod-zip' | 'manifest';
   readonly filename?: string;
+  readonly subType?: string;
+  readonly presentation?: 'whole' | 'halved' | 'cluster';
+  readonly ripeness?: 'unripe' | 'ripe' | 'overripe' | 'rotten';
+  readonly supportMode?: 'wall' | 'arch' | 'hanging' | 'ground';
   readonly params?: Record<string, unknown>;
 }
 
@@ -52,6 +56,10 @@ export interface Generate25dClientInput {
   readonly seed?: string;
   readonly style?: 'stylized' | 'cartoon';
   readonly lod?: 0 | 1 | 2;
+  readonly subType?: string;
+  readonly presentation?: 'whole' | 'halved' | 'cluster';
+  readonly ripeness?: 'unripe' | 'ripe' | 'overripe' | 'rotten';
+  readonly supportMode?: 'wall' | 'arch' | 'hanging' | 'ground';
   readonly outputFormat?: 'zip' | 'png' | 'manifest';
   readonly styleId?: string;
   readonly preset?: string;
@@ -110,6 +118,10 @@ export interface GenerateEnginePackClientInput {
   readonly seed?: string;
   readonly style?: 'stylized' | 'cartoon';
   readonly lod?: 0 | 1 | 2;
+  readonly subType?: string;
+  readonly presentation?: 'whole' | 'halved' | 'cluster';
+  readonly ripeness?: 'unripe' | 'ripe' | 'overripe' | 'rotten';
+  readonly supportMode?: 'wall' | 'arch' | 'hanging' | 'ground';
   readonly includeMultiLod?: boolean;
   readonly filename?: string;
 }

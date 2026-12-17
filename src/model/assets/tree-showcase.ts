@@ -19,6 +19,7 @@ export type CuratedRecipeTag =
   | 'Exótica'
   | 'Floração'
   | 'Clima'
+  | 'Survival'
   | 'Cartoon';
 
 export interface CuratedTreeRecipeEntry {
@@ -273,6 +274,90 @@ export const CURATED_TREE_RECIPES: readonly CuratedTreeRecipeEntry[] = [
         },
         { style: 'cartoon' },
       ),
+  },
+  {
+    id: 'giant-bamboo-grove',
+    name: 'Bambu Gigante Oriental',
+    subtitle: 'Colmos segmentados em feixe com tufos laminares',
+    tag: 'Exótica',
+    accentColor: '#569c3e',
+    buildRecipe: () =>
+      buildCurated('giant-bamboo', 'FG-SHOW-BAMBOO-01', {
+        season: 'summer',
+        growthYears: 42,
+        curvature: 0.28,
+        crownWidth: 0.96,
+      }),
+  },
+  {
+    id: 'kapok-amazon-emergent',
+    name: 'Samaúma da Amazônia',
+    subtitle: 'Emergente colossal com raízes tabulares altas',
+    tag: 'Anciã',
+    accentColor: '#3a7a42',
+    buildRecipe: () =>
+      buildCurated('kapok', 'FG-SHOW-KAPOK-01', {
+        season: 'summer',
+        age: 'old',
+        growthYears: 115,
+        rootExposure: 0.94,
+        crownWidth: 1.38,
+      }),
+  },
+  {
+    id: 'umbrella-acacia-savanna',
+    name: 'Acácia Guarda-Chuva',
+    subtitle: 'Copa tabular aberta típica de savana africana',
+    tag: 'Exótica',
+    accentColor: '#7ca242',
+    buildRecipe: () =>
+      buildCurated('umbrella-acacia', 'FG-SHOW-ACACIA-SAV', {
+        season: 'summer',
+        age: 'old',
+        growthYears: 76,
+        crownWidth: 1.44,
+      }),
+  },
+  {
+    id: 'joshua-desert-mojave',
+    name: 'Árvore-de-Josué (Mojave)',
+    subtitle: 'Braços fibrosos bifurcados com rosetas espinhosas',
+    tag: 'Survival',
+    accentColor: '#98a66a',
+    buildRecipe: () =>
+      buildCurated('joshua-tree', 'FG-SHOW-JOSHUA-01', {
+        season: 'summer',
+        age: 'old',
+        growthYears: 68,
+        curvature: 0.38,
+      }),
+  },
+  {
+    id: 'charred-ashwood-survival',
+    name: 'Árvore Queimada (Ashwood)',
+    subtitle: 'Casca carbonizada com fendas em brasa e galhos partidos',
+    tag: 'Survival',
+    accentColor: '#c85020',
+    buildRecipe: () =>
+      buildCurated('charred-ashwood', 'FG-SHOW-CHARRED-01', {
+        season: 'winter',
+        age: 'old',
+        health: 'dead',
+        condition: 'charred',
+      }),
+  },
+  {
+    id: 'cocoa-cauliflorous-harvest',
+    name: 'Cacaueiro Caulifloro',
+    subtitle: 'Frutos sulcados brotando diretamente do tronco e galhos',
+    tag: 'Floração',
+    accentColor: '#c95c24',
+    buildRecipe: () =>
+      buildCurated('cocoa-tree', 'FG-SHOW-COCOA-01', {
+        season: 'summer',
+        growthYears: 36,
+        density: 0.9,
+      }),
   },
 ] as const;
 

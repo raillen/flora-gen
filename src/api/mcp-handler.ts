@@ -45,6 +45,7 @@ import { buildBiomeShareUrl } from '../model/assets/biome-share';
 import { biomePresets, groundThemes, mapStyles } from '../model/assets/biome-composer';
 import { gameSpriteStyleIds } from '../model/assets/game-sprites';
 import { environmentalConditions } from '../model/assets/tree';
+import { vineSupportModes } from '../model/assets/nature-prop-types';
 import { buildFloraOpenApiSpec } from './openapi';
 import { generatePythonSdkSource, generateTypeScriptSdkSource } from './sdk-generator';
 import {
@@ -61,7 +62,7 @@ import {
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
 export const MCP_SERVER_INFO = {
   name: 'flora-gen-3d',
-  version: '1.4.0',
+  version: '1.8.0',
 } as const;
 
 const MAX_INLINE_BASE64_BYTES = 4 * 1024 * 1024;
@@ -116,7 +117,7 @@ export const MCP_TOOL_DEFINITIONS = [
   {
     name: 'flora_list_catalog',
     description:
-      'List and search all 150+ 3D botanical species supported by Flora Gen across 9 categories (trees, shrubs, aquatic, flowers, grasses, wild-flora, vegetables, fruits, herbs).',
+      'List and search all 312 3D botanical species & detached produce items supported by Flora Gen across 11 categories (trees, shrubs, aquatic, flowers, grasses, wild-flora, vegetables, fruits, herbs, vines, produce).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -127,12 +128,12 @@ export const MCP_TOOL_DEFINITIONS = [
         },
         search: {
           type: 'string',
-          description: 'Optional case/accent-insensitive search query (e.g. "ipe", "oak", "sunflower", "pine").',
+          description: 'Optional case/accent-insensitive search query (e.g. "ipe", "wisteria", "wheat", "glow-thistle", "produce-avocado").',
         },
         limit: {
           type: 'integer',
           minimum: 1,
-          maximum: 250,
+          maximum: 600,
           default: 50,
         },
       },
@@ -142,7 +143,7 @@ export const MCP_TOOL_DEFINITIONS = [
   {
     name: 'flora_list_curated_presets',
     description:
-      'List the 10 ready-to-use curated showcase tree presets (Sakura, Golden Ginkgo, Snowy Cedar, Ancient Olive, Red Mangrove, Dragon Tree, Golden Ipê, Cozy Bonsai, etc.).',
+      'List the 16 ready-to-use curated showcase tree presets (Sakura, Golden Ginkgo, Snowy Cedar, Ancient Olive, Red Mangrove, Dragon Tree, Golden Ipê, Cozy Bonsai, Giant Bamboo, Savanna Acacia, Burned Ashwood, etc.).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -179,6 +180,10 @@ export const MCP_TOOL_DEFINITIONS = [
         style: { type: 'string', enum: ['faceted', 'stylized', 'cartoon', 'realistic'] },
         lod: { type: 'integer', enum: [0, 1, 2] },
         format: { type: 'string', enum: [...FLORA_EXPORT_FORMATS] },
+        subType: { type: 'string', description: 'Optional cultivar/variety ID.' },
+        presentation: { type: 'string', enum: ['whole', 'halved', 'cluster'] },
+        ripeness: { type: 'string', enum: ['unripe', 'ripe', 'overripe', 'rotten'] },
+        supportMode: { type: 'string', enum: [...vineSupportModes] },
         parameters: { type: 'object', additionalProperties: true },
         recipe: { type: 'object', additionalProperties: true },
       },
@@ -187,14 +192,14 @@ export const MCP_TOOL_DEFINITIONS = [
   {
     name: 'flora_generate_3d_asset',
     description:
-      'Generate a complete, validated 3D botanical asset (.glb with capsule colliders, .obj, .obj+.mtl .zip, Multi-LOD 0/1/2 .zip, or manifest JSON). Returns metadata, geometry stats, direct HTTP downloadUrl, optional base64, and (in local stdio mode) can write directly to outputPath.',
+      'Generate a complete, validated 3D botanical asset (.glb with capsule colliders, .obj, .obj+.mtl .zip, Multi-LOD 0/1/2 .zip, or manifest JSON). Supports all 312 species across 11 categories including climbing vines (wall/arch/hanging/ground) & detached produce. Returns metadata, geometry stats, direct HTTP downloadUrl, optional base64, and (in local stdio mode) can write directly to outputPath.',
     inputSchema: {
       type: 'object',
       properties: {
         category: { type: 'string', enum: [...FLORA_API_CATEGORIES] },
         species: {
           type: 'string',
-          description: 'Species or variant ID (e.g. "oak", "ipe-yellow", "pine", "azalea", "sunflower", "tomato-plant").',
+          description: 'Species or variant ID (e.g. "oak", "wisteria-vine", "wheat", "glow-thistle", "produce-avocado").',
         },
         presetId: {
           type: 'string',
@@ -209,6 +214,22 @@ export const MCP_TOOL_DEFINITIONS = [
         lod: { type: 'integer', enum: [0, 1, 2], default: 1 },
         format: { type: 'string', enum: [...FLORA_EXPORT_FORMATS], default: 'glb' },
         filename: { type: 'string', description: 'Optional filename stem without extension.' },
+        subType: { type: 'string', description: 'Optional cultivar/variety ID.' },
+        presentation: {
+          type: 'string',
+          enum: ['whole', 'halved', 'cluster'],
+          description: 'Detached produce presentation mode (whole, halved cross-section, or cluster).',
+        },
+        ripeness: {
+          type: 'string',
+          enum: ['unripe', 'ripe', 'overripe', 'rotten'],
+          description: 'Detached produce ripeness / survival spoilage state.',
+        },
+        supportMode: {
+          type: 'string',
+          enum: [...vineSupportModes],
+          description: 'Climbing vine support mode (wall, arch, hanging, or ground) for category="vines".',
+        },
         parameters: { type: 'object', additionalProperties: true },
         recipe: { type: 'object', additionalProperties: true },
         includeBase64: {
@@ -270,6 +291,8 @@ export const MCP_TOOL_DEFINITIONS = [
         seed: { type: 'string' },
         style: { type: 'string', enum: ['faceted', 'stylized', 'cartoon', 'realistic'] },
         lod: { type: 'integer', enum: [0, 1, 2], default: 1 },
+        subType: { type: 'string', description: 'Optional cultivar/variety ID.' },
+        supportMode: { type: 'string', enum: [...vineSupportModes] },
         styleId: { type: 'string', enum: [...gameSpriteStyleIds], default: 'isometric-2to1' },
         directions: { type: 'integer', enum: [1, 2, 4, 8, 16], default: 4 },
         animFrames: { type: 'integer', enum: [1, 4, 6, 8, 12], default: 4 },
@@ -449,6 +472,8 @@ export const MCP_TOOL_DEFINITIONS = [
         seed: { type: 'string' },
         style: { type: 'string', enum: ['faceted', 'stylized', 'cartoon', 'realistic'] },
         lod: { type: 'integer', enum: [0, 1, 2], default: 0 },
+        subType: { type: 'string', description: 'Optional cultivar/variety ID.' },
+        supportMode: { type: 'string', enum: [...vineSupportModes] },
         includeMultiLod: { type: 'boolean', description: 'Include LOD 0/1/2 GLBs (default true for trees).' },
         filename: { type: 'string' },
         includeBase64: { type: 'boolean', default: false },
@@ -488,7 +513,7 @@ export const MCP_RESOURCES = [
   {
     uri: 'flora://catalog',
     name: 'Flora Gen 3D Species Catalog',
-    description: 'Complete catalog of all 150+ 3D botanical species, categories, styles, and export formats.',
+    description: 'Complete catalog of all 312 3D botanical species & detached produce across 11 categories.',
     mimeType: 'application/json',
   },
   {
@@ -1102,7 +1127,7 @@ export async function handleMcpJsonRpcMessage(
           },
           serverInfo: MCP_SERVER_INFO,
           instructions:
-            'Flora Gen 3D MCP Server: use flora_list_catalog to discover 150+ botanical species, flora_get_species_schema to inspect parameters, and flora_generate_3d_asset to generate validated .glb, .obj, or Multi-LOD .zip files.',
+            'Flora Gen 3D MCP Server: use flora_list_catalog to discover 312 botanical species across 11 categories, flora_get_species_schema to inspect parameters, and flora_generate_3d_asset to generate validated .glb, .obj, or Multi-LOD .zip files.',
         },
       };
     }
@@ -1148,7 +1173,7 @@ export async function handleMcpJsonRpcMessage(
       let text: string;
       let mimeType = 'application/json';
       if (uri === 'flora://catalog') {
-        text = JSON.stringify(queryFloraCatalog({ limit: 250 }), null, 2);
+        text = JSON.stringify(queryFloraCatalog({ limit: 500 }), null, 2);
       } else if (uri === 'flora://presets') {
         text = JSON.stringify({ presets: listCuratedPresets() }, null, 2);
       } else if (uri === 'flora://25d-presets') {

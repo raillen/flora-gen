@@ -1,6 +1,6 @@
 /**
  * Unified 3D botanical catalog and parameter schema introspection for the Flora Gen
- * REST API, MCP server, and CLI. Covers all 9 botanical categories (150+ species)
+ * REST API, MCP server, and CLI. Covers all 11 botanical categories (312 species & detached produce)
  * plus ornamental tree presets and curated showcase recipes.
  */
 
@@ -10,8 +10,12 @@ import {
   NATURE_PROP_PRESETS,
   getNaturePropSubtypes,
 } from '../model/assets/nature-prop';
+import { PRODUCE_SECTION_GROUPS } from '../model/assets/nature-prop-catalog-produce';
 import {
   naturePropCategories,
+  producePresentations,
+  produceRipenessStates,
+  vineSupportModes,
   type NaturePropCategory,
   type NaturePropVariant,
 } from '../model/assets/nature-prop-types';
@@ -74,14 +78,24 @@ const TREE_SPECIES_LABELS: Readonly<Record<TreeSpecies, { label: string; family:
   birch: { label: 'Bétula (Birch)', family: 'Frondosas' },
   ginkgo: { label: 'Ginkgo Biloba', family: 'Frondosas' },
   aspen: { label: 'Álamo (Aspen)', family: 'Frondosas' },
+  'japanese-maple': { label: 'Bordo Japonês (Japanese Maple)', family: 'Frondosas' },
+  teak: { label: 'Teca (Teak)', family: 'Frondosas' },
+  'tea-tree': { label: 'Árvore-do-Chá (Tea Tree)', family: 'Frondosas' },
+  beech: { label: 'Faia Europeia (Beech)', family: 'Frondosas' },
+  poplar: { label: 'Choupo (Poplar)', family: 'Frondosas' },
   pine: { label: 'Pinheiro (Pine)', family: 'Coníferas' },
   spruce: { label: 'Abeto (Spruce)', family: 'Coníferas' },
   cypress: { label: 'Cipreste (Cypress)', family: 'Coníferas' },
   araucaria: { label: 'Araucária', family: 'Coníferas' },
   sequoia: { label: 'Sequoia', family: 'Coníferas' },
   cedar: { label: 'Cedro-do-Líbano (Cedar)', family: 'Coníferas' },
+  larch: { label: 'Lariço (Larch)', family: 'Coníferas' },
+  'scots-pine': { label: 'Pinheiro-Silvestre (Scots Pine)', family: 'Coníferas' },
   palm: { label: 'Palmeira (Palm)', family: 'Palmeiras' },
   coconut: { label: 'Coqueiro (Coconut)', family: 'Palmeiras' },
+  'date-palm': { label: 'Tamareira (Date Palm)', family: 'Palmeiras' },
+  buriti: { label: 'Buriti (Mauritia flexuosa)', family: 'Palmeiras' },
+  carnauba: { label: 'Carnaúba (Copernicia prunifera)', family: 'Palmeiras' },
   baobab: { label: 'Baobá (Baobab)', family: 'Especiais' },
   banyan: { label: 'Figueira-de-Bengala (Banyan)', family: 'Especiais' },
   eucalyptus: { label: 'Eucalipto (Eucalyptus)', family: 'Especiais' },
@@ -90,12 +104,41 @@ const TREE_SPECIES_LABELS: Readonly<Record<TreeSpecies, { label: string; family:
   olive: { label: 'Oliveira (Olive)', family: 'Especiais' },
   mangrove: { label: 'Mangue-vermelho (Mangrove)', family: 'Especiais' },
   'dragon-tree': { label: 'Árvore-do-Dragão (Dragon Tree)', family: 'Especiais' },
+  'giant-bamboo': { label: 'Bambu-Gigante (Giant Bamboo)', family: 'Especiais' },
+  'umbrella-acacia': { label: 'Acácia-de-Savana (Umbrella Acacia)', family: 'Especiais' },
+  'joshua-tree': { label: 'Árvore-de-Josué (Joshua Tree)', family: 'Especiais' },
+  banksia: { label: 'Banksia Australiana', family: 'Especiais' },
+  marula: { label: 'Marula Africana', family: 'Especiais' },
+  kapok: { label: 'Sumaúma (Kapok)', family: 'Especiais' },
+  'brazil-nut-tree': { label: 'Castanheira-do-Pará (Brazil Nut)', family: 'Especiais' },
+  'rubber-tree': { label: 'Seringueira (Rubber Tree)', family: 'Especiais' },
+  brazilwood: { label: 'Pau-Brasil (Brazilwood)', family: 'Especiais' },
+  'pau-ferro': { label: 'Pau-Ferro', family: 'Especiais' },
+  cecropia: { label: 'Embaúba (Cecropia)', family: 'Especiais' },
+  'dead-snag': { label: 'Árvore Morta (Dead Snag)', family: 'Especiais' },
+  'charred-ashwood': { label: 'Árvore Carbonizada (Charred Ashwood)', family: 'Especiais' },
+  'swamp-hollow': { label: 'Árvore Oca do Pântano (Swamp Hollow)', family: 'Especiais' },
   apple: { label: 'Macieira (Apple)', family: 'Frutíferas' },
   orange: { label: 'Laranjeira (Orange)', family: 'Frutíferas' },
   lemon: { label: 'Limoeiro (Lemon)', family: 'Frutíferas' },
   mango: { label: 'Mangueira (Mango)', family: 'Frutíferas' },
   jabuticaba: { label: 'Jabuticabeira', family: 'Frutíferas' },
   peach: { label: 'Pessegueiro (Peach)', family: 'Frutíferas' },
+  'durian-tree': { label: 'Durianzeiro (Durian Tree)', family: 'Frutíferas' },
+  'lychee-tree': { label: 'Lichieira (Lychee Tree)', family: 'Frutíferas' },
+  'breadfruit-tree': { label: 'Fruta-Pão (Breadfruit Tree)', family: 'Frutíferas' },
+  'fig-tree': { label: 'Figueira-Comum (Fig Tree)', family: 'Frutíferas' },
+  'pear-tree': { label: 'Pereira (Pear Tree)', family: 'Frutíferas' },
+  'plum-tree': { label: 'Ameixeira (Plum Tree)', family: 'Frutíferas' },
+  'walnut-tree': { label: 'Nogueira (Walnut Tree)', family: 'Frutíferas' },
+  'cocoa-tree': { label: 'Cacaueiro (Cocoa Tree)', family: 'Frutíferas' },
+  'cupuacu-tree': { label: 'Cupuaçuzeiro (Cupuaçu Tree)', family: 'Frutíferas' },
+  'acai-tree': { label: 'Açaizeiro (Açaí Palm)', family: 'Frutíferas' },
+  'pequi-tree': { label: 'Pequizeiro (Pequi Tree)', family: 'Frutíferas' },
+  'jackfruit-tree': { label: 'Jaqueira (Jackfruit Tree)', family: 'Frutíferas' },
+  'soursop-tree': { label: 'Gravioleira (Soursop Tree)', family: 'Frutíferas' },
+  'starfruit-tree': { label: 'Caramboleira (Starfruit Tree)', family: 'Frutíferas' },
+  'coffee-tree': { label: 'Cafeeiro (Coffee Tree)', family: 'Frutíferas' },
 };
 
 const ORNAMENTAL_TREE_LABELS: Readonly<Record<OrnamentalPreset, string>> = {
@@ -178,6 +221,13 @@ function buildCatalogEntries(): readonly FloraCatalogEntry[] {
     });
   }
 
+  const produceFamilyByVariant = new Map<string, string>();
+  for (const group of PRODUCE_SECTION_GROUPS) {
+    for (const variant of group.variants) {
+      produceFamilyByVariant.set(variant, group.label);
+    }
+  }
+
   for (const category of naturePropCategories) {
     const categoryMeta = NATURE_PROP_CATEGORY_META[category];
     for (const variant of categoryMeta.variants) {
@@ -187,7 +237,7 @@ function buildCatalogEntries(): readonly FloraCatalogEntry[] {
         id: variant,
         category,
         label: preset.label,
-        family: categoryMeta.label,
+        family: category === 'produce' ? (produceFamilyByVariant.get(variant) ?? categoryMeta.label) : categoryMeta.label,
         subtitle: preset.subtitle,
         ...(subtypes.length > 0 ? { subtypes } : {}),
         supportedStyles: SHRUB_AND_PROP_API_STYLES,
@@ -281,7 +331,7 @@ export function queryFloraCatalog(options: CatalogQueryOptions = {}): CatalogQue
     );
   }
 
-  const limit = Math.max(1, Math.min(250, Math.round(options.limit ?? 200)));
+  const limit = Math.max(1, Math.min(600, Math.round(options.limit ?? 500)));
   const items = filtered.slice(0, limit);
 
   return {
@@ -384,7 +434,7 @@ export function getCategoryOrSpeciesSchema(target: string): Record<string, unkno
       lods: [0, 1, 2],
       formats: FLORA_EXPORT_FORMATS,
       speciesGroups: {
-        broadleaf: ['oak', 'willow', 'maple', 'birch', 'ginkgo', 'aspen'],
+        broadleaf: ['oak', 'willow', 'maple', 'birch', 'ginkgo', 'aspen', 'japanese-maple', 'teak', 'tea-tree', 'beech', 'poplar'],
         conifers: coniferSpecies,
         palms: palmSpecies,
         special: specialTreeSpecies,
@@ -482,6 +532,23 @@ export function getCategoryOrSpeciesSchema(target: string): Record<string, unkno
     formats: FLORA_EXPORT_FORMATS,
     variants: meta.variants,
     subtypes: subtypes.map(s => ({ id: s.id, label: s.label, subtitle: s.subtitle })),
+    ...(propCategory === 'vines'
+      ? {
+          supportModes: vineSupportModes,
+        }
+      : {}),
+    ...(propCategory === 'produce'
+      ? {
+          presentations: producePresentations,
+          ripenessStates: produceRipenessStates,
+          sectionGroups: PRODUCE_SECTION_GROUPS.map(g => ({
+            id: g.id,
+            label: g.label,
+            count: g.variants.length,
+            variants: g.variants,
+          })),
+        }
+      : {}),
     numericFields: meta.fields.map(([key, label, min, max, step]) => ({ key, label, min, max, step })),
     colorFields: meta.colorLabels,
     exampleRequest: {
@@ -491,6 +558,8 @@ export function getCategoryOrSpeciesSchema(target: string): Record<string, unkno
       style: 'stylized',
       lod: 0,
       format: 'glb',
+      ...(propCategory === 'vines' ? { supportMode: 'arch' } : {}),
+      ...(propCategory === 'produce' ? { presentation: 'halved', ripeness: 'ripe' } : {}),
     },
   };
 }

@@ -213,7 +213,7 @@ function buildEngineManifestJson(input: EngineSidecarInput): string {
   const convertedCapsules = convertCapsulesForEngine(input.capsules, input.engine);
   const payload = {
     schema: 'flora-gen-engine-pack',
-    version: '1.4.0',
+    version: '1.6.0',
     engine: preset.id,
     engineLabel: preset.label,
     engineVersion: preset.engineVersion,
@@ -325,7 +325,7 @@ function buildUnityGlbMeta(guid: string, species: string, seed: string, lod: num
 function buildUnityEditorImporterCs(input: EngineSidecarInput): string {
   const safeBase = sanitizeSafeSlug(input.baseFilename, 'flora-asset');
   const className = `FloraGenImport_${sanitizeIdentifier(safeBase, 'Asset')}`;
-  return `// Flora Gen v1.4.0 — Unity Editor Prefab & LODGroup Helper
+  return `// Flora Gen v1.6.0 — Unity Editor Prefab & LODGroup Helper
 // Place inside Assets/FloraGen/Editor/ and install glTFast (com.unity.cloud.gltfast) for .glb import.
 #if UNITY_EDITOR
 using System;
@@ -399,7 +399,7 @@ function buildUnreal5ImportPython(input: EngineSidecarInput): string {
     .join('\n');
 
   return `"""
-Flora Gen v1.4.0 — Unreal Engine 5 Editor Python Import Script
+Flora Gen v1.6.0 — Unreal Engine 5 Editor Python Import Script
 Run inside Unreal Engine 5 (Tools -> Execute Python Script) after copying this package.
 Coordinate conversion: glTF meters Y-up -> Unreal centimeters Z-up (100x).
 """
@@ -450,7 +450,7 @@ function buildEngineReadme(input: EngineSidecarInput): string {
   const preset = getEnginePresetDescriptor(input.engine);
   const safeBase = sanitizeSafeSlug(input.baseFilename, 'flora-asset');
   const lines: string[] = [
-    `FLORA GEN v1.4.0 — ENGINE PACK (${preset.label.toUpperCase()})`,
+    `FLORA GEN v1.6.0 — ENGINE PACK (${preset.label.toUpperCase()})`,
     '====================================================',
     '',
     `Engine alvo: ${preset.label} (${preset.engineVersion})`,

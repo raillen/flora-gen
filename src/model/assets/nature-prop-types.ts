@@ -11,8 +11,19 @@ export const naturePropCategories = [
   'vegetables',
   'fruits',
   'herbs',
+  'vines',
+  'produce',
 ] as const;
 export type NaturePropCategory = typeof naturePropCategories[number];
+
+export const vineSupportModes = ['wall', 'arch', 'hanging', 'ground'] as const;
+export type VineSupportMode = typeof vineSupportModes[number];
+
+export const producePresentations = ['whole', 'halved', 'cluster'] as const;
+export type ProducePresentation = typeof producePresentations[number];
+
+export const produceRipenessStates = ['unripe', 'ripe', 'overripe', 'rotten'] as const;
+export type ProduceRipeness = typeof produceRipenessStates[number];
 
 export const flowerVariants = [
   'daisy',
@@ -33,6 +44,17 @@ export const flowerVariants = [
   'sempervivum',
   'sedum',
   'ornamental-bamboo',
+  // v1.8.0 Global Ornamentals (10)
+  'flame-lily',
+  'sturt-desert-pea',
+  'golden-wattle',
+  'oleander',
+  'peony',
+  'dahlia',
+  'chrysanthemum',
+  'passionflower',
+  'anthurium',
+  'mandacaru-bloom',
 ] as const;
 
 export const grassVariants = [
@@ -56,6 +78,9 @@ export const wildFloraVariants = [
   'vine',
   'fallen-branch',
   'leaf-litter',
+  // v1.7.0 Survival Fungi (2)
+  'shiitake-polypore',
+  'puffball-devilstrand',
 ] as const;
 
 export const vegetableVariants = [
@@ -90,6 +115,45 @@ export const vegetableVariants = [
   'scallion',
   'artichoke',
   'asparagus',
+  // v1.8.0 Legumes (7)
+  'black-bean',
+  'cowpea',
+  'soybean',
+  'chickpea',
+  'lentil',
+  'fava-bean',
+  'peanut',
+  // v1.8.0 Grains & Industrial Crops (12)
+  'wheat',
+  'barley',
+  'rice',
+  'oat',
+  'rye',
+  'amaranth',
+  'hemp',
+  'flax',
+  'cotton',
+  'jute',
+  'sugarcane',
+  'tobacco',
+  // v1.8.0 Global Vegetables & PANCs (17)
+  'pumpkin-vine',
+  'winter-squash',
+  'bok-choy',
+  'rhubarb',
+  'fennel',
+  'turnip',
+  'parsnip',
+  'daikon',
+  'taro-yam',
+  'chili-pepper',
+  'chayote',
+  'maxixe',
+  'taioba',
+  'ora-pro-nobis',
+  'warrigal-greens',
+  'celery',
+  'brussels-sprouts',
 ] as const;
 
 export const fruitVariants = [
@@ -113,6 +177,14 @@ export const fruitVariants = [
   'pomegranate',
   'avocado',
   'persimmon',
+  // v1.7.0 Survival & Foraging Berries (7)
+  'survival-berry-bush',
+  'lingonberry',
+  'cloudberry',
+  'cranberry',
+  'currant',
+  'guarana-bush',
+  'quandong',
 ] as const;
 
 export const herbVariants = [
@@ -133,6 +205,91 @@ export const herbVariants = [
   'bay-laurel',
   'ginger',
   'turmeric',
+  // v1.8.0 Medicinal Herbs (11)
+  'opium-poppy',
+  'saffron-crocus',
+  'dandelion',
+  'fireweed',
+  'yarrow',
+  'st-johns-wort',
+  'stinging-nettle',
+  'wolfsbane',
+  'ginseng',
+  'comfrey',
+  'quassia-amara',
+  // v1.8.0 Alchemical Herbs (3)
+  'glow-thistle',
+  'molineria',
+  'alchemical-lotus',
+] as const;
+
+export const vineVariants = [
+  'english-ivy',
+  'kudzu',
+  'wisteria-vine',
+  'hop-vine',
+  'australian-clematis',
+  'cipo-sao-joao',
+  'bougainvillea-vine',
+  'pothos-philodendron',
+  'amazon-liana',
+  'ashvine-bramble',
+  'string-of-pearls',
+] as const;
+
+export const produceVariants = [
+  // Temperate & Mediterranean (12)
+  'produce-apple',
+  'produce-pear',
+  'produce-peach',
+  'produce-orange',
+  'produce-lemon',
+  'produce-cherry',
+  'produce-pomegranate',
+  'produce-fig',
+  'produce-grape',
+  'produce-persimmon',
+  'produce-strawberry',
+  'produce-plum',
+  // Tropical, Brazilian & Asian (20)
+  'produce-cashew',
+  'produce-mango',
+  'produce-acai',
+  'produce-cocoa',
+  'produce-cupuacu',
+  'produce-pequi',
+  'produce-jabuticaba',
+  'produce-pitanga',
+  'produce-guava',
+  'produce-passionfruit',
+  'produce-starfruit',
+  'produce-dragonfruit',
+  'produce-avocado',
+  'produce-pineapple',
+  'produce-banana',
+  'produce-coconut',
+  'produce-papaya',
+  'produce-watermelon',
+  'produce-durian',
+  'produce-lychee',
+  // Berries, Desert & Survival (6)
+  'produce-survival-berry',
+  'produce-guarana',
+  'produce-date',
+  'produce-prickly-pear',
+  'produce-breadfruit',
+  'produce-soursop',
+  // Harvested Crops, Nuts & Fungi (10)
+  'produce-pumpkin',
+  'produce-corn-cob',
+  'produce-tomato',
+  'produce-chili',
+  'produce-carrot',
+  'produce-potato',
+  'produce-onion-garlic',
+  'produce-wheat-sheaf',
+  'produce-brazil-nut',
+  'produce-mushroom',
 ] as const;
 
 export const naturePropVariants = [
@@ -142,6 +299,8 @@ export const naturePropVariants = [
   ...vegetableVariants,
   ...fruitVariants,
   ...herbVariants,
+  ...vineVariants,
+  ...produceVariants,
 ] as const;
 
 export type FlowerVariant = typeof flowerVariants[number];
@@ -150,6 +309,8 @@ export type WildFloraVariant = typeof wildFloraVariants[number];
 export type VegetableVariant = typeof vegetableVariants[number];
 export type FruitVariant = typeof fruitVariants[number];
 export type HerbVariant = typeof herbVariants[number];
+export type VineVariant = typeof vineVariants[number];
+export type ProduceVariant = typeof produceVariants[number];
 export type NaturePropVariant = typeof naturePropVariants[number];
 
 export const naturePropStyles = shrubArtStyles;
@@ -169,6 +330,9 @@ export interface NaturePropSubtypeOption {
 export interface NaturePropParameters {
   variant: NaturePropVariant;
   subType?: string;
+  supportMode?: VineSupportMode;
+  presentation?: ProducePresentation;
+  ripeness?: ProduceRipeness;
   width: number;
   height: number;
   depth: number;

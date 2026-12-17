@@ -1,3 +1,7 @@
+import {
+  CROPS_LEGUMES_PRESETS,
+  CROPS_LEGUMES_SUBTYPES,
+} from './nature-prop-catalog-crops-legumes';
 import type {
   NaturePropPresetMeta,
   NaturePropSubtypeOption,
@@ -625,6 +629,7 @@ export const VEGETABLE_SUBTYPES: Record<VegetableVariant, readonly NaturePropSub
       colors: { primary: '#448432', secondary: '#326626', accent: '#80b854' },
     },
   ],
+  ...CROPS_LEGUMES_SUBTYPES,
 };
 
 export const VEGETABLE_PRESETS: Record<VegetableVariant, NaturePropPresetMeta> = {
@@ -1310,4 +1315,5 @@ export const VEGETABLE_PRESETS: Record<VegetableVariant, NaturePropPresetMeta> =
       surfaceRoughness: 0.62,
     },
   },
+  ...CROPS_LEGUMES_PRESETS,
 };

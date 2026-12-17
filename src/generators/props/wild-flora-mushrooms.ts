@@ -25,7 +25,14 @@ import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vec
 import type { NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
 
-export type MushroomSpecies = 'amanita' | 'bolete' | 'chanterelle' | 'morel' | 'inkcap' | 'bioluminescent';
+export type MushroomSpecies =
+  | 'amanita'
+  | 'bolete'
+  | 'chanterelle'
+  | 'morel'
+  | 'inkcap'
+  | 'bioluminescent'
+  | 'indigo-magecap';
 
 export interface CapNeighborConstraint {
   readonly neighborAngle: number;
@@ -70,6 +77,8 @@ function getSpeciesProportions(species: MushroomSpecies): {
       return { capRadiusFactor: 0.21, capHeightRatio: 1.52, capUnderRatio: 0.24, stemRadiusRatio: 0.23, heightScale: 1.32 };
     case 'bioluminescent':
       return { capRadiusFactor: 0.23, capHeightRatio: 0.72, capUnderRatio: 0.14, stemRadiusRatio: 0.13, heightScale: 1.20 };
+    case 'indigo-magecap':
+      return { capRadiusFactor: 0.25, capHeightRatio: 0.94, capUnderRatio: 0.16, stemRadiusRatio: 0.15, heightScale: 1.28 };
     case 'amanita':
     default:
       return { capRadiusFactor: 0.33, capHeightRatio: 0.62, capUnderRatio: 0.15, stemRadiusRatio: 0.23, heightScale: 1.0 };
@@ -1241,7 +1250,7 @@ export function generateMushroomBuffers(recipe: NaturePropRecipe): PlantMeshBuff
       appendMorelMushroom(stemMesh, capMesh, m, primary, secondary, accent, recipe.lod);
     } else if (species === 'inkcap') {
       appendInkcapMushroom(stemMesh, capMesh, m, primary, secondary, accent, recipe.lod);
-    } else if (species === 'bioluminescent') {
+    } else if (species === 'bioluminescent' || species === 'indigo-magecap') {
       appendBioluminescentMushroom(stemMesh, capMesh, m, primary, secondary, accent, recipe.lod);
     } else {
       appendAmanitaMushroom(stemMesh, capMesh, m, primary, secondary, accent, params.accentFactor, recipe.lod);
@@ -1251,6 +1260,262 @@ export function generateMushroomBuffers(recipe: NaturePropRecipe): PlantMeshBuff
   const out: PlantMeshBuffers<PropMeshSlot>[] = [];
   if (capMesh.positions.length > 0) out.push(capMesh);
   if (stemMesh.positions.length > 0) out.push(stemMesh);
+  alignMeshesToGround(out);
+  return out;
+}
+
+/**
+ * Terraced survival foraging polypores & culinary Shiitake mushrooms on a decaying mossy log grounded at y=0.
+ */
+export function generateShiitakePolyporeBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
+  const params = recipe.parameters;
+  const subType = params.subType ?? 'shiitake-log';
+  const lod = recipe.lod;
+  const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `shiitake-polypore-${subType}`));
+
+  const primary = srgbHexToLinear(params.primaryColor);
+  const secondary = srgbHexToLinear(params.secondaryColor);
+  const accent = srgbHexToLinear(params.accentColor);
+
+  const barkMesh = createPlantMeshBuffers<PropMeshSlot>('soil');
+  const shelfMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
+  const mossMesh = createPlantMeshBuffers<PropMeshSlot>('foliage');
+
+  const logLen = Math.max(0.55, params.width * 0.92);
+  const logR = clamp(params.depth * 0.22, 0.10, 0.22);
+  const barkDark = scaleVector(secondary, 0.68);
+  const logCurve: BezierPoints = {
+    p0: [-logLen * 0.5, logR * 0.88, -0.04],
+    p1: [-logLen * 0.18, logR * 0.98, 0.04],
+    p2: [logLen * 0.20, logR * 0.94, -0.03],
+    p3: [logLen * 0.5, logR * 0.86, 0.03],
+  };
+
+  appendCappedBezierTube(barkMesh, {
+    curve: logCurve,
+    segments: lod === 0 ? 12 : 7,
+    sides: lod === 0 ? 12 : 8,
+    radiusStart: logR * 1.06,
+    radiusEnd: logR * 0.90,
+    colorStart: barkDark,
+    colorEnd: secondary,
+    radiusProfile: (t, a) => 1 + 0.05 * Math.sin(a * 9 + t * 8),
+    capStart: true,
+    capEnd: true,
+  });
+
+  // Moss cushions on log spine
+  const mossSpots = lod === 0 ? 6 : 3;
+  for (let m = 0; m < mossSpots; m++) {
+    const pt = sampleBezierPoint(logCurve, lerp(0.14, 0.86, m / Math.max(1, mossSpots - 1))).position;
+    appendSeamlessLatheSolid(mossMesh, {
+      center: [pt[0], pt[1] + logR * 0.82, pt[2]],
+      axis: [0, 1, 0],
+      height: logR * 0.34,
+      rings: 4,
+      sides: 7,
+      radiusFn: u => logR * 0.55 * Math.sin(u * Math.PI),
+      colorFn: u => mixVectors(scaleVector(accent, 0.65), accent, u),
+    });
+  }
+
+  const isReishi = subType === 'reishi-varnished';
+  const isTurkey = subType === 'turkey-tail-shelves';
+  const shelfCount = clamp(
+    Math.round(params.detailCount * (isTurkey ? 1.8 : isReishi ? 0.9 : 1.2) * (lod === 0 ? 1.0 : lod === 1 ? 0.72 : 0.48)),
+    5,
+    24,
+  );
+
+  for (let i = 0; i < shelfCount; i++) {
+    const lt = lerp(0.10, 0.90, (i + 0.3 * rng()) / Math.max(1, shelfCount));
+    const anchor = sampleBezierPoint(logCurve, clamp(lt, 0.08, 0.92)).position;
+    const sideAng = (i % 2 === 0 ? 1 : -1) * lerp(0.45, 1.35, rng());
+    const offY = Math.cos(sideAng) * logR * 0.88;
+    const offZ = Math.sin(sideAng) * logR * 0.88;
+    const attach: Vector3Tuple = [anchor[0], anchor[1] + offY, anchor[2] + offZ];
+
+    if (isTurkey) {
+      const fanR = lerp(0.06, 0.11, rng());
+      const outDir = normalizeVector([(rng() - 0.5) * 0.25, 0.32, Math.sin(sideAng)]);
+      appendSeamlessLatheSolid(shelfMesh, {
+        center: addVectors(attach, scaleVector(outDir, fanR * 0.35)),
+        axis: [0, 1, 0],
+        height: fanR * 0.28,
+        rings: lod === 0 ? 6 : 4,
+        sides: lod === 0 ? 10 : 7,
+        radiusFn: (u, a) => fanR * Math.sin(Math.pow(clamp(u, 0.04, 0.96), 0.7) * Math.PI) * (0.85 + 0.18 * Math.sin(a * 5 + i)),
+        colorFn: u => {
+          const band = 0.5 + 0.5 * Math.sin(u * Math.PI * 5);
+          return mixVectors(scaleVector(primary, 0.7), accent, band * 0.65);
+        },
+      });
+    } else if (isReishi) {
+      const stipeEnd: Vector3Tuple = [attach[0], attach[1] + lerp(0.07, 0.14, rng()), attach[2] + Math.sin(sideAng) * 0.05];
+      appendClosedPole(barkMesh, {
+        start: attach,
+        end: stipeEnd,
+        radiusStart: 0.018,
+        radiusEnd: 0.012,
+        sides: 6,
+        segments: 2,
+        colorStart: scaleVector(primary, 0.55),
+        colorEnd: primary,
+        capStart: true,
+        capEnd: true,
+      });
+      const capR = lerp(0.075, 0.125, rng());
+      appendSeamlessLatheSolid(shelfMesh, {
+        center: [stipeEnd[0], stipeEnd[1] + capR * 0.18, stipeEnd[2]],
+        axis: normalizeVector([0.1, 1, Math.sin(sideAng) * 0.22]),
+        height: capR * 0.36,
+        rings: lod === 0 ? 6 : 4,
+        sides: lod === 0 ? 12 : 8,
+        radiusFn: (u, a) => capR * Math.sin(u * Math.PI) * (0.9 + 0.15 * Math.cos(a * 2 + i)),
+        colorFn: u => mixVectors(primary, accent, Math.pow(u, 1.4)),
+      });
+    } else {
+      // Culinary Shiitake log: plump stipes + cracked umber caps + cream gills
+      const stipeEnd: Vector3Tuple = [
+        attach[0],
+        attach[1] + lerp(0.055, 0.11, rng()),
+        attach[2] + Math.sin(sideAng) * 0.035,
+      ];
+      const capR = lerp(0.048, 0.088, rng());
+      appendClosedPole(barkMesh, {
+        start: attach,
+        end: stipeEnd,
+        radiusStart: capR * 0.24,
+        radiusEnd: capR * 0.18,
+        sides: 6,
+        segments: 2,
+        colorStart: scaleVector(accent, 0.78),
+        colorEnd: accent,
+        capStart: true,
+        capEnd: true,
+      });
+      appendSeamlessLatheSolid(shelfMesh, {
+        center: [stipeEnd[0], stipeEnd[1] + capR * 0.22, stipeEnd[2]],
+        axis: normalizeVector([0.08, 1, Math.sin(sideAng) * 0.26]),
+        height: capR * 0.52,
+        rings: lod === 0 ? 7 : 4,
+        sides: lod === 0 ? 12 : 8,
+        radiusFn: u => capR * Math.sin(Math.pow(clamp(u, 0.02, 0.98), 0.72) * Math.PI),
+        colorFn: (u, a) => {
+          const crack = Math.sin(a * 7 + u * 10) > 0.7 ? 0.35 : 0;
+          return mixVectors(primary, accent, crack + u * 0.15);
+        },
+      });
+    }
+  }
+
+  const out = [barkMesh, shelfMesh, mossMesh].filter(m => m.positions.length > 0 && m.indices.length > 0);
+  alignMeshesToGround(out);
+  return out;
+}
+
+/**
+ * Survival & foraging puffballs / Devilstrand mushroom cluster grounded at y=0.
+ */
+export function generatePuffballDevilstrandBuffers(recipe: NaturePropRecipe): PlantMeshBuffers<PropMeshSlot>[] {
+  const params = recipe.parameters;
+  const subType = params.subType ?? 'devilstrand-fiber';
+  const lod = recipe.lod;
+  const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `puffball-devilstrand-${subType}`));
+
+  const primary = srgbHexToLinear(params.primaryColor);
+  const secondary = srgbHexToLinear(params.secondaryColor);
+  const accent = srgbHexToLinear(params.accentColor);
+
+  const soil = createPlantMeshBuffers<PropMeshSlot>('soil');
+  const capMesh = createPlantMeshBuffers<PropMeshSlot>('petals');
+  const foliage = createPlantMeshBuffers<PropMeshSlot>('foliage');
+
+  const isDevilstrand = subType === 'devilstrand-fiber';
+  const isGiant = subType === 'giant-meadow-puffball';
+  const count = clamp(
+    Math.round(params.detailCount * (isGiant ? 0.45 : isDevilstrand ? 1.1 : 0.85) * (lod === 0 ? 1.0 : lod === 1 ? 0.72 : 0.5)),
+    2,
+    14,
+  );
+  const spread = Math.max(params.width, params.depth) * 0.36;
+
+  // Low moss collar grounding the foraging cluster
+  appendSeamlessLatheSolid(foliage, {
+    center: [0, 0.012, 0],
+    axis: [0, 1, 0],
+    height: 0.024,
+    rings: 4,
+    sides: 10,
+    radiusFn: u => spread * 0.85 * Math.sin(u * Math.PI),
+    colorFn: () => scaleVector(secondary, 0.78),
+  });
+
+  for (let i = 0; i < count; i++) {
+    const ang = i * GOLDEN_ANGLE + rng() * 0.3;
+    const dist = i === 0 ? 0 : spread * Math.sqrt(i / Math.max(1, count));
+    const bx = Math.cos(ang) * dist;
+    const bz = Math.sin(ang) * dist;
+    const scale = i === 0 ? 1.0 : lerp(0.54, 0.88, rng());
+
+    if (isDevilstrand) {
+      // Tall crimson/magenta fibrous survival stalks & ribbed bell caps
+      const mh = params.height * scale * lerp(0.85, 1.12, rng());
+      const capR = Math.max(0.036, params.width * 0.14 * scale);
+      const top: Vector3Tuple = [bx + (rng() - 0.5) * 0.06, mh * 0.86, bz + (rng() - 0.5) * 0.06];
+      appendCappedBezierTube(soil, {
+        curve: {
+          p0: [bx, 0, bz],
+          p1: [bx + 0.02, mh * 0.32, bz - 0.015],
+          p2: [top[0] - 0.015, mh * 0.65, top[2] + 0.015],
+          p3: top,
+        },
+        segments: lod === 0 ? 8 : 5,
+        sides: lod === 0 ? 8 : 6,
+        radiusStart: capR * 0.32,
+        radiusEnd: capR * 0.22,
+        colorStart: secondary,
+        colorEnd: mixVectors(secondary, primary, 0.45),
+        capStart: true,
+        capEnd: true,
+      });
+      appendSeamlessLatheSolid(capMesh, {
+        center: [top[0], top[1] + capR * 0.28, top[2]],
+        axis: normalizeVector([top[0] * 0.3, 1, top[2] * 0.3]),
+        height: capR * 1.15,
+        rings: lod === 0 ? 9 : 6,
+        sides: lod === 0 ? 14 : 9,
+        radiusFn: (u, a) => {
+          const dome = Math.pow(Math.sin(Math.pow(clamp(u, 0.02, 0.98), 0.72) * Math.PI), 0.74);
+          const fiberRib = 1 + 0.06 * Math.cos(a * 12);
+          return capR * dome * fiberRib;
+        },
+        colorFn: u => mixVectors(primary, accent, Math.pow(u, 1.35)),
+      });
+    } else {
+      // Sculpted pear/globose Puffball (Lycoperdon / Calvatia) with apical spore ostiole
+      const pR = (isGiant ? params.width * 0.24 : params.width * 0.14) * scale;
+      const pH = pR * (isGiant ? 1.55 : 2.15);
+      appendSeamlessLatheSolid(capMesh, {
+        center: [bx, pH * 0.5, bz],
+        axis: [0, 1, 0],
+        height: pH,
+        rings: lod === 0 ? 12 : 7,
+        sides: lod === 0 ? 16 : 10,
+        topCavityDepth: isGiant ? pR * 0.05 : pR * 0.22,
+        radiusFn: (u, a) => {
+          const profile = isGiant
+            ? Math.pow(Math.sin(clamp(u, 0.02, 0.98) * Math.PI), 0.65)
+            : lerp(0.42, 1.0, Math.pow(clamp(u, 0.04, 0.72) / 0.72, 0.7)) * Math.sin(clamp(u, 0.02, 0.98) * Math.PI);
+          const bump = 1 + (isGiant ? 0.04 : 0.06) * Math.sin(a * 7 + u * 14 + i);
+          return pR * profile * bump;
+        },
+        colorFn: u => mixVectors(scaleVector(secondary, 0.85), mixVectors(primary, accent, u * 0.3), u),
+      });
+    }
+  }
+
+  const out = [capMesh, soil, foliage].filter(m => m.positions.length > 0 && m.indices.length > 0);
   alignMeshesToGround(out);
   return out;
 }

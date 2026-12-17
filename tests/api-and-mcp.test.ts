@@ -44,7 +44,7 @@ test('unified 3D catalog exposes 150+ species across all 9 categories, presets, 
   const all = getAllCatalogEntries();
   assert.ok(all.length >= 150, `Expected >= 150 catalog entries, got ${all.length}`);
 
-  const queried = queryFloraCatalog({ limit: 250 });
+  const queried = queryFloraCatalog({ limit: 300 });
   assert.equal(queried.categories.length, FLORA_API_CATEGORIES.length);
   for (const cat of queried.categories) {
     assert.ok(cat.count > 0, `Category ${cat.id} should have entries`);
@@ -54,7 +54,7 @@ test('unified 3D catalog exposes 150+ species across all 9 categories, presets, 
   assert.ok(ipeSearch.items.some(item => item.id === 'ipe-yellow'));
 
   const presets = listCuratedPresets();
-  assert.equal(presets.length, 10);
+  assert.equal(presets.length, 16);
 
   const oakSchema = getCategoryOrSpeciesSchema('oak');
   assert.equal(oakSchema.category, 'trees');

@@ -20,6 +20,7 @@ import {
 import type { ReadonlyVector3Tuple, Vector3Tuple } from '../../core/geometry/vector';
 import type { FlowerVariant, NaturePropRecipe, PropMeshSlot } from '../../model/assets/nature-prop';
 import { createAssetRandom, deriveAssetSeed } from '../../model/assets/seed';
+import { buildGlobalOrnamentalFlower } from './alchemical-world-flower-generator';
 import { buildOrnamentalFlowerProp } from './ornamental-flowers';
 import type { OrnamentalPropBuildContext } from './ornamental-flowers';
 import { buildOrnamentalFoliageProp } from './ornamental-foliage';
@@ -2246,6 +2247,23 @@ export function generateFlowerPropBuffers(recipe: NaturePropRecipe): PlantMeshBu
         accentColor,
       };
       buildOrnamentalFoliageProp(variant, ornCtx);
+      break;
+    }
+    default: {
+      const globalCtx: OrnamentalPropBuildContext = {
+        recipe,
+        subType,
+        lod: recipe.lod,
+        rng: ctx.rng,
+        stemMesh,
+        foliageMesh,
+        petalsMesh,
+        surfaceMesh,
+        primaryColor: petalPrimary,
+        secondaryColor: stemMid,
+        accentColor,
+      };
+      buildGlobalOrnamentalFlower(variant, globalCtx);
       break;
     }
   }

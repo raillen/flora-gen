@@ -148,6 +148,11 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'birch', name: 'Bétula', family: 'deciduous' },
   { id: 'ginkgo', name: 'Ginkgo', family: 'deciduous' },
   { id: 'aspen', name: 'Álamo', family: 'deciduous' },
+  { id: 'japanese-maple', name: 'Bordo Japonês', family: 'deciduous' },
+  { id: 'teak', name: 'Teca', family: 'deciduous' },
+  { id: 'tea-tree', name: 'Árvore-do-Chá', family: 'deciduous' },
+  { id: 'beech', name: 'Faia Europeia', family: 'deciduous' },
+  { id: 'poplar', name: 'Choupo', family: 'deciduous' },
   { id: 'ipe-yellow', name: 'Ipê', family: 'ornamental' },
   { id: 'jacaranda', name: 'Jacarandá', family: 'ornamental' },
   { id: 'flamboyant', name: 'Flamboyant', family: 'ornamental' },
@@ -163,8 +168,13 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'araucaria', name: 'Araucária', family: 'conifer' },
   { id: 'sequoia', name: 'Sequoia', family: 'conifer' },
   { id: 'cedar', name: 'Cedro-do-Líbano', family: 'conifer' },
+  { id: 'larch', name: 'Lariço', family: 'conifer' },
+  { id: 'scots-pine', name: 'Pinheiro-Silvestre', family: 'conifer' },
   { id: 'palm', name: 'Palmeira', family: 'palm' },
   { id: 'coconut', name: 'Coqueiro', family: 'palm' },
+  { id: 'date-palm', name: 'Tamareira', family: 'palm' },
+  { id: 'buriti', name: 'Buriti', family: 'palm' },
+  { id: 'carnauba', name: 'Carnaúba', family: 'palm' },
   { id: 'baobab', name: 'Baobá', family: 'special' },
   { id: 'banyan', name: 'Figueira', family: 'special' },
   { id: 'eucalyptus', name: 'Eucalipto', family: 'special' },
@@ -173,6 +183,20 @@ const MODEL_CARDS: readonly ModelCardEntry[] = [
   { id: 'olive', name: 'Oliveira', family: 'special' },
   { id: 'mangrove', name: 'Mangue-vermelho', family: 'special' },
   { id: 'dragon-tree', name: 'Árvore-do-Dragão', family: 'special' },
+  { id: 'giant-bamboo', name: 'Bambu-Gigante', family: 'special' },
+  { id: 'umbrella-acacia', name: 'Acácia-de-Savana', family: 'special' },
+  { id: 'joshua-tree', name: 'Árvore-de-Josué', family: 'special' },
+  { id: 'banksia', name: 'Banksia', family: 'special' },
+  { id: 'marula', name: 'Marula', family: 'special' },
+  { id: 'kapok', name: 'Sumaúma', family: 'special' },
+  { id: 'brazil-nut-tree', name: 'Castanheira', family: 'special' },
+  { id: 'rubber-tree', name: 'Seringueira', family: 'special' },
+  { id: 'brazilwood', name: 'Pau-Brasil', family: 'special' },
+  { id: 'pau-ferro', name: 'Pau-Ferro', family: 'special' },
+  { id: 'cecropia', name: 'Embaúba', family: 'special' },
+  { id: 'dead-snag', name: 'Árvore Morta (Snag)', family: 'special' },
+  { id: 'charred-ashwood', name: 'Árvore Carbonizada', family: 'special' },
+  { id: 'swamp-hollow', name: 'Árvore Oca do Pântano', family: 'special' },
 ];
 
 const CATALOG_FILTERS: readonly { id: TreeCatalogFamily; label: string }[] = [
@@ -392,8 +416,15 @@ const SPECIES_V4_TUNING: Partial<
 > = {
   ginkgo: { branchStart: 0.34, branchSpread: 0.94, crownShape: 'natural', leafDensity: 0.88 },
   aspen: { branchStart: 0.46, branchSpread: 0.82, crownShape: 'columnar', leafDensity: 0.82 },
+  'japanese-maple': { branchStart: 0.24, branchSpread: 1.24, crownShape: 'spreading', rootFlare: 0.56, woodTwist: 0.42, leafDensity: 0.92 },
+  teak: { branchStart: 0.48, branchSpread: 0.94, crownShape: 'rounded', rootFlare: 0.62, leafDensity: 0.90 },
+  'tea-tree': { branchStart: 0.26, branchSpread: 1.12, crownShape: 'spreading', leafDensity: 0.96 },
+  beech: { branchStart: 0.36, branchSpread: 1.14, crownShape: 'rounded', rootFlare: 0.58, leafDensity: 0.94 },
+  poplar: { branchStart: 0.28, branchSpread: 0.68, crownShape: 'columnar', leafDensity: 0.90 },
   sequoia: { branchStart: 0.42, branchSpread: 0.96, crownShape: 'natural', rootFlare: 0.55 },
   cedar: { branchStart: 0.40, branchSpread: 1.08, crownShape: 'spreading', rootFlare: 0.64, leafDensity: 0.94 },
+  larch: { branchStart: 0.36, branchSpread: 0.94, crownShape: 'natural', rootFlare: 0.42, leafDensity: 0.84 },
+  'scots-pine': { branchStart: 0.54, branchSpread: 1.12, crownShape: 'spreading', rootFlare: 0.50, woodTwist: 0.35, leafDensity: 0.86 },
   baobab: { branchStart: 0.66, branchSpread: 1.06, crownShape: 'spreading', rootFlare: 0.28, leafDensity: 0.76 },
   banyan: { branchStart: 0.46, branchSpread: 1.32, crownShape: 'spreading', rootFlare: 0.78, leafDensity: 0.94 },
   eucalyptus: { branchStart: 0.48, branchSpread: 0.86, crownShape: 'columnar', leafDensity: 0.82 },
@@ -402,12 +433,41 @@ const SPECIES_V4_TUNING: Partial<
   olive: { branchStart: 0.30, branchSpread: 1.16, crownShape: 'spreading', rootFlare: 0.92, woodTwist: 0.90, leafDensity: 0.92 },
   mangrove: { branchStart: 0.42, branchSpread: 1.18, crownShape: 'spreading', rootFlare: 0.45, leafDensity: 0.94 },
   'dragon-tree': { branchStart: 0.44, branchSpread: 1.12, crownShape: 'spreading', rootFlare: 0.42, leafDensity: 0.98 },
+  'giant-bamboo': { branchStart: 0.44, branchSpread: 0.92, crownShape: 'columnar', leafDensity: 0.90 },
+  'umbrella-acacia': { branchStart: 0.54, branchSpread: 1.38, crownShape: 'spreading', rootFlare: 0.52, leafDensity: 0.84 },
+  'joshua-tree': { branchStart: 0.42, branchSpread: 1.10, crownShape: 'natural', leafDensity: 0.94 },
+  banksia: { branchStart: 0.30, branchSpread: 1.14, crownShape: 'natural', woodTwist: 0.58, leafDensity: 0.88 },
+  marula: { branchStart: 0.44, branchSpread: 1.24, crownShape: 'spreading', rootFlare: 0.62, leafDensity: 0.86 },
+  kapok: { branchStart: 0.58, branchSpread: 1.32, crownShape: 'spreading', rootFlare: 1.0, leafDensity: 0.90 },
+  'brazil-nut-tree': { branchStart: 0.56, branchSpread: 1.24, crownShape: 'rounded', rootFlare: 0.82, leafDensity: 0.94 },
+  'rubber-tree': { branchStart: 0.46, branchSpread: 1.04, crownShape: 'rounded', rootFlare: 0.56, leafDensity: 0.88 },
+  brazilwood: { branchStart: 0.36, branchSpread: 1.16, crownShape: 'spreading', woodTwist: 0.36, leafDensity: 0.88 },
+  'pau-ferro': { branchStart: 0.38, branchSpread: 1.12, crownShape: 'rounded', rootFlare: 0.50, leafDensity: 0.86 },
+  cecropia: { branchStart: 0.58, branchSpread: 1.06, crownShape: 'open', rootFlare: 0.54, leafDensity: 0.78 },
+  'dead-snag': { branchStart: 0.38, branchSpread: 0.96, crownShape: 'natural', rootFlare: 0.84, woodTwist: 0.48, leafDensity: 0 },
+  'charred-ashwood': { branchStart: 0.40, branchSpread: 0.92, crownShape: 'natural', rootFlare: 0.72, woodTwist: 0.40, leafDensity: 0 },
+  'swamp-hollow': { branchStart: 0.42, branchSpread: 1.28, crownShape: 'spreading', rootFlare: 1.0, woodTwist: 0.66, leafDensity: 0.82 },
   apple: { branchStart: 0.32, branchSpread: 1.06, crownShape: 'rounded', leafDensity: 0.92 },
   orange: { branchStart: 0.32, branchSpread: 1.0, crownShape: 'rounded', leafDensity: 0.95 },
   lemon: { branchStart: 0.30, branchSpread: 1.02, crownShape: 'rounded', leafDensity: 0.92 },
   mango: { branchStart: 0.36, branchSpread: 1.14, crownShape: 'rounded', leafDensity: 0.98 },
   jabuticaba: { branchStart: 0.34, branchSpread: 1.0, crownShape: 'rounded', leafDensity: 0.92 },
   peach: { branchStart: 0.30, branchSpread: 1.08, crownShape: 'open', leafDensity: 0.88 },
+  'durian-tree': { branchStart: 0.42, branchSpread: 1.08, crownShape: 'rounded', rootFlare: 0.56, leafDensity: 0.90 },
+  'lychee-tree': { branchStart: 0.34, branchSpread: 1.18, crownShape: 'rounded', leafDensity: 0.94 },
+  'breadfruit-tree': { branchStart: 0.40, branchSpread: 1.16, crownShape: 'rounded', rootFlare: 0.52, leafDensity: 0.92 },
+  'fig-tree': { branchStart: 0.28, branchSpread: 1.24, crownShape: 'spreading', rootFlare: 0.72, woodTwist: 0.52, leafDensity: 0.90 },
+  'pear-tree': { branchStart: 0.34, branchSpread: 0.88, crownShape: 'columnar', leafDensity: 0.90 },
+  'plum-tree': { branchStart: 0.32, branchSpread: 1.04, crownShape: 'rounded', leafDensity: 0.90 },
+  'walnut-tree': { branchStart: 0.38, branchSpread: 1.22, crownShape: 'spreading', rootFlare: 0.60, leafDensity: 0.92 },
+  'cocoa-tree': { branchStart: 0.36, branchSpread: 1.04, crownShape: 'rounded', leafDensity: 0.90 },
+  'cupuacu-tree': { branchStart: 0.38, branchSpread: 1.12, crownShape: 'rounded', leafDensity: 0.92 },
+  'acai-tree': { branchStart: 0.64, branchSpread: 0.96, crownShape: 'natural', leafDensity: 0.88 },
+  'pequi-tree': { branchStart: 0.32, branchSpread: 1.22, crownShape: 'spreading', woodTwist: 0.64, leafDensity: 0.88 },
+  'jackfruit-tree': { branchStart: 0.38, branchSpread: 1.18, crownShape: 'rounded', rootFlare: 0.60, leafDensity: 0.94 },
+  'soursop-tree': { branchStart: 0.32, branchSpread: 1.00, crownShape: 'rounded', leafDensity: 0.92 },
+  'starfruit-tree': { branchStart: 0.32, branchSpread: 1.04, crownShape: 'rounded', leafDensity: 0.90 },
+  'coffee-tree': { branchStart: 0.24, branchSpread: 0.94, crownShape: 'natural', leafDensity: 0.94 },
 };
 
 function createSpeciesPresetParameters(species: TreeSpecies, generatorVersion: TreeGeneratorVersion): TreeParameters {
@@ -427,13 +487,16 @@ function createSpeciesPresetParameters(species: TreeSpecies, generatorVersion: T
 }
 
 function modelArtSvg(id: string): string {
-  if (id === 'spruce') {
+  if (id === 'spruce' || id === 'larch') {
+    const c1 = id === 'larch' ? '#d89a28' : '#2d5a3c';
+    const c2 = id === 'larch' ? '#c27b1e' : '#244b32';
+    const c3 = id === 'larch' ? '#a66216' : '#1e3f2a';
     return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
       <rect width="120" height="72" rx="8" fill="#eef3f8"/>
       <path d="M57 64 L59 50 L61 50 L63 64 Z" fill="#594333"/>
-      <polygon points="60,8 42,30 78,30" fill="#2d5a3c"/>
-      <polygon points="60,18 37,43 83,43" fill="#244b32"/>
-      <polygon points="60,30 33,56 87,56" fill="#1e3f2a"/>
+      <polygon points="60,8 42,30 78,30" fill="${c1}"/>
+      <polygon points="60,18 37,43 83,43" fill="${c2}"/>
+      <polygon points="60,30 33,56 87,56" fill="${c3}"/>
     </svg>`;
   }
   if (id === 'sequoia') {
@@ -445,21 +508,27 @@ function modelArtSvg(id: string): string {
       <polygon points="60,24 37,44 83,44" fill="#1e4423"/>
     </svg>`;
   }
-  if (id === 'pine') {
+  if (id === 'pine' || id === 'scots-pine') {
+    const trunkD = id === 'scots-pine'
+      ? 'M55 64 C52 50 66 40 58 26 L62 26 C70 40 57 50 61 64 Z'
+      : 'M56 64 L58 34 L62 34 L64 64 Z';
+    const trunkFill = id === 'scots-pine' ? '#b8683c' : '#774b36';
     return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
       <rect width="120" height="72" rx="8" fill="#eef3f8"/>
-      <path d="M56 64 L58 34 L62 34 L64 64 Z" fill="#774b36"/>
+      <path d="${trunkD}" fill="${trunkFill}"/>
       <ellipse cx="47" cy="34" rx="16" ry="8" fill="#2e5638"/>
       <ellipse cx="73" cy="30" rx="15" ry="8" fill="#366642"/>
       <ellipse cx="60" cy="20" rx="20" ry="10" fill="#3f7349"/>
     </svg>`;
   }
-  if (id === 'cypress') {
+  if (id === 'cypress' || id === 'poplar') {
+    const c1 = id === 'poplar' ? '#4d8236' : '#2a5235';
+    const c2 = id === 'poplar' ? '#6ca644' : '#3a6b44';
     return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
       <rect width="120" height="72" rx="8" fill="#eef3f8"/>
-      <rect x="58" y="54" width="4" height="10" fill="#5e4b3c"/>
-      <path d="M60 6 C50 22 49 46 54 58 L66 58 C71 46 70 22 60 6 Z" fill="#2a5235"/>
-      <path d="M60 10 C55 24 55 44 58 56 L63 56 C66 44 65 24 60 10 Z" fill="#3a6b44"/>
+      <rect x="58" y="54" width="4" height="10" fill="${id === 'poplar' ? '#a69e8c' : '#5e4b3c'}"/>
+      <path d="M60 6 C50 22 49 46 54 58 L66 58 C71 46 70 22 60 6 Z" fill="${c1}"/>
+      <path d="M60 10 C55 24 55 44 58 56 L63 56 C66 44 65 24 60 10 Z" fill="${c2}"/>
     </svg>`;
   }
   if (id === 'araucaria') {
@@ -474,23 +543,103 @@ function modelArtSvg(id: string): string {
       <ellipse cx="60" cy="12" rx="12" ry="4.5" fill="#427a48"/>
     </svg>`;
   }
-  if (id === 'palm' || id === 'coconut') {
-    const curve = id === 'coconut' ? 'M55 64 Q53 42 63 22 L66 23 Q58 43 60 64 Z' : 'M57 64 Q58 42 59 22 L62 22 Q62 42 63 64 Z';
+  if (id === 'palm' || id === 'coconut' || id === 'date-palm' || id === 'buriti' || id === 'carnauba') {
+    const curve = id === 'coconut'
+      ? 'M55 64 Q53 42 63 22 L66 23 Q58 43 60 64 Z'
+      : 'M57 64 Q58 42 59 22 L62 22 Q62 42 63 64 Z';
     const cx = id === 'coconut' ? 64 : 60;
-    const coconuts = id === 'coconut'
+    const isFan = id === 'buriti' || id === 'carnauba';
+    const trunkColor = id === 'carnauba' ? '#6d5e4d' : id === 'date-palm' ? '#6e523a' : '#7c6652';
+    const frondColor = id === 'carnauba' ? '#4f8858' : id === 'buriti' ? '#3f7d32' : '#3c7a30';
+    const crown = isFan
+      ? `<circle cx="${cx - 14}" cy="22" r="9" fill="${frondColor}"/><circle cx="${cx + 14}" cy="22" r="9" fill="${frondColor}"/><circle cx="${cx}" cy="15" r="11" fill="#4f923e"/><path d="M${cx} 22 L${cx - 20} 18 M${cx} 22 L${cx + 20} 18 M${cx} 22 L${cx} 8" stroke="#6aa652" stroke-width="2"/>`
+      : `<path d="M${cx} 22 Q${cx - 18} 12 ${cx - 28} 28 M${cx} 22 Q${cx + 18} 12 ${cx + 28} 28 M${cx} 22 Q${cx - 14} 6 ${cx - 20} 16 M${cx} 22 Q${cx + 14} 6 ${cx + 20} 16 M${cx} 22 Q${cx} 6 ${cx - 6} 8" stroke="${frondColor}" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+    const fruits = id === 'coconut'
       ? `<circle cx="${cx - 3}" cy="26" r="2.6" fill="#6f4f28"/><circle cx="${cx + 2}" cy="27" r="2.6" fill="#5e4320"/>`
-      : `<rect x="${cx - 2.2}" y="21" width="4.4" height="7" rx="2" fill="#4f8334"/>`;
+      : id === 'date-palm'
+        ? `<ellipse cx="${cx - 4}" cy="26" rx="2" ry="3.5" fill="#c97e24"/><ellipse cx="${cx + 4}" cy="26" rx="2" ry="3.5" fill="#b46a1c"/>`
+        : id === 'buriti'
+          ? `<circle cx="${cx - 3}" cy="26" r="2.2" fill="#9c3c1e"/><circle cx="${cx + 3}" cy="26" r="2.2" fill="#9c3c1e"/>`
+          : `<rect x="${cx - 2.2}" y="21" width="4.4" height="7" rx="2" fill="#4f8334"/>`;
     return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
       <rect width="120" height="72" rx="8" fill="#eef3f8"/>
-      <path d="${curve}" fill="#7c6652"/>
-      <path d="M${cx} 22 Q${cx - 18} 12 ${cx - 28} 28 M${cx} 22 Q${cx + 18} 12 ${cx + 28} 28 M${cx} 22 Q${cx - 14} 6 ${cx - 20} 16 M${cx} 22 Q${cx + 14} 6 ${cx + 20} 16 M${cx} 22 Q${cx} 6 ${cx - 6} 8" stroke="#3c7a30" stroke-width="4" stroke-linecap="round" fill="none"/>
-      ${coconuts}
+      <path d="${curve}" fill="${trunkColor}"/>
+      ${crown}
+      ${fruits}
     </svg>`;
   }
-  if (id === 'baobab') {
+  if (id === 'giant-bamboo') {
     return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
       <rect width="120" height="72" rx="8" fill="#eef3f8"/>
-      <path d="M48 64 C44 48 46 34 52 26 L68 26 C74 34 76 48 72 64 Z" fill="#928474"/>
+      <path d="M49 64 L51 14 M58 64 L59 10 M68 64 L66 16 M75 64 L72 22" stroke="#689642" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M49 50 L53 50 M50 36 L54 36 M58 46 L61 46 M58 32 L61 32 M66 44 L69 44" stroke="#45662a" stroke-width="1.4"/>
+      <ellipse cx="45" cy="24" rx="10" ry="6" fill="#488430"/>
+      <ellipse cx="74" cy="25" rx="11" ry="6" fill="#488430"/>
+      <ellipse cx="60" cy="14" rx="14" ry="7" fill="#5da03c"/>
+    </svg>`;
+  }
+  if (id === 'umbrella-acacia') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M56 64 L58 34 L62 34 L64 64 Z" fill="#6b5642"/>
+      <path d="M60 36 L34 24 M60 35 L86 24 M60 34 L60 21" stroke="#6b5642" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="60" cy="21" rx="34" ry="6.5" fill="#4c6e2c"/>
+      <ellipse cx="60" cy="18" rx="28" ry="5" fill="#648c38"/>
+    </svg>`;
+  }
+  if (id === 'joshua-tree') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M56 64 L57 38 L63 38 L64 64 Z" fill="#8b765c"/>
+      <path d="M59 42 Q43 40 42 26 M61 40 Q76 38 77 24 M60 38 L60 18" stroke="#8b765c" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+      <circle cx="42" cy="24" r="6.5" fill="#5d7c3e"/>
+      <circle cx="77" cy="22" r="6.5" fill="#5d7c3e"/>
+      <circle cx="60" cy="16" r="7.5" fill="#6f924a"/>
+    </svg>`;
+  }
+  if (id === 'banksia') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="M54 64 C52 50 64 46 57 35 L63 35 C67 45 63 54 66 64 Z" fill="#685e54"/>
+      <ellipse cx="46" cy="30" rx="14" ry="10" fill="#3a663e"/>
+      <ellipse cx="73" cy="28" rx="14" ry="10" fill="#467a48"/>
+      <ellipse cx="60" cy="21" rx="15" ry="9" fill="#528b52"/>
+      <rect x="44" y="18" width="4" height="8" rx="2" fill="#e6b822"/>
+      <rect x="68" y="16" width="4" height="8" rx="2" fill="#e6b822"/>
+      <rect x="57" y="11" width="4" height="8" rx="2" fill="#f0c832"/>
+    </svg>`;
+  }
+  if (id === 'dead-snag' || id === 'charred-ashwood') {
+    const woodColor = id === 'charred-ashwood' ? '#252120' : '#a89f91';
+    const bgFill = id === 'charred-ashwood' ? '#e7eaee' : '#eef3f8';
+    const ember = id === 'charred-ashwood'
+      ? `<circle cx="58" cy="54" r="1.8" fill="#ff5a1f"/><circle cx="62" cy="46" r="1.5" fill="#ff7324"/>`
+      : '';
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="${bgFill}"/>
+      <path d="M52 64 L57 32 L63 32 L68 64 Z" fill="${woodColor}"/>
+      <path d="M59 35 L40 20 M48 27 L45 14 M61 34 L80 18 M70 26 L75 12 M60 32 L58 14" stroke="${woodColor}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      ${ember}
+    </svg>`;
+  }
+  if (id === 'swamp-hollow') {
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#e6eeec"/>
+      <path d="M44 64 C47 48 51 36 55 32 L65 32 C69 36 73 48 76 64 Z" fill="#524b3e"/>
+      <ellipse cx="60" cy="52" rx="4.5" ry="7" fill="#1e1a16"/>
+      <ellipse cx="45" cy="27" rx="15" ry="10" fill="#3b5e36"/>
+      <ellipse cx="75" cy="27" rx="15" ry="10" fill="#3b5e36"/>
+      <ellipse cx="60" cy="20" rx="19" ry="11" fill="#4f7a44"/>
+      <path d="M36 33 L36 44 M46 35 L46 47 M74 35 L74 47 M84 33 L84 44" stroke="#7c9668" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === 'baobab' || id === 'marula') {
+    const trunkW = id === 'baobab'
+      ? 'M48 64 C44 48 46 34 52 26 L68 26 C74 34 76 48 72 64 Z'
+      : 'M51 64 C49 48 52 36 55 28 L65 28 C68 36 71 48 69 64 Z';
+    return `<svg class="nature-preset-art" viewBox="0 0 120 72" aria-hidden="true">
+      <rect width="120" height="72" rx="8" fill="#eef3f8"/>
+      <path d="${trunkW}" fill="#928474"/>
       <path d="M54 27 L42 18 M66 27 L78 18 M60 26 L60 15" stroke="#857768" stroke-width="3.2" stroke-linecap="round"/>
       <ellipse cx="42" cy="17" rx="11" ry="6" fill="#4f7c34"/>
       <ellipse cx="78" cy="17" rx="11" ry="6" fill="#4f7c34"/>
@@ -580,7 +729,17 @@ function modelArtSvg(id: string): string {
     birch: ['#588c3a', '#87b852'],
     ginkgo: ['#d69f14', '#f7cf2c'],
     aspen: ['#70a634', '#a4ce48'],
+    'japanese-maple': ['#8b1414', '#d62828'],
+    teak: ['#39692b', '#568d3e'],
+    'tea-tree': ['#2d6b38', '#48914e'],
+    beech: ['#4a782c', '#6da040'],
     jatoba: ['#2c5c28', '#467f3a'],
+    kapok: ['#285626', '#44823b'],
+    'brazil-nut-tree': ['#295a2a', '#427f3e'],
+    'rubber-tree': ['#326430', '#4f8c44'],
+    brazilwood: ['#3d722c', '#5c9440', '#d8a620'],
+    'pau-ferro': ['#386b32', '#58904a'],
+    cecropia: ['#4c7d48', '#83a87a'],
     apple: ['#3a6e2b', '#56903d'],
     orange: ['#2b6124', '#428034'],
     lemon: ['#326b26', '#4d8c38'],
@@ -606,16 +765,22 @@ function modelArtSvg(id: string): string {
       ? '#dcd5c6'
       : id === 'aspen'
         ? '#e8e6dc'
-        : id === 'paineira'
-          ? '#6c7262'
-          : id === 'jabuticaba'
-            ? '#b08468'
-            : '#5e4736';
+        : id === 'cecropia' || id === 'beech'
+          ? '#a8a498'
+          : id === 'pau-ferro'
+            ? '#8b867a'
+            : id === 'rubber-tree'
+              ? '#9a9080'
+              : id === 'paineira'
+                ? '#6c7262'
+                : id === 'jabuticaba'
+                  ? '#b08468'
+                  : '#5e4736';
   const trunkPath =
     id === 'paineira'
       ? 'M55 64 C52 54 53 45 57 38 L63 38 C67 45 68 54 65 64 Z'
-      : id === 'jatoba'
-        ? 'M53 64 L56 38 L64 38 L67 64 Z'
+      : id === 'jatoba' || id === 'kapok' || id === 'brazil-nut-tree'
+        ? 'M52 64 L56 38 L64 38 L68 64 Z'
         : 'M56 64 L58 40 L62 40 L64 64 Z';
   const fruitMeta = fruitDots[id];
   const fruitsMarkup = fruitMeta

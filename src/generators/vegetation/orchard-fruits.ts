@@ -26,7 +26,23 @@ export interface OrchardFruitAnchor {
   isTrunk: boolean;
 }
 
-const EVERGREEN_ORCHARD = new Set<OrchardSpecies>(['orange', 'lemon', 'mango', 'jabuticaba']);
+const EVERGREEN_ORCHARD = new Set<OrchardSpecies>([
+  'orange',
+  'lemon',
+  'mango',
+  'jabuticaba',
+  'durian-tree',
+  'lychee-tree',
+  'breadfruit-tree',
+  'cocoa-tree',
+  'cupuacu-tree',
+  'acai-tree',
+  'pequi-tree',
+  'jackfruit-tree',
+  'soursop-tree',
+  'starfruit-tree',
+  'coffee-tree',
+]);
 
 // Carefully ACES-calibrated sRGB->Linear botanical fruit palettes
 const APPLE_RED_DEEP = srgbHexToLinear('#6c060e');
@@ -61,6 +77,53 @@ const PEACH_CREAM = srgbHexToLinear('#ebae5c');
 const PEACH_APRICOT = srgbHexToLinear('#e67638');
 const PEACH_ROSE = srgbHexToLinear('#c62c28');
 const PEACH_CRIMSON = srgbHexToLinear('#8d1620');
+
+const PEAR_GREEN = srgbHexToLinear('#7c9d2e');
+const PEAR_GOLD = srgbHexToLinear('#d6b942');
+const PEAR_BLUSH = srgbHexToLinear('#b95a2a');
+
+const PLUM_DEEP = srgbHexToLinear('#310e48');
+const PLUM_BLOOM = srgbHexToLinear('#642e7c');
+const PLUM_CRIMSON = srgbHexToLinear('#842442');
+
+const FIG_NECK = srgbHexToLinear('#5f7c2b');
+const FIG_VIOLET = srgbHexToLinear('#4a1c42');
+const FIG_DARK = srgbHexToLinear('#260b24');
+
+const DURIAN_OLIVE = srgbHexToLinear('#5f7322');
+const DURIAN_OCHRE = srgbHexToLinear('#a28e34');
+
+const LYCHEE_RUBY = srgbHexToLinear('#b81624');
+const LYCHEE_ROSE = srgbHexToLinear('#d83a36');
+
+const BREADFRUIT_LIME = srgbHexToLinear('#7aa434');
+const BREADFRUIT_CHARTREUSE = srgbHexToLinear('#a8ba44');
+
+const WALNUT_HULL = srgbHexToLinear('#4a7228');
+const WALNUT_RUSSET = srgbHexToLinear('#685028');
+
+const COCOA_GOLD = srgbHexToLinear('#d68b18');
+const COCOA_CRIMSON = srgbHexToLinear('#842216');
+const COCOA_LIME = srgbHexToLinear('#8da428');
+
+const CUPUACU_BROWN = srgbHexToLinear('#5e381c');
+const CUPUACU_VELVET = srgbHexToLinear('#7c502c');
+
+const PEQUI_OLIVE = srgbHexToLinear('#4c6b26');
+const PEQUI_GOLD = srgbHexToLinear('#898c2c');
+
+const JACKFRUIT_GREEN = srgbHexToLinear('#5c7c22');
+const JACKFRUIT_GOLD = srgbHexToLinear('#9a962e');
+
+const SOURSOP_DARK = srgbHexToLinear('#24561e');
+const SOURSOP_MID = srgbHexToLinear('#467a2a');
+
+const STARFRUIT_LIME = srgbHexToLinear('#88a81c');
+const STARFRUIT_GOLD = srgbHexToLinear('#e0b618');
+
+const COFFEE_CHERRY_RED = srgbHexToLinear('#b2141a');
+const COFFEE_CHERRY_DEEP = srgbHexToLinear('#680810');
+const COFFEE_CHERRY_AMBER = srgbHexToLinear('#d46c18');
 
 const STEM_WOODY = srgbHexToLinear('#4a331e');
 const STEM_GREEN = srgbHexToLinear('#36601e');
@@ -169,7 +232,6 @@ function appendFruitAccentLeaf(
       appendMeshVertex(mesh, p, n, u, v, col, windWeight);
     }
   }
-  // Emit both sides of the small solid leaf so it reads cleanly from above and below on FrontSide pedicel material
   appendQuadGridIndices(mesh, start, segsL, segsW);
   const backStart = mesh.positions.length / 3;
   for (let k = start; k < backStart; k++) {
@@ -194,10 +256,10 @@ function appendFruitAccentLeaf(
   }
 }
 
-/** Evaluates sculpted local surface coordinates (lx, ly, lz) for each of the 6 real orchard fruit species. */
+/** Evaluates sculpted local surface coordinates (lx, ly, lz) for all 21 orchard fruit species. */
 function evaluateFruitSurface(
   species: OrchardSpecies,
-  v: number, // 0 = bottom pole, 1 = top stem pole
+  v: number,
   phi: number,
   baseRadius: number,
 ): [number, number, number] {
@@ -206,17 +268,14 @@ function evaluateFruitSurface(
   const cosT = Math.cos(theta);
 
   if (species === 'apple') {
-    // Classic 5-lobed broad-shouldered apple with deep top stem cavity & bottom calyx basin
     const shoulder = 0.86 + 0.24 * Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.72)) + 0.10 * v;
     const crownLobes = 1 + 0.045 * Math.cos(5 * phi) * Math.pow(sinT, 1.3);
     const r = baseRadius * sinT * shoulder * crownLobes;
     let y = -cosT * baseRadius * 0.96;
-    // Deep funnel stem cavity at top pole
     if (v > 0.76) {
       const k = (v - 0.76) / 0.24;
       y -= baseRadius * 0.34 * k * k;
     }
-    // Recessed calyx basin at bottom pole
     if (v < 0.22) {
       const k = (0.22 - v) / 0.22;
       y += baseRadius * 0.22 * k * k;
@@ -225,7 +284,6 @@ function evaluateFruitSurface(
   }
 
   if (species === 'orange') {
-    // Slightly oblate citrus sphere with subtle micro-pebble & slight bottom navel dimple
     const pebble = 1 + 0.014 * Math.sin(phi * 11 + v * 26) * Math.cos(phi * 7 - v * 19) * sinT;
     const r = baseRadius * sinT * 1.03 * pebble;
     let y = -cosT * baseRadius * 0.92;
@@ -241,49 +299,124 @@ function evaluateFruitSurface(
   }
 
   if (species === 'lemon') {
-    // Unmistakable Sicilian lemon: plump elliptical body + prominent protruding bottom umbo (nipple) & collared neck
     const body = Math.pow(sinT, 1.12) * 0.82;
     const bottomUmbo = Math.exp(-Math.pow((v - 0.08) / 0.075, 2)) * 0.19;
     const topCollar = Math.exp(-Math.pow((v - 0.91) / 0.07, 2)) * 0.13;
     const r = baseRadius * (body + bottomUmbo + topCollar) * (1 + 0.015 * Math.cos(phi * 9 + v * 18) * sinT);
-    // Elongated pole spacing pushing the umbo clearly outward at bottom
     const y = (-cosT * 1.38 - Math.pow(1 - v, 5) * 0.22 + Math.pow(v, 5) * 0.12) * baseRadius;
     return [Math.cos(phi) * r, Math.sin(phi) * r, y];
   }
 
   if (species === 'mango') {
-    // Iconic asymmetric kidney-teardrop mango: broad dorsal shoulder, flattened oval section, curved lower beak (nak)
     const belly = 0.62 + 0.50 * Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.66));
     const ovalR = baseRadius * sinT * belly;
     const rx = ovalR * 1.06;
-    const ry = ovalR * 0.82; // characteristic laterally compressed mango profile
-    // S-curve spine: dorsal shoulder bulges on -X near top, beak curves smoothly toward +X at bottom
+    const ry = ovalR * 0.82;
     const spineShiftX = baseRadius * (0.28 * Math.pow(1 - v, 1.9) - 0.14 * Math.sin(Math.PI * Math.pow(v, 0.7)));
     const y = -cosT * baseRadius * 1.48;
     return [Math.cos(phi) * rx + spineShiftX, Math.sin(phi) * ry, y];
   }
 
-  if (species === 'peach') {
-    // Plump heart-rounded peach with deep longitudinal suture cleft (groove) and soft pointed apex (mucron)
+  if (species === 'peach' || species === 'plum-tree') {
+    const isPlum = species === 'plum-tree';
     const taper = 0.84 + 0.24 * Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.72));
     const cleftAngle = Math.sin(phi * 0.5);
-    const sutureGroove = 1 - 0.19 * Math.exp(-cleftAngle * cleftAngle * 18) * Math.pow(sinT, 0.85);
+    const sutureGroove = 1 - (isPlum ? 0.14 : 0.19) * Math.exp(-cleftAngle * cleftAngle * 18) * Math.pow(sinT, 0.85);
     const r = baseRadius * sinT * taper * sutureGroove;
-    let y = -cosT * baseRadius * 1.02;
-    // Soft pointed bottom mucron
-    if (v < 0.20) {
+    let y = -cosT * baseRadius * (isPlum ? 1.14 : 1.02);
+    if (!isPlum && v < 0.20) {
       const k = (0.20 - v) / 0.20;
       y -= baseRadius * 0.12 * k * k;
     }
-    // Deep top stem cleft
     if (v > 0.78) {
       const k = (v - 0.78) / 0.22;
-      y -= baseRadius * 0.26 * k * k;
+      y -= baseRadius * 0.22 * k * k;
     }
     return [Math.cos(phi) * r, Math.sin(phi) * r, y];
   }
 
-  // Jabuticaba: glossy plump spherical-oblate berry with tiny subtle apical flatness
+  if (species === 'pear-tree' || species === 'fig-tree') {
+    // Classic narrow neck above, plump rounded belly below
+    const isFig = species === 'fig-tree';
+    const pyriform = 0.42 + 0.72 * Math.pow(1 - v, 0.65);
+    const r = baseRadius * sinT * pyriform;
+    const y = -cosT * baseRadius * (isFig ? 1.24 : 1.38);
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  if (species === 'starfruit-tree') {
+    // Crisp 5-winged starfruit (Carambola) ribs
+    const ribs = 0.72 + 0.44 * Math.pow(0.5 + 0.5 * Math.cos(5 * phi), 1.45);
+    const r = baseRadius * sinT * ribs;
+    const y = -cosT * baseRadius * 1.42;
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  if (species === 'cocoa-tree') {
+    // 10-furrowed pointed cauliflorous cocoa pod
+    const furrows = 1 + 0.14 * Math.cos(10 * phi) * Math.pow(sinT, 0.75);
+    const tipTaper = 0.72 + 0.36 * Math.sin(Math.PI * Math.pow(clamp(v, 0, 1), 0.75));
+    const r = baseRadius * sinT * tipTaper * furrows;
+    const y = -cosT * baseRadius * 1.88;
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  if (species === 'cupuacu-tree') {
+    // Elongated velvety cylindrical-oval pod
+    const body = Math.pow(sinT, 0.76);
+    const r = baseRadius * body * 0.88;
+    const y = -cosT * baseRadius * 1.72;
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  if (species === 'durian-tree') {
+    // Spiky oblong ovoid fruit
+    const spikes = 1 + 0.16 * Math.pow(Math.max(0, Math.sin(10 * phi) * Math.sin(14 * v)), 1.6) * sinT;
+    const r = baseRadius * sinT * spikes * 0.96;
+    const y = -cosT * baseRadius * 1.24;
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  if (species === 'soursop-tree') {
+    // Curved heart-oval with soft recurved dermal projections
+    const bump = 1 + 0.08 * Math.pow(Math.max(0, Math.cos(9 * phi + v * 16)), 2) * sinT;
+    const r = baseRadius * sinT * (0.76 + 0.28 * Math.pow(v, 0.65)) * bump;
+    const shiftX = baseRadius * 0.24 * Math.pow(1 - v, 1.8);
+    const y = -cosT * baseRadius * 1.46;
+    return [Math.cos(phi) * r + shiftX, Math.sin(phi) * r * 0.92, y];
+  }
+
+  if (species === 'jackfruit-tree') {
+    // Huge lumpy ovoid aggregate cauliflorous fruit
+    const tubercles = 1 + 0.055 * Math.sin(phi * 14 + v * 12) * Math.cos(phi * 8 - v * 18) * sinT;
+    const r = baseRadius * sinT * 0.92 * tubercles;
+    const y = -cosT * baseRadius * 1.56;
+    return [Math.cos(phi) * r, Math.sin(phi) * r * 0.96, y];
+  }
+
+  if (species === 'breadfruit-tree') {
+    const pebble = 1 + 0.035 * Math.sin(phi * 12 + v * 18) * sinT;
+    const r = baseRadius * sinT * 1.02 * pebble;
+    const y = -cosT * baseRadius * 1.14;
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  if (species === 'pequi-tree') {
+    const lobes = 1 + 0.11 * Math.cos(3 * phi) * sinT;
+    const r = baseRadius * sinT * 1.04 * lobes;
+    const y = -cosT * baseRadius * 0.96;
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  if (species === 'lychee-tree' || species === 'coffee-tree') {
+    const isCoffee = species === 'coffee-tree';
+    const bump = isCoffee ? 1 : 1 + 0.05 * Math.sin(14 * phi + 18 * v) * sinT;
+    const r = baseRadius * sinT * 0.96 * bump;
+    const y = -cosT * baseRadius * (isCoffee ? 1.18 : 1.06);
+    return [Math.cos(phi) * r, Math.sin(phi) * r, y];
+  }
+
+  // Jabuticaba, walnut-tree, fallback: glossy plump spherical-oblate drupe/berry
   const r = baseRadius * sinT * 1.02;
   const y = -cosT * baseRadius * 0.96;
   return [Math.cos(phi) * r, Math.sin(phi) * r, y];
@@ -302,37 +435,30 @@ function evaluateFruitColor(
 
   let col: Vector3Tuple;
   if (species === 'apple') {
-    // Rich Gala/Red-Delicious longitudinal crimson striping over warm scarlet/gold skin + stem-cavity russet
     const stripes = 0.5 + 0.5 * Math.sin(phi * 11 + Math.sin(v * 7) * 1.4);
     col = mixVectors(APPLE_RED_DEEP, APPLE_CRIMSON, 0.35 + 0.65 * stripes);
     col = mixVectors(col, APPLE_SCARLET, sunCheek * 0.52);
-    // Warm sunlit golden-yellow undertone patch on the shaded lower shoulder
     const goldPatch = clamp((0.5 - 0.5 * Math.cos(phi - 0.45)) * Math.sin(Math.PI * clamp(v * 1.1, 0, 1)), 0, 1);
     col = mixVectors(col, APPLE_GOLD_BLUSH, goldPatch * (0.26 + 0.18 * (1 - ripeness)));
-    // Characteristic olive-brown russeting inside the deep top stem basin
     if (v > 0.80) {
       col = mixVectors(col, APPLE_RUSSET, clamp((v - 0.80) / 0.18, 0, 1) * 0.72);
     }
-    // Subtle pale apple lenticel speckles
     const fleck = Math.sin(phi * 23 + v * 37) * Math.cos(phi * 17 - v * 29);
     if (fleck > 0.82) col = mixVectors(col, APPLE_LENTICEL, 0.24);
   } else if (species === 'orange') {
     col = mixVectors(ORANGE_DEEP, ORANGE_MID, smoothstep(0.12, 0.85, v));
     col = mixVectors(col, ORANGE_BRIGHT, sunCheek * 0.58);
-    // Subtle citrus micro-pore warmth modulation
     const pore = 0.96 + 0.08 * (0.5 + 0.5 * Math.sin(phi * 13 + v * 29));
     col = scaleVector(col, pore);
   } else if (species === 'lemon') {
     col = mixVectors(LEMON_DEEP, LEMON_VIVID, smoothstep(0.15, 0.82, v));
     col = mixVectors(col, LEMON_BRIGHT, sunCheek * 0.50);
-    // Fresh-on-the-tree lime-green hint right on the protruding bottom umbo & top neck collar
     if (v < 0.16) {
       col = mixVectors(col, LEMON_LIME_TIP, clamp((0.16 - v) / 0.16, 0, 1) * 0.52);
     } else if (v > 0.86) {
       col = mixVectors(col, LEMON_LIME_TIP, clamp((v - 0.86) / 0.14, 0, 1) * 0.45);
     }
   } else if (species === 'mango') {
-    // Iconic tropical Tommy Atkins/Palmer tricolor: lush green lower beak -> rich golden-amber mid belly -> broad ruby-crimson upper crown & sunlit cheek
     const cheekBroad = clamp(0.5 + 0.5 * Math.cos(phi), 0, 1);
     const upperCrown = smoothstep(0.32, 0.78, v);
     col = mixVectors(MANGO_GREEN, MANGO_LIME, smoothstep(0.06, 0.36, v));
@@ -340,13 +466,46 @@ function evaluateFruitColor(
     const rubyBlush = clamp(upperCrown * (0.48 + 0.52 * cheekBroad) + smoothstep(0.18, 0.62, v) * Math.pow(cheekBroad, 1.4) * 0.42, 0, 1);
     col = mixVectors(col, MANGO_RUBY, rubyBlush * (0.76 + 0.20 * ripeness));
   } else if (species === 'peach') {
-    // Velvety sunrise gradient: golden-apricot base -> coral-rose -> deep crimson sun cheek
     const cheekBroad = clamp(0.5 + 0.5 * Math.cos(phi), 0, 1);
     col = mixVectors(PEACH_CREAM, PEACH_APRICOT, smoothstep(0.08, 0.68, v));
     col = mixVectors(col, PEACH_ROSE, clamp(cheekBroad * 0.72 + smoothstep(0.42, 0.94, v) * 0.36, 0, 1));
     col = mixVectors(col, PEACH_CRIMSON, Math.pow(cheekBroad, 1.35) * smoothstep(0.30, 0.90, v) * 0.76);
+  } else if (species === 'pear-tree') {
+    col = mixVectors(PEAR_GREEN, PEAR_GOLD, smoothstep(0.18, 0.84, v));
+    col = mixVectors(col, PEAR_BLUSH, sunCheek * 0.42);
+  } else if (species === 'plum-tree') {
+    col = mixVectors(PLUM_DEEP, PLUM_BLOOM, smoothstep(0.14, 0.85, v));
+    col = mixVectors(col, PLUM_CRIMSON, sunCheek * 0.36);
+  } else if (species === 'fig-tree') {
+    col = mixVectors(FIG_DARK, FIG_VIOLET, smoothstep(0.10, 0.72, v));
+    if (v > 0.74) col = mixVectors(col, FIG_NECK, clamp((v - 0.74) / 0.24, 0, 1) * 0.78);
+  } else if (species === 'durian-tree') {
+    col = mixVectors(DURIAN_OLIVE, DURIAN_OCHRE, 0.35 + 0.55 * sunCheek);
+  } else if (species === 'lychee-tree') {
+    const bump = 0.5 + 0.5 * Math.sin(14 * phi + 18 * v);
+    col = mixVectors(LYCHEE_RUBY, LYCHEE_ROSE, 0.35 + 0.50 * bump);
+  } else if (species === 'breadfruit-tree') {
+    col = mixVectors(BREADFRUIT_LIME, BREADFRUIT_CHARTREUSE, smoothstep(0.15, 0.85, v));
+  } else if (species === 'walnut-tree') {
+    col = mixVectors(WALNUT_HULL, WALNUT_RUSSET, ripeness * 0.35);
+  } else if (species === 'cocoa-tree') {
+    const basePod = ripeness < 0.28 ? COCOA_LIME : ripeness < 0.62 ? COCOA_GOLD : COCOA_CRIMSON;
+    const ridgeShade = 0.82 + 0.24 * (0.5 + 0.5 * Math.cos(10 * phi));
+    col = scaleVector(basePod, ridgeShade);
+  } else if (species === 'cupuacu-tree') {
+    col = mixVectors(CUPUACU_BROWN, CUPUACU_VELVET, smoothstep(0.2, 0.8, v));
+  } else if (species === 'pequi-tree') {
+    col = mixVectors(PEQUI_OLIVE, PEQUI_GOLD, sunCheek * 0.45);
+  } else if (species === 'jackfruit-tree') {
+    col = mixVectors(JACKFRUIT_GREEN, JACKFRUIT_GOLD, 0.30 + 0.50 * sunCheek);
+  } else if (species === 'soursop-tree') {
+    col = mixVectors(SOURSOP_DARK, SOURSOP_MID, 0.35 + 0.50 * smoothstep(0.2, 0.85, v));
+  } else if (species === 'starfruit-tree') {
+    const wingGlow = 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(5 * phi));
+    col = mixVectors(STARFRUIT_LIME, STARFRUIT_GOLD, wingGlow * (0.65 + 0.35 * ripeness));
+  } else if (species === 'coffee-tree') {
+    col = ripeness < 0.16 ? COFFEE_CHERRY_AMBER : mixVectors(COFFEE_CHERRY_DEEP, COFFEE_CHERRY_RED, 0.45 + 0.55 * sunCheek);
   } else {
-    // Jabuticaba: glossy obsidian-black / deepest aubergine ripe berry, with rare unripe maroon/green berries
     if (ripeness < 0.06) {
       col = mixVectors(JABUTICABA_UNRIPE_GREEN, JABUTICABA_UNRIPE_RED, smoothstep(0.2, 0.85, v));
     } else if (ripeness < 0.14) {
@@ -355,7 +514,6 @@ function evaluateFruitColor(
       col = mixVectors(JABUTICABA_BLACK, JABUTICABA_AUBERGINE, smoothstep(0.15, 0.85, v));
       col = mixVectors(col, JABUTICABA_PLUM, sunCheek * 0.28);
     }
-    // Characteristic tiny pale vestigial calyx scar dot at the outer berry apex (v near 1)
     if (v > 0.90) {
       col = mixVectors(col, JABUTICABA_CALYX_DOT, clamp((v - 0.90) / 0.10, 0, 1) * 0.60);
     }
@@ -383,8 +541,9 @@ function appendSculptedFruit(
   lod: 0 | 1 | 2,
 ): void {
   const frame = createOrthonormalBasis(axis, yaw);
-  const latSteps = lod === 0 ? (species === 'jabuticaba' ? 7 : 12) : lod === 1 ? 7 : 5;
-  const lonSteps = lod === 0 ? (species === 'jabuticaba' ? 8 : 14) : lod === 1 ? 8 : 6;
+  const isDenseSmall = species === 'jabuticaba' || species === 'coffee-tree' || species === 'lychee-tree';
+  const latSteps = lod === 0 ? (isDenseSmall ? 7 : 12) : lod === 1 ? 7 : 5;
+  const lonSteps = lod === 0 ? (isDenseSmall ? 8 : 14) : lod === 1 ? 8 : 6;
   const start = mesh.positions.length / 3;
   const epsV = 0.015;
   const epsPhi = 0.04;
@@ -406,7 +565,6 @@ function appendSculptedFruit(
       const [lx, ly, lz] = evaluateFruitSurface(species, v, phi, baseRadius);
       const point = toWorld(lx, ly, lz);
 
-      // Finite-difference tangent normal captures exact dimples, apple cavities, peach clefts, and lemon umbos
       const v0 = clamp(v - epsV, 0.002, 0.998);
       const v1 = clamp(v + epsV, 0.002, 0.998);
       const pV0 = evaluateFruitSurface(species, v0, phi, baseRadius);
@@ -441,13 +599,14 @@ function appendSculptedFruit(
   appendQuadGridIndices(mesh, start, latSteps, lonSteps);
 }
 
-/** Appends species-authentic sculpted 3D fruits (twig-anchored crown fruits or cauliflorous trunk berries). */
+/** Appends species-authentic sculpted 3D fruits (twig-anchored crown fruits or cauliflorous trunk berries/pods). */
 export function appendOrchardFruits(
   mesh: PlantMeshBuffers<string>,
   species: OrchardSpecies,
   anchors: readonly OrchardFruitAnchor[],
   recipe: TreeRecipe,
 ): number {
+  if (species === 'acai-tree') return 0; // Açaí panicles are emitted directly by palm-tree.ts on the palm crownshaft
   const parameters = recipe.parameters;
   if (parameters.health === 'dead' || parameters.bloomStage === 'bare') return 0;
   if (parameters.season === 'winter' && !EVERGREEN_ORCHARD.has(species)) return 0;
@@ -460,7 +619,6 @@ export function appendOrchardFruits(
   let placed = 0;
 
   if (species === 'jabuticaba') {
-    // Authentic cauliflory: continuous organic vertical cushions of glossy jet-black berries hugging trunk & main limbs
     const trunkAnchors = anchors.filter(a => a.isTrunk);
     const step = lod === 0 ? 1 : lod === 1 ? 2 : 3;
     const berryBaseR = height * 0.0112 * scaleFactor;
@@ -469,7 +627,6 @@ export function appendOrchardFruits(
       const anchor = trunkAnchors[i]!;
       const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `jabuticaba-${anchor.id}-${i}`));
       if (rng() > density * 0.98) continue;
-      // 2-3 vertically staggered patches per node eliminate artificial horizontal bands
       const cushionCount = lod === 0 ? 3 : lod === 1 ? 2 : 1;
       for (let c = 0; c < cushionCount; c++) {
         const patchTheta = rng() * TAU;
@@ -505,7 +662,53 @@ export function appendOrchardFruits(
     return placed;
   }
 
-  // Crown-fruiting orchard trees: apple, orange, lemon, mango, peach
+  if (species === 'cocoa-tree' || species === 'jackfruit-tree') {
+    // True cauliflory along trunk & stout scaffold anchors: hanging large cocoa pods or massive jackfruits
+    const isJackfruit = species === 'jackfruit-tree';
+    const trunkAnchors = anchors.filter(a => a.isTrunk);
+    const step = lod === 0 ? 1 : lod === 1 ? 2 : 3;
+    const baseR = height * (isJackfruit ? 0.044 : 0.024) * scaleFactor;
+
+    for (let i = 0; i < trunkAnchors.length; i += step) {
+      const anchor = trunkAnchors[i]!;
+      const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `${species}-${anchor.id}-${i}`));
+      if (rng() > density * 0.94) continue;
+      const podsHere = isJackfruit ? (lod === 0 && rng() < 0.45 ? 2 : 1) : lod === 0 ? 2 : 1;
+      for (let p = 0; p < podsHere; p++) {
+        const theta = rng() * TAU;
+        const r = baseR * (0.86 + rng() * 0.28);
+        const radial = anchor.radius + r * 0.95;
+        const attachPt: Vector3Tuple = [
+          anchor.position[0] + Math.cos(theta) * anchor.radius,
+          anchor.position[1] + (rng() - 0.5) * 0.22,
+          anchor.position[2] + Math.sin(theta) * anchor.radius,
+        ];
+        const podCenter: Vector3Tuple = [
+          anchor.position[0] + Math.cos(theta) * radial,
+          attachPt[1] - r * (isJackfruit ? 1.85 : 2.10),
+          anchor.position[2] + Math.sin(theta) * radial,
+        ];
+        const podTop: Vector3Tuple = [podCenter[0], podCenter[1] + r * (isJackfruit ? 1.48 : 1.78), podCenter[2]];
+        if (lod < 2) {
+          appendCurvedStem(
+            mesh,
+            [attachPt, podTop, podTop, podTop],
+            Math.max(0.008, r * 0.16),
+            Math.max(0.006, r * 0.12),
+            STEM_WOODY,
+            0.04,
+            3,
+          );
+        }
+        const axis = normalizeVector([Math.cos(theta) * 0.18, 1, Math.sin(theta) * 0.18], 1e-9);
+        appendSculptedFruit(mesh, species, podCenter, axis, r, rng() * TAU, rng(), 0.90 + rng() * 0.14, 0.04, lod);
+        placed++;
+      }
+    }
+    return placed;
+  }
+
+  // Crown-fruiting orchard trees
   const rawCrownAnchors = anchors.filter(a => !a.isTrunk);
   if (rawCrownAnchors.length === 0) return 0;
 
@@ -542,17 +745,29 @@ export function appendOrchardFruits(
     if (!added) break;
   }
 
-  const baseRadiusMap: Record<Exclude<OrchardSpecies, 'jabuticaba'>, number> = {
+  const baseRadiusMap: Record<Exclude<OrchardSpecies, 'jabuticaba' | 'cocoa-tree' | 'jackfruit-tree' | 'acai-tree'>, number> = {
     apple: height * 0.032,
     orange: height * 0.033,
     lemon: height * 0.025,
     mango: height * 0.029,
     peach: height * 0.029,
+    'durian-tree': height * 0.038,
+    'lychee-tree': height * 0.019,
+    'breadfruit-tree': height * 0.040,
+    'fig-tree': height * 0.022,
+    'pear-tree': height * 0.028,
+    'plum-tree': height * 0.024,
+    'walnut-tree': height * 0.022,
+    'cupuacu-tree': height * 0.028,
+    'pequi-tree': height * 0.027,
+    'soursop-tree': height * 0.032,
+    'starfruit-tree': height * 0.025,
+    'coffee-tree': height * 0.017,
   };
   const fruitRadius = baseRadiusMap[species] * scaleFactor;
-  const maxPerAnchor = lod === 0 ? 2 : 1;
+  const maxPerAnchor = species === 'lychee-tree' || species === 'coffee-tree' ? (lod === 0 ? 3 : 2) : lod === 0 ? 2 : 1;
   const maxCrownFruits = Math.max(8, Math.round((lod === 0 ? 44 : lod === 1 ? 24 : 12) * clamp(density, 0.25, 1.25)));
-  const minFruitGap = fruitRadius * 2.5;
+  const minFruitGap = fruitRadius * 2.1;
   const placedCenters: Vector3Tuple[] = [];
   const keepProb = clamp((lod === 0 ? 0.86 : lod === 1 ? 0.56 : 0.36) * density, 0.22, 0.96);
 
@@ -561,34 +776,26 @@ export function appendOrchardFruits(
     const rng = createAssetRandom(deriveAssetSeed(recipe.seed, `orchard-${species}-${anchor.id}-${i}`));
     if (rng() > keepProb) continue;
 
-    // Extend a real curved fruiting spur/panicle from anchor.position toward the sunlit outer foliage perimeter
     const twigDir = normalizeVector(anchor.direction, 1e-9);
     const radialHoriz = Math.hypot(anchor.position[0], anchor.position[2]);
     const outX = radialHoriz > 0.05 ? anchor.position[0] / radialHoriz : twigDir[0];
     const outZ = radialHoriz > 0.05 ? anchor.position[2] / radialHoriz : twigDir[2];
-    const count = rng() < 0.44 ? maxPerAnchor : 1;
+    const count = rng() < 0.52 ? maxPerAnchor : 1;
 
     for (let f = 0; f < count && placed < maxCrownFruits; f++) {
       const a = rng() * TAU;
       const fRad = fruitRadius * (0.88 + rng() * 0.26);
-      const spurReach =
-        species === 'mango'
-          ? fRad * (2.6 + rng() * 1.5)
-          : species === 'orange' || species === 'lemon'
-            ? fRad * (2.3 + rng() * 1.4)
-            : species === 'apple'
-              ? fRad * (2.1 + rng() * 1.3)
-              : fRad * (1.2 + rng() * 0.9);
-      const dropLen =
-        species === 'mango'
-          ? fRad * (2.9 + rng() * 1.6)
-          : species === 'apple'
-            ? fRad * (1.45 + rng() * 0.65)
-            : species === 'lemon'
-              ? fRad * (1.55 + rng() * 0.65)
-              : species === 'orange'
-                ? fRad * (1.25 + rng() * 0.55)
-                : fRad * (1.05 + rng() * 0.45);
+      const isLongDrop = species === 'mango' || species === 'cupuacu-tree' || species === 'soursop-tree' || species === 'durian-tree';
+      const spurReach = isLongDrop
+        ? fRad * (2.4 + rng() * 1.3)
+        : species === 'orange' || species === 'lemon' || species === 'starfruit-tree'
+          ? fRad * (2.2 + rng() * 1.3)
+          : fRad * (1.4 + rng() * 1.1);
+      const dropLen = isLongDrop
+        ? fRad * (2.7 + rng() * 1.4)
+        : species === 'apple' || species === 'pear-tree' || species === 'lemon'
+          ? fRad * (1.45 + rng() * 0.65)
+          : fRad * (1.15 + rng() * 0.50);
 
       const attachX = anchor.position[0] + (twigDir[0] * 0.45 + outX * 0.55) * spurReach + Math.cos(a) * fRad * 0.72;
       const attachY = anchor.position[1] + (rng() - 0.5) * fRad * 0.45;
@@ -597,8 +804,7 @@ export function appendOrchardFruits(
       const fruitCenter: Vector3Tuple = [attachX, attachY - dropLen, attachZ];
       if (
         placedCenters.some(
-          c =>
-            Math.hypot(c[0] - fruitCenter[0], c[1] - fruitCenter[1], c[2] - fruitCenter[2]) < minFruitGap,
+          c => Math.hypot(c[0] - fruitCenter[0], c[1] - fruitCenter[1], c[2] - fruitCenter[2]) < minFruitGap,
         )
       ) {
         continue;
@@ -606,17 +812,21 @@ export function appendOrchardFruits(
       placedCenters.push(fruitCenter);
 
       const topPoleOffset =
-        species === 'mango' ? fRad * 1.42 : species === 'lemon' ? fRad * 1.38 : species === 'apple' ? fRad * 0.74 : fRad * 0.88;
+        species === 'mango' || species === 'soursop-tree'
+          ? fRad * 1.42
+          : species === 'cupuacu-tree'
+            ? fRad * 1.66
+            : species === 'lemon' || species === 'pear-tree' || species === 'starfruit-tree'
+              ? fRad * 1.36
+              : fRad * 0.88;
       const fruitTop: Vector3Tuple = [fruitCenter[0], fruitCenter[1] + topPoleOffset, fruitCenter[2]];
       const axis = normalizeVector([(rng() - 0.5) * 0.22, 1, (rng() - 0.5) * 0.22], 1e-9);
-      // Naturally orient sun-ripened blush outward away from the trunk center (plus subtle organic jitter)
       const outwardYaw = Math.atan2(fruitCenter[2], fruitCenter[0]);
       const yaw = outwardYaw + (rng() - 0.5) * 0.9;
       const windW = clamp(0.28 + (anchor.position[1] / Math.max(1, height)) * 0.42, 0.1, 0.85);
 
-      // Real curved woody spur/peduncle running from the actual branch anchor right into the fruit top
       if (lod < 2) {
-        const stemColor = species === 'orange' || species === 'lemon' ? STEM_GREEN : STEM_WOODY;
+        const stemColor = species === 'orange' || species === 'lemon' || species === 'starfruit-tree' ? STEM_GREEN : STEM_WOODY;
         const midCurve: Vector3Tuple = [
           (anchor.position[0] + fruitTop[0]) * 0.5 + outX * fRad * 0.28,
           Math.max(anchor.position[1], fruitTop[1]) + fRad * 0.26,
@@ -629,29 +839,27 @@ export function appendOrchardFruits(
           Math.max(0.0032, fRad * 0.088),
           stemColor,
           windW * 0.85,
-          species === 'mango' ? 5 : 4,
+          isLongDrop ? 5 : 4,
         );
       }
 
-      // Sculpted main fruit body
       appendSculptedFruit(mesh, species, fruitCenter, axis, fRad, yaw, rng(), 0.92 + rng() * 0.14, windW, lod);
 
-      // Species-defining botanical accent parts (calyx star & paired fruit leaf) at LOD 0
       if (lod === 0) {
-        if (species === 'apple') {
-          const bottomRecess = addVectors(fruitCenter, scaleVector(axis, -fRad * 0.82));
+        if (species === 'apple' || species === 'pear-tree') {
+          const bottomRecess = addVectors(fruitCenter, scaleVector(axis, -fRad * 0.86));
           appendCalyxStar(mesh, bottomRecess, scaleVector(axis, -1), fRad * 0.28, fRad * 0.08, CALYX_DRY, windW, yaw);
           const leafDir = normalizeVector([Math.cos(yaw + 0.7), 0.32, Math.sin(yaw + 0.7)], 1e-9);
           appendFruitAccentLeaf(mesh, fruitTop, leafDir, fRad * 1.35, fRad * 0.82, windW);
-        } else if (species === 'orange' || species === 'lemon') {
-          const calyxPos = addVectors(fruitCenter, scaleVector(axis, species === 'lemon' ? fRad * 1.36 : fRad * 0.88));
+        } else if (species === 'orange' || species === 'lemon' || species === 'starfruit-tree') {
+          const calyxPos = addVectors(fruitCenter, scaleVector(axis, topPoleOffset));
           appendCalyxStar(mesh, calyxPos, axis, fRad * 0.38, fRad * 0.12, CALYX_GREEN, windW, yaw);
           const leafDir = normalizeVector([Math.cos(yaw), 0.24, Math.sin(yaw)], 1e-9);
           appendFruitAccentLeaf(mesh, calyxPos, leafDir, fRad * 1.25, fRad * 0.70, windW);
-        } else if (species === 'peach') {
+        } else if (species === 'peach' || species === 'plum-tree') {
           const leafDir = normalizeVector([Math.cos(yaw + 1.1), 0.26, Math.sin(yaw + 1.1)], 1e-9);
           appendFruitAccentLeaf(mesh, fruitTop, leafDir, fRad * 1.55, fRad * 0.56, windW);
-        } else if (species === 'mango') {
+        } else if (species === 'mango' || species === 'soursop-tree' || species === 'pequi-tree') {
           appendCalyxStar(mesh, fruitTop, axis, fRad * 0.26, fRad * 0.08, CALYX_GREEN, windW, yaw);
         }
       }

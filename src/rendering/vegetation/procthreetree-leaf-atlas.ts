@@ -92,30 +92,54 @@ export function resolveSingleLeafAtlasKind(
 
   switch (species) {
     case 'oak':
+    case 'breadfruit-tree':
       return 'oak';
     case 'maple':
+    case 'japanese-maple':
+    case 'fig-tree':
       return 'maple';
     case 'ginkgo':
       return 'fan';
     case 'aspen':
       return 'round';
     case 'birch':
+    case 'poplar':
       return 'diamond';
     case 'willow':
     case 'eucalyptus':
     case 'olive':
     case 'mango':
     case 'peach':
+    case 'tea-tree':
+    case 'giant-bamboo':
+    case 'banksia':
+    case 'durian-tree':
+    case 'lychee-tree':
       return 'lance';
     case 'orange':
     case 'lemon':
+    case 'rubber-tree':
+    case 'cocoa-tree':
+    case 'cupuacu-tree':
+    case 'jackfruit-tree':
+    case 'soursop-tree':
+    case 'coffee-tree':
       return 'ellipse';
     case 'baobab':
+    case 'kapok':
+    case 'cecropia':
+    case 'pequi-tree':
       return 'palmate';
+    case 'umbrella-acacia':
+    case 'brazilwood':
+    case 'pau-ferro':
+      return 'bipinnate';
     case 'pine':
+    case 'scots-pine':
       return 'pine';
     case 'spruce':
     case 'cedar':
+    case 'larch':
       return 'needle';
     case 'cypress':
     case 'araucaria':
@@ -393,7 +417,11 @@ export function generateProcThreeTreeLeafAtlas(
   const alphaMask = new Uint8Array(total);
 
   const kind = resolveSingleLeafAtlasKind(species, ornamental);
-  const isAutumn = season === 'autumn' && kind !== 'needle' && kind !== 'pine' && kind !== 'scale';
+  const isAutumn =
+    season === 'autumn'
+    && kind !== 'pine'
+    && kind !== 'scale'
+    && (kind !== 'needle' || species === 'larch');
   const seed = species.charCodeAt(0) * 131 + (ornamental ? ornamental.charCodeAt(0) * 53 : 0);
   const petioleColor = mixRgb(palette.twig, palette.base, 0.38);
   const autumnRust: Rgb = mixRgb(palette.base, [0.58, 0.20, 0.06], 0.65);

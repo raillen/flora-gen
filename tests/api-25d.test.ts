@@ -219,7 +219,7 @@ test('Express REST API, OpenAPI 3.1, MCP HTTP, and API key auth work end-to-end 
       info: { version: string };
       paths: Record<string, unknown>;
     };
-    assert.equal(openapi.info.version, '1.4.0');
+    assert.equal(openapi.info.version, '1.8.0');
     assert.ok('/api/v1/25d/presets' in openapi.paths);
     assert.ok('/api/v1/generate-25d' in openapi.paths);
 

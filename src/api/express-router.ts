@@ -191,7 +191,7 @@ export function createFloraApiRouter(options: FloraApiRouterOptions = {}): Route
     res.json({
       status: 'ok',
       service: 'flora-gen-3d-api',
-      version: '1.4.0',
+      version: '1.8.0',
       authRequired: configuredApiKey.length > 0,
       speciesCount: catalog.length,
       categories: FLORA_API_CATEGORIES,
