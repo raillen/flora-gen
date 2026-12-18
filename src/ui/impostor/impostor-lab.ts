@@ -302,7 +302,7 @@ function captureSubjectToPhotoSource(
     depthBuffer: true,
     stencilBuffer: false,
   });
-  rt.texture.encoding = THREE.sRGBEncoding;
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
 
   const raw = new Uint8Array(size * size * 4);
   const prevTarget = renderer.getRenderTarget();
@@ -1358,11 +1358,11 @@ export function startImpostorLab(): void {
   });
   const isSoftwareGl = detectSoftwareWebGL(renderer);
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const sky = createSkyDome();

@@ -188,7 +188,7 @@ function createCanvasTexture(
   anisotropy: number,
 ): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
-  texture.encoding = isColor ? THREE.sRGBEncoding : THREE.LinearEncoding;
+  texture.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.minFilter = pixelArt ? THREE.NearestFilter : THREE.LinearFilter;
@@ -381,7 +381,7 @@ function createImpostorBakeSession(
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat,
     type: THREE.UnsignedByteType,
-    encoding: THREE.sRGBEncoding,
+    colorSpace: THREE.SRGBColorSpace,
     depthBuffer: true,
     stencilBuffer: false,
   });
@@ -391,7 +391,7 @@ function createImpostorBakeSession(
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat,
     type: THREE.UnsignedByteType,
-    encoding: THREE.LinearEncoding,
+    colorSpace: THREE.NoColorSpace,
     depthBuffer: true,
     stencilBuffer: false,
   });
@@ -471,7 +471,7 @@ function renderSingleImpostorFrame(
   // Pass 1: Albedo + Alpha (sRGB target)
   renderer.setRenderTarget(albedoTarget);
   for (const entry of meshes) entry.mesh.material = entry.originalMaterial;
-  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.clear(true, true, false);
   renderer.render(captureScene, orthoCam);
@@ -504,7 +504,7 @@ function renderSingleImpostorFrame(
   // Pass 2: World-Space Normals (linear target, no tone mapping!)
   renderer.setRenderTarget(dataTarget);
   for (const entry of meshes) entry.mesh.material = entry.normalMaterial;
-  renderer.outputEncoding = THREE.LinearEncoding;
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.clear(true, true, false);
   renderer.render(captureScene, orthoCam);
@@ -582,7 +582,7 @@ export function bakeMultiviewImpostor(
   const prevClearColor = renderer.getClearColor(new THREE.Color());
   const prevClearAlpha = renderer.getClearAlpha();
   const prevToneMapping = renderer.toneMapping;
-  const prevOutputEncoding = renderer.outputEncoding;
+  const prevOutputColorSpace = renderer.outputColorSpace;
 
   try {
     renderer.setClearColor(0x000000, 0);
@@ -593,7 +593,7 @@ export function bakeMultiviewImpostor(
     renderer.setRenderTarget(prevTarget);
     renderer.setClearColor(prevClearColor, prevClearAlpha);
     renderer.toneMapping = prevToneMapping;
-    renderer.outputEncoding = prevOutputEncoding;
+    renderer.outputColorSpace = prevOutputColorSpace;
     session.disposeTemporaryResources();
   }
 
@@ -636,7 +636,7 @@ export async function bakeMultiviewImpostorAsync(
       const prevClearColor = renderer.getClearColor(new THREE.Color());
       const prevClearAlpha = renderer.getClearAlpha();
       const prevToneMapping = renderer.toneMapping;
-      const prevOutputEncoding = renderer.outputEncoding;
+      const prevOutputColorSpace = renderer.outputColorSpace;
 
       try {
         renderer.setClearColor(0x000000, 0);
@@ -649,7 +649,7 @@ export async function bakeMultiviewImpostorAsync(
         renderer.setRenderTarget(prevTarget);
         renderer.setClearColor(prevClearColor, prevClearAlpha);
         renderer.toneMapping = prevToneMapping;
-        renderer.outputEncoding = prevOutputEncoding;
+        renderer.outputColorSpace = prevOutputColorSpace;
       }
 
       options.onProgress?.(completed, total);

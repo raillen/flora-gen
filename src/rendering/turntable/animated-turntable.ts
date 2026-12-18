@@ -230,7 +230,7 @@ export function capture3dTurntableSpritesheet(
     depthBuffer: true,
     stencilBuffer: false,
   });
-  rt.texture.encoding = THREE.sRGBEncoding;
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
 
   const cols = Math.ceil(Math.sqrt(frameCount));
   const rows = Math.ceil(frameCount / cols);

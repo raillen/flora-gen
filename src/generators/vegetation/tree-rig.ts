@@ -364,9 +364,6 @@ export function buildRiggedTreeWithWindAnimation(
 
     const cloneMat = (mat: THREE.Material): THREE.Material => {
       const copy = mat.clone();
-      if ('skinning' in copy) {
-        (copy as THREE.MeshStandardMaterial).skinning = true;
-      }
       clonedMaterials.push(copy);
       return copy;
     };

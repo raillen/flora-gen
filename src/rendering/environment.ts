@@ -75,7 +75,7 @@ export function createEnvironmentTexture(isNight: boolean) {
   }
 
   const environmentTexture = new Three.CubeTexture(faces);
-  environmentTexture.encoding = Three.sRGBEncoding;
+  environmentTexture.colorSpace = Three.SRGBColorSpace;
   environmentTexture.needsUpdate = true;
   return environmentTexture;
 }

@@ -1465,7 +1465,7 @@ function createDataTexture(
   tex.wrapS = wrap;
   tex.wrapT = wrap;
   tex.repeat.set(repeat, repeat);
-  tex.encoding = isColor ? Three.sRGBEncoding : Three.LinearEncoding;
+  tex.colorSpace = isColor ? Three.SRGBColorSpace : Three.NoColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = Three.LinearMipmapLinearFilter;
   tex.magFilter = Three.LinearFilter;

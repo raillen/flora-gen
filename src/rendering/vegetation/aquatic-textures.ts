@@ -27,5 +27,5 @@ export async function loadAquaticTextures():Promise<AquaticTextureProvider>{
     }
     normalContext.putImageData(output,0,0);normals.set(kind,normal);
   }));
-  return (kind,channel='color')=>{const canvas=(channel==='normal'?normals:canvases).get(kind);if(!canvas)return undefined;const texture=new Three.CanvasTexture(canvas);texture.encoding=channel==='normal'?Three.LinearEncoding:Three.sRGBEncoding;return texture;};
+  return (kind,channel='color')=>{const canvas=(channel==='normal'?normals:canvases).get(kind);if(!canvas)return undefined;const texture=new Three.CanvasTexture(canvas);texture.colorSpace=channel==='normal'?Three.NoColorSpace:Three.SRGBColorSpace;return texture;};
 }

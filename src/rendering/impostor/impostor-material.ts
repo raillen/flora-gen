@@ -196,7 +196,13 @@ const IMPOSTOR_FRAGMENT_SHADER = `
     vec3 worldNormal = length(normalAccum) > 0.001 ? normalize(normalAccum) : vec3(0.0, 1.0, 0.0);
     float blendedDepth = clamp(depthAccum / safeAlpha, 0.0, 1.0);
 
-    #ifdef GL_EXT_frag_depth
+    #if __VERSION__ >= 300
+      if (uWriteSurfaceDepth > 0.5) {
+        gl_FragDepth = clamp(gl_FragCoord.z + (0.5 - blendedDepth) * 0.012, 0.0001, 0.9999);
+      } else {
+        gl_FragDepth = gl_FragCoord.z;
+      }
+    #elif defined(GL_EXT_frag_depth)
       if (uWriteSurfaceDepth > 0.5) {
         gl_FragDepthEXT = clamp(gl_FragCoord.z + (0.5 - blendedDepth) * 0.012, 0.0001, 0.9999);
       } else {
@@ -266,7 +272,6 @@ function createImpostorShaderMaterial(baked: BakedImpostorResult): THREE.ShaderM
     },
     vertexShader: IMPOSTOR_VERTEX_SHADER,
     fragmentShader: IMPOSTOR_FRAGMENT_SHADER,
-    extensions: { fragDepth: true },
     transparent: false,
     depthWrite: true,
     side: THREE.DoubleSide,

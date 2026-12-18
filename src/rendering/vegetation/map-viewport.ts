@@ -9,6 +9,7 @@ import type { StudioBackdropId } from '../studio-presets';
 import { createColliderDebugGroup, disposeDebugGroup } from './debug-overlays';
 import { createMapScene } from './map-scene';
 import type { MapSceneStats } from './map-scene';
+import { buildGroupBvh, disposeGroupBvh, installBvhAcceleration } from '../bvh-raycast';
 
 export type MapToolMode = 'orbit' | 'move' | 'plant';
 
@@ -39,11 +40,11 @@ export function createMapViewport(
   const isSoftwareGl = detectSoftwareWebGL(renderer);
 
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-  renderer.outputEncoding = Three.sRGBEncoding;
+  renderer.outputColorSpace = Three.SRGBColorSpace;
   renderer.toneMapping = Three.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = Three.PCFSoftShadowMap;
+  renderer.shadowMap.type = Three.PCFShadowMap;
 
   const scene = new Three.Scene();
   const sky = createSkyDome();
@@ -85,6 +86,7 @@ export function createMapViewport(
   const mapScene = createMapScene();
   scene.add(mapScene.root, mapScene.selectionRing, mapScene.hoverRing);
 
+  installBvhAcceleration();
   const raycaster = new Three.Raycaster();
   const pointerNdc = new Three.Vector2();
   const groundPlane = new Three.Plane(new Three.Vector3(0, 1, 0), 0);
@@ -400,6 +402,7 @@ export function createMapViewport(
       gridY = recipe.showGround ? (recipe.groundTheme === 'cultivated-beds' ? -0.295 : -0.255) : -0.004;
       grid.position.y = gridY;
       const stats = mapScene.sync(recipe);
+      buildGroupBvh(mapScene.root, 2_000);
       refreshColliderOverlay();
       if (!preserveCamera) {
         frameMap(false);
@@ -493,6 +496,7 @@ export function createMapViewport(
         colliderOverlay = undefined;
       }
       controls.dispose();
+      disposeGroupBvh(mapScene.root);
       mapScene.dispose();
       sky.mesh.geometry.dispose();
       (sky.mesh.material as Three.Material).dispose();

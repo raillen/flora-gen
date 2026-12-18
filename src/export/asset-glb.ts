@@ -3,16 +3,82 @@ import * as Three from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import type { CapsuleCollider } from '../core/botany/colliders';
 import { validateGlbBuffer } from './glb-validator';
+import { optimizeGlbBuffer } from './gltf-pipeline';
+import type { GlbOptimizationOptions } from './gltf-pipeline';
 
 export interface SerializeGlbOptions {
   readonly animations?: readonly Three.AnimationClip[];
   readonly colliders?: readonly CapsuleCollider[];
+  /** Optional glTF-Transform post-processing pipeline (`dedup`, `prune`, `weld`, `quantize`, `meshopt`). */
+  readonly optimization?: GlbOptimizationOptions;
+}
+
+/** Minimal FileReader polyfill for Three.js r187 GLTFExporter in headless Node.js. */
+class HeadlessFileReader {
+  result: ArrayBuffer | string | null = null;
+  onloadend: (() => void) | null = null;
+  onerror: ((error: unknown) => void) | null = null;
+
+  readAsArrayBuffer(blob: Blob): void {
+    void blob
+      .arrayBuffer()
+      .then(result => {
+        this.result = result;
+        this.onloadend?.();
+      })
+      .catch(error => {
+        this.onerror?.(error);
+      });
+  }
+
+  readAsDataURL(blob: Blob): void {
+    void blob
+      .arrayBuffer()
+      .then(buffer => {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 1) {
+          binary += String.fromCharCode(bytes[i]!);
+        }
+        const mime = blob.type || 'application/octet-stream';
+        this.result = `data:${mime};base64,${btoa(binary)}`;
+        this.onloadend?.();
+      })
+      .catch(error => {
+        this.onerror?.(error);
+      });
+  }
+}
+
+function ensureGlobalFileReader(): () => void {
+  if (typeof globalThis.FileReader === 'function') {
+    return () => {};
+  }
+  const previous = (globalThis as Record<string, unknown>).FileReader;
+  const hadProp = Object.prototype.hasOwnProperty.call(globalThis, 'FileReader');
+  Object.defineProperty(globalThis, 'FileReader', {
+    configurable: true,
+    writable: true,
+    value: HeadlessFileReader,
+  });
+  return () => {
+    if (hadProp) {
+      Object.defineProperty(globalThis, 'FileReader', {
+        configurable: true,
+        writable: true,
+        value: previous,
+      });
+    } else {
+      Reflect.deleteProperty(globalThis, 'FileReader');
+    }
+  };
 }
 
 export function serializeGlb(group: Group, options?: SerializeGlbOptions): Promise<ArrayBuffer> {
   group.updateMatrixWorld(true);
   ensureUv2Attributes(group);
   const restoreTextures = prepareGlbTextures(group);
+  const restoreFileReader = ensureGlobalFileReader();
   const hadColliders = Object.prototype.hasOwnProperty.call(group.userData, 'floraGenColliders');
   const previousColliders = group.userData.floraGenColliders;
   if (options?.colliders && options.colliders.length > 0) {
@@ -25,22 +91,38 @@ export function serializeGlb(group: Group, options?: SerializeGlbOptions): Promi
   };
   return new Promise<ArrayBuffer>((resolve, reject) => {
     try {
-      new GLTFExporter().parse(group, result => {
-        if (!(result instanceof ArrayBuffer)) {
-          reject(new Error('O exportador não retornou um arquivo GLB.'));
-          return;
-        }
-        const report = validateGlbBuffer(result);
-        if (!report.valid) {
-          reject(new Error(`GLB inválido: ${report.errors[0] ?? 'estrutura glTF inconsistente.'}`));
-          return;
-        }
-        resolve(result);
-      }, exporterOptions);
+      new GLTFExporter().parse(
+        group,
+        result => {
+          if (!(result instanceof ArrayBuffer)) {
+            reject(new Error('O exportador não retornou um arquivo GLB.'));
+            return;
+          }
+          const report = validateGlbBuffer(result);
+          if (!report.valid) {
+            reject(new Error(`GLB inválido: ${report.errors[0] ?? 'estrutura glTF inconsistente.'}`));
+            return;
+          }
+          if (options?.optimization) {
+            void optimizeGlbBuffer(result, options.optimization)
+              .then(opt => resolve(opt.buffer))
+              .catch(err =>
+                reject(err instanceof Error ? err : new Error('Falha ao otimizar GLB via glTF-Transform.')),
+              );
+            return;
+          }
+          resolve(result);
+        },
+        error => {
+          reject(error instanceof Error ? error : new Error('Falha ao exportar GLB.'));
+        },
+        exporterOptions,
+      );
     } catch (error) {
       reject(error instanceof Error ? error : new Error('Falha ao exportar GLB.'));
     }
   }).finally(() => {
+    restoreFileReader();
     restoreTextures();
     if (options?.colliders && options.colliders.length > 0) {
       if (hadColliders) {
@@ -58,6 +140,9 @@ function ensureUv2Attributes(group: Group): void {
     const geometry = object.geometry as Three.BufferGeometry | undefined;
     if (!geometry) return;
     const uv = geometry.getAttribute('uv');
+    if (uv && !geometry.getAttribute('uv1')) {
+      geometry.setAttribute('uv1', uv);
+    }
     if (uv && !geometry.getAttribute('uv2')) {
       geometry.setAttribute('uv2', uv);
     }

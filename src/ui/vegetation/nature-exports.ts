@@ -124,7 +124,10 @@ export function bindNatureExports(options: NatureExportOptions): void {
     const graphMeta = buildRecipePlantGraphMetadata(options.getRecipe());
     const { serializeGlb } = await import('../../export/asset-glb');
     downloadFile(
-      await serializeGlb(asset.group, { colliders: graphMeta.capsules }),
+      await serializeGlb(asset.group, {
+        colliders: graphMeta.capsules,
+        optimization: { profile: 'game', dedup: true, prune: true, weld: false },
+      }),
       'model/gltf-binary',
       `${filename}.glb`,
     );

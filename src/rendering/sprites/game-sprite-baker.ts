@@ -175,7 +175,7 @@ export function bakeGameSpriteSheet(
     depthBuffer: true,
     stencilBuffer: false,
   });
-  renderTarget.texture.encoding = THREE.sRGBEncoding;
+  renderTarget.texture.colorSpace = THREE.SRGBColorSpace;
 
   const normalTarget = config.includeNormalMap
     ? new THREE.WebGLRenderTarget(config.frameResolution, config.frameResolution, {
@@ -188,7 +188,7 @@ export function bakeGameSpriteSheet(
       })
     : null;
   if (normalTarget) {
-    normalTarget.texture.encoding = THREE.LinearEncoding;
+    normalTarget.texture.colorSpace = THREE.NoColorSpace;
   }
   const normalOverrideMat = config.includeNormalMap
     ? new THREE.MeshNormalMaterial({ side: THREE.DoubleSide })
@@ -312,7 +312,7 @@ export function bakeGameSpriteSheet(
   }
 
   const albedoTexture = new THREE.CanvasTexture(albedoCanvas);
-  albedoTexture.encoding = THREE.sRGBEncoding;
+  albedoTexture.colorSpace = THREE.SRGBColorSpace;
   albedoTexture.minFilter = config.pixelArtMode ? THREE.NearestFilter : THREE.LinearFilter;
   albedoTexture.magFilter = config.pixelArtMode ? THREE.NearestFilter : THREE.LinearFilter;
   albedoTexture.generateMipmaps = false;

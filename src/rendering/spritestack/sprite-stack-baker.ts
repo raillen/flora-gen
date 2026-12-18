@@ -165,7 +165,7 @@ export function bakeSpriteStack(
     depthBuffer: true,
     stencilBuffer: false,
   });
-  renderTarget.texture.encoding = THREE.sRGBEncoding;
+  renderTarget.texture.colorSpace = THREE.SRGBColorSpace;
 
   const sheetCanvas = document.createElement('canvas');
   sheetCanvas.width = layout.sheetWidth;
@@ -231,7 +231,7 @@ export function bakeSpriteStack(
   }
 
   const sheetTexture = new THREE.CanvasTexture(sheetCanvas);
-  sheetTexture.encoding = THREE.sRGBEncoding;
+  sheetTexture.colorSpace = THREE.SRGBColorSpace;
   sheetTexture.wrapS = THREE.ClampToEdgeWrapping;
   sheetTexture.wrapT = THREE.ClampToEdgeWrapping;
   sheetTexture.minFilter = config.pixelArtMode ? THREE.NearestFilter : THREE.LinearFilter;

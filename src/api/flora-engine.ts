@@ -130,7 +130,11 @@ let glbEnvQueue: Promise<void> = Promise.resolve();
  * temporary global `window.FileReader` shim required by Three.js r128 GLTFExporter.
  */
 export async function runInNodeGlbEnvironment<Result>(task: () => Promise<Result>): Promise<Result> {
-  if (typeof globalThis.window !== 'undefined' && typeof globalThis.window.FileReader === 'function') {
+  if (
+    typeof globalThis.FileReader === 'function'
+    && typeof globalThis.window !== 'undefined'
+    && typeof globalThis.window.FileReader === 'function'
+  ) {
     return task();
   }
 
@@ -143,10 +147,17 @@ export async function runInNodeGlbEnvironment<Result>(task: () => Promise<Result
   await previous;
   const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
   const previousWindow = (globalThis as Record<string, unknown>).window;
+  const hadFileReader = Object.prototype.hasOwnProperty.call(globalThis, 'FileReader');
+  const previousFileReader = (globalThis as Record<string, unknown>).FileReader;
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     writable: true,
     value: { FileReader: NodeFileReader },
+  });
+  Object.defineProperty(globalThis, 'FileReader', {
+    configurable: true,
+    writable: true,
+    value: NodeFileReader,
   });
 
   try {
@@ -160,6 +171,15 @@ export async function runInNodeGlbEnvironment<Result>(task: () => Promise<Result
       });
     } else {
       Reflect.deleteProperty(globalThis, 'window');
+    }
+    if (hadFileReader) {
+      Object.defineProperty(globalThis, 'FileReader', {
+        configurable: true,
+        writable: true,
+        value: previousFileReader,
+      });
+    } else {
+      Reflect.deleteProperty(globalThis, 'FileReader');
     }
     releaseQueue();
   }

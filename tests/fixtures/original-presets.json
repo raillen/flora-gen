@@ -1,8 +1,8 @@
 {
   "modernHouse": {
     "parts": "263",
-    "triangles": "6.568",
-    "geometryHash": "94b92b54c8235fe4b5f68024bfb26d0c37d10d341ccc3edd2d0bb6cc55311837",
+    "triangles": "6.540",
+    "geometryHash": "4a9ade19ce51e2ebaec2cd77c51a8b3b738d8a42ef263c91ab8d76f8f61e1f4f",
     "recipe": {
       "generator": "PolyCraft Studio",
       "category": "Houses & Buildings",
@@ -67,8 +67,8 @@
   },
   "cartoonTownhouse": {
     "parts": "454",
-    "triangles": "10.612",
-    "geometryHash": "7e0c68ae1dbbfa0a6060b55ee8cbdc50322e6d2a46e3c1365e8e7e72b2329309",
+    "triangles": "10.584",
+    "geometryHash": "b5e8be09482a4a5bab298b6cf1c13012e7d2514d37c2069f81f196b940bd815a",
     "recipe": {
       "generator": "PolyCraft Studio",
       "category": "Houses & Buildings",
@@ -133,8 +133,8 @@
   },
   "urbanBuilding": {
     "parts": "1334",
-    "triangles": "29.532",
-    "geometryHash": "d979c39e68022010e35b9161f19f7cc314a27f4e4bec97f427858cc876688d19",
+    "triangles": "29.504",
+    "geometryHash": "2b1d999988fdc8e14f077ae7572f77aab25f4001d94aa141b4088e9dfbfc157d",
     "recipe": {
       "generator": "PolyCraft Studio",
       "category": "Houses & Buildings",
@@ -199,8 +199,8 @@
   },
   "minimalLoft": {
     "parts": "142",
-    "triangles": "5.228",
-    "geometryHash": "b5bc2dc72393c6b20139c92ff764681f536513ef998fc26eecd931f130a7c3f4",
+    "triangles": "5.200",
+    "geometryHash": "3c26e3cc1d71241ca7527f72fbece244f2554f1200cd9c1a7c6d383e491ae486",
     "recipe": {
       "generator": "PolyCraft Studio",
       "category": "Houses & Buildings",

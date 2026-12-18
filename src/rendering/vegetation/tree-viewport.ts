@@ -33,11 +33,20 @@ export interface LodComparisonEntry {
   dispose(): void;
 }
 
+export interface MorphologyViewportAsset {
+  readonly group: Three.Group;
+  readonly recipe: { readonly generatorId: 'morphology' };
+  readonly metadata: { readonly dimensions: readonly [number, number, number] };
+  setWind(time: number, strength: number, direction: number): void;
+  dispose(): void;
+}
+
 type VegetationAsset =
   | ReturnType<typeof generateAquaticAsset>
   | ReturnType<typeof generateDeciduousTree>
   | ReturnType<typeof generateShrubAsset>
-  | NaturePropAsset;
+  | NaturePropAsset
+  | MorphologyViewportAsset;
 export type TreeView = 'front' | 'side' | 'back' | 'top' | 'quarter' | 'under';
 
 const isWindSupported = (asset: VegetationAsset): boolean =>
@@ -79,7 +88,7 @@ function createContactShadowMesh(): { mesh: Three.Mesh; material: Three.MeshBasi
     ctx.fillRect(0, 0, size, size);
   }
   const texture = new Three.CanvasTexture(canvas);
-  texture.encoding = Three.sRGBEncoding;
+  texture.colorSpace = Three.SRGBColorSpace;
   const material = new Three.MeshBasicMaterial({
     map: texture,
     transparent: true,
@@ -98,11 +107,11 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   const isSoftwareGl = detectSoftwareWebGL(renderer);
 
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-  renderer.outputEncoding = Three.sRGBEncoding;
+  renderer.outputColorSpace = Three.SRGBColorSpace;
   renderer.toneMapping = Three.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = Three.PCFSoftShadowMap;
+  renderer.shadowMap.type = Three.PCFShadowMap;
 
   const scene = new Three.Scene();
   const sky = createSkyDome();
@@ -455,11 +464,13 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   }
 
   function focusFlowers(): boolean {
-    if (!asset?.flowerFocus) return false;
+    if (!asset || !('flowerFocus' in asset) || !asset.flowerFocus) return false;
     const target = new Three.Vector3(...asset.flowerFocus).add(asset.group.position);
     controls.target.copy(target);
     const outward = new Three.Vector3(target.x, 0.25, target.z).normalize();
-    const clusterSpread = 'clusterSpread' in asset.recipe.parameters ? asset.recipe.parameters.clusterSpread ?? 0.28 : 0.28;
+    const clusterSpread = 'parameters' in asset.recipe && 'clusterSpread' in asset.recipe.parameters
+      ? asset.recipe.parameters.clusterSpread ?? 0.28
+      : 0.28;
     camera.position.copy(target).addScaledVector(outward, Math.max(0.85, clusterSpread * 5));
     controls.minDistance = 0.15;
     controls.update();
@@ -470,7 +481,9 @@ export function createTreeViewport(canvas: HTMLCanvasElement, onDraw: (calls: nu
   function focusWood(): void {
     if (!asset) return;
     const height = asset.metadata.dimensions[1];
-    const trunkRadius = 'trunkRadius' in asset.recipe.parameters ? asset.recipe.parameters.trunkRadius : Math.max(0.08, height * 0.12);
+    const trunkRadius = 'parameters' in asset.recipe && 'trunkRadius' in asset.recipe.parameters
+      ? asset.recipe.parameters.trunkRadius
+      : Math.max(0.08, height * 0.12);
     const target = new Three.Vector3(0, Math.min(height * 0.19, trunkRadius * 2.7), 0);
     controls.target.copy(target);
     controls.minDistance = 0.12;

@@ -114,8 +114,8 @@ function createRenderer(canvas: HTMLCanvasElement) {
   const renderer = new Three.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = Three.PCFSoftShadowMap;
-  renderer.outputEncoding = Three.sRGBEncoding;
+  renderer.shadowMap.type = Three.PCFShadowMap;
+  renderer.outputColorSpace = Three.SRGBColorSpace;
   renderer.toneMapping = Three.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   return renderer;

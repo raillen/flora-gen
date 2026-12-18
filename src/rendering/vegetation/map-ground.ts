@@ -115,7 +115,7 @@ function createGroundDataTextures(
   }
 
   const albedo = new Three.DataTexture(albedoData, size, size, Three.RGBAFormat);
-  albedo.encoding = Three.sRGBEncoding;
+  albedo.colorSpace = Three.SRGBColorSpace;
   albedo.wrapS = Three.RepeatWrapping;
   albedo.wrapT = Three.RepeatWrapping;
   albedo.repeat.set(isSoilBed ? 3 : 4, isSoilBed ? 1.5 : 4);

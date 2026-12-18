@@ -39,7 +39,7 @@ function createRgbaDataTexture(
   buffer.set(rgba);
   const texture = new THREE.DataTexture(buffer, width, height, THREE.RGBAFormat);
   texture.flipY = true;
-  texture.encoding = isColor ? THREE.sRGBEncoding : THREE.LinearEncoding;
+  texture.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.minFilter = THREE.LinearMipmapLinearFilter;

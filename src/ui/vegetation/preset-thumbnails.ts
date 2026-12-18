@@ -153,11 +153,11 @@ class PresetThumbnailRenderer {
     this.renderer = new Three.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, false);
-    this.renderer.outputEncoding = Three.sRGBEncoding;
+    this.renderer.outputColorSpace = Three.SRGBColorSpace;
     this.renderer.toneMapping = Three.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = Three.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = Three.PCFShadowMap;
     this.scene.background = new Three.Color('#edf2f8');
     this.environment = createEnvironmentTexture(false);
     this.scene.environment = this.environment;

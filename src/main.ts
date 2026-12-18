@@ -42,6 +42,13 @@ if (natureCategory === 'shrubs') {
     console.error('Erro no estúdio de impostores e foto para 3D:', error);
     document.body.textContent = 'Não foi possível iniciar o estúdio de impostores. Recarregue a página.';
   });
+} else if (natureCategory === 'morphology') {
+  void import('./ui/vegetation/morphology-lab')
+    .then(({ startMorphologyLab }) => startMorphologyLab())
+    .catch(error => {
+      console.error('Erro no laboratório de morfologia botânica:', error);
+      document.body.textContent = 'Não foi possível iniciar o laboratório de morfologia. Recarregue a página.';
+    });
 } else if (isNaturePropCategory(natureCategory)) {
   void import('./ui/props/prop-lab')
     .then(({ startNaturePropLab }) => startNaturePropLab(natureCategory, modelParam))

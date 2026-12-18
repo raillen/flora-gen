@@ -38,6 +38,9 @@ export function createDeterministicRandom(seed: string): () => number {
   };
 }
 
+/** Alias for `createDeterministicRandom` used by botanical morphology and Simplex noise engines. */
+export const createSeededRandom = createDeterministicRandom;
+
 /**
  * Derives an isolated sub-seed scoped to a pipeline stage and optional node ID.
  * Changing parameters in one stage (e.g. 'palette' or 'materials') cannot perturb

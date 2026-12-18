@@ -161,11 +161,11 @@ function mountPresentation(snapshot: FloraPresentationSnapshot): void {
 function createRenderer(canvas: HTMLCanvasElement): Three.WebGLRenderer {
   const renderer = new Three.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputEncoding = Three.sRGBEncoding;
+  renderer.outputColorSpace = Three.SRGBColorSpace;
   renderer.toneMapping = Three.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = Three.PCFSoftShadowMap;
+  renderer.shadowMap.type = Three.PCFShadowMap;
   return renderer;
 }
 

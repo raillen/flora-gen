@@ -7,6 +7,7 @@
  */
 
 import type { CapsuleCollider } from '../core/botany/colliders';
+import type { ProductionProfileId } from '../model/assets/species-definition';
 import type { FloraAssetManifest } from './asset-manifest';
 
 export const ENGINE_PRESET_IDS = ['godot4', 'unity', 'unreal5'] as const;
@@ -110,6 +111,7 @@ export interface EngineSidecarInput {
   readonly lodFiles: readonly { readonly lod: 0 | 1 | 2; readonly filename: string; readonly triangles: number }[];
   readonly manifest: FloraAssetManifest;
   readonly capsules: readonly CapsuleCollider[];
+  readonly productionProfile?: ProductionProfileId;
 }
 
 export interface EngineSidecarFile {
@@ -230,6 +232,7 @@ function buildEngineManifestJson(input: EngineSidecarInput): string {
       category: input.category,
       seed: input.seed,
       style: input.style,
+      productionProfile: input.productionProfile ?? 'game',
     },
     lods: input.lodFiles.map((lod, idx) => ({
       lod: lod.lod,
@@ -457,7 +460,7 @@ function buildEngineReadme(input: EngineSidecarInput): string {
     `Sistema de coordenadas: ${preset.coordinateSystem}`,
     `Escala / Unidade: ${preset.unitScale}x (${preset.unitLabel})`,
     `Espécie: ${input.species} (${input.category})`,
-    `Estilo: ${input.style} · Seed: ${input.seed}`,
+    `Estilo: ${input.style} · Seed: ${input.seed} · Perfil: ${input.productionProfile ?? 'game'}`,
     `LODs incluídos: ${input.lodFiles.map(f => `LOD${f.lod} (${f.triangles} tri)`).join(', ')}`,
     `Cápsulas de colisão: ${input.capsules.length}`,
     '',

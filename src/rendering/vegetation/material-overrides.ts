@@ -180,7 +180,7 @@ export function createPbrTexturePack(
   const makeTex = (data: Uint8ClampedArray, isColor: boolean, useCoverageMips = false): Three.DataTexture => {
     const view = new Uint8Array(data.buffer as ArrayBuffer, data.byteOffset, data.byteLength);
     const tex = new Three.DataTexture(view, pixels.size, pixels.size, Three.RGBAFormat);
-    tex.encoding = isColor ? Three.sRGBEncoding : Three.LinearEncoding;
+    tex.colorSpace = isColor ? Three.SRGBColorSpace : Three.NoColorSpace;
     tex.wrapS = wrap;
     tex.wrapT = wrap;
     tex.flipY = !tileable;
@@ -349,7 +349,7 @@ export async function loadCustomTextureFromFile(
 
   const texture = new Three.CanvasTexture(canvas);
   const meta = PBR_CHANNEL_LIST.find(item => item.key === channel);
-  texture.encoding = meta?.isColorData ? Three.sRGBEncoding : Three.LinearEncoding;
+  texture.colorSpace = meta?.isColorData ? Three.SRGBColorSpace : Three.NoColorSpace;
   texture.wrapS = tileable ? Three.RepeatWrapping : Three.ClampToEdgeWrapping;
   texture.wrapT = tileable ? Three.RepeatWrapping : Three.ClampToEdgeWrapping;
   texture.anisotropy = 4;

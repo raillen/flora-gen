@@ -26,7 +26,7 @@ function createCanvasPair(size: number) {
 function finalizeTexturePair(pair: ReturnType<typeof createCanvasPair>) {
   const map = new Three.CanvasTexture(pair.colorCanvas);
   map.wrapS = map.wrapT = Three.RepeatWrapping;
-  map.encoding = Three.sRGBEncoding;
+  map.colorSpace = Three.SRGBColorSpace;
   map.anisotropy = 8;
 
   const bump = new Three.CanvasTexture(pair.bumpCanvas);

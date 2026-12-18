@@ -91,7 +91,7 @@ export function createShrubV3Material(
   if (sprayAtlas && name === 'foliage') {
     const createAtlasTexture = (data: Uint8Array<ArrayBuffer>, isColor: boolean) => {
       const map = new Three.DataTexture(data, sprayAtlas.width, sprayAtlas.height, Three.RGBAFormat);
-      map.encoding = isColor ? Three.sRGBEncoding : Three.LinearEncoding;
+      map.colorSpace = isColor ? Three.SRGBColorSpace : Three.NoColorSpace;
       map.minFilter = map.magFilter = Three.LinearFilter;
       map.generateMipmaps = false;
       map.needsUpdate = true;

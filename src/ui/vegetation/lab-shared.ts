@@ -73,7 +73,8 @@ export type StudioCategoryOption =
   | 'vines'
   | 'produce'
   | 'composer'
-  | 'impostor';
+  | 'impostor'
+  | 'morphology';
 
 const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
   ['trees', 'Árvores (55)'],
@@ -89,6 +90,7 @@ const STUDIO_CATEGORY_OPTIONS: readonly [StudioCategoryOption, string][] = [
   ['produce', 'Frutos & Colheitas Soltas (48)'],
   ['composer', 'Montar Mapa (4)'],
   ['impostor', 'Impostor, Sprites & Foto→3D'],
+  ['morphology', 'Morfologia PBR & Perfis (12)'],
 ];
 
 export function createNatureCategoryMarkup(activeCategory: StudioCategoryOption): string {

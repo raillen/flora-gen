@@ -53,6 +53,22 @@ import {
   AsyncJobManager,
   isValidJobId,
 } from './job-queue';
+import type { AssetLod } from '../model/assets/contract';
+import {
+  MATERIAL_QUALITY_PRESETS,
+  PRODUCTION_PROFILES,
+  getSpeciesDefinition,
+  listSpeciesDefinitions,
+  parseSpeciesDefinition,
+} from '../model/assets/species-definition';
+import type { MaterialQualityPresetId, ProductionProfileId } from '../model/assets/species-definition';
+import { summarizePlantGraph } from '../core/botany/plant-graph';
+import { buildSpeciesMorphologyBuffers } from '../core/botany/species-builder';
+import { serializeGlb } from '../export/asset-glb';
+import { optimizeGlbBuffer } from '../export/gltf-pipeline';
+import { listProductionProfiles } from '../export/production-profiles';
+import { assembleMorphologyGroupFromBuffers } from '../generators/vegetation/morphology-bridge';
+import { MATERIAL_QUALITY_SPECS } from '../rendering/vegetation/material-profiles';
 
 export interface FloraApiRouterOptions {
   readonly artifactStore?: EphemeralArtifactStore;
@@ -812,6 +828,90 @@ export function createFloraApiRouter(options: FloraApiRouterOptions = {}): Route
     );
     res.setHeader('Cache-Control', 'private, max-age=600');
     res.status(200).send(Buffer.from(artifact.bytes));
+  });
+
+  // 9b. Botanical Morphology Core Catalog & Generation (v2.0 additive)
+  router.get('/api/v1/morphology/species', (_req, res) => {
+    res.json({
+      count: listSpeciesDefinitions().length,
+      species: listSpeciesDefinitions(),
+      productionProfiles: listProductionProfiles(),
+      materialQualityPresets: Object.values(MATERIAL_QUALITY_SPECS),
+    });
+  });
+
+  router.post('/api/v1/morphology/generate', requireApiKeyIfConfigured, generationRateLimiter, async (req, res) => {
+    if (!isRecord(req.body)) {
+      res.status(400).json({ error: 'Corpo JSON inválido.' });
+      return;
+    }
+
+    try {
+      const speciesDef = isRecord(req.body.speciesDefinition)
+        ? parseSpeciesDefinition(req.body.speciesDefinition)
+        : getSpeciesDefinition(typeof req.body.speciesId === 'string' ? req.body.speciesId : 'oak-colonized');
+
+      if (!speciesDef) {
+        res.status(404).json({
+          error: `Espécie declarativa não encontrada: "${String(req.body.speciesId ?? '')}".`,
+        });
+        return;
+      }
+
+      const rawProfile = typeof req.body.profile === 'string' ? req.body.profile : 'game';
+      const profile = (PRODUCTION_PROFILES.includes(rawProfile as ProductionProfileId)
+        ? rawProfile
+        : 'game') as ProductionProfileId;
+      const rawMatQuality = typeof req.body.materialQuality === 'string' ? req.body.materialQuality : 'balanced';
+      const materialQuality = (MATERIAL_QUALITY_PRESETS.includes(rawMatQuality as MaterialQualityPresetId)
+        ? rawMatQuality
+        : 'balanced') as MaterialQualityPresetId;
+      const rawLod = typeof req.body.lod === 'number' ? req.body.lod : 0;
+      const lod = Math.max(0, Math.min(2, Math.round(rawLod))) as AssetLod;
+      const seed = typeof req.body.seed === 'string' && req.body.seed.trim() ? req.body.seed.trim().slice(0, 80) : 'flora-api-01';
+      const format = req.body.format === 'json' ? 'json' : 'glb';
+      const quantizeOpt = req.body.quantize === true;
+      const meshoptOpt = req.body.meshopt === true;
+
+      const buffers = buildSpeciesMorphologyBuffers(speciesDef, { seed, profile, lod });
+
+      if (format === 'json') {
+        res.json({
+          speciesId: speciesDef.id,
+          seed,
+          profile,
+          materialQuality,
+          lod,
+          metrics: buffers.metrics,
+          plantGraphSummary: summarizePlantGraph(buffers.graph),
+        });
+        return;
+      }
+
+      const built = assembleMorphologyGroupFromBuffers(speciesDef, buffers);
+      try {
+        const rawGlb = await serializeGlb(built.group);
+        const optimized = await optimizeGlbBuffer(rawGlb, {
+          profile,
+          quantize: quantizeOpt,
+          meshopt: meshoptOpt,
+        });
+        const filename = sanitizeHeaderFilename(`flora-morph-${speciesDef.id}-${profile}-lod${lod}.glb`);
+        res.setHeader('Content-Type', 'model/gltf-binary');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('X-Flora-Triangles', String(built.triangles));
+        res.setHeader('X-Flora-Generation-Ms', buffers.metrics.generationMs.toFixed(1));
+        res.setHeader('X-Flora-Optimization-Ops', optimized.operationsApplied.join(','));
+        res.setHeader('X-Flora-Savings-Percent', optimized.savingsPercent.toFixed(2));
+        res.status(200).send(Buffer.from(optimized.buffer));
+      } finally {
+        built.dispose();
+      }
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : 'Erro ao gerar morfologia botânica.',
+      });
+    }
   });
 
   // 10. MCP Streamable HTTP Discovery (GET /mcp)
