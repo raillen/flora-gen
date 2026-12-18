@@ -221,17 +221,17 @@ function buildSupportStructure(
       capEnd: true,
     });
 
-    // Moss cushions on limb top
+    // Moss cushions and draping foliage tufts on limb top
     if (lod < 2) {
-      for (let m = 0; m < 4; m++) {
-        const pt = sampleBezierPoint(limbCurve, 0.2 + m * 0.2).position;
+      for (let m = 0; m < 6; m++) {
+        const pt = sampleBezierPoint(limbCurve, lerp(0.14, 0.90, m / 5)).position;
         appendSeamlessLatheSolid(foliageMesh, {
-          center: [pt[0], pt[1] + 0.025, pt[2]],
+          center: [pt[0], pt[1] + 0.026, pt[2]],
           axis: [0, 1, 0],
-          height: 0.04,
+          height: 0.044,
           rings: 4,
           sides: 8,
-          radiusFn: t => 0.055 * Math.sin(t * Math.PI),
+          radiusFn: t => 0.068 * Math.sin(t * Math.PI),
           colorFn: () => LIN_MOSS_GREEN,
         });
       }
@@ -241,18 +241,20 @@ function buildSupportStructure(
     for (let i = 0; i < curtainCount; i++) {
       const t = lerp(0.16, 0.94, i / Math.max(1, curtainCount - 1));
       const topPt = sampleBezierPoint(limbCurve, t).position;
-      const dropLen = limbH * lerp(0.56, 0.88, rand());
-      const swayX = (rand() - 0.5) * 0.20;
-      const swayZ = (rand() - 0.5) * 0.22;
+      const dropLen = limbH * lerp(0.48, 0.84, rand());
+      const phase = i * 1.45 + rand() * 0.6;
+      const sAmpX = 0.09 + rand() * 0.07;
+      const sAmpZ = 0.08 + rand() * 0.07;
+      const dirSign = i % 2 === 0 ? 1 : -1;
       anchors.push({
         curve: {
-          p0: [topPt[0], topPt[1] - 0.01, topPt[2]],
-          p1: [topPt[0] + swayX * 0.4, topPt[1] - dropLen * 0.34, topPt[2] + swayZ * 0.4],
-          p2: [topPt[0] + swayX * 0.85, topPt[1] - dropLen * 0.72, topPt[2] + swayZ * 0.95],
-          p3: [topPt[0] + swayX, Math.max(0.08, topPt[1] - dropLen), topPt[2] + swayZ],
+          p0: [topPt[0], topPt[1] - 0.008, topPt[2]],
+          p1: [topPt[0] + dirSign * sAmpX, topPt[1] - dropLen * 0.30, topPt[2] + Math.sin(phase) * sAmpZ],
+          p2: [topPt[0] - dirSign * sAmpX * 0.85, topPt[1] - dropLen * 0.68, topPt[2] - Math.cos(phase) * sAmpZ],
+          p3: [topPt[0] + dirSign * sAmpX * 0.35, Math.max(0.08, topPt[1] - dropLen), topPt[2] + Math.sin(phase + 1.2) * sAmpZ * 0.7],
         },
-        baseRadius: variant === 'amazon-liana' ? 0.024 : 0.011,
-        tipRadius: 0.0035,
+        baseRadius: variant === 'amazon-liana' ? 0.022 : 0.0095,
+        tipRadius: 0.0032,
       });
     }
   } else {
@@ -386,9 +388,10 @@ export function generateVinePropBuffers(recipe: NaturePropRecipe): PlantMeshBuff
       });
     }
 
+    const modeDensityBoost = supportMode === 'arch' || supportMode === 'hanging' ? 1.28 : 1.0;
     const nodesOnRunner = Math.max(
       3,
-      Math.round((detailBudget / Math.max(1, runners.length)) * (lod === 0 ? 1.55 : lod === 1 ? 1.05 : 0.72)),
+      Math.round((detailBudget / Math.max(1, runners.length)) * modeDensityBoost * (lod === 0 ? 1.55 : lod === 1 ? 1.05 : 0.72)),
     );
 
     for (let n = 0; n < nodesOnRunner; n++) {

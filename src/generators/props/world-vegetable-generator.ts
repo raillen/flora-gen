@@ -198,15 +198,15 @@ function buildCucurbitVine(variant: 'pumpkin-vine' | 'winter-squash' | 'chayote'
       const pos = sampleBezierPoint(curve, nt).position;
       const la = ang + (n % 2 === 0 ? 1 : -1) * 0.85;
       appendPalmateBotanicalLeaf(foliage, {
-        origin: [pos[0], pos[1] + 0.03, pos[2]],
-        direction: normalizeVector([Math.cos(la) * 0.8, 0.56, Math.sin(la) * 0.8]),
-        radius: variant === 'maxixe' ? 0.085 : 0.145,
+        origin: [pos[0], pos[1] + (variant === 'maxixe' ? 0.055 : 0.03), pos[2]],
+        direction: normalizeVector([Math.cos(la) * 0.78, variant === 'maxixe' ? 0.68 : 0.56, Math.sin(la) * 0.78]),
+        radius: variant === 'maxixe' ? 0.105 : 0.145,
         lobes: 5,
         rings: lod === 0 ? 5 : 3,
         angularSteps: lod === 0 ? 28 : 18,
         colorCenter: secondaryColor,
         colorMargin: LINEAR_LEAF_FRESH,
-        droop: 0.22,
+        droop: variant === 'maxixe' ? 0.16 : 0.22,
       });
 
       if (n === 1 || (n === 2 && v % 2 === 0)) {
@@ -576,9 +576,9 @@ function buildLeafyStalkOrPANC(
     const runners = lod === 0 ? 6 : 3;
     for (let r = 0; r < runners; r++) {
       const ang = r * GOLDEN_ANGLE;
-      const p3: Vector3Tuple = [Math.cos(ang) * w * 0.42, 0.05, Math.sin(ang) * w * 0.42];
+      const p3: Vector3Tuple = [Math.cos(ang) * w * 0.42, 0.095, Math.sin(ang) * w * 0.42];
       appendCappedBezierTube(surface, {
-        curve: { p0: [0, 0.03, 0], p1: [p3[0] * 0.35, 0.10, p3[2] * 0.35], p2: [p3[0] * 0.72, 0.08, p3[2] * 0.72], p3 },
+        curve: { p0: [0, 0.03, 0], p1: [p3[0] * 0.35, 0.15, p3[2] * 0.35], p2: [p3[0] * 0.72, 0.13, p3[2] * 0.72], p3 },
         segments: lod === 0 ? 7 : 4,
         sides: 5,
         radiusStart: 0.011,
@@ -588,13 +588,13 @@ function buildLeafyStalkOrPANC(
       });
       const leafCount = (lod === 0 ? 5 : 3) + (r === 0 ? subHash(subType) : 0);
       for (let l = 0; l < leafCount; l++) {
-        const pt = mixVectors([0, 0.04, 0], p3, lerp(0.22, 0.96, l / Math.max(1, leafCount - 1)));
+        const pt = mixVectors([0, 0.08, 0], p3, lerp(0.22, 0.96, l / Math.max(1, leafCount - 1)));
         const la = ang + (l % 2 === 0 ? 0.9 : -0.9);
         appendHighResBotanicalLeaf(foliage, {
           origin: pt,
-          direction: normalizeVector([Math.cos(la) * 0.85, 0.45, Math.sin(la) * 0.85]),
-          length: 0.11,
-          width: 0.085,
+          direction: normalizeVector([Math.cos(la) * 0.76, 0.68, Math.sin(la) * 0.76]),
+          length: 0.135,
+          width: 0.095,
           shape: 'ovate',
           rows: 4,
           cols: 3,
@@ -604,7 +604,7 @@ function buildLeafyStalkOrPANC(
         });
       }
       appendSculptedStarFlower(petals, foliage, {
-        center: [p3[0] * 0.7, p3[1] + 0.04, p3[2] * 0.7],
+        center: [p3[0] * 0.7, p3[1] + 0.055, p3[2] * 0.7],
         normal: [0, 1, 0],
         radius: 0.024,
         petalCount: 4,
@@ -703,25 +703,41 @@ function buildLeafyStalkOrPANC(
           });
         }
       } else {
-        // Chili pepper pods hanging
+        // Distinct cultivar pod geometry: malagueta (slender conical), habanero (ribbed lantern), biquinho (plump teardrop with beak)
         const isHabanero = subType.includes('habanero');
-        const podLen = isHabanero ? 0.056 : 0.092;
-        const podRad = isHabanero ? 0.024 : 0.014;
-        appendCappedBezierTube(surface, {
-          curve: {
-            p0: pos,
-            p1: [pos[0] + Math.cos(la) * 0.01, pos[1] - podLen * 0.35, pos[2] + Math.sin(la) * 0.01],
-            p2: [pos[0] + Math.cos(la) * 0.022, pos[1] - podLen * 0.72, pos[2] + Math.sin(la) * 0.022],
-            p3: [pos[0] + Math.cos(la) * 0.032, pos[1] - podLen, pos[2] + Math.sin(la) * 0.032],
-          },
-          segments: lod === 0 ? 6 : 4,
-          sides: lod === 0 ? 7 : 5,
-          radiusStart: podRad * 0.9,
-          radiusEnd: 0.0025,
-          colorStart: primaryColor,
-          colorEnd: tint(primaryColor, 1.1),
-          radiusProfile: (t, a) => (isHabanero ? 1 + 0.16 * Math.cos(a * 4) : 1) * Math.sin(clamp(t * 0.85 + 0.12, 0.05, 0.98) * Math.PI),
-        });
+        const isBiquinho = subType.includes('biquinho');
+        const podLen = isHabanero ? 0.056 : isBiquinho ? 0.036 : 0.092;
+        const podRad = isHabanero ? 0.024 : isBiquinho ? 0.017 : 0.014;
+        const podCount = isBiquinho && lod === 0 ? 2 : 1;
+        for (let pc = 0; pc < podCount; pc++) {
+          const pAng = la + pc * 0.62;
+          const pOx = pc === 0 ? 0 : Math.cos(pAng) * 0.022;
+          const pOz = pc === 0 ? 0 : Math.sin(pAng) * 0.022;
+          appendCappedBezierTube(surface, {
+            curve: {
+              p0: [pos[0] + pOx, pos[1], pos[2] + pOz],
+              p1: [pos[0] + pOx + Math.cos(pAng) * (isBiquinho ? 0.006 : 0.01), pos[1] - podLen * 0.35, pos[2] + pOz + Math.sin(pAng) * (isBiquinho ? 0.006 : 0.01)],
+              p2: [pos[0] + pOx + Math.cos(pAng) * (isBiquinho ? 0.015 : 0.022), pos[1] - podLen * 0.72, pos[2] + pOz + Math.sin(pAng) * (isBiquinho ? 0.015 : 0.022)],
+              p3: [pos[0] + pOx + Math.cos(pAng) * (isBiquinho ? 0.028 : 0.032), pos[1] - podLen, pos[2] + pOz + Math.sin(pAng) * (isBiquinho ? 0.028 : 0.032)],
+            },
+            segments: isBiquinho ? (lod === 0 ? 7 : 4) : (lod === 0 ? 6 : 4),
+            sides: isHabanero ? (lod === 0 ? 8 : 5) : (lod === 0 ? 7 : 5),
+            radiusStart: podRad * 0.9,
+            radiusEnd: isBiquinho ? 0.0014 : 0.0025,
+            colorStart: primaryColor,
+            colorEnd: tint(primaryColor, isBiquinho ? 1.15 : 1.1),
+            radiusProfile: (t, a) => {
+              if (isHabanero) {
+                return (1 + 0.16 * Math.cos(a * 4)) * Math.sin(clamp(t * 0.85 + 0.12, 0.05, 0.98) * Math.PI);
+              }
+              if (isBiquinho) {
+                // Plump rounded shoulder tapering sharply into curved beak tip
+                return (t < 0.62 ? Math.sin((t / 0.62) * Math.PI * 0.68) * 1.15 : lerp(0.95, 0.12, (t - 0.62) / 0.38));
+              }
+              return Math.sin(clamp(t * 0.85 + 0.12, 0.05, 0.98) * Math.PI);
+            },
+          });
+        }
       }
     }
   }
